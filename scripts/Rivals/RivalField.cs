@@ -76,6 +76,7 @@ public partial class RivalField : Node3D
 			car.Passable.RespawnTime = passableTime;
 			var ship = new RivalShip();
 			ship.Setup(car, race, raceShips, look, player.FlickerOpacity, player.BuildRespawnBlink());
+			ship.Listener = player;
 			AddChild(ship);
 			_ships.Add(ship);
 			GD.Print($"[Race] {entry.Id} {entry.Pilot.Nickname} ({PilotProfiles.ScreenName(entry.Pilot.Profile)}): grid {entry.GridPosition}, "

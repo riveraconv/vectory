@@ -1,0 +1,226 @@
+using System;
+using System.Runtime.CompilerServices;
+
+namespace Vectory.Audio;
+
+// Sintetizador del motor de una nave (spec docs/sonido-1b-motores-sinteticos.md, 3 a 6; clase Synth de la maqueta
+// designs/sonido-motor-sintetico.html, portada tal cual): los dos motores del 5-B (avión AFTERBURNER y nave ANTIGRAV, spec
+// docs/sonido-1c-motor-5b.md), thruster, silbido, boost y antigravedad, con la cabina dentro. Trabaja en bloques de 128
+// muestras: al empezar cada uno calcula suavizados, frecuencias, ganancias y filtros, y dentro va muestra a muestra.
+// Mono, salida tanh(m·master) en −1…1. No sabe nada de Godot: se prueba con un array. Sin basura por bloque.
+public sealed class EngineSynth
+{
+	public const int BlockSize = 128;
+
+	private readonly double _sr;
+	private readonly SynthRandom _rng;
+	private readonly SynthEngine _plane;
+	private readonly SynthEngine _ship;
+	private readonly double[] _ag = new double[5];
+	private readonly double _dI, _dI2;
+
+	private readonly Biquad _cabLP = new(), _cabLS = new(), _thLP = new(), _thBP = new(), _airBP = new(), _airHS = new(),
+		_airLP = new(), _abBP = new(), _hissHP = new(), _burstBP = new(), _whBP = new(), _agBP = new();
+
+	private double _br, _br2, _fl;
+	private double _thF = 40, _thP;
+	private bool _previousBoost;
+
+	// Entradas (3)
+	public float SpeedRatio;   // s, sin limitar por arriba
+	public bool Accelerate;
+	public bool BoostActive;
+	public bool Cockpit;
+
+	// Capas y volumen general (los del Inspector, con ApplyMix)
+	public readonly bool[] Layers = { true, true, true, true, true, true };
+	public readonly float[] Volumes = (float[])SynthMix.Default.Volumes.Clone();
+	public float Master = SynthMix.Default.Master;
+
+	// Suavizados y estado, para las pruebas
+	public double Time { get; private set; }
+	public double S { get; private set; }
+	public double Throttle { get; private set; }
+	public double Boost { get; private set; }
+	public double ThrusterEnvelope { get; private set; }
+	public double Cabin { get; private set; }
+	public double AirWave { get; private set; } = 0.9;
+	public double BoostFlare { get; private set; }
+	public double Ignition { get; private set; }
+	public double Ignition2 { get; private set; }
+	public double Whoosh { get; private set; }
+
+	public EngineSynth(double sampleRate, int seed)
+	{
+		_sr = sampleRate;
+		_rng = new SynthRandom(seed);
+		_dI = Math.Exp(-1 / (0.28 * sampleRate));
+		_dI2 = Math.Exp(-1 / (0.35 * sampleRate));
+		_hissHP.Set(BiquadType.HighPass, 2600, 0.7, 0, sampleRate);
+		_burstBP.Set(BiquadType.BandPass, 700, 0.8, 0, sampleRate);
+		_airHS.Set(BiquadType.HighShelf, 5000, 0.707, -6, sampleRate);
+		_thBP.Set(BiquadType.BandPass, 85, 1.4, 0, sampleRate);
+		_plane = new SynthEngine(sampleRate, SynthCatalog.Afterburner);
+		_ship = new SynthEngine(sampleRate, SynthCatalog.Antigrav);
+	}
+
+	public double SampleRate => _sr;
+
+	// Copia la mezcla (sin basura)
+	public void ApplyMix(SynthMix mix)
+	{
+		for (int i = 0; i < SynthLayer.Count; i++)
+		{
+			Layers[i] = mix.Layers[i];
+			Volumes[i] = mix.Volumes[i];
+		}
+		Master = mix.Master;
+	}
+
+	// Recolocación (10): gas, boost, thruster y llamarada a 0 al momento, sin disparar el soplido del boost
+	public void ResetDrive()
+	{
+		Throttle = 0;
+		Boost = 0;
+		ThrusterEnvelope = 0;
+		BoostFlare = 0;
+	}
+
+	// Rellena output[0..frames) en bloques de 128 (el último puede ser más corto). Con 0 frames no cambia nada (pausa).
+	public void Mix(float[] output, int frames)
+	{
+		int offset = 0;
+		while (offset < frames)
+		{
+			int n = Math.Min(BlockSize, frames - offset);
+			ProcessBlock(output, offset, n);
+			offset += n;
+		}
+	}
+
+	private static double Follow(double x, double target, double tau, double dt) => SynthMath.Follow(x, target, tau, dt);
+
+	// Compilado optimizado desde la primera llamada: sin tiered compilation no se recompila a media carrera (daba un pico)
+	[MethodImpl(MethodImplOptions.AggressiveOptimization)]
+	private void ProcessBlock(float[] buf, int offset, int n)
+	{
+		double sr = _sr, dt = n / sr;
+		bool[] L = Layers;
+		float[] vo = Volumes;
+
+		Time += dt;
+		S = Follow(S, SpeedRatio, 0.03, dt);
+		double gas = Accelerate || BoostActive ? 1 : 0;
+		Throttle = Follow(Throttle, gas, 1.0 / 6, dt);
+		Boost = Follow(Boost, BoostActive ? 1 : 0, 0.2, dt);
+		ThrusterEnvelope = Follow(ThrusterEnvelope, gas, gas > ThrusterEnvelope ? 1.0 / 7 : 1.0 / 2.6, dt);
+		Cabin = Follow(Cabin, Cockpit ? 1 : 0, 0.08, dt);
+
+		double s = S, u = Math.Min(1, Math.Max(0, s)), bon = Boost, cab = Cabin, t = Time;
+		double cv = SynthMath.PitchCurve(s);
+		_plane.Block(s, u, cv, Throttle, bon, t);
+		_ship.Block(s, u, cv, Throttle, bon, t + 17);
+		double gA = L[SynthLayer.Plane] ? _plane.Gain * vo[SynthLayer.Plane] : 0;
+		double gB = L[SynthLayer.Ship] ? _ship.Gain * vo[SynthLayer.Ship] : 0;
+
+		double agF = 48 + 30 * u, agW = 1.5 + 6 * u;
+		double agG = L[SynthLayer.AntiGrav] ? 0.2 * (1 - 0.3 * u) * vo[SynthLayer.AntiGrav] : 0;
+		_agBP.Set(BiquadType.BandPass, 900 + 600 * u, 6, 0, sr);
+		_cabLP.Set(BiquadType.LowPass, 18000 * Math.Pow(1700.0 / 18000, cab), 0.707, 0, sr);
+		_cabLS.Set(BiquadType.LowShelf, 140, 0.707, 6 * cab, sr);
+
+		double kHi = SynthMath.Smooth((s - 0.78) / 0.22);
+		double thG = L[SynthLayer.Thruster] ? 0.26 * ThrusterEnvelope * (1 + 0.8 * kHi) * (1 + 0.5 * bon) * vo[SynthLayer.Thruster] : 0;
+		_thLP.Set(BiquadType.LowPass, 250 + 2400 * ThrusterEnvelope + 2000 * bon, 0.7, 0, sr);
+
+		double ka = SynthMath.Smooth((s - 0.6) / 0.4);
+		AirWave = Follow(AirWave, 0.82 + 0.18 * Math.Sin(0.33 * t) * Math.Sin(0.71 * t), 0.5, dt);
+		double airG = L[SynthLayer.Air] ? 0.085 * 4.5 * ka * ka * AirWave * (1 + 0.45 * bon) * (0.5 + 0.05 * cab) * vo[SynthLayer.Air] : 0;
+		_airBP.Set(BiquadType.BandPass, 1800 + 3400 * Math.Min(1.25, s), 0.9, 0, sr);
+		_airLP.Set(BiquadType.LowPass, 14000 * Math.Pow(3200.0 / 14000, cab), 0.707, 0, sr);
+
+		if (BoostActive && !_previousBoost)
+		{
+			Ignition = 1;
+			Ignition2 = 1;
+			_thF = 140;
+			_thP = 0;
+		}
+		if (!BoostActive && _previousBoost)
+			Whoosh = 1;
+		_previousBoost = BoostActive;
+		BoostFlare = Follow(BoostFlare, BoostActive ? 1 : 0, BoostActive ? 0.08 : 0.3, dt);
+		_abBP.Set(BiquadType.BandPass, 450 + 700 * u, 0.55, 0, sr);
+		_whBP.Set(BiquadType.BandPass, 300 + 1600 * Whoosh, 1.3, 0, sr);
+		double bL = L[SynthLayer.Boost] ? vo[SynthLayer.Boost] : 0;
+		double master = Master;
+
+		double ign = Ignition, ign2 = Ignition2, bonE = BoostFlare, wh = Whoosh;
+		for (int i = 0; i < n; i++)
+		{
+			double w = _rng.NextSigned(), w2 = _rng.NextSigned();
+			_br = (_br + 0.02 * w) / 1.02;
+			double b = _br * 3.5;
+			_br2 = (_br2 + 0.02 * w2) / 1.02;
+			double b2 = _br2 * 3.5;
+			_fl += (w - _fl) * 0.0015;
+
+			double e = 0;
+			if (gA > 0.0005)
+				e += _plane.Sample(w, b) * gA;
+			if (gB > 0.0005)
+				e += _ship.Sample(w2, b2) * gB;
+
+			double th = 0;
+			if (thG > 0.0005)
+			{
+				double x = _thLP.Process(b) + _thBP.Process(b) * 0.9;
+				x *= 0.85 + 6 * _fl;
+				th = Math.Tanh(x * 2) * thG;
+			}
+
+			double bo = 0;
+			if (bL > 0)
+			{
+				if (ign > 0.0005)
+				{
+					_thF += (36 - _thF) * 0.00025;
+					_thP += _thF / sr;
+					bo += Math.Sin(SynthMath.Tau * _thP) * ign * 0.7 + _burstBP.Process(w) * ign2 * 1.2;
+					ign *= _dI;
+					ign2 *= _dI2;
+				}
+				if (bonE > 0.001)
+				{
+					double x = _abBP.Process(b + w * 0.3);
+					bo += Math.Tanh(x * 2.2) * 0.8 * bonE * (0.8 + 6 * _fl) + _hissHP.Process(w) * 0.05 * bonE;
+				}
+				if (wh > 0.001)
+					bo += _whBP.Process(w) * wh * 0.6;
+				bo *= bL;
+			}
+
+			double ag = 0;
+			if (agG > 0)
+			{
+				double[] a = _ag;
+				const double T = SynthMath.Tau;
+				a[0] += agF / sr; if (a[0] >= 1) a[0] -= 1;
+				a[1] += agF * 1.5 / sr; if (a[1] >= 1) a[1] -= 1;
+				a[2] += agF * 2.01 / sr; if (a[2] >= 1) a[2] -= 1;
+				a[3] += agW / sr; if (a[3] >= 1) a[3] -= 1;
+				ag = (Math.Sin(T * a[0]) + 0.5 * Math.Sin(T * a[1]) + 0.25 * Math.Sin(T * a[2]))
+					* (1 - 0.3 * (0.5 + 0.5 * Math.Sin(T * a[3]))) + _agBP.Process(w2) * 1.2;
+				ag *= agG;
+			}
+
+			double m = _cabLS.Process(_cabLP.Process(e + th + bo + ag));
+			if (airG > 0)
+				m += _airLP.Process(_airHS.Process(_airBP.Process(w))) * airG;
+			buf[offset + i] = (float)Math.Tanh(m * master);
+		}
+		Ignition = ign;
+		Ignition2 = ign2;
+		Whoosh = wh * Math.Exp(-dt / 0.45);
+	}
+}

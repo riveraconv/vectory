@@ -1,0 +1,163 @@
+using Godot;
+using NVec3 = System.Numerics.Vector3;
+
+namespace Vectory.Audio;
+
+// Sonido del motor de un rival (spec docs/sonido-1b-motores-sinteticos.md, 9): un AudioStreamPlayer3D colgado de la
+// nave, en el bus EngineRivals (sin efectos), con un AudioStreamGenerator que rellena el RivalEngineSynth. El
+// reproductor pone el lado y la atenuación (inversa: entero hasta RivalReach m y luego RivalReach / d, con
+// los dos valores de SynthMix; la maqueta daba ≈ 5,7 / d, que se quedaba corto); su filtro de atenuación y su Doppler,
+// apagados: el filtro de distancia y el Doppler los hace el sintetizador. El volumen de los rivales (RivalVolume) va al bus.
+//
+// Sin reglas: el RivalShip le pasa cada paso la velocidad relativa, el gas, el boost, su velocidad en el mundo y tu
+// cámara (SetSource). Aquí se mide la cámara activa (posición y velocidad, por diferencia entre pasos de física) y se le
+// pasan al sintetizador la distancia, el Doppler y la velocidad relativa, con RivalSoundMath. Con la pausa no avanza.
+public partial class RivalSynthView : AudioStreamPlayer3D
+{
+	private static readonly StringName SnBus = "EngineRivals";
+	private const int Chunk = EngineSynth.BlockSize * 2;
+	private const float BufferLength = 0.1f;
+	private const float MaxHearing = 2000f;         // m
+	private const float CameraJump = 30f;           // m en un frame: cambio de cámara o recolocación, no velocidad
+
+	private readonly float[] _mono = new float[Chunk];
+	private readonly Vector2[] _frames = new Vector2[Chunk];
+
+	private RivalEngineSynth _synth;
+	private SynthMix _mix;
+	private int _seed;
+	private double _detune;
+	private AudioStreamGeneratorPlayback _playback;
+	private Camera3D _camera;
+	private Vector3 _cameraPosition;
+	private NVec3 _sourceVelocity;
+	private float _appliedVolume = -1f;
+	private float _appliedReach = -1f;
+
+	public RivalEngineSynth Synth => _synth;
+
+	// Antes de entrar en el árbol
+	public void Setup(SynthMix mix, int seed, double detune)
+	{
+		_mix = mix;
+		_seed = seed;
+		_detune = detune;
+	}
+
+	public void SetSource(float speedRatio, bool accelerate, bool boost, NVec3 velocity, bool cockpit)
+	{
+		if (_synth == null)
+			return;
+		_synth.SpeedRatio = speedRatio;
+		_synth.Accelerate = accelerate;
+		_synth.BoostActive = boost;
+		_synth.Cockpit = cockpit;
+		_sourceVelocity = velocity;
+	}
+
+	public void ResetDrive()
+	{
+		_synth?.ResetDrive();
+	}
+
+	public override void _Ready()
+	{
+		Bus = SnBus;
+		AttenuationModel = AttenuationModelEnum.InverseDistance;
+		MaxDb = 6f;   // tope de Godot: muy cerca no pasa de +6 dB
+		MaxDistance = MaxHearing;
+		AttenuationFilterDb = 0f;
+		AttenuationFilterCutoffHz = 20500f;
+		DopplerTracking = DopplerTrackingEnum.Disabled;
+		float rate = AudioServer.GetMixRate();
+		var rng = new System.Random(_seed);
+		_synth = new RivalEngineSynth(rate, _seed, _detune, rng.NextDouble() * 100.0);
+		_mix ??= SynthMix.Default;
+		_synth.ApplyMix(_mix);
+		Stream = new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
+	}
+
+	public override void _Process(double delta)
+	{
+		if (_playback == null)
+		{
+			Play();
+			_playback = GetStreamPlayback() as AudioStreamGeneratorPlayback;
+		}
+		_synth.ApplyMix(_mix);
+		ApplyLevel();
+		Fill();
+	}
+
+	// La cámara y las naves se mueven en el paso de física: su velocidad se mide aquí, sin los saltos que daría medirla por
+	// frame con más fps que pasos de física
+	public override void _PhysicsProcess(double delta)
+	{
+		UpdateListener((float)delta);
+	}
+
+	// Volumen y alcance de la mezcla (SynthMix), solo cuando cambian
+	private void ApplyLevel()
+	{
+		// El volumen va al bus EngineRivals (el mismo para todos): el del reproductor 3D topa en MaxDb y de cerca no subiría
+		if (_mix.RivalVolume != _appliedVolume)
+		{
+			_appliedVolume = _mix.RivalVolume;
+			int bus = AudioServer.GetBusIndex(SnBus);
+			if (bus >= 0)
+				AudioServer.SetBusVolumeDb(bus, Mathf.LinearToDb(Mathf.Max(_appliedVolume, 0.0001f)));
+		}
+		if (_mix.RivalReach != _appliedReach)
+		{
+			_appliedReach = _mix.RivalReach;
+			UnitSize = Mathf.Max(_appliedReach, 0.1f);
+		}
+	}
+
+	public override void _ExitTree()
+	{
+		Stop();
+		_playback?.Dispose();
+		_playback = null;
+	}
+
+	// Distancia, Doppler y velocidad relativa respecto a la cámara activa
+	private void UpdateListener(float dt)
+	{
+		Camera3D camera = GetViewport().GetCamera3D();
+		if (camera == null)
+		{
+			_synth.Distance = RivalEngineSynth.SilenceDistance + 1f;
+			return;
+		}
+		Vector3 position = camera.GlobalPosition;
+		Vector3 velocity = Vector3.Zero;
+		if (camera == _camera && dt > 0f && position.DistanceTo(_cameraPosition) < CameraJump)
+			velocity = (position - _cameraPosition) / dt;
+		_camera = camera;
+		_cameraPosition = position;
+
+		var listener = new NVec3(position.X, position.Y, position.Z);
+		var listenerVelocity = new NVec3(velocity.X, velocity.Y, velocity.Z);
+		Vector3 own = GlobalPosition;
+		var source = new NVec3(own.X, own.Y, own.Z);
+		_synth.Distance = NVec3.Distance(listener, source);
+		_synth.DopplerTarget = RivalSoundMath.Doppler(listener, listenerVelocity, source, _sourceVelocity);
+		_synth.RelativeSpeed = (_sourceVelocity - listenerVelocity).Length();
+	}
+
+	private void Fill()
+	{
+		if (_playback == null)
+			return;
+		int available = _playback.GetFramesAvailable();
+		while (available >= Chunk)
+		{
+			_synth.Mix(_mono, Chunk);
+			for (int i = 0; i < Chunk; i++)
+				_frames[i] = new Vector2(_mono[i], _mono[i]);
+			_playback.PushBuffer(_frames);
+			available -= Chunk;
+		}
+	}
+}

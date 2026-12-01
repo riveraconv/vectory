@@ -1,4 +1,5 @@
 using Godot;
+using Vectory.Audio;
 using Vectory.Autopilot;
 using Vectory.Circuit;
 using Vectory.Contact;
@@ -486,6 +487,50 @@ public partial class Player : CharacterBody3D, IContactShip
 	private static readonly SonicConeSettings ConeDefaults = new();
 	private readonly SonicConeSettings _coneSettings = new();
 
+	[ExportGroup("Sintetizador")]   // spec docs/sonido-1c-motor-5b.md, 1: combo 5-B, capas y volúmenes (1 = 100 %)
+	[Export] public bool SynthPlaneOn = true;                                       // motor avión · AFTERBURNER
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthPlaneVolume = MixDefaults.Volumes[SynthLayer.Plane];
+	[Export] public bool SynthShipOn = true;                                        // motor nave · ANTIGRAV
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthShipVolume = MixDefaults.Volumes[SynthLayer.Ship];
+	[Export] public bool SynthThrusterOn = true;
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthThrusterVolume = MixDefaults.Volumes[SynthLayer.Thruster];
+	[Export] public bool SynthAirOn = true;                                         // silbido
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthAirVolume = MixDefaults.Volumes[SynthLayer.Air];
+	[Export] public bool SynthBoostOn = true;
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthBoostVolume = MixDefaults.Volumes[SynthLayer.Boost];
+	[Export] public bool SynthAntiGravOn = true;
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthAntiGravVolume = MixDefaults.Volumes[SynthLayer.AntiGrav];
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthMaster = MixDefaults.Master;
+	[Export(PropertyHint.Range, "0,8,0.01")] public float SynthRivalVolume = MixDefaults.RivalVolume;   // bus EngineRivals, el mismo para todos
+	[Export(PropertyHint.Range, "1,50,0.5")] public float SynthRivalReach = MixDefaults.RivalReach;     // m hasta los que un rival suena entero
+
+	private static readonly SynthMix MixDefaults = new();
+	private readonly SynthMix _synthMix = new();
+
+	// La mezcla del sonido del motor, la de tu nave y la de los rivales: se copia del Inspector cada paso, así un cambio
+	// se oye al momento (siempre el mismo objeto: sin basura)
+	public SynthMix SoundMix => _synthMix;
+
+	private void BuildSynthMix()
+	{
+		SynthMix m = _synthMix;
+		m.Layers[SynthLayer.Plane] = SynthPlaneOn;
+		m.Volumes[SynthLayer.Plane] = SynthPlaneVolume;
+		m.Layers[SynthLayer.Ship] = SynthShipOn;
+		m.Volumes[SynthLayer.Ship] = SynthShipVolume;
+		m.Layers[SynthLayer.Thruster] = SynthThrusterOn;
+		m.Volumes[SynthLayer.Thruster] = SynthThrusterVolume;
+		m.Layers[SynthLayer.Air] = SynthAirOn;
+		m.Volumes[SynthLayer.Air] = SynthAirVolume;
+		m.Layers[SynthLayer.Boost] = SynthBoostOn;
+		m.Volumes[SynthLayer.Boost] = SynthBoostVolume;
+		m.Layers[SynthLayer.AntiGrav] = SynthAntiGravOn;
+		m.Volumes[SynthLayer.AntiGrav] = SynthAntiGravVolume;
+		m.Master = SynthMaster;
+		m.RivalVolume = SynthRivalVolume;
+		m.RivalReach = SynthRivalReach;
+	}
+
 	// Copia el grupo Cono de vapor al objeto de ajustes (siempre el mismo: sin basura por paso)
 	public SonicConeSettings BuildSonicConeSettings()
 	{
@@ -550,6 +595,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	private TunnelVisionView _tunnelView;
 	private readonly SonicConeState _sonicCone = new();
 	private SonicConeView _sonicConeView;
+	private EngineSynthView _engineSound;
 	private CameraShake _shake;
 	private CockpitCrashFeel _crashFeel;
 	private Spaceship _ship;
@@ -754,6 +800,12 @@ public partial class Player : CharacterBody3D, IContactShip
 		_sonicConeView.SetShip(ExteriorVisual);
 		AddChild(_sonicConeView);
 
+		// Sonido del motor sintetizado, combo 5-B (spec docs/sonido-1c-motor-5b.md)
+		BuildSynthMix();
+		_engineSound = new EngineSynthView { Name = "EngineSound" };
+		_engineSound.Setup(_synthMix, System.Random.Shared.Next());
+		AddChild(_engineSound);
+
 		_physics.Place(ToNumerics(GlobalPosition), 0f, 0f, BuildBoostTuning());
 		_shake = new CameraShake(BuildShakeSettings());
 		_chaseCam.Snap(GlobalPosition, Dynamics.Yaw, SpeedFactor(), CameraSettings(), Vector3.Up);
@@ -869,6 +921,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_bank.Reset();
 		_ship.ResetThrusters();
 		_ship.ResetTrails();
+		_engineSound?.ResetDrive();
 		ResetCameraEffects();
 		SettleOnSurface();
 		_chaseCam.Snap(GlobalPosition, Dynamics.Yaw, SpeedFactor(), CameraSettings(), SurfaceUp());
@@ -887,6 +940,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_bank.Reset();
 		_ship.ResetThrusters();
 		_ship.ResetTrails();
+		_engineSound?.ResetDrive();
 		ResetCameraEffects();
 		SettleOnSurface();
 		_chaseCam.Snap(GlobalPosition, Dynamics.Yaw, SpeedFactor(), CameraSettings(), SurfaceUp());
@@ -1215,6 +1269,10 @@ public partial class Player : CharacterBody3D, IContactShip
 			TopSpeed = MaxSpeed,
 			DamageLevel = CockpitDamageEnabled ? _damageLevel : 0
 		});
+		// Sonido del motor: el mismo gas que los propulsores (en la cuenta atrás, la tecla aunque la nave no se mueva)
+		BuildSynthMix();
+		_engineSound?.SetSource(MaxSpeed > 0f ? Dynamics.RealSpeed / MaxSpeed : 0f, shown.Accelerate, Boost.IsImpulseActive,
+			View == CameraView.Cockpit);
 		_ship.FeedLightContext(new ShipLightContext
 		{
 			Altitude = Physics.HasSurface ? Physics.Surface.Height - Circuit.Track.ShipHover : 0f,

@@ -34,7 +34,7 @@ Este archivo es solo lo que vale para cualquier tarea. Lo demás está aparte y 
 - Los parámetros de ajuste van como `[Export]` en el Inspector, agrupados, y sus valores definitivos pasan a ser los valores por defecto del código. Excepción: lo propio de cada nave (`ShipTuning`, encuadre de las cámaras, semiancho de colisión, perfil visual) sale de su definición (`ShipDefinition`), no del Inspector.
 - Física sin el motor de Godot: la nave, las barreras y los contactos entre naves son lógica propia respecto al eje de la pista (`ShipPhysics`, `BarrierCollision`, `ShipContactSolver`).
 
-Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, barreras, carrera, clasificación), `Autopilot/` (piloto y trazada, base de los rivales), `Balance/` (simulador de equilibrio, puro), `tools/` (`BalanceRunner`), `Rivals/` (pilotos, perfiles, dificultad, rivales en carrera), `Contact/` (choques entre naves, rebufo), `Radar/` (radar y minimapa), `Effects/` (efectos de choque, derrape, aterrizaje, humo y fuego de daños), `Settings/`, `Core/` (`Palette`, `TimeFormat`, `VersionFormat`), `Game/`, `Ghost/`, `Records/`, `Menu/`, `Ship/` (naves, física, cascos y cabinas 3D, daño), `UI/`. Tests en `Vectory.Test/`.
+Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, barreras, carrera, clasificación), `Autopilot/` (piloto y trazada, base de los rivales), `Balance/` (simulador de equilibrio, puro), `tools/` (`BalanceRunner`), `Audio/` (sonido del motor sintetizado, tu nave y rivales), `Rivals/` (pilotos, perfiles, dificultad, rivales en carrera), `Contact/` (choques entre naves, rebufo), `Radar/` (radar y minimapa), `Effects/` (efectos de choque, derrape, aterrizaje, humo y fuego de daños), `Settings/`, `Core/` (`Palette`, `TimeFormat`, `VersionFormat`), `Game/`, `Ghost/`, `Records/`, `Menu/`, `Ship/` (naves, física, cascos y cabinas 3D, daño), `UI/`. Tests en `Vectory.Test/`.
 
 ## Estilo visual
 
@@ -46,8 +46,8 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 
 - Compilar: `dotnet build` en la raíz. Tests: `dotnet test` dentro de `Vectory.Test` (todos tienen que pasar; si alguno falla, averigua si el fallo es del test o de la lógica). La salida de `dotnet` puede salir en español.
 - Solo se testea la lógica pura. Lo que depende de nodos o recursos de Godot lo valida el usuario jugando.
-- Godot 4.7.2 mono: `F:\Programas\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`.
-- Blender 5.2.3 LTS: `F:\Programas\Blender\blender.exe`. Los scripts de `art/blender/` son la fuente de cabinas y cascos 3D; el `.blend` se regenera.
+- Godot 4.7.2 mono: `D:\Programas\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`.
+- Blender 5.2.3 LTS: `D:\Programas\Blender\blender.exe`. Los scripts de `art/blender/` son la fuente de cabinas y cascos 3D; el `.blend` se regenera.
 - Cómo arrancar el juego sin ventana, sondas, capturas y comparaciones al píxel: `docs/arquitectura.md`, «Herramientas y pruebas automáticas».
 
 ## Reglas que no se pueden romper
@@ -63,10 +63,10 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 
 ## Estado
 
-- Versión **0.29.0**. Última spec cerrada: `docs/efectos-9-vision-tunel.md` (visión túnel solo sobre el mundo, a la mitad en persecución; cono de vapor cerca de la punta, también en los rivales, en vez de líneas de velocidad). El detalle de todo lo hecho, en `docs/historial.md`.
+- Versión **0.30.0**. Última spec cerrada: `docs/sonido-1c-motor-5b.md` (primer sonido: motor sintetizado, combo 5-B, en tu nave y en los rivales en 3D; specs 1 y 1b descartadas por el camino). El detalle de todo lo hecho, en `docs/historial.md`.
 - Capas de pantalla en carrera: visión túnel 1, cabina 3D 2, HUD 3, pausa 10, depuración 11.
 - `docs/escenografia.md` y el resto de `docs/efectos-velocidad.md` (FOV +14°, partículas de las toberas) siguen **sin implementar**. No se tocan hasta que el usuario lo diga.
-- Pendiente: un suelo de pista y de túnel que reciba luz (la luz en pista y los focos de `efectos-8-luces` esperan en la capa 2, y su sombra de contacto, aplazada); CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, ajustar el contorno interior de la cabina, reajustar la dificultad de los rivales cuando haya circuitos nuevos.
+- Pendiente: un suelo de pista y de túnel que reciba luz (la luz en pista y los focos de `efectos-8-luces` esperan en la capa 2, y su sombra de contacto, aplazada); CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, ajustar el contorno interior de la cabina, reajustar la dificultad de los rivales cuando haya circuitos nuevos; las mejoras del sonido, por el orden de `docs/sonido-1c-motor-5b.md`, 7, y el grupo AUDIO de SETTINGS.
 
 ## Al cerrar una etapa
 

@@ -1,4 +1,5 @@
 using Godot;
+using Vectory.Audio;
 using Vectory.Autopilot;
 using Vectory.Core;
 using Vectory.Circuit;
@@ -40,6 +41,10 @@ public partial class RivalShip : Node3D
 	private RespawnBlink _blink;
 	private float _blinkTime;
 	private float _hullOpacity = 1f;
+	private RivalSynthView _sound;
+
+	// Tu nave: su mezcla de sonido y su cámara (spec docs/sonido-1c-motor-5b.md, 1). Antes de añadirlo al árbol.
+	public Player Listener { get; set; }
 
 	// La nave que se ve, con su inclinación (de ahí nacen las chispas del derrape)
 	public Transform3D HullTransform => _ship.GlobalTransform;
@@ -122,6 +127,12 @@ public partial class RivalShip : Node3D
 		_cone.Setup(definition.Visual, _look.Cone, -Circuit.Track.ShipHover);
 		_ship.AddChild(_cone);
 
+		// Sonido del motor: el 5-B de tu nave, desafinado al azar por rival (spec docs/sonido-1b-motores-sinteticos.md, 9)
+		var soundRandom = new System.Random(System.Random.Shared.Next() ^ (_car.Entry.Number * 7919));
+		_sound = new RivalSynthView { Name = "EngineSound" };
+		_sound.Setup(Listener?.SoundMix, soundRandom.Next(), RivalEngineSynth.RandomDetune(soundRandom));
+		AddChild(_sound);
+
 		_car.Damage.LevelChanged += OnDamageLevelChanged;
 		string id = _car.Entry.Id;
 		_car.Tracker.LapCompleted += (lap, time, _) => GD.Print($"[Race] {id} lap {lap}: {Core.TimeFormat.Format(time)}");
@@ -141,6 +152,7 @@ public partial class RivalShip : Node3D
 			_ship.ResetTrails();
 			_cone.ResetState();
 			SettleOnSurface();
+			_sound.ResetDrive();
 		}
 		else
 		{
@@ -176,6 +188,9 @@ public partial class RivalShip : Node3D
 			});
 			_ship.FeedTrails((float)delta, new WingTrailMotion { Velocity = d.Velocity, Drifting = d.Drifting, SlipAngle = d.SlipAngle });
 			_cone.Feed(d.RealSpeed, _car.Ship.Technical.MaxSpeed, _car.Boost.IsImpulseActive, (float)delta);
+			float baseTop = _car.Ship.Technical.MaxSpeed;
+			_sound.SetSource(baseTop > 0f ? d.RealSpeed / baseTop : 0f, input.Accelerate, _car.Boost.IsImpulseActive,
+				new NVec3(d.Velocity.X, physics.Vertical.VerticalSpeed, d.Velocity.Y), Listener != null && Listener.View == CameraView.Cockpit);
 		}
 		Publish();
 	}
