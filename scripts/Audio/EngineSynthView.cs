@@ -22,6 +22,7 @@ public partial class EngineSynthView : AudioStreamPlayer
 	private EngineSynth _synth;
 	private SynthMix _mix;
 	private GasBrakeSettings _gasBrake;
+	private FreeRevSettings _freeRev;
 	private int _seed;
 	private AudioStreamGeneratorPlayback _playback;
 
@@ -53,6 +54,14 @@ public partial class EngineSynthView : AudioStreamPlayer
 			_synth.GasBrake = settings;
 	}
 
+	// Ajustes de revolucionar parado: el mismo objeto del Player, que lo rellena del Inspector
+	public void SetFreeRev(FreeRevSettings settings)
+	{
+		_freeRev = settings;
+		if (_synth != null)
+			_synth.FreeRev = settings;
+	}
+
 	// Lo de este frame (sonido-2, 3.4): golpes, soplido, fuerza de frenada y latido magnético; entra en el sintetizador
 	// antes de rellenar el búfer
 	public void Feed(GasBrakeEvents events)
@@ -82,6 +91,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_synth.ApplyMix(_mix);
 		if (_gasBrake != null)
 			_synth.GasBrake = _gasBrake;
+		if (_freeRev != null)
+			_synth.FreeRev = _freeRev;
 		Stream =new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
 	}
 

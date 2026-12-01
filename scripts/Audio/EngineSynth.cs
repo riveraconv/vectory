@@ -46,6 +46,7 @@ public sealed class EngineSynth
 
 	// Soltar gas y frenar (los del Inspector; el Player pasa siempre el mismo objeto)
 	public GasBrakeSettings GasBrake = new();
+	public FreeRevSettings FreeRev = new();   // revolucionar parado
 
 	// Suavizados y estado, para las pruebas
 	public double Time { get; private set; }
@@ -61,6 +62,8 @@ public sealed class EngineSynth
 	public double Whoosh { get; private set; }
 	public double Unload { get; private set; }         // unl: tiende a 0 con gas y a 1 sin gas (bajón de vueltas)
 	public double PitchDip { get; private set; } = 1;  // lo que multiplica la frecuencia de los dos motores
+	public double Revs { get; private set; }           // vueltas propias (0–1): suben con gas, bajan sin él
+	public double EngineSpeed { get; private set; }    // la velocidad con la que suenan los motores
 	public double PopEnvelope { get; private set; }    // popE
 	public double BlowEnvelope { get; private set; }   // bw
 	public double BeatPhase { get; private set; }      // mgT, en vueltas: lo fija la lógica al empezar cada frame
@@ -131,6 +134,7 @@ public sealed class EngineSynth
 		ThrusterEnvelope = 0;
 		BoostFlare = 0;
 		Unload = 0;
+		Revs = 0;
 		PopEnvelope = 0;
 		_crackE = 0;
 		BlowEnvelope = 0;
@@ -168,13 +172,19 @@ public sealed class EngineSynth
 		Cabin = Follow(Cabin, Cockpit ? 1 : 0, 0.08, dt);
 
 		double s = S, u = Math.Min(1, Math.Max(0, s)), bon = Boost, cab = Cabin, t = Time;
-		double cv = SynthMath.PitchCurve(s);
 		// Bajón de vueltas (sonido-2, 4.1)
 		GasBrakeSettings gb = GasBrake;
 		Unload = Follow(Unload, gas > 0 ? 0 : 1, gas > 0 ? 0.08 : 0.25, dt);
 		PitchDip = gb.RevDip ? 1 - gb.RevDipAmount * Unload * u : 1;
-		_plane.Block(s, u, cv, Throttle, bon, t, PitchDip);
-		_ship.Block(s, u, cv, Throttle, bon, t + 17, PitchDip);
+		// Revolucionar parado: los dos motores suenan con la velocidad de sus vueltas si es mayor que la real (el resto de
+		// capas, con la real)
+		FreeRevSettings fr = FreeRev;
+		Revs = Follow(Revs, gas, gas > Revs ? fr.Rise : fr.Fall, dt);
+		double sE = FreeRevMath.EngineSpeed(s, Revs, fr), uE = Math.Min(1, Math.Max(0, sE));
+		EngineSpeed = sE;
+		double cvE = SynthMath.PitchCurve(sE);
+		_plane.Block(sE, uE, cvE, Throttle, bon, t, PitchDip);
+		_ship.Block(sE, uE, cvE, Throttle, bon, t + 17, PitchDip);
 		double gA = L[SynthLayer.Plane] ? _plane.Gain * vo[SynthLayer.Plane] : 0;
 		double gB = L[SynthLayer.Ship] ? _ship.Gain * vo[SynthLayer.Ship] : 0;
 

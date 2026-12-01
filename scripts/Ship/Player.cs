@@ -533,6 +533,29 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0.01,2,0.01")] public float SynthBrakeFall = GasBrakeDefaults.BrakeFall;      // s
 	[Export(PropertyHint.Range, "0,40,0.5")] public float SynthBeatBase = GasBrakeDefaults.BeatBase;          // latido: vueltas por s
 	[Export(PropertyHint.Range, "0,40,0.5")] public float SynthBeatSpeed = GasBrakeDefaults.BeatSpeed;        // …+ esto · u
+	// Revolucionar parado: con W y la nave parada, los motores suben de vueltas (sobre todo en la cuenta atrás)
+	[ExportSubgroup("Revoluciones parado")]
+	[Export] public bool SynthFreeRev = FreeRevDefaults.On;
+	[Export(PropertyHint.Range, "0,1.2,0.01")] public float SynthFreeRevSpeed = FreeRevDefaults.RevSpeed;  // a fondo, como a esta fracción de la punta
+	[Export(PropertyHint.Range, "0.02,3,0.01")] public float SynthFreeRevRise = FreeRevDefaults.Rise;     // s
+	[Export(PropertyHint.Range, "0.02,3,0.01")] public float SynthFreeRevFall = FreeRevDefaults.Fall;     // s
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthFreeRevFadeFrom = FreeRevDefaults.FadeFrom; // fracción de la punta
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthFreeRevFadeTo = FreeRevDefaults.FadeTo;
+
+	private static readonly FreeRevSettings FreeRevDefaults = new();
+	private readonly FreeRevSettings _freeRevSettings = new();
+
+	// Copia el subgrupo Revoluciones parado (siempre el mismo objeto: sin basura)
+	private void BuildFreeRevSettings()
+	{
+		FreeRevSettings r = _freeRevSettings;
+		r.On = SynthFreeRev;
+		r.RevSpeed = SynthFreeRevSpeed;
+		r.Rise = SynthFreeRevRise;
+		r.Fall = SynthFreeRevFall;
+		r.FadeFrom = SynthFreeRevFadeFrom;
+		r.FadeTo = SynthFreeRevFadeTo;
+	}
 
 	private static readonly SynthMix MixDefaults = new();
 	private readonly SynthMix _synthMix = new();
@@ -587,6 +610,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		if (_gasBrakeRng == null)
 			return;
 		BuildGasBrakeSettings();
+		BuildFreeRevSettings();
 		_gasBrake.Update(dt, _gasBrakeInput, _gasBrakeSettings, _gasBrakeRng);
 		_engineSound?.Feed(_gasBrake);
 
@@ -957,6 +981,8 @@ public partial class Player : CharacterBody3D, IContactShip
 		_engineSound.Setup(_synthMix, System.Random.Shared.Next());
 		BuildGasBrakeSettings();
 		_engineSound.SetGasBrake(_gasBrakeSettings);
+		BuildFreeRevSettings();
+		_engineSound.SetFreeRev(_freeRevSettings);
 		_gasBrakeRng = new SynthRandom(System.Random.Shared.Next());
 		AddChild(_engineSound);
 

@@ -1064,6 +1064,14 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (Release, sin Godot): el sintetizador con petardeo, soplido y freno, 0,14 ms de media y 0,34 ms el peor por frame, sin basura. En Godot con el piloto y el petardeo forzado (894 golpes en 30 s, 4 bolas o más vivas en dos tercios de los frames): ningún frame de más de 20 ms, peor 16,5 ms, igual que sin efectos.
 - **Trampas**: `_UnhandledKeyInput` (la tecla C de la cámara) no recibe `InputEventAction`: una sonda tiene que mandar un `InputEventKey`. El piloto suelta y pisa el gas a pulsos: con él activado el petardeo suena casi continuo (no representa a una persona). Los colores de la bola y el reflejo van en lineal, como en la maqueta (three.js), sin `source_color`.
 
+## Sonido: revolucionar parado
+
+(sin spec, a petición del usuario; adelanta parte de «arranque en parrilla» de `docs/sonido-1c-motor-5b.md`, 7; rama `feature/audio-gas-brake`, sin subir versión): hecho, con tests de la lógica pura y validado por el usuario jugando. Solo tu nave.
+
+- `FreeRevSettings` + `FreeRevMath` (puros): vueltas propias que suben con W (τ 0,3 s) y bajan sin él (τ 0,6 s); los dos motores suenan con la velocidad de las vueltas (a fondo, el 60 % de la punta) si es mayor que la real. Se funden con la velocidad del 5 % al 15 % de la punta. El resto de capas sigue con la velocidad real. A 0 al recolocar.
+- Se oye sobre todo en la cuenta atrás de RACE (W ya llegaba al motor con la nave quieta). Al salir a fondo en el GO, el tono baja un poco hasta que la velocidad lo alcanza (como soltar el embrague); aceptado así.
+- Parado no petardea al soltar: el petardeo pide más de 0,35 de la punta real.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
