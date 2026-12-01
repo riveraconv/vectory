@@ -35,6 +35,9 @@ public sealed class GasBrakeSettings
 	public float BlowDecay = 0.4f;       // s: caída del soplido
 	public float BlowBandBase = 500f;    // Hz: banda del soplido, base + rango · bw
 	public float BlowBandRange = 1800f;  // Hz
+	public float BrakeVolume = 1f;       // bv: aire y magnético (1 = 100 %)
+	public float AirGain = 0.7f;         // aerofreno: 0,7 · brS · u · bv (5.1)
+	public float MagneticGain = 0.25f;   // voz magnética: 0,25 · brS · bv · (0,3 + 0,7·u) (5.2)
 
 	// Eventos (3)
 	public float LiftMinSpeed = 0.35f;   // s mínima para que soltar petardee o sople

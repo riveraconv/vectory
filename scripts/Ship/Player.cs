@@ -510,6 +510,9 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,0.3,0.005")] public float SynthRevDipAmount = GasBrakeDefaults.RevDipAmount;
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthLiftVolume = GasBrakeDefaults.LiftVolume;
 	[Export] public BrakeSound SynthBrakeSound = GasBrakeDefaults.Brake;             // al frenar: nada, aire, magnético o los dos
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthBrakeVolume = GasBrakeDefaults.BrakeVolume;
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthAirBrakeGain = GasBrakeDefaults.AirGain;       // aerofreno
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthMagneticGain = GasBrakeDefaults.MagneticGain;  // freno magnético
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLiftMinSpeed = GasBrakeDefaults.LiftMinSpeed; // s (velocidad / punta base)
 	[Export(PropertyHint.Range, "0.05,3,0.01")] public float SynthPopWindow = GasBrakeDefaults.PopWindow;     // s: τ de la ventana
 	[Export(PropertyHint.Range, "0,60,0.5")] public float SynthPopRate = GasBrakeDefaults.PopRate;           // golpes por s
@@ -545,6 +548,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		g.RevDip = SynthRevDip;
 		g.RevDipAmount = SynthRevDipAmount;
 		g.LiftVolume = SynthLiftVolume;
+		g.BrakeVolume = SynthBrakeVolume;
+		g.AirGain = SynthAirBrakeGain;
+		g.MagneticGain = SynthMagneticGain;
 		g.PopDecay = SynthPopDecay;
 		g.BlowDecay = SynthBlowDecay;
 		g.BlowBandBase = SynthBlowBandBase;
@@ -569,7 +575,7 @@ public partial class Player : CharacterBody3D, IContactShip
 			return;
 		BuildGasBrakeSettings();
 		_gasBrake.Update(dt, _gasBrakeInput, _gasBrakeSettings, _gasBrakeRng);
-		_engineSound?.Trigger(_gasBrake);
+		_engineSound?.Feed(_gasBrake);
 	}
 
 	// La mezcla del sonido del motor, la de tu nave y la de los rivales: se copia del Inspector cada paso, así un cambio

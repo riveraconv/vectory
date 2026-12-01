@@ -53,11 +53,14 @@ public partial class EngineSynthView : AudioStreamPlayer
 			_synth.GasBrake = settings;
 	}
 
-	// Los golpes y el soplido de este frame (sonido-2, 3.4): entran en el sintetizador antes de rellenar el búfer
-	public void Trigger(GasBrakeEvents events)
+	// Lo de este frame (sonido-2, 3.4): golpes, soplido, fuerza de frenada y latido magnético; entra en el sintetizador
+	// antes de rellenar el búfer
+	public void Feed(GasBrakeEvents events)
 	{
 		if (_synth == null)
 			return;
+		_synth.BrakeStrength = events.BrakeStrength;
+		_synth.SetBeat(events.BeatPhase);
 		if (events.HasPop)
 			_synth.TriggerPop(events.Pop.Strength, events.Pop.Pitch);
 		if (events.HasBlow)

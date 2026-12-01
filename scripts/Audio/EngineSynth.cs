@@ -6,8 +6,9 @@ namespace Vectory.Audio;
 // Sintetizador del motor de una nave (spec docs/sonido-1b-motores-sinteticos.md, 3 a 6; clase Synth de la maqueta
 // designs/sonido-motor-sintetico.html, portada tal cual): los dos motores del 5-B (avión AFTERBURNER y nave ANTIGRAV, spec
 // docs/sonido-1c-motor-5b.md), thruster, silbido, boost y antigravedad, con la cabina dentro. Al soltar el gas, bajón de
-// vueltas, petardeo y soplido (spec docs/sonido-2-gas-freno.md, 4): los golpes y el soplido no los decide aquí, llegan
-// de GasBrakeEvents (TriggerPop, TriggerBlow). Trabaja en bloques de 128
+// vueltas, petardeo y soplido; al frenar, aerofreno y freno magnético (spec docs/sonido-2-gas-freno.md, 4 y 5). Los
+// golpes, el soplido, la fuerza de frenada y el latido no los decide aquí: llegan de GasBrakeEvents cada frame
+// (TriggerPop, TriggerBlow, BrakeStrength, SetBeat). Trabaja en bloques de 128
 // muestras: al empezar cada uno calcula suavizados, frecuencias, ganancias y filtros, y dentro va muestra a muestra.
 // Mono, salida tanh(m·master) en −1…1. No sabe nada de Godot: se prueba con un array. Sin basura por bloque.
 public sealed class EngineSynth
@@ -23,18 +24,20 @@ public sealed class EngineSynth
 
 	private readonly Biquad _cabLP = new(), _cabLS = new(), _thLP = new(), _thBP = new(), _airBP = new(), _airHS = new(),
 		_airLP = new(), _abBP = new(), _hissHP = new(), _burstBP = new(), _whBP = new(), _agBP = new(),
-		_popBP = new(), _bwBP = new();
+		_popBP = new(), _bwBP = new(), _abrBP = new(), _abrLP = new();
 
 	private double _br, _br2, _fl;
 	private double _thF = 40, _thP;
 	private bool _previousBoost;
 	private double _popPh, _popF = 150, _bwU;
+	private double _mgPh;
 
 	// Entradas (3)
 	public float SpeedRatio;   // s, sin limitar por arriba
 	public bool Accelerate;
 	public bool BoostActive;
 	public bool Cockpit;
+	public float BrakeStrength;   // brS, de GasBrakeEvents (sonido-2, 3.3): aquí no se calcula
 
 	// Capas y volumen general (los del Inspector, con ApplyMix)
 	public readonly bool[] Layers = { true, true, true, true, true, true };
@@ -60,6 +63,9 @@ public sealed class EngineSynth
 	public double PitchDip { get; private set; } = 1;  // lo que multiplica la frecuencia de los dos motores
 	public double PopEnvelope { get; private set; }    // popE
 	public double BlowEnvelope { get; private set; }   // bw
+	public double BeatPhase { get; private set; }      // mgT, en vueltas: lo fija la lógica al empezar cada frame
+	public double AirBrakeGain { get; private set; }   // abrG
+	public double MagneticGain { get; private set; }   // mgG
 
 	public EngineSynth(double sampleRate, int seed)
 	{
@@ -72,6 +78,7 @@ public sealed class EngineSynth
 		_airHS.Set(BiquadType.HighShelf, 5000, 0.707, -6, sampleRate);
 		_thBP.Set(BiquadType.BandPass, 85, 1.4, 0, sampleRate);
 		_popBP.Set(BiquadType.BandPass, 380, 1, 0, sampleRate);
+		_abrLP.Set(BiquadType.LowPass, 300, 0.7, 0, sampleRate);
 		_plane = new SynthEngine(sampleRate, SynthCatalog.Afterburner);
 		_ship = new SynthEngine(sampleRate, SynthCatalog.Antigrav);
 	}
@@ -104,6 +111,13 @@ public sealed class EngineSynth
 		_bwU = speed;
 	}
 
+	// El latido magnético de la lógica (sonido-2, 5.2): al empezar cada frame, para que el sonido y el brillo vayan a la par;
+	// dentro del frame lo sigue avanzando el sintetizador
+	public void SetBeat(double phase)
+	{
+		BeatPhase = phase;
+	}
+
 	// Recolocación (10; y sonido-2, 7): gas, boost, thruster y llamarada a 0 al momento, sin disparar el soplido del
 	// boost; sin bajón, petardeo ni soplido
 	public void ResetDrive()
@@ -115,6 +129,7 @@ public sealed class EngineSynth
 		Unload = 0;
 		PopEnvelope = 0;
 		BlowEnvelope = 0;
+		BrakeStrength = 0;
 	}
 
 	// Rellena output[0..frames) en bloques de 128 (el último puede ser más corto). Con 0 frames no cambia nada (pausa).
@@ -158,8 +173,20 @@ public sealed class EngineSynth
 		double gA = L[SynthLayer.Plane] ? _plane.Gain * vo[SynthLayer.Plane] : 0;
 		double gB = L[SynthLayer.Ship] ? _ship.Gain * vo[SynthLayer.Ship] : 0;
 
-		double agF = 48 + 30 * u, agW = 1.5 + 6 * u;
-		double agG = L[SynthLayer.AntiGrav] ? 0.2 * (1 - 0.3 * u) * vo[SynthLayer.AntiGrav] : 0;
+		// Frenada (sonido-2, 5): brS llega de la lógica; el magnético retuerce la antigravedad
+		double brS = Math.Clamp(BrakeStrength, 0, 1), bv = gb.BrakeVolume;
+		double mag = ((int)gb.Brake & 2) != 0 ? brS : 0;
+		double abrG = ((int)gb.Brake & 1) != 0 ? gb.AirGain * brS * u * bv : 0;
+		AirBrakeGain = abrG;
+		if (abrG > 0.0005)
+			_abrBP.Set(BiquadType.BandPass, 500 + 900 * u, 0.6, 0, sr);
+		double mgF = 40 + 60 * u, mgW = gb.BeatBase + gb.BeatSpeed * u;
+		double mgG = gb.MagneticGain * mag * bv * (0.3 + 0.7 * u);
+		MagneticGain = mgG;
+		double mgT = BeatPhase;
+
+		double agF = (48 + 30 * u) * (1 - 0.25 * mag * u), agW = 1.5 + 6 * u + 10 * mag;
+		double agG = L[SynthLayer.AntiGrav] ? 0.2 * (1 - 0.3 * u) * (1 + 0.8 * mag) * vo[SynthLayer.AntiGrav] : 0;
 		_agBP.Set(BiquadType.BandPass, 900 + 600 * u, 6, 0, sr);
 		_cabLP.Set(BiquadType.LowPass, 18000 * Math.Pow(1700.0 / 18000, cab), 0.707, 0, sr);
 		_cabLS.Set(BiquadType.LowShelf, 140, 0.707, 6 * cab, sr);
@@ -267,6 +294,22 @@ public sealed class EngineSynth
 			}
 			if (bw >= 0.001)
 				nw += _bwBP.Process(w) * bw * bwG;
+			if (abrG > 0.0005)
+			{
+				double x = _abrBP.Process(w) * 0.8 + _abrLP.Process(b) * 0.6;
+				nw += Math.Tanh(x * 1.5) * abrG * (0.8 + 6 * _fl);
+			}
+			mgT += mgW / sr;
+			if (mgT >= 1)
+				mgT -= 1;
+			if (mgG > 0.0005)
+			{
+				_mgPh += mgF / sr;
+				if (_mgPh >= 1)
+					_mgPh -= 1;
+				double x = Math.Sin(SynthMath.Tau * _mgPh) + 0.5 * Math.Sin(2 * SynthMath.Tau * _mgPh);
+				nw += Math.Tanh(x * 3) * (1 - 0.5 * (0.5 + 0.5 * Math.Sin(SynthMath.Tau * mgT))) * mgG;
+			}
 
 			double m = _cabLS.Process(_cabLP.Process(e + th + bo + ag + nw));
 			if (airG > 0)
@@ -277,6 +320,7 @@ public sealed class EngineSynth
 		Ignition2 = ign2;
 		Whoosh = wh * Math.Exp(-dt / 0.45);
 		PopEnvelope = popE;
+		BeatPhase = mgT;
 		BlowEnvelope = bw * Math.Exp(-dt / gb.BlowDecay);
 	}
 }

@@ -198,4 +198,92 @@ public class GasBrakeTests
         synth.ResetDrive();
         Assert.Equal(0f, Peak(synth, 0.1));
     }
+
+    private static GasBrakeEvents Run(GasBrakeSettings settings, GasBrakeInput input, float seconds, GasBrakeEvents? ev = null)
+    {
+        ev ??= new GasBrakeEvents();
+        var rng = new SynthRandom(1);
+        for (float t = 0; t < seconds; t += Dt)
+            ev.Update(Dt, input, settings, rng);
+        return ev;
+    }
+
+    // 8
+    [Fact]
+    public void The_braking_strength_rises_braking_and_falls_releasing_or_stopped()
+    {
+        var settings = new GasBrakeSettings();
+        GasBrakeEvents ev = Run(settings, Input(false, 0.5f, true), 1f);
+        Assert.True(ev.BrakeStrength > 0.99f);
+        // Sube más deprisa (τ 0,12) que baja (τ 0,25)
+        GasBrakeEvents rise = Run(settings, Input(false, 0.5f, true), 0.12f);
+        Run(settings, Input(false, 0.5f, false), 0.12f, ev);
+        Assert.True(rise.BrakeStrength > 1 - ev.BrakeStrength);
+        Run(settings, Input(false, 0.5f, false), 2f, ev);
+        Assert.True(ev.BrakeStrength < 0.01f);
+
+        GasBrakeEvents stopped = Run(settings, Input(false, 0.01f, true), 2f);
+        Assert.Equal(0f, stopped.BrakeStrength);
+    }
+
+    // 9
+    [Theory]
+    [InlineData(0f, 0.0)]
+    [InlineData(1f, 0.7)]
+    public void The_air_brake_gain_grows_with_speed(float s, double expected)
+    {
+        var synth = new EngineSynth(Sr, 1) { SpeedRatio = s, BrakeStrength = 1f };
+        Peak(synth, 1);
+        Assert.Equal(expected, synth.AirBrakeGain, 3);
+
+        synth.GasBrake.Brake = BrakeSound.Magnetic;
+        Peak(synth, 0.1);
+        Assert.Equal(0, synth.AirBrakeGain);
+    }
+
+    // 10
+    [Fact]
+    public void The_magnetic_intensity_needs_its_mode_and_beats_between_half_and_one()
+    {
+        var air = new GasBrakeSettings { Brake = BrakeSound.Air };
+        GasBrakeEvents ev = Run(air, Input(false, 1f, true), 1f);
+        Assert.Equal(0f, ev.Magnetic);
+
+        var magnetic = new GasBrakeSettings { Brake = BrakeSound.Magnetic };
+        ev = Run(magnetic, Input(false, 1f, true), 1f);
+        float min = 1, max = 0;
+        var rng = new SynthRandom(1);
+        for (int i = 0; i < 120; i++)
+        {
+            ev.Update(Dt, Input(false, 1f, true), magnetic, rng);
+            min = Math.Min(min, ev.Magnetic);
+            max = Math.Max(max, ev.Magnetic);
+        }
+        Assert.InRange(min, 0.5f, 0.55f);
+        Assert.InRange(max, 0.95f, 1f);
+
+        // Y la voz magnética del sintetizador suena solo con su modo
+        EngineSynth synth = QuietSynth();
+        synth.SpeedRatio = 1f;
+        synth.BrakeStrength = 1f;
+        synth.GasBrake.Brake = BrakeSound.Magnetic;
+        Assert.True(Peak(synth, 0.5) > 0.05);
+        Assert.Equal(0.25, synth.MagneticGain, 3);
+        synth.GasBrake.Brake = BrakeSound.None;
+        Peak(synth, 0.2);
+        Assert.True(Peak(synth, 0.2) < 0.001);
+    }
+
+    // 11
+    [Fact]
+    public void The_synth_takes_the_beat_from_the_logic_at_each_frame()
+    {
+        var synth = new EngineSynth(Sr, 1) { SpeedRatio = 1f, BrakeStrength = 1f };
+        Peak(synth, 0.5);
+        synth.SetBeat(0.25);
+        Assert.Equal(0.25, synth.BeatPhase);
+        // Dentro del frame lo avanza a 12 + 10·u vueltas por s
+        synth.Mix(new float[441], 441);
+        Assert.Equal(0.25 + 22 * 0.01, synth.BeatPhase, 3);
+    }
 }
