@@ -21,6 +21,7 @@ public partial class EngineSynthView : AudioStreamPlayer
 
 	private EngineSynth _synth;
 	private SynthMix _mix;
+	private GasBrakeSettings _gasBrake;
 	private int _seed;
 	private AudioStreamGeneratorPlayback _playback;
 
@@ -44,6 +45,25 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_synth.Cockpit = cockpit;
 	}
 
+	// Ajustes de soltar gas y frenar (sonido-2, 8): el mismo objeto del Player, que lo rellena del Inspector
+	public void SetGasBrake(GasBrakeSettings settings)
+	{
+		_gasBrake = settings;
+		if (_synth != null)
+			_synth.GasBrake = settings;
+	}
+
+	// Los golpes y el soplido de este frame (sonido-2, 3.4): entran en el sintetizador antes de rellenar el búfer
+	public void Trigger(GasBrakeEvents events)
+	{
+		if (_synth == null)
+			return;
+		if (events.HasPop)
+			_synth.TriggerPop(events.Pop.Strength, events.Pop.Pitch);
+		if (events.HasBlow)
+			_synth.TriggerBlow(events.BlowSpeed);
+	}
+
 	// Recolocación: gas, boost, thruster y llamarada a 0 al momento
 	public void ResetDrive()
 	{
@@ -57,7 +77,9 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_synth = new EngineSynth(rate, _seed);
 		_mix ??= SynthMix.Default;
 		_synth.ApplyMix(_mix);
-		Stream = new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
+		if (_gasBrake != null)
+			_synth.GasBrake = _gasBrake;
+		Stream =new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
 	}
 
 	public override void _Process(double delta)

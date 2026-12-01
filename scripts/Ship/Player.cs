@@ -503,9 +503,74 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthMaster = MixDefaults.Master;
 	[Export(PropertyHint.Range, "0,8,0.01")] public float SynthRivalVolume = MixDefaults.RivalVolume;   // bus EngineRivals, el mismo para todos
 	[Export(PropertyHint.Range, "1,50,0.5")] public float SynthRivalReach = MixDefaults.RivalReach;     // m hasta los que un rival suena entero
+	// Soltar gas y frenar (spec docs/sonido-2-gas-freno.md, 8): solo tu nave
+	[ExportSubgroup("Gas y freno")]
+	[Export] public LiftSound SynthLiftSound = GasBrakeDefaults.Lift;                // al soltar: nada, petardeo, soplido o los dos
+	[Export] public bool SynthRevDip = GasBrakeDefaults.RevDip;                      // bajón de vueltas
+	[Export(PropertyHint.Range, "0,0.3,0.005")] public float SynthRevDipAmount = GasBrakeDefaults.RevDipAmount;
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthLiftVolume = GasBrakeDefaults.LiftVolume;
+	[Export] public BrakeSound SynthBrakeSound = GasBrakeDefaults.Brake;             // al frenar: nada, aire, magnético o los dos
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLiftMinSpeed = GasBrakeDefaults.LiftMinSpeed; // s (velocidad / punta base)
+	[Export(PropertyHint.Range, "0.05,3,0.01")] public float SynthPopWindow = GasBrakeDefaults.PopWindow;     // s: τ de la ventana
+	[Export(PropertyHint.Range, "0,60,0.5")] public float SynthPopRate = GasBrakeDefaults.PopRate;           // golpes por s
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthPopStrengthMin = GasBrakeDefaults.PopStrengthMin;
+	[Export(PropertyHint.Range, "20,1000,1")] public float SynthPopPitchMin = GasBrakeDefaults.PopPitchMin;     // Hz
+	[Export(PropertyHint.Range, "0,1000,1")] public float SynthPopPitchRange = GasBrakeDefaults.PopPitchRange;  // Hz
+	[Export(PropertyHint.Range, "0.005,0.3,0.001")] public float SynthPopDecay = GasBrakeDefaults.PopDecay;    // s
+	[Export(PropertyHint.Range, "0.05,2,0.01")] public float SynthBlowDecay = GasBrakeDefaults.BlowDecay;      // s
+	[Export(PropertyHint.Range, "50,4000,10")] public float SynthBlowBandBase = GasBrakeDefaults.BlowBandBase;  // Hz
+	[Export(PropertyHint.Range, "0,6000,10")] public float SynthBlowBandRange = GasBrakeDefaults.BlowBandRange; // Hz
+	[Export(PropertyHint.Range, "0.01,2,0.01")] public float SynthBrakeRise = GasBrakeDefaults.BrakeRise;      // s
+	[Export(PropertyHint.Range, "0.01,2,0.01")] public float SynthBrakeFall = GasBrakeDefaults.BrakeFall;      // s
+	[Export(PropertyHint.Range, "0,40,0.5")] public float SynthBeatBase = GasBrakeDefaults.BeatBase;          // latido: vueltas por s
+	[Export(PropertyHint.Range, "0,40,0.5")] public float SynthBeatSpeed = GasBrakeDefaults.BeatSpeed;        // …+ esto · u
 
 	private static readonly SynthMix MixDefaults = new();
 	private readonly SynthMix _synthMix = new();
+	private static readonly GasBrakeSettings GasBrakeDefaults = new();
+	private readonly GasBrakeSettings _gasBrakeSettings = new();
+	private readonly GasBrakeEvents _gasBrake = new();
+	private SynthRandom _gasBrakeRng;
+	private GasBrakeInput _gasBrakeInput;
+
+	// Eventos de soltar gas y frenar de tu nave (para los efectos visuales y las pruebas)
+	public GasBrakeEvents GasBrake => _gasBrake;
+
+	// Copia el subgrupo Gas y freno al objeto de ajustes (siempre el mismo: sin basura)
+	private void BuildGasBrakeSettings()
+	{
+		GasBrakeSettings g = _gasBrakeSettings;
+		g.Lift = SynthLiftSound;
+		g.Brake = SynthBrakeSound;
+		g.RevDip = SynthRevDip;
+		g.RevDipAmount = SynthRevDipAmount;
+		g.LiftVolume = SynthLiftVolume;
+		g.PopDecay = SynthPopDecay;
+		g.BlowDecay = SynthBlowDecay;
+		g.BlowBandBase = SynthBlowBandBase;
+		g.BlowBandRange = SynthBlowBandRange;
+		g.LiftMinSpeed = SynthLiftMinSpeed;
+		g.PopWindow = SynthPopWindow;
+		g.PopRate = SynthPopRate;
+		g.PopStrengthMin = SynthPopStrengthMin;
+		g.PopPitchMin = SynthPopPitchMin;
+		g.PopPitchRange = SynthPopPitchRange;
+		g.BrakeRise = SynthBrakeRise;
+		g.BrakeFall = SynthBrakeFall;
+		g.BeatBase = SynthBeatBase;
+		g.BeatSpeed = SynthBeatSpeed;
+	}
+
+	// Soltar gas y frenar (sonido-2, 3): cada frame, con las entradas del último paso; los golpes y el soplido van al
+	// sintetizador en este mismo frame (su _Process, el del hijo, viene después). Con la pausa no corre.
+	private void UpdateGasBrake(float dt)
+	{
+		if (_gasBrakeRng == null)
+			return;
+		BuildGasBrakeSettings();
+		_gasBrake.Update(dt, _gasBrakeInput, _gasBrakeSettings, _gasBrakeRng);
+		_engineSound?.Trigger(_gasBrake);
+	}
 
 	// La mezcla del sonido del motor, la de tu nave y la de los rivales: se copia del Inspector cada paso, así un cambio
 	// se oye al momento (siempre el mismo objeto: sin basura)
@@ -804,6 +869,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		BuildSynthMix();
 		_engineSound = new EngineSynthView { Name = "EngineSound" };
 		_engineSound.Setup(_synthMix, System.Random.Shared.Next());
+		BuildGasBrakeSettings();
+		_engineSound.SetGasBrake(_gasBrakeSettings);
+		_gasBrakeRng = new SynthRandom(System.Random.Shared.Next());
 		AddChild(_engineSound);
 
 		_physics.Place(ToNumerics(GlobalPosition), 0f, 0f, BuildBoostTuning());
@@ -922,6 +990,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.ResetThrusters();
 		_ship.ResetTrails();
 		_engineSound?.ResetDrive();
+		_gasBrake.Reset();
 		ResetCameraEffects();
 		SettleOnSurface();
 		_chaseCam.Snap(GlobalPosition, Dynamics.Yaw, SpeedFactor(), CameraSettings(), SurfaceUp());
@@ -941,6 +1010,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.ResetThrusters();
 		_ship.ResetTrails();
 		_engineSound?.ResetDrive();
+		_gasBrake.Reset();
 		ResetCameraEffects();
 		SettleOnSurface();
 		_chaseCam.Snap(GlobalPosition, Dynamics.Yaw, SpeedFactor(), CameraSettings(), SurfaceUp());
@@ -1030,6 +1100,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		}, dt);
 		UpdateHullEffects(dt);
 		UpdateRespawnBlink(dt);
+		UpdateGasBrake(dt);
 
 		if (_shipFlicker == null)
 			return;
@@ -1271,8 +1342,16 @@ public partial class Player : CharacterBody3D, IContactShip
 		});
 		// Sonido del motor: el mismo gas que los propulsores (en la cuenta atrás, la tecla aunque la nave no se mueva)
 		BuildSynthMix();
-		_engineSound?.SetSource(MaxSpeed > 0f ? Dynamics.RealSpeed / MaxSpeed : 0f, shown.Accelerate, Boost.IsImpulseActive,
-			View == CameraView.Cockpit);
+		float speedRatio = MaxSpeed > 0f ? Dynamics.RealSpeed / MaxSpeed : 0f;
+		_engineSound?.SetSource(speedRatio, shown.Accelerate, Boost.IsImpulseActive, View == CameraView.Cockpit);
+		// …y las mismas entradas para soltar gas y frenar (sonido-2, 3.1), que avanzan en _Process
+		_gasBrakeInput = new GasBrakeInput
+		{
+			Gas = shown.Accelerate || Boost.IsImpulseActive,
+			Brake = shown.Brake,
+			SpeedRatio = speedRatio,
+			Nozzles = HullPieces.Exhausts.Length
+		};
 		_ship.FeedLightContext(new ShipLightContext
 		{
 			Altitude = Physics.HasSurface ? Physics.Surface.Height - Circuit.Track.ShipHover : 0f,
