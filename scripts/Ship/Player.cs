@@ -519,7 +519,13 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthPopStrengthMin = GasBrakeDefaults.PopStrengthMin;
 	[Export(PropertyHint.Range, "20,1000,1")] public float SynthPopPitchMin = GasBrakeDefaults.PopPitchMin;     // Hz
 	[Export(PropertyHint.Range, "0,1000,1")] public float SynthPopPitchRange = GasBrakeDefaults.PopPitchRange;  // Hz
-	[Export(PropertyHint.Range, "0.005,0.3,0.001")] public float SynthPopDecay = GasBrakeDefaults.PopDecay;    // s
+	[Export(PropertyHint.Range, "0.005,0.3,0.001")] public float SynthPopDecay = GasBrakeDefaults.PopDecay;    // s: caída del cuerpo
+	[Export(PropertyHint.Range, "0,3,0.05")] public float SynthPopBody = GasBrakeDefaults.PopBody;            // ruido grave
+	[Export(PropertyHint.Range, "0.5,8,0.1")] public float SynthPopDrive = GasBrakeDefaults.PopDrive;         // saturación
+	[Export(PropertyHint.Range, "0,3,0.05")] public float SynthPopCrack = GasBrakeDefaults.PopCrack;          // chasquido agudo
+	[Export(PropertyHint.Range, "0.001,0.05,0.001")] public float SynthPopCrackDecay = GasBrakeDefaults.PopCrackDecay; // s
+	[Export(PropertyHint.Range, "0,0.03,0.0005")] public float SynthPopCrackle = GasBrakeDefaults.PopCrackle; // chisporroteo
+	[Export(PropertyHint.Range, "0,2,0.05")] public float SynthPopTone = GasBrakeDefaults.PopTone;            // seno (0,8 = el de antes)
 	[Export(PropertyHint.Range, "0.05,2,0.01")] public float SynthBlowDecay = GasBrakeDefaults.BlowDecay;      // s
 	[Export(PropertyHint.Range, "50,4000,10")] public float SynthBlowBandBase = GasBrakeDefaults.BlowBandBase;  // Hz
 	[Export(PropertyHint.Range, "0,6000,10")] public float SynthBlowBandRange = GasBrakeDefaults.BlowBandRange; // Hz
@@ -552,6 +558,12 @@ public partial class Player : CharacterBody3D, IContactShip
 		g.AirGain = SynthAirBrakeGain;
 		g.MagneticGain = SynthMagneticGain;
 		g.PopDecay = SynthPopDecay;
+		g.PopBody = SynthPopBody;
+		g.PopDrive = SynthPopDrive;
+		g.PopCrack = SynthPopCrack;
+		g.PopCrackDecay = SynthPopCrackDecay;
+		g.PopCrackle = SynthPopCrackle;
+		g.PopTone = SynthPopTone;
 		g.BlowDecay = SynthBlowDecay;
 		g.BlowBandBase = SynthBlowBandBase;
 		g.BlowBandRange = SynthBlowBandRange;
@@ -568,7 +580,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	}
 
 	// Soltar gas y frenar (sonido-2, 3): cada frame, con las entradas del último paso; los golpes y el soplido van al
-	// sintetizador en este mismo frame (su _Process, el del hijo, viene después). Con la pausa no corre.
+	// sintetizador en este mismo frame (su _Process, el del hijo, viene después), y a la vez nace la bola de fuego de cada
+	// golpe (sonido-2b). Con la pausa no corre.
 	private void UpdateGasBrake(float dt)
 	{
 		if (_gasBrakeRng == null)
@@ -576,6 +589,67 @@ public partial class Player : CharacterBody3D, IContactShip
 		BuildGasBrakeSettings();
 		_gasBrake.Update(dt, _gasBrakeInput, _gasBrakeSettings, _gasBrakeRng);
 		_engineSound?.Feed(_gasBrake);
+
+		BuildAfterfireSettings();
+		_afterfire.Update(dt, _gasBrake, ActiveSettings.ParticlesLevel == 0);
+		_afterfireView?.Show(_afterfire, View == CameraView.Chase, AfterfireFloor());
+	}
+
+	// La pista bajo la nave en los ejes del cuerpo: a la altura de vuelo, o más abajo en las crestas
+	private float AfterfireFloor() =>
+		Physics.HasSurface ? Mathf.Min(-Track.ShipHover, Physics.Surface.Height - GlobalPosition.Y) : -Track.ShipHover;
+
+	[ExportGroup("Petardeo")]   // bola de fuego de cada golpe del petardeo (spec docs/sonido-2b-petardeo-bola-fuego.md, 5); solo tu nave
+	[Export(PropertyHint.Range, "0,3,0.05")] public float AfterfireSize = AfterfireDefaults.Size;
+	[Export(PropertyHint.Range, "0,4,0.05")] public float AfterfireBrightness = AfterfireDefaults.Brightness;
+	[Export] public bool AfterfireReflection = AfterfireDefaults.Reflection;                                  // reflejo en la pista
+	[Export(PropertyHint.Range, "0.05,1,0.01")] public float AfterfireBallLife = AfterfireDefaults.BallLife;   // s
+	[Export(PropertyHint.Range, "0,2,0.01")] public float AfterfireBallBehind = AfterfireDefaults.BallBehind; // m tras la boca
+	[Export(PropertyHint.Range, "0,2,0.01")] public float AfterfireBallRadiusStart = AfterfireDefaults.BallRadiusStart; // m
+	[Export(PropertyHint.Range, "0,3,0.01")] public float AfterfireBallRadiusGrow = AfterfireDefaults.BallRadiusGrow;   // m
+	[Export(PropertyHint.Range, "0,2,0.01")] public float AfterfireBallDeform = AfterfireDefaults.BallDeform;
+	[Export(PropertyHint.Range, "0,6,0.05")] public float AfterfireBallGlow = AfterfireDefaults.BallGlow;       // × (1 − k)
+	[Export(PropertyHint.Range, "0,2,0.05")] public float AfterfireBallGlowBase = AfterfireDefaults.BallGlowBase;
+	[Export(PropertyHint.Range, "0.02,1,0.01")] public float AfterfireFlashLife = AfterfireDefaults.FlashLife;  // s
+	[Export(PropertyHint.Range, "0,2,0.01")] public float AfterfireFlashBehind = AfterfireDefaults.FlashBehind; // m
+	[Export(PropertyHint.Range, "0,5,0.05")] public float AfterfireFlashSize = AfterfireDefaults.FlashSize;     // m
+	[Export(PropertyHint.Range, "0,5,0.05")] public float AfterfireFlashGain = AfterfireDefaults.FlashGain;
+	[Export(PropertyHint.Range, "0.02,1,0.01")] public float AfterfireReflectionLife = AfterfireDefaults.ReflectionLife;     // s
+	[Export(PropertyHint.Range, "0,3,0.05")] public float AfterfireReflectionBehind = AfterfireDefaults.ReflectionBehind;   // m
+	[Export(PropertyHint.Range, "0,10,0.1")] public float AfterfireReflectionWidth = AfterfireDefaults.ReflectionWidth;     // m
+	[Export(PropertyHint.Range, "0,12,0.1")] public float AfterfireReflectionLength = AfterfireDefaults.ReflectionLength;   // m
+	[Export(PropertyHint.Range, "0,5,0.05")] public float AfterfireReflectionGain = AfterfireDefaults.ReflectionGain;
+
+	private static readonly AfterfireSettings AfterfireDefaults = new();
+	private readonly AfterfireFx _afterfire = new(System.Random.Shared.Next());
+	private AfterfireView _afterfireView;
+
+	// Bolas de fuego del petardeo (para las pruebas)
+	public AfterfireFx Afterfire => _afterfire;
+
+	// Copia el grupo Petardeo a los ajustes de la bola de fuego (siempre el mismo objeto: sin basura)
+	private void BuildAfterfireSettings()
+	{
+		AfterfireSettings s = _afterfire.Settings;
+		s.Size = AfterfireSize;
+		s.Brightness = AfterfireBrightness;
+		s.Reflection = AfterfireReflection;
+		s.BallLife = AfterfireBallLife;
+		s.BallBehind = AfterfireBallBehind;
+		s.BallRadiusStart = AfterfireBallRadiusStart;
+		s.BallRadiusGrow = AfterfireBallRadiusGrow;
+		s.BallDeform = AfterfireBallDeform;
+		s.BallGlow = AfterfireBallGlow;
+		s.BallGlowBase = AfterfireBallGlowBase;
+		s.FlashLife = AfterfireFlashLife;
+		s.FlashBehind = AfterfireFlashBehind;
+		s.FlashSize = AfterfireFlashSize;
+		s.FlashGain = AfterfireFlashGain;
+		s.ReflectionLife = AfterfireReflectionLife;
+		s.ReflectionBehind = AfterfireReflectionBehind;
+		s.ReflectionWidth = AfterfireReflectionWidth;
+		s.ReflectionLength = AfterfireReflectionLength;
+		s.ReflectionGain = AfterfireReflectionGain;
 	}
 
 	// La mezcla del sonido del motor, la de tu nave y la de los rivales: se copia del Inspector cada paso, así un cambio
@@ -871,6 +945,12 @@ public partial class Player : CharacterBody3D, IContactShip
 		_sonicConeView.SetShip(ExteriorVisual);
 		AddChild(_sonicConeView);
 
+		// Bola de fuego del petardeo (spec docs/sonido-2b-petardeo-bola-fuego.md)
+		_afterfireView = new AfterfireView { Name = "Afterfire" };
+		_afterfireView.Setup(_ship, this);
+		_afterfireView.SetShip(ExteriorVisual);
+		AddChild(_afterfireView);
+
 		// Sonido del motor sintetizado, combo 5-B (spec docs/sonido-1c-motor-5b.md)
 		BuildSynthMix();
 		_engineSound = new EngineSynthView { Name = "EngineSound" };
@@ -956,6 +1036,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_cockpit.SetVisual(visual);
 		_ship.SetNoseCopy(_cockpit.NoseCopy);
 		_sonicConeView.SetShip(visual);
+		_afterfireView.SetShip(visual);
 		RebuildFlicker();
 		ApplyView();
 		ViewChanged?.Invoke(View);
@@ -997,6 +1078,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.ResetTrails();
 		_engineSound?.ResetDrive();
 		_gasBrake.Reset();
+		_afterfire.Reset();
 		ResetCameraEffects();
 		SettleOnSurface();
 		_chaseCam.Snap(GlobalPosition, Dynamics.Yaw, SpeedFactor(), CameraSettings(), SurfaceUp());
@@ -1017,6 +1099,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.ResetTrails();
 		_engineSound?.ResetDrive();
 		_gasBrake.Reset();
+		_afterfire.Reset();
 		ResetCameraEffects();
 		SettleOnSurface();
 		_chaseCam.Snap(GlobalPosition, Dynamics.Yaw, SpeedFactor(), CameraSettings(), SurfaceUp());

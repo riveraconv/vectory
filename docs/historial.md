@@ -1051,6 +1051,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (Release, sin Godot): tu nave 0,17 ms por frame, los 7 rivales 0,5 ms de media, sin basura. Picos en grupo con lo final: Master −6,1 dB, sin cortes del generador. Los picos de 3–8 ms del banco de pruebas eran ruido del sistema y la recompilación del propio banco.
 - **Trampas**: Godot 4.7 importa los WAV en QOA (`compress/mode=2`); para leer `AudioStreamWav.Data` hay que ponerlo a 0. El generador se arranca en el primer `_Process`, no en `_Ready` (mientras se monta la escena el búfer se vacía). Si el juego se cierra con la carrera cargada, Godot avisa de playbacks del generador sin liberar; saliendo al menú, no. La velocidad de la cámara para el Doppler se mide en `_PhysicsProcess` (por frame, con más fps que pasos de física, da saltos). Los bucles de audio llevan `AggressiveOptimization` para que .NET no los recompile a media carrera. Las lecturas de pico de Master en `--headless` no cuadran con lo que le entra: fiarse de los demás buses.
 
+## Sonido 2: soltar gas y frenar, con bola de fuego en el petardeo (specs 2 y 2b)
+
+(specs `docs/sonido-2-gas-freno.md` y `docs/sonido-2b-petardeo-bola-fuego.md`, rama `feature/audio-gas-brake`, versión **0.31.0**): hecho en tres etapas, con tests de la lógica pura y validado por el usuario jugando. Solo tu nave.
+
+- **Eventos** (`GasBrakeEvents`, puro): avanzan en el `_Process` del `Player` con las entradas guardadas del último paso de física (`FeedThrusters` corre en `_PhysicsProcess`); el sintetizador y la bola de fuego leen lo mismo en el mismo frame. Como mucho un golpe por frame. El sonido va hasta 0,1 s por detrás de la imagen (el búfer del generador).
+- **Se aparta de las specs** (decisiones del usuario):
+  - Los efectos visuales de la spec 2 (sección 6: fogonazo, vapor del soplido, brillo magnético y franja de cabina) se hicieron, no convencieron y se descartaron sin commitear. La etapa 3 pasó a ser la spec 2b (bola de fuego, destello y reflejo por golpe), en la misma rama y con la minor de la spec 2. Sin `mi` en los eventos.
+  - El golpe del petardeo con el seno de 110–260 Hz (spec 2, 4.2) sonaba a tambor: ahora es ruido de postquemador (cuerpo de ruido marrón en banda a 2·pf, saturado, τ 0,04 s; chasquido agudo de ruido blanco, τ 6 ms; chisporroteo de impulsos al azar mientras se apaga). El seno queda en el Inspector a 0 (`SynthPopTone`, 0,8 = el de antes).
+  - Reflejo en la pista: ganancia **0,25** (no 0,9) y mancha suave (1 − d²)², sin el centro del destello: se veía como un foco.
+  - El reflejo sigue en la pista también en las crestas (Y de la superficie bajo la nave), sin el apaño que permitía la spec.
+- Medido (Release, sin Godot): el sintetizador con petardeo, soplido y freno, 0,14 ms de media y 0,34 ms el peor por frame, sin basura. En Godot con el piloto y el petardeo forzado (894 golpes en 30 s, 4 bolas o más vivas en dos tercios de los frames): ningún frame de más de 20 ms, peor 16,5 ms, igual que sin efectos.
+- **Trampas**: `_UnhandledKeyInput` (la tecla C de la cámara) no recibe `InputEventAction`: una sonda tiene que mandar un `InputEventKey`. El piloto suelta y pisa el gas a pulsos: con él activado el petardeo suena casi continuo (no representa a una persona). Los colores de la bola y el reflejo van en lineal, como en la maqueta (three.js), sin `source_color`.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

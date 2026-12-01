@@ -2,6 +2,8 @@
 
 Versión 1.0 · 2026-12-01 · Estado: **definido, listo para implementar (prueba en el juego)**
 
+> **Nota (2026-12-01):** los efectos visuales de la **sección 6** (fogonazo, vapor del soplido, brillo magnético bajo la nave y franja de cabina) **no se hacen**: no convencieron. La **etapa 3** pasa a ser la **bola de fuego** sincronizada con cada golpe del petardeo, según la spec `sonido-2b-petardeo-bola-fuego`, en esta misma rama y con la subida de versión de esta spec. El soplido y el freno se quedan sin efecto visual. El sonido de esta spec sigue igual.
+
 Primera mejora del sonido sobre el motor **5-B** (`sonido-1c-motor-5b`). Añade lo que pasa al **soltar el gas** (bajón de vueltas, petardeo de la postcombustión y soplido de descarga) y al **frenar** (aerofreno y freno magnético). Lo nuevo también **se ve**: un fogonazo en la boca con cada golpe del petardeo, una nube de vapor con el soplido y un brillo magnético bajo la nave al frenar. **El sonido y la imagen van sincronizados**: los dos salen de los **mismos eventos**.
 
 Se monta **todo activado** para verlo en el juego. Lo que no guste se apaga desde el **Inspector**, sin otra spec.
@@ -37,7 +39,7 @@ Todo lo demás del documento maestro sigue aplicando: principios, flujo por etap
   - **0** · Inventario.
   - **1** · Eventos y sonido al soltar.
   - **2** · Sonido al frenar.
-  - **3** · Efectos visuales.
+  - **3** · Bola de fuego del petardeo (spec `sonido-2b-petardeo-bola-fuego`; sustituye a la sección 6).
 
 ## 2. Etapa 0 · Inventario
 
@@ -137,7 +139,7 @@ Solo con MAGNÉTICO o LOS DOS. `mag` = `brS`.
 - **Latido sincronizado**: al empezar cada frame, el sintetizador toma `mgT` de la lógica y lo sigue avanzando dentro del frame con 12 + 10·`u` vueltas por segundo. Así el latido del sonido y el del brillo van a la par.
 - No se calcula con `mgG` < 0,0005.
 
-## 6. Efectos visuales (etapa 3)
+## 6. Efectos visuales (sustituida: no se hace; la etapa 3 es la spec `sonido-2b-petardeo-bola-fuego`)
 
 Solo **tu nave**. Todos **sin luz** (`unshaded`), sin escribir profundidad, por encima de 1 de brillo donde se diga, para que los recoja el **glow**. Ninguno toca la llama, las bocas ni el retroempuje.
 
@@ -264,7 +266,7 @@ Las pruebas existentes siguen pasando.
 | **0 · Inventario** | Sección 2 | Informe corto. Sin commit |
 | **1 · Eventos y soltar** | Secciones 3 y 4, y lo de 7 y 8 que les toca | Pruebas 1–7 · Prueba manual 1–5 · Commit `feat:` |
 | **2 · Frenar** | Sección 5 | Pruebas 8–11 · Prueba manual 6–9 · Commit `feat:` |
-| **3 · Visuales** | Sección 6 · versión | Pruebas 12–14 · Prueba manual 10–16 · Commit `feat:` |
+| **3 · Bola de fuego** | Spec `sonido-2b-petardeo-bola-fuego` (en lugar de la sección 6) · versión | Pruebas de la spec 2b · Prueba manual de la spec 2b · Commit `feat:` |
 
 No se empieza una etapa sin validar la anterior.
 

@@ -35,6 +35,12 @@ public static class Palette
 	public static readonly Color SlipstreamAirLine = Cyan;                    // líneas de aire del rebufo en la cabina
 	public static readonly Color SonicVapor = new Color(0.75f, 0.95f, 1f);      // cono de vapor: blanco-cian (maqueta)
 	public static readonly Color SonicVaporBoost = new Color(1f, 0.8f, 0.5f);   // …y ámbar claro con boost
+	// Bola de fuego del petardeo (spec docs/sonido-2b-petardeo-bola-fuego.md, 4): valores lineales, como en la maqueta
+	public static readonly Color AfterfireHot = new Color(1f, 0.92f, 0.75f);        // bola: blanco caliente al reventar
+	public static readonly Color AfterfireOrange = new Color(1f, 0.45f, 0.1f);      // …naranja
+	public static readonly Color AfterfireRed = new Color(0.55f, 0.08f, 0.02f);     // …y rojo oscuro al deshacerse
+	public static readonly Color AfterfireFlash = new Color(1f, 0.55f, 0.2f);       // destello en la boca
+	public static readonly Color AfterfireReflection = new Color(1f, 0.45f, 0.12f); // reflejo en la pista
 	public static readonly Color BoostCooldownFill = new Color(Orange, 0.3f);    // relleno atenuado de la carga en cooldown
 	public static readonly Color BoostCooldownBorder = new Color(Orange, 0.55f); // borde atenuado de la carga en cooldown
 	public static readonly Color BoostEmpty = Blue;                 // borde de la esfera de carga vacía

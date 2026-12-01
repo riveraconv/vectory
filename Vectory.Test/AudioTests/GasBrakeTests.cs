@@ -241,28 +241,10 @@ public class GasBrakeTests
         Assert.Equal(0, synth.AirBrakeGain);
     }
 
-    // 10
+    // 10 (sin la intensidad magnética mi, que se quitó con los efectos viejos: spec docs/sonido-2b-petardeo-bola-fuego.md, 3)
     [Fact]
-    public void The_magnetic_intensity_needs_its_mode_and_beats_between_half_and_one()
+    public void The_magnetic_voice_sounds_only_with_its_mode()
     {
-        var air = new GasBrakeSettings { Brake = BrakeSound.Air };
-        GasBrakeEvents ev = Run(air, Input(false, 1f, true), 1f);
-        Assert.Equal(0f, ev.Magnetic);
-
-        var magnetic = new GasBrakeSettings { Brake = BrakeSound.Magnetic };
-        ev = Run(magnetic, Input(false, 1f, true), 1f);
-        float min = 1, max = 0;
-        var rng = new SynthRandom(1);
-        for (int i = 0; i < 120; i++)
-        {
-            ev.Update(Dt, Input(false, 1f, true), magnetic, rng);
-            min = Math.Min(min, ev.Magnetic);
-            max = Math.Max(max, ev.Magnetic);
-        }
-        Assert.InRange(min, 0.5f, 0.55f);
-        Assert.InRange(max, 0.95f, 1f);
-
-        // Y la voz magnética del sintetizador suena solo con su modo
         EngineSynth synth = QuietSynth();
         synth.SpeedRatio = 1f;
         synth.BrakeStrength = 1f;

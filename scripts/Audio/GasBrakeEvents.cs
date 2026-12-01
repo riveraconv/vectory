@@ -31,7 +31,15 @@ public sealed class GasBrakeSettings
 	public bool RevDip = true;           // bajón de vueltas al soltar
 	public float RevDipAmount = 0.06f;   // la frecuencia de los motores × (1 − esto · unl · u)
 	public float LiftVolume = 1f;        // lv: petardeo y soplido (1 = 100 %)
-	public float PopDecay = 0.035f;      // s: caída de cada golpe
+	// Golpe del petardeo: ruido de postquemador, no tono (decisión del usuario: con el seno de la spec sonaba a tambor).
+	// Cuerpo de ruido grave saturado + chasquido agudo al empezar + chisporroteo mientras se apaga el cuerpo.
+	public float PopDecay = 0.04f;       // s: caída del cuerpo
+	public float PopBody = 1f;           // ruido grave en banda (centro: 2 × el tono del golpe)
+	public float PopDrive = 2.5f;        // saturación del cuerpo
+	public float PopCrack = 0.6f;        // chasquido agudo
+	public float PopCrackDecay = 0.006f; // s
+	public float PopCrackle = 0.003f;    // chisporroteo: probabilidad por muestra × cuerpo
+	public float PopTone = 0f;           // el seno de la spec (0,8 = como antes)
 	public float BlowDecay = 0.4f;       // s: caída del soplido
 	public float BlowBandBase = 500f;    // Hz: banda del soplido, base + rango · bw
 	public float BlowBandRange = 1800f;  // Hz
@@ -65,7 +73,7 @@ public struct GasBrakeInput
 }
 
 // Eventos de soltar gas y frenar de una nave (spec docs/sonido-2-gas-freno.md, 3): lo único que decide cuándo hay golpe
-// o soplido. Lo leen a la vez el sintetizador y los efectos visuales. Se actualiza cada frame; con dt 0 (pausa) no
+// o soplido. Lo leen a la vez el sintetizador y la bola de fuego del petardeo (spec docs/sonido-2b-petardeo-bola-fuego.md). Se actualiza cada frame; con dt 0 (pausa) no
 // cambia nada. Como mucho un golpe por frame (la probabilidad está limitada a 1). Lógica pura, sin basura.
 public sealed class GasBrakeEvents
 {
@@ -74,7 +82,6 @@ public sealed class GasBrakeEvents
 	public float LiftWindow { get; private set; }   // liftWin
 	public float BrakeStrength { get; private set; } // brS
 	public float BeatPhase { get; private set; }     // mgT, en vueltas (0–1)
-	public float Magnetic { get; private set; }      // mi
 
 	// Lo que sale en este frame
 	public bool HasPop { get; private set; }
@@ -126,9 +133,6 @@ public sealed class GasBrakeEvents
 		BrakeStrength += (bt - BrakeStrength) * (1f - MathF.Exp(-dt / tau));
 		float beat = BeatPhase + (settings.BeatBase + settings.BeatSpeed * u) * dt;
 		BeatPhase = beat - MathF.Floor(beat);
-		Magnetic = ((int)settings.Brake & 2) != 0
-			? BrakeStrength * (0.4f + 0.6f * u) * (0.75f + 0.25f * MathF.Sin(MathF.Tau * BeatPhase))
-			: 0f;
 	}
 
 	// Recolocación (7): ventana del petardeo y frenada a 0 al momento, sin soplido ni golpe pendientes. Gas anterior
@@ -137,7 +141,6 @@ public sealed class GasBrakeEvents
 	{
 		LiftWindow = 0f;
 		BrakeStrength = 0f;
-		Magnetic = 0f;
 		HasPop = false;
 		HasBlow = false;
 		_previousGas = false;

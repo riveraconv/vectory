@@ -24,12 +24,12 @@ public sealed class EngineSynth
 
 	private readonly Biquad _cabLP = new(), _cabLS = new(), _thLP = new(), _thBP = new(), _airBP = new(), _airHS = new(),
 		_airLP = new(), _abBP = new(), _hissHP = new(), _burstBP = new(), _whBP = new(), _agBP = new(),
-		_popBP = new(), _bwBP = new(), _abrBP = new(), _abrLP = new();
+		_popBP = new(), _popHP = new(), _bwBP = new(), _abrBP = new(), _abrLP = new();
 
 	private double _br, _br2, _fl;
 	private double _thF = 40, _thP;
 	private bool _previousBoost;
-	private double _popPh, _popF = 150, _bwU;
+	private double _popPh, _popF = 150, _bwU, _crackE;
 	private double _mgPh;
 
 	// Entradas (3)
@@ -77,7 +77,8 @@ public sealed class EngineSynth
 		_burstBP.Set(BiquadType.BandPass, 700, 0.8, 0, sampleRate);
 		_airHS.Set(BiquadType.HighShelf, 5000, 0.707, -6, sampleRate);
 		_thBP.Set(BiquadType.BandPass, 85, 1.4, 0, sampleRate);
-		_popBP.Set(BiquadType.BandPass, 380, 1, 0, sampleRate);
+		_popBP.Set(BiquadType.BandPass, 300, 0.7, 0, sampleRate);
+		_popHP.Set(BiquadType.HighPass, 1500, 0.7, 0, sampleRate);
 		_abrLP.Set(BiquadType.LowPass, 300, 0.7, 0, sampleRate);
 		_plane = new SynthEngine(sampleRate, SynthCatalog.Afterburner);
 		_ship = new SynthEngine(sampleRate, SynthCatalog.Antigrav);
@@ -96,12 +97,15 @@ public sealed class EngineSynth
 		Master = mix.Master;
 	}
 
-	// Un golpe del petardeo (sonido-2, 4.2): sustituye al que esté sonando
+	// Un golpe del petardeo (sonido-2, 4.2, con ruido de postquemador): sustituye al que esté sonando. El tono pf centra
+	// la banda del cuerpo (2·pf) y es la frecuencia del seno, si está puesto.
 	public void TriggerPop(double strength, double pitch)
 	{
 		PopEnvelope = strength;
+		_crackE = strength;
 		_popF = pitch;
 		_popPh = 0;
+		_popBP.Set(BiquadType.BandPass, 2 * pitch, 0.7, 0, _sr);
 	}
 
 	// El soplido al soltar (sonido-2, 4.3), con bu = u en el momento de soltar
@@ -128,6 +132,7 @@ public sealed class EngineSynth
 		BoostFlare = 0;
 		Unload = 0;
 		PopEnvelope = 0;
+		_crackE = 0;
 		BlowEnvelope = 0;
 		BrakeStrength = 0;
 	}
@@ -219,7 +224,9 @@ public sealed class EngineSynth
 
 		// Petardeo y soplido (sonido-2, 4.2 y 4.3)
 		double lv = gb.LiftVolume, popE = PopEnvelope, popF = _popF, bw = BlowEnvelope;
-		double dP = Math.Exp(-1 / (gb.PopDecay * sr));
+		double dP = Math.Exp(-1 / (gb.PopDecay * sr)), dC = Math.Exp(-1 / (gb.PopCrackDecay * sr));
+		double crE = _crackE, popBody = gb.PopBody, popDrive = gb.PopDrive, popCrack = gb.PopCrack;
+		double popCrackle = gb.PopCrackle, popTone = gb.PopTone;
 		double bwG = 0.45 * (0.3 + 0.7 * _bwU) * lv;
 		if (bw >= 0.001)
 			_bwBP.Set(BiquadType.BandPass, gb.BlowBandBase + gb.BlowBandRange * bw, 1.4, 0, sr);
@@ -285,12 +292,23 @@ public sealed class EngineSynth
 
 			// Lo nuevo de sonido-2 (4.4), antes de los filtros de cabina. popBP se procesa en todas las muestras
 			double nw = 0;
-			double pb = _popBP.Process(w);
+			// Golpe: cuerpo de ruido grave saturado, chasquido agudo y chisporroteo (los filtros, en todas las muestras)
+			double imp = 0;
+			if (popE >= 0.001 && popCrackle > 0 && _rng.Next() < popCrackle * popE)
+				imp = _rng.NextSigned() * 1.5;
+			double body = _popBP.Process(b * 1.2 + w * 0.25);
+			double crack = _popHP.Process(w * crE + imp);
 			if (popE >= 0.001)
 			{
 				_popPh += popF / sr;
-				nw += (Math.Sin(SynthMath.Tau * _popPh) * 0.8 + pb) * popE * 0.7 * lv;
+				double x = (body * popBody + Math.Sin(SynthMath.Tau * _popPh) * popTone) * popE;
+				nw += (Math.Tanh(x * popDrive) + crack * popCrack) * 0.7 * lv;
 				popE *= dP;
+				crE *= dC;
+			}
+			else if (crE > 0)
+			{
+				crE = 0;
 			}
 			if (bw >= 0.001)
 				nw += _bwBP.Process(w) * bw * bwG;
@@ -320,6 +338,7 @@ public sealed class EngineSynth
 		Ignition2 = ign2;
 		Whoosh = wh * Math.Exp(-dt / 0.45);
 		PopEnvelope = popE;
+		_crackE = crE;
 		BeatPhase = mgT;
 		BlowEnvelope = bw * Math.Exp(-dt / gb.BlowDecay);
 	}
