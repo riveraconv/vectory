@@ -1,31 +1,27 @@
 namespace Vectory.Audio;
 
-// Capas del sintetizador de los rivales, combo 5-B (spec docs/sonido-1b-motores-sinteticos.md, 5). El silbido, el boost
-// y la antigravedad se quitaron con docs/sonido-3-motores-naves.md (etapa 2): los rivales no los usaban.
-public static class SynthLayer
-{
-	public const int Plane = 0;      // motor avión · AFTERBURNER
-	public const int Thruster = 1;
-	public const int Ship = 2;       // motor nave · ANTIGRAV
-	public const int Count = 3;
-}
-
-// Mezcla del sonido del motor de los rivales (spec docs/sonido-1c-motor-5b.md, 1): encendido y volumen de cada capa
-// (1 = 100 %) y el volumen general. Sale del Inspector (bloque «Sintetizador» del Player). Tu nave usa EngineRecipe.
-// Datos puros.
+// Mezcla del sonido del motor de los rivales (spec docs/sonido-3-motores-naves.md, 9): volumen general de su
+// sintetizador y su nivel y alcance en el mundo. Sale del Inspector (bloque «Sintetizador» del Player). Tu nave usa
+// EngineRecipe. Datos puros.
 public sealed class SynthMix
 {
-	public readonly bool[] Layers = { true, true, true };
-	// Motor avión al 60 %, no al 120 % de la spec (decisión del usuario: AFTERBURNER, casi todo ruido, ensuciaba el
-	// resto del espectro)
-	public readonly float[] Volumes = { 0.6f, 0.7f, 0.75f };
-	public float Master = 0.7f;
+	// El de tu nave (EngineRecipe.Master)
+	public float Master = 1f;
 
-	// Rivales: volumen (1 = 100 %) y distancia (m) hasta la que suenan enteros; más lejos caen como
-	// alcance / d. Más que la maqueta (1 y unos 5,7 m): con esos valores casi no se oían (decisión del usuario, ×4,8 ≈ +13,6 dB).
-	// El volumen va al bus EngineRivals.
-	public float RivalVolume = 4.8f;
-	public float RivalReach = 10f;
+	// Rivales: volumen (1 = 100 %, el de la maqueta) y distancia (m) hasta la que suenan enteros; más lejos caen como
+	// alcance / d. El volumen va al bus EngineRivals. Con el 5-B eran ×4,8 y 10 m (decisión del usuario: todo ruido grave,
+	// casi no se oía) y en parrilla iban unos 17 dB por encima de tu motor; el núcleo, casi tonal, destaca mucho más con la
+	// misma energía. Con ×1, 5 m, el volumen de conjunto y el ralentí quedan unos 13 dB por debajo, y un adelantamiento a
+	// 4 m suena como tu motor. Luego, ×1,4 (+3 dB, decisión del usuario: sin el siseo del empuje se perdían un poco).
+	public float RivalVolume = 1.4f;
+	public float RivalReach = 5f;
+
+	// Al ralentí, en segundo plano: volumen de un rival parado, que llega a 1 a RivalIdleSpeed de su punta
+	public float RivalIdleLevel = 0.5f;
+	public float RivalIdleSpeed = 0.3f;
+
+	// Que el grupo de rivales suene como el más fuerte de ellos, no como la suma (RivalVoiceGroup)
+	public bool RivalGroup = true;
 
 	public static SynthMix Default => new();
 }

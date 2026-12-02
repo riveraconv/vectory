@@ -64,18 +64,19 @@ public partial class EngineSynthView : AudioStreamPlayer
 	}
 
 	// Lo de este frame (sonido-2, 3.4; sonido-3, 6 y 7): golpes, soplido, válvula, golpe al retomar con su corte y su pop,
-	// fuerza de frenada y latido magnético; entra en el sintetizador antes de rellenar el búfer
-	public void Feed(GasBrakeEvents events, GasKick kick)
+	// fuerza de frenada y latido magnético; entra en el sintetizador antes de rellenar el búfer. Con quietLift (el piloto de
+	// depuración, F7, que suelta y pisa sin parar) no suenan los petardeos al soltar ni la válvula
+	public void Feed(GasBrakeEvents events, GasKick kick, bool quietLift = false)
 	{
 		if (_synth == null)
 			return;
 		_synth.BrakeStrength = events.BrakeStrength;
 		_synth.SetBeat(events.BeatPhase);
-		if (events.HasPop)
+		if (events.HasPop && !quietLift)
 			_synth.TriggerPop(events.Pop.Strength);
 		if (events.HasBlow)
 			_synth.TriggerBlow(events.BlowSpeed);
-		if (events.HasValve)
+		if (events.HasValve && !quietLift)
 			_synth.TriggerValve(events.BlowSpeed);
 		if (kick.HasStart)
 			_synth.StartKick(kick.StartIsBoost);

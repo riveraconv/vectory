@@ -56,7 +56,7 @@ public sealed class EngineSynth
 	public double Rate { get; private set; }           // factor de tono del núcleo, τ 0,09
 	public double Unload { get; private set; }         // unl: tiende a 0 con gas y a 1 sin gas (bajón de vueltas)
 	public double PitchDip { get; private set; } = 1;  // lo que multiplica el tono del núcleo
-	public double HighFade { get; private set; } = 1;  // hiF
+	public double HighFade { get; private set; } = 1;  // hiF, con el boost: difumina núcleo y capas continuas
 	public double CoreCutoff { get; private set; }     // Hz, τ 0,05
 	public double CoreGain { get; private set; }       // τ 0,03
 	public double WobbleRateHz { get; private set; }   // wr, τ 0,3
@@ -215,7 +215,7 @@ public sealed class EngineSynth
 
 		// Cadena del núcleo (4.4): filtro, bamboleo de volumen y ganancia, rampa lineal dentro del bloque
 		double coreVolume = r.Layers[EngineLayer.Core] ? r.Volumes[EngineLayer.Core] : 0;
-		HighFade = CoreMath.HighFade(v, top, r);
+		HighFade = CoreMath.TopFade(v, top, b, r);   // difuminado en punta de todo lo continuo, que el boost quita
 		double g0 = CoreGain;
 		if (coreVolume > 0)
 		{
@@ -248,7 +248,7 @@ public sealed class EngineSynth
 		if (BoostActive && !_previousBoost)
 			_layers.TriggerWhoosh();
 		_previousBoost = BoostActive;
-		_layers.Block(n, v, top, g, b, cab, r.Layers, r.Volumes);
+		_layers.Block(n, v, top, g, b, cab, HighFade, r.Layers, r.Volumes);
 
 		// Petardeo, válvula y golpe (sonido-3, 6 y 7) y soplido al soltar (sonido-2, 4.3, × 0,4)
 		_pujj.Block(n);

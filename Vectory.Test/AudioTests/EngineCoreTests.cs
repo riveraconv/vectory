@@ -40,23 +40,34 @@ public class EngineCoreTests
         Assert.Equal(1, synth.Rate, 3);
     }
 
-    // 2
+    // 2, ampliada (decisión del usuario): todo lo continuo, del 90 % a la punta, hasta la mitad
     [Theory]
     [InlineData(0, 1)]
-    [InlineData(370, 1)]
-    [InlineData(396, 0.5333)]
-    [InlineData(496, 0.5333)]
-    public void The_core_fades_from_370_to_the_top(double v, double expected)
+    [InlineData(356.4, 1)]
+    [InlineData(376.2, 0.75)]
+    [InlineData(396, 0.5)]
+    [InlineData(496, 0.5)]
+    public void The_sound_fades_from_90_percent_to_the_top(double v, double expected)
     {
         Assert.Equal(expected, CoreMath.HighFade(v, Top, Recipe), 4);
+    }
+
+    [Theory]
+    [InlineData(0.0, 0.5)]
+    [InlineData(0.5, 0.75)]
+    [InlineData(1.0, 1.0)]
+    public void The_boost_lifts_the_top_fade(double b, double expected)
+    {
+        Assert.Equal(expected, CoreMath.TopFade(496, Top, b, Recipe), 6);
+        Assert.Equal(1, CoreMath.TopFade(300, Top, b, Recipe), 6);
     }
 
     [Fact]
     public void Thresholds_scale_with_the_top_speed_of_each_ship()
     {
         double blade = Top * 1.04;
-        Assert.Equal(1, CoreMath.HighFade(370 * 1.04, blade, Recipe), 6);
-        Assert.Equal(0.5333, CoreMath.HighFade(blade, blade, Recipe), 4);
+        Assert.Equal(1, CoreMath.HighFade(356.4 * 1.04, blade, Recipe), 6);
+        Assert.Equal(0.5, CoreMath.HighFade(blade, blade, Recipe), 4);
         Assert.Equal(2.2, CoreMath.WobbleRate(200 * 1.04, blade, Recipe), 6);
         Assert.Equal(1 / 1.23, CoreMath.PitchRate(0, blade, 0, 0, Recipe), 4);
         Assert.Equal(1, CoreMath.PitchRate(blade, blade, 1, 0, Recipe), 6);

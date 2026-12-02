@@ -115,8 +115,9 @@ public sealed class EngineLayers
 
 	private static double Follow(double x, double target, double tau, double dt) => SynthMath.Follow(x, target, tau, dt);
 
-	// Una vez por bloque de n muestras. on y vol: encendido y volumen de cada capa (EngineLayer)
-	public void Block(int n, double v, double top, double g, double b, bool cab, bool[] on, float[] vol)
+	// Una vez por bloque de n muestras. fade: difuminado en punta (CoreMath.TopFade) de rugido, empuje, aire, turbina y
+	// propulsor; el boost no. on y vol: encendido y volumen de cada capa (EngineLayer)
+	public void Block(int n, double v, double top, double g, double b, bool cab, double fade, bool[] on, float[] vol)
 	{
 		double sr = _sr, dt = n / sr, k = CoreMath.Scale(top);
 		double vr = v / top, u = Math.Min(1, vr);
@@ -125,7 +126,7 @@ public sealed class EngineLayers
 		// Rugido grave (5.1)
 		double cR = on[EngineLayer.Rumble] ? vol[EngineLayer.Rumble] : 0;
 		_r0 = RumbleGain;
-		RumbleGain = cR > 0 ? Follow(RumbleGain, cR * (0.25 + 0.75 * g) * 0.9, 0.05, dt) : 0;
+		RumbleGain = cR > 0 ? Follow(RumbleGain, cR * (0.25 + 0.75 * g) * 0.9 * fade, 0.05, dt) : 0;
 		_r1 = RumbleGain;
 		if (cR > 0)
 		{
@@ -136,7 +137,7 @@ public sealed class EngineLayers
 		// Empuje (5.2)
 		double cT = on[EngineLayer.Thrust] ? vol[EngineLayer.Thrust] : 0;
 		_t0 = ThrustGain;
-		ThrustGain = cT > 0 ? Follow(ThrustGain, cT * g * 0.28 * (0.35 + 0.65 * u) * (cab ? 0.6 : 1), 0.05, dt) : 0;
+		ThrustGain = cT > 0 ? Follow(ThrustGain, cT * g * 0.28 * (0.35 + 0.65 * u) * (cab ? 0.6 : 1) * fade, 0.05, dt) : 0;
 		_t1 = ThrustGain;
 		if (cT > 0)
 		{
@@ -147,7 +148,7 @@ public sealed class EngineLayers
 		// Aire de velocidad (5.3)
 		double cA = on[EngineLayer.Air] ? vol[EngineLayer.Air] : 0;
 		_a0 = AirGain;
-		AirGain = cA > 0 ? Follow(AirGain, cA * LayerMath.AirGain(v, top, cab), 0.1, dt) : 0;
+		AirGain = cA > 0 ? Follow(AirGain, cA * LayerMath.AirGain(v, top, cab) * fade, 0.1, dt) : 0;
 		_a1 = AirGain;
 		if (cA > 0)
 		{
@@ -172,7 +173,7 @@ public sealed class EngineLayers
 		// Turbina alta (5.5)
 		double cU = on[EngineLayer.Turbine] ? vol[EngineLayer.Turbine] : 0;
 		_u0 = TurbineGain;
-		double uT = cU * LayerMath.TurbineAmount(v, top) * 0.05 * (0.55 + 0.45 * g);
+		double uT = cU * LayerMath.TurbineAmount(v, top) * 0.05 * (0.55 + 0.45 * g) * fade;
 		TurbineGain = cU > 0 ? Follow(TurbineGain, uT, 0.1, dt) : 0;
 		if (TurbineGain < 1e-6 && uT <= 0)
 			TurbineGain = 0;
@@ -186,7 +187,7 @@ public sealed class EngineLayers
 		// Propulsor de caza (5.6)
 		double cJ = on[EngineLayer.Jet] ? vol[EngineLayer.Jet] : 0;
 		_j0 = JetGain;
-		double jT = cJ * LayerMath.JetAmount(v, top) * 0.09 * (0.35 + 0.65 * g) * (1 + 0.5 * b) * (cab ? 0.6 : 1);
+		double jT = cJ * LayerMath.JetAmount(v, top) * 0.09 * (0.35 + 0.65 * g) * (1 + 0.5 * b) * (cab ? 0.6 : 1) * fade;
 		JetGain = cJ > 0 ? Follow(JetGain, jT, 0.12, dt) : 0;
 		if (JetGain < 1e-6 && jT <= 0)
 			JetGain = 0;

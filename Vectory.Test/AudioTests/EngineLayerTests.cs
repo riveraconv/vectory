@@ -15,7 +15,7 @@ public class EngineLayerTests
     {
         var r = new EngineRecipe();
         Assert.All(r.Layers, Assert.True);
-        Assert.Equal(new[] { 1f, 0.7f, 0.6f, 0.5f, 1f, 0.6f, 0.5f }, r.Volumes);
+        Assert.Equal(new[] { 1f, 0.7f, 0.3f, 0.25f, 1f, 0.3f, 0.5f }, r.Volumes);
         Assert.Equal(EngineLayer.Count, r.Layers.Length);
     }
 
@@ -46,8 +46,8 @@ public class EngineLayerTests
         Assert.Equal((0.0, 0.0), (synth.Layers.TurbineGain, synth.Layers.JetGain));
         synth.SpeedRatio = 1f;
         Run(synth, 2);
-        Assert.True(synth.Layers.TurbineGain > 0.6 * 0.05 * 0.99);
-        Assert.True(synth.Layers.JetGain > 0.5 * 0.09 * 0.98);
+        Assert.True(synth.Layers.TurbineGain > 0.3 * 0.05 * 0.5 * 0.99);   // en punta, difuminada a la mitad
+        Assert.True(synth.Layers.JetGain > 0.5 * 0.09 * 0.5 * 0.98);
     }
 
     // 8
@@ -144,10 +144,35 @@ public class EngineLayerTests
         synth.Accelerate = true;
         Run(synth, 2);
         double chase = synth.Layers.ThrustGain;
-        Assert.Equal(0.6 * 0.28, chase, 2);
+        Assert.Equal(0.3 * 0.28 * 0.5, chase, 3);   // en punta, difuminado a la mitad
         synth.Cockpit = true;
         Run(synth, 1);
         Assert.Equal(0.6, synth.Layers.ThrustGain / chase, 2);
+    }
+
+    // Difuminado en punta de todo lo continuo (decisión del usuario): a la mitad en punta; el boost lo quita; el boost no baja
+    [Fact]
+    public void At_the_top_the_sustained_sound_halves_and_the_boost_lifts_it()
+    {
+        var cruise = new EngineSynth(Sr, 1) { SpeedRatio = 0.85f, Accelerate = true };
+        Run(cruise, 3);
+        var top = new EngineSynth(Sr, 1) { SpeedRatio = 1f, Accelerate = true };
+        Run(top, 3);
+        Assert.Equal(0.5, top.HighFade, 2);
+        Assert.Equal(1, cruise.HighFade, 6);
+        Assert.Equal(0.5, top.Layers.AirGain / LayerMath.AirGain(Top, Top, false) / top.Recipe.Volumes[EngineLayer.Air], 2);
+        Assert.Equal(0.5, top.Layers.ThrustGain / (0.3 * 0.28), 2);
+        Assert.Equal(0.5, top.Layers.RumbleGain / (0.7 * 0.9), 2);
+
+        top.BoostActive = true;
+        top.SpeedRatio = 1.2f;
+        Run(top, 3);
+        Assert.True(top.HighFade > 0.999);
+        Assert.Equal(0.55, top.Layers.BoostGain, 3);
+        top.BoostActive = false;
+        top.SpeedRatio = 1f;
+        Run(top, 4);
+        Assert.Equal(0.5, top.HighFade, 2);
     }
 
     private static float[] Run(EngineSynth synth, double seconds)

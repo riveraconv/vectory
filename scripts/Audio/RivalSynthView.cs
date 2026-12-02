@@ -3,15 +3,17 @@ using NVec3 = System.Numerics.Vector3;
 
 namespace Vectory.Audio;
 
-// Sonido del motor de un rival (spec docs/sonido-1b-motores-sinteticos.md, 9): un AudioStreamPlayer3D colgado de la
-// nave, en el bus EngineRivals (sin efectos), con un AudioStreamGenerator que rellena el RivalEngineSynth. El
-// reproductor pone el lado y la atenuación (inversa: entero hasta RivalReach m y luego RivalReach / d, con
-// los dos valores de SynthMix; la maqueta daba ≈ 5,7 / d, que se quedaba corto); su filtro de atenuación y su Doppler,
-// apagados: el filtro de distancia y el Doppler los hace el sintetizador. El volumen de los rivales (RivalVolume) va al bus.
+// Sonido del motor de un rival (spec docs/sonido-1b-motores-sinteticos.md, 9; con el núcleo de su nave,
+// docs/sonido-3-motores-naves.md, 9): un AudioStreamPlayer3D colgado de la nave, en el bus EngineRivals (sin efectos),
+// con un AudioStreamGenerator que rellena el RivalEngineSynth. El reproductor pone el lado y la atenuación (inversa:
+// entero hasta RivalReach m y luego RivalReach / d, con los dos valores de SynthMix; la maqueta daba ≈ 5,7 / d, que se
+// quedaba corto); su filtro de atenuación y su Doppler, apagados: el filtro de distancia y el Doppler los hace el
+// sintetizador. El volumen de los rivales (RivalVolume) va al bus.
 //
-// Sin reglas: el RivalShip le pasa cada paso la velocidad relativa, el gas, el boost, su velocidad en el mundo y tu
-// cámara (SetSource). Aquí se mide la cámara activa (posición y velocidad, por diferencia entre pasos de física) y se le
-// pasan al sintetizador la distancia, el Doppler y la velocidad relativa, con RivalSoundMath. Con la pausa no avanza.
+// Sin reglas: el RivalShip le pasa cada paso la velocidad relativa, la punta base, el gas, el boost, su velocidad en el
+// mundo y tu cámara (SetSource). Aquí se mide la cámara activa (posición y velocidad, por diferencia entre pasos de
+// física) y se le pasan al sintetizador la distancia, el Doppler y la velocidad relativa, con RivalSoundMath. Con la
+// pausa no avanza.
 public partial class RivalSynthView : AudioStreamPlayer3D
 {
 	private static readonly StringName SnBus = "EngineRivals";
@@ -25,6 +27,10 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 
 	private RivalEngineSynth _synth;
 	private SynthMix _mix;
+	private EngineRecipe _recipe;
+	private ShipCore _core;
+	private RivalVoiceGroup _group;
+	private int _groupSlot = -1;
 	private int _seed;
 	private double _detune;
 	private AudioStreamGeneratorPlayback _playback;
@@ -36,19 +42,24 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 
 	public RivalEngineSynth Synth => _synth;
 
-	// Antes de entrar en el árbol
-	public void Setup(SynthMix mix, int seed, double detune)
+	// Antes de entrar en el árbol: la mezcla, la receta de tu nave y el grupo de rivales (los objetos del Player) y el
+	// núcleo de su nave
+	public void Setup(SynthMix mix, EngineRecipe recipe, RivalVoiceGroup group, ShipCore core, int seed, double detune)
 	{
+		_group = group;
 		_mix = mix;
+		_recipe = recipe;
+		_core = core;
 		_seed = seed;
 		_detune = detune;
 	}
 
-	public void SetSource(float speedRatio, bool accelerate, bool boost, NVec3 velocity, bool cockpit)
+	public void SetSource(float speedRatio, float topKmh, bool accelerate, bool boost, NVec3 velocity, bool cockpit)
 	{
 		if (_synth == null)
 			return;
 		_synth.SpeedRatio = speedRatio;
+		_synth.TopKmh = topKmh;
 		_synth.Accelerate = accelerate;
 		_synth.BoostActive = boost;
 		_synth.Cockpit = cockpit;
@@ -70,10 +81,12 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		AttenuationFilterCutoffHz = 20500f;
 		DopplerTracking = DopplerTrackingEnum.Disabled;
 		float rate = AudioServer.GetMixRate();
-		var rng = new System.Random(_seed);
-		_synth = new RivalEngineSynth(rate, _seed, _detune, rng.NextDouble() * 100.0);
+		_synth = new RivalEngineSynth(rate, _seed, _detune, _core);
 		_mix ??= SynthMix.Default;
-		_synth.ApplyMix(_mix);
+		if (_recipe != null)
+			_synth.Recipe = _recipe;
+		ApplyMix();
+		_groupSlot = _group?.Register() ?? -1;
 		Stream = new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
 	}
 
@@ -84,7 +97,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 			Play();
 			_playback = GetStreamPlayback() as AudioStreamGeneratorPlayback;
 		}
-		_synth.ApplyMix(_mix);
+		ApplyMix();
 		ApplyLevel();
 		Fill();
 	}
@@ -94,6 +107,25 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	public override void _PhysicsProcess(double delta)
 	{
 		UpdateListener((float)delta);
+	}
+
+	// Lo de la mezcla que va al sintetizador, cada frame (así un cambio en el Inspector se oye al momento)
+	private void ApplyMix()
+	{
+		_synth.Master = _mix.Master;
+		_synth.IdleLevel = _mix.RivalIdleLevel;
+		_synth.IdleSpeed = _mix.RivalIdleSpeed;
+		if (_group != null)
+		{
+			_group.Enabled = _mix.RivalGroup;
+			_synth.GroupTarget = _group.Factor;
+		}
+	}
+
+	// Lo fuerte que le llega este rival a la cámara, para el volumen de conjunto
+	private void ReportToGroup()
+	{
+		_group?.Report(_groupSlot, RivalVoiceGroup.Weight(_synth.Distance, _mix.RivalReach));
 	}
 
 	// Volumen y alcance de la mezcla (SynthMix), solo cuando cambian
@@ -116,6 +148,8 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 
 	public override void _ExitTree()
 	{
+		_group?.Unregister(_groupSlot);
+		_groupSlot = -1;
 		Stop();
 		_playback?.Dispose();
 		_playback = null;
@@ -128,6 +162,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		if (camera == null)
 		{
 			_synth.Distance = RivalEngineSynth.SilenceDistance + 1f;
+			ReportToGroup();
 			return;
 		}
 		Vector3 position = camera.GlobalPosition;
@@ -144,6 +179,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.Distance = NVec3.Distance(listener, source);
 		_synth.DopplerTarget = RivalSoundMath.Doppler(listener, listenerVelocity, source, _sourceVelocity);
 		_synth.RelativeSpeed = (_sourceVelocity - listenerVelocity).Length();
+		ReportToGroup();
 	}
 
 	private void Fill()

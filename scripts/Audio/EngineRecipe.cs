@@ -12,7 +12,9 @@ public sealed class EngineRecipe
 
 	// Encendido y volumen de cada capa (1 = 100 %): núcleo, rugido, empuje, aire, boost, turbina y propulsor
 	public readonly bool[] Layers = { true, true, true, true, true, true, true };
-	public readonly float[] Volumes = { 1f, 0.7f, 0.6f, 0.5f, 1f, 0.6f, 0.5f };
+	// Empuje, aire y turbina, a la mitad de la spec (0,6, 0,5 y 0,6; decisión del usuario: el soplido de ruido molestaba todo
+	// el rato y la turbina destacaba)
+	public readonly float[] Volumes = { 1f, 0.7f, 0.3f, 0.25f, 1f, 0.3f, 0.5f };
 
 	public float Rise = 0.18f;          // subida de tono con la velocidad
 	public float Saturation = 140f;     // sat, km/h: velocidad a la que llega el tono
@@ -21,8 +23,11 @@ public sealed class EngineRecipe
 	public float Wobble = 0.4f;         // bamboleo antigravedad
 	public float WobbleFast = 3.6f;     // Hz: ritmo del bamboleo a 0 km/h
 	public float WobbleDeep = 1.6f;     // amplitud del bamboleo en punta (×)
-	public float FadeFrom = 370f;       // km/h: desde aquí el núcleo se difumina hasta la punta…
-	public float FadeLevel = 40f / 75f; // …hasta este volumen
+	// Difuminado en punta de todo lo continuo (núcleo, rugido, empuje, aire, turbina y propulsor; también en los rivales):
+	// del 90 % a la punta, hasta la mitad; el boost lo quita. La spec solo difuminaba el núcleo, de 370 km/h al 53 %
+	// (decisión del usuario: en punta, empujando, el sonido fijo cansaba)
+	public float FadeFrom = 356.4f;     // km/h: desde aquí se difumina hasta la punta…
+	public float FadeLevel = 0.5f;      // …hasta este volumen
 	public float Master = 1f;           // salida tanh(m · master); ajustar de oído (8)
 }
 
@@ -48,13 +53,17 @@ public static class CoreMath
 	public static double RevDip(double unl, double v, double top, double amount) =>
 		1 - amount * unl * Math.Min(1, top > 0 ? v / top : 0);
 
-	// Difuminado en punta (4.4): 1 hasta FadeFrom, FadeLevel desde la punta, smoothstep entre medias
+	// Difuminado en punta (4.4, ampliado): 1 hasta FadeFrom, FadeLevel desde la punta, smoothstep entre medias
 	public static double HighFade(double v, double top, EngineRecipe r)
 	{
 		double from = r.FadeFrom * Scale(top), span = top - from;
 		double k = span > 0 ? (v - from) / span : v >= top ? 1 : 0;
 		return 1 - (1 - r.FadeLevel) * SynthMath.Smooth(k);
 	}
+
+	// Difuminado en punta de todo lo continuo: HighFade, que el boost (b, de 0 a 1) quita mientras dura
+	public static double TopFade(double v, double top, double b, EngineRecipe r) =>
+		1 - (1 - HighFade(v, top, r)) * (1 - Math.Clamp(b, 0, 1));
 
 	// Ritmo del bamboleo (4.5), Hz: WobbleFast parado, 2,2 desde 200 km/h
 	public static double WobbleRate(double v, double top, EngineRecipe r) =>

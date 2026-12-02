@@ -1093,6 +1093,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (Release, sin Godot): golpe en su pico unos 7 dB por encima del motor; más `kv` apenas suma porque la salida ya llega a 0 dB y la satura el tanh. Caso exagerado (petardeo cada 7 frames, golpe y válvula cada 3 s, todas las capas y freno): 0,26–0,29 ms de media por frame, peor 0,74–1 ms, sin basura.
 - **Trampas**: la voz del «pujj» se quita en el primer bloque que empieza pasados 0,7 s. Al quitar el sorteo del tono, los golpes del petardeo caen en otros frames con la misma semilla.
 
+## Sonido 3: motores de naves, etapa 4 (rivales y limpieza)
+
+(spec `docs/sonido-3-motores-naves.md`, sección 9, rama `feature/audio-gas-brake`): hecha, con tests de la lógica pura y validada por el usuario jugando. Cierra la spec 3. Versión 0.31.1.
+
+- Cada rival suena con el núcleo de su nave (`CoreCatalog.For` desde `RivalShip`), con el tono y el filtro de la receta de tu nave (el mismo objeto, `Player.SoundRecipe`) y el empuje en lugar del thruster. Fuera el 5-B: `SynthCatalog`, `SynthEngine` y las capas y ajustes de `SynthMix`; `SynthMath` pasa a su archivo.
+- **Decisiones del usuario**:
+  - Rivales: volumen **× 1,4** y alcance **5 m** (antes × 4,8 y 10 m, puestos para el 5-B). Volumen de conjunto `RivalVoiceGroup`: el grupo suena como el más fuerte, no como la suma (cada uno × más fuerte / √Σ²). Ralentí en segundo plano: un rival parado, a la mitad hasta el 30 % de su punta.
+  - Empuje, aire y turbina de tu nave **a la mitad** (0,3, 0,25 y 0,3); el empuje de los rivales también (0,075·g).
+  - **Difuminado en punta de todo lo continuo** (núcleo, rugido, empuje, aire, turbina y propulsor, también en los rivales): del 90 % de la punta a la punta, hasta la mitad; el boost lo quita mientras dura. Sustituye al del núcleo de la spec (de 370 km/h al 53 %). Los eventos y la capa del boost no bajan.
+  - Con el piloto de F7, sin petardeos al soltar ni válvula (suenan sin parar).
+- Medido (banco con la parrilla real y la cámara de persecución): con el 5-B los rivales en parrilla iban unos 17 dB por encima de tu motor; ahora, unos 10 dB por debajo, y un rival que adelanta a 4 m, 2–3 dB por encima. Coste de 7 rivales: 0,25 ms por frame (0,59 con el 5-B), peor bloque 0,19 ms, sin basura.
+- **Trampas**: igualar la energía o la sonoridad ponderada con el 5-B no sirve, porque el núcleo, casi tonal, destaca mucho más con la misma energía y ocho casi al unísono baten. El siseo del empuje apenas tenía energía pero era lo que más se notaba (900–2300 Hz).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

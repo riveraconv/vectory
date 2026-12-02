@@ -487,18 +487,15 @@ public partial class Player : CharacterBody3D, IContactShip
 	private static readonly SonicConeSettings ConeDefaults = new();
 	private readonly SonicConeSettings _coneSettings = new();
 
-	// Combo 5-B de los rivales (spec docs/sonido-1c-motor-5b.md, 1): motores, thruster y master. Tu nave suena con el
-	// núcleo y las capas de docs/sonido-3-motores-naves.md (subgrupos Capas y Núcleo)
+	// Rivales (spec docs/sonido-3-motores-naves.md, 9): volumen general de su sintetizador, nivel y alcance. Suenan con el
+	// núcleo de su nave y la receta de la tuya (subgrupo Núcleo); tu nave, con las capas y el núcleo de los subgrupos
 	[ExportGroup("Sintetizador")]
-	[Export] public bool SynthPlaneOn = true;                                       // motor avión · AFTERBURNER
-	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthPlaneVolume = MixDefaults.Volumes[SynthLayer.Plane];
-	[Export] public bool SynthShipOn = true;                                        // motor nave · ANTIGRAV
-	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthShipVolume = MixDefaults.Volumes[SynthLayer.Ship];
-	[Export] public bool SynthThrusterOn = true;
-	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthThrusterVolume = MixDefaults.Volumes[SynthLayer.Thruster];
-	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthMaster = MixDefaults.Master;
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthMaster = MixDefaults.Master;                     // rivales
 	[Export(PropertyHint.Range, "0,8,0.01")] public float SynthRivalVolume = MixDefaults.RivalVolume;   // bus EngineRivals, el mismo para todos
 	[Export(PropertyHint.Range, "1,50,0.5")] public float SynthRivalReach = MixDefaults.RivalReach;     // m hasta los que un rival suena entero
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalIdleLevel = MixDefaults.RivalIdleLevel;   // rival parado (1 = como en marcha)
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalIdleSpeed = MixDefaults.RivalIdleSpeed;   // fracción de su punta a la que llega a 1
+	[Export] public bool SynthRivalGroup = MixDefaults.RivalGroup;   // el grupo suena como el más fuerte, no como la suma
 	// Capas de tu nave (spec docs/sonido-3-motores-naves.md, 11): encendido y volumen (1 = 100 %)
 	[ExportSubgroup("Capas")]
 	[Export] public bool SynthCoreOn = RecipeDefaults.Layers[EngineLayer.Core];
@@ -524,7 +521,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthCoreWobble = RecipeDefaults.Wobble;           // bamboleo antigravedad
 	[Export(PropertyHint.Range, "2.2,6,0.1")] public float SynthCoreWobbleFast = RecipeDefaults.WobbleFast;  // Hz a 0 km/h
 	[Export(PropertyHint.Range, "1,2.5,0.05")] public float SynthCoreWobbleDeep = RecipeDefaults.WobbleDeep; // × en punta
-	[Export(PropertyHint.Range, "200,396,1")] public float SynthCoreFadeFrom = RecipeDefaults.FadeFrom;      // km/h: difuminado hasta la punta…
+	[Export(PropertyHint.Range, "200,396,1")] public float SynthCoreFadeFrom = RecipeDefaults.FadeFrom;      // km/h: difuminado de todo lo continuo hasta la punta (el boost lo quita)…
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthCoreFadeLevel = RecipeDefaults.FadeLevel;     // …hasta este volumen
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthCoreMaster = RecipeDefaults.Master;           // salida de tu nave
 	// Soltar gas y frenar (spec docs/sonido-2-gas-freno.md, 8): solo tu nave
@@ -668,7 +665,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_gasBrake.Update(dt, _gasBrakeInput, _gasBrakeSettings, _gasBrakeRng);
 		GasBrakeInput gi = _gasBrakeInput;
 		_gasKick.Update(dt, gi.Gas, gi.Boost, gi.SpeedKmh, _gasBrakeSettings);
-		_engineSound?.Feed(_gasBrake, _gasKick);
+		_engineSound?.Feed(_gasBrake, _gasKick, AutopilotActive);   // con el piloto (F7), sin petardeos ni válvula
 
 		BuildAfterfireSettings();
 		bool low = ActiveSettings.ParticlesLevel == 0;
@@ -740,22 +737,21 @@ public partial class Player : CharacterBody3D, IContactShip
 		s.ReflectionGain = AfterfireReflectionGain;
 	}
 
-	// La mezcla del sonido del motor, la de tu nave y la de los rivales: se copia del Inspector cada paso, así un cambio
-	// se oye al momento (siempre el mismo objeto: sin basura)
+	// La mezcla del sonido del motor de los rivales y la receta del núcleo (la de tu nave, que también usan ellos): se
+	// copian del Inspector cada paso, así un cambio se oye al momento (siempre el mismo objeto: sin basura)
 	public SynthMix SoundMix => _synthMix;
+	public EngineRecipe SoundRecipe => _engineRecipe;
+	public RivalVoiceGroup RivalVoices { get; } = new();   // volumen de conjunto de los rivales, uno por carrera
 
 	private void BuildSynthMix()
 	{
 		SynthMix m = _synthMix;
-		m.Layers[SynthLayer.Plane] = SynthPlaneOn;
-		m.Volumes[SynthLayer.Plane] = SynthPlaneVolume;
-		m.Layers[SynthLayer.Ship] = SynthShipOn;
-		m.Volumes[SynthLayer.Ship] = SynthShipVolume;
-		m.Layers[SynthLayer.Thruster] = SynthThrusterOn;
-		m.Volumes[SynthLayer.Thruster] = SynthThrusterVolume;
 		m.Master = SynthMaster;
 		m.RivalVolume = SynthRivalVolume;
 		m.RivalReach = SynthRivalReach;
+		m.RivalIdleLevel = SynthRivalIdleLevel;
+		m.RivalIdleSpeed = SynthRivalIdleSpeed;
+		m.RivalGroup = SynthRivalGroup;
 	}
 
 	// Copia el grupo Cono de vapor al objeto de ajustes (siempre el mismo: sin basura por paso)
