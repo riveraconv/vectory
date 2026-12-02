@@ -31,16 +31,14 @@ public sealed class GasBrakeSettings
 	public bool RevDip = true;           // bajón de vueltas al soltar
 	public float RevDipAmount = 0.06f;   // la frecuencia de los motores × (1 − esto · unl · u)
 	public float LiftVolume = 1f;        // lv: petardeo y soplido (1 = 100 %)
-	// Golpe del petardeo: ruido de postquemador, no tono (decisión del usuario: con el seno de la spec sonaba a tambor).
-	// Cuerpo de ruido grave saturado + chasquido agudo al empezar + chisporroteo mientras se apaga el cuerpo.
-	public float PopDecay = 0.04f;       // s: caída del cuerpo
-	public float PopBody = 1f;           // ruido grave en banda (centro: 2 × el tono del golpe)
-	public float PopDrive = 2.5f;        // saturación del cuerpo
-	public float PopCrack = 0.6f;        // chasquido agudo
-	public float PopCrackDecay = 0.006f; // s
-	public float PopCrackle = 0.003f;    // chisporroteo: probabilidad por muestra × cuerpo
-	public float PopTone = 0f;           // el seno de la spec (0,8 = como antes)
+	// El golpe del petardeo es el «pujj» de docs/sonido-3-motores-naves.md, 6.1 (PujjVoices). Más fuerte y más grave que en
+	// la spec (decisión del usuario): volumen × 2,5 y frecuencias × 0,6, también en el pop del golpe al retomar
+	public float PopVolume = 2.5f;       // × de amp
+	public float PopPitch = 0.6f;        // × de las frecuencias del «puj» (inicio y final) y del «jj»
 	public float BlowDecay = 0.4f;       // s: caída del soplido
+	public float BlowGain = 0.4f;        // × del soplido (sonido-3, 6.2)
+	public bool Valve = true;            // válvula de descarga al soltar (sonido-3, 6.3)
+	public float ValveVolume = 1f;       // ov (1 = 100 %)
 	public float BlowBandBase = 500f;    // Hz: banda del soplido, base + rango · bw
 	public float BlowBandRange = 1800f;  // Hz
 	public float BrakeVolume = 1f;       // bv: aire y magnético (1 = 100 %)
@@ -52,16 +50,29 @@ public sealed class GasBrakeSettings
 	public float PopWindow = 0.6f;       // s: τ de la ventana del petardeo
 	public float PopRate = 14f;          // golpes por s × ventana × (0,4 + 0,6·u)
 	public float PopStrengthMin = 0.5f;  // a = mín + (1 − mín)·azar
-	public float PopPitchMin = 110f;     // Hz: pf = mín + rango·azar
-	public float PopPitchRange = 150f;   // Hz
 	public float BrakeRise = 0.12f;      // s: suavizado de la fuerza de frenada al subir
 	public float BrakeFall = 0.25f;      // s: …y al bajar
 	public float BeatBase = 12f;         // latido magnético: base + extra·u vueltas por s
 	public float BeatSpeed = 10f;
+
+	// Golpe al retomar el gas (sonido-3, 7 y 11)
+	public bool Kick = true;
+	public float KickVolume = 3f;        // kv (1 = el de la spec; 3, decisión del usuario: mucho más fuerte)
+	public float KickLow = 0.5f;         // tono del golpe respecto al núcleo
+	public float KickRev = 0.55f;        // subida de tono del golpe
+	public float KickDuration = 1.4f;    // s: d
+	public float KickBoo = 7f;           // Hz: ritmo del boo-boo al empezar
+	public float KickAccel = 7f;         // × del ritmo del boo-boo al llegar al pico
+	public float KickFade = 0.6f;        // s: difuminado final
+	public float KickGasThreshold = 0.05f;  // g por debajo del cual pisar da golpe…
+	public float KickStopSpeed = 5f;        // …o km/h por debajo de los que cuenta como parado
+	public float KickBoostMinSpeed = 60f;   // km/h: golpe del boost por encima de esto
+	public float KickBoostDuration = 1.5f;  // × de la duración con el boost
+	public float KickBoostPitch = 1.5f;     // × del tono con el boost
 }
 
-// Un golpe del petardeo (3.2): fuerza a (0,5–1), tono pf (Hz) y boca de la nave (índice)
-public readonly record struct LiftPop(float Strength, float Pitch, int Nozzle);
+// Un golpe del petardeo (3.2): fuerza a (0,5–1) y boca de la nave (índice). Sin el tono pf: el «pujj» de sonido-3 no lo usa
+public readonly record struct LiftPop(float Strength, int Nozzle);
 
 // Entradas de cada frame (3.1)
 public struct GasBrakeInput
@@ -70,6 +81,8 @@ public struct GasBrakeInput
 	public bool Brake;
 	public float SpeedRatio;   // s: velocidad / punta base, sin limitar
 	public int Nozzles;        // bocas de la nave (VECTOR, BLADE y HAMMER: 2)
+	public bool Boost;         // boost activo (golpe al retomar, sonido-3, 7.1)
+	public float SpeedKmh;     // velocidad de la nave, km/h (golpe al retomar)
 }
 
 // Eventos de soltar gas y frenar de una nave (spec docs/sonido-2-gas-freno.md, 3): lo único que decide cuándo hay golpe
@@ -87,12 +100,14 @@ public sealed class GasBrakeEvents
 	public bool HasPop { get; private set; }
 	public LiftPop Pop { get; private set; }
 	public bool HasBlow { get; private set; }
-	public float BlowSpeed { get; private set; }     // bu = u al soltar
+	public bool HasValve { get; private set; }     // válvula de descarga (sonido-3, 6.3): salta con el soplido
+	public float BlowSpeed { get; private set; }     // bu = u al soltar (también la de la válvula)
 
 	public void Update(float dt, in GasBrakeInput input, GasBrakeSettings settings, SynthRandom rng)
 	{
 		HasPop = false;
 		HasBlow = false;
+		HasValve = false;
 		if (dt <= 0f)
 			return;
 
@@ -105,10 +120,10 @@ public sealed class GasBrakeEvents
 			if (pops)
 				LiftWindow = 1f;
 			if (blow)
-			{
 				HasBlow = true;
-				BlowSpeed = u;
-			}
+			if (settings.Valve)
+				HasValve = true;
+			BlowSpeed = u;
 		}
 		if (input.Gas)
 			LiftWindow = 0f;
@@ -120,9 +135,8 @@ public sealed class GasBrakeEvents
 			if (rng.Next() < chance)
 			{
 				float a = settings.PopStrengthMin + (1f - settings.PopStrengthMin) * (float)rng.Next();
-				float pf = settings.PopPitchMin + settings.PopPitchRange * (float)rng.Next();
 				int nozzle = Math.Min(input.Nozzles - 1, (int)(rng.Next() * input.Nozzles));
-				Pop = new LiftPop(a, pf, nozzle);
+				Pop = new LiftPop(a, nozzle);
 				HasPop = true;
 			}
 		}
@@ -143,6 +157,7 @@ public sealed class GasBrakeEvents
 		BrakeStrength = 0f;
 		HasPop = false;
 		HasBlow = false;
+		HasValve = false;
 		_previousGas = false;
 	}
 }

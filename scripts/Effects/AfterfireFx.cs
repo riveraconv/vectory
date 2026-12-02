@@ -83,8 +83,15 @@ public sealed class AfterfireFx
 				b.Alive = false;
 		}
 
-		if (!events.HasPop)
-			return;
+		if (events.HasPop)
+			Spawn(events.Pop.Strength, events.Pop.Nozzle, low);
+	}
+
+	// Una bola, un destello y un reflejo en una boca, con fuerza a: los del petardeo y las dos del pop del golpe al retomar
+	// (docs/sonido-3-motores-naves.md, 7.4). Después de Update en el mismo frame.
+	public void Spawn(float strength, int nozzle, bool low)
+	{
+		AfterfireSettings s = Settings;
 		int slot = 0;
 		for (int i = 0; i < Max; i++)
 		{
@@ -100,8 +107,8 @@ public sealed class AfterfireFx
 		{
 			Alive = true,
 			Age = 0f,
-			Strength = events.Pop.Strength,
-			Nozzle = events.Pop.Nozzle,
+			Strength = strength,
+			Nozzle = nozzle,
 			Seed = 50f * (float)_rng.Next(),
 			Reflection = s.Reflection && !low
 		};

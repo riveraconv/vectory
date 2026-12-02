@@ -63,18 +63,26 @@ public partial class EngineSynthView : AudioStreamPlayer
 			_synth.GasBrake = settings;
 	}
 
-	// Lo de este frame (sonido-2, 3.4): golpes, soplido, fuerza de frenada y latido magnético; entra en el sintetizador
-	// antes de rellenar el búfer
-	public void Feed(GasBrakeEvents events)
+	// Lo de este frame (sonido-2, 3.4; sonido-3, 6 y 7): golpes, soplido, válvula, golpe al retomar con su corte y su pop,
+	// fuerza de frenada y latido magnético; entra en el sintetizador antes de rellenar el búfer
+	public void Feed(GasBrakeEvents events, GasKick kick)
 	{
 		if (_synth == null)
 			return;
 		_synth.BrakeStrength = events.BrakeStrength;
 		_synth.SetBeat(events.BeatPhase);
 		if (events.HasPop)
-			_synth.TriggerPop(events.Pop.Strength, events.Pop.Pitch);
+			_synth.TriggerPop(events.Pop.Strength);
 		if (events.HasBlow)
 			_synth.TriggerBlow(events.BlowSpeed);
+		if (events.HasValve)
+			_synth.TriggerValve(events.BlowSpeed);
+		if (kick.HasStart)
+			_synth.StartKick(kick.StartIsBoost);
+		if (kick.HasCut)
+			_synth.CutKick();
+		if (kick.HasPop)
+			_synth.TriggerKickPop();
 	}
 
 	// Recolocación: gas, boost, bajón y frenada a 0 al momento

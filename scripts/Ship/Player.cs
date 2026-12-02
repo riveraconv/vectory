@@ -541,15 +541,6 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0.05,3,0.01")] public float SynthPopWindow = GasBrakeDefaults.PopWindow;     // s: τ de la ventana
 	[Export(PropertyHint.Range, "0,60,0.5")] public float SynthPopRate = GasBrakeDefaults.PopRate;           // golpes por s
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthPopStrengthMin = GasBrakeDefaults.PopStrengthMin;
-	[Export(PropertyHint.Range, "20,1000,1")] public float SynthPopPitchMin = GasBrakeDefaults.PopPitchMin;     // Hz
-	[Export(PropertyHint.Range, "0,1000,1")] public float SynthPopPitchRange = GasBrakeDefaults.PopPitchRange;  // Hz
-	[Export(PropertyHint.Range, "0.005,0.3,0.001")] public float SynthPopDecay = GasBrakeDefaults.PopDecay;    // s: caída del cuerpo
-	[Export(PropertyHint.Range, "0,3,0.05")] public float SynthPopBody = GasBrakeDefaults.PopBody;            // ruido grave
-	[Export(PropertyHint.Range, "0.5,8,0.1")] public float SynthPopDrive = GasBrakeDefaults.PopDrive;         // saturación
-	[Export(PropertyHint.Range, "0,3,0.05")] public float SynthPopCrack = GasBrakeDefaults.PopCrack;          // chasquido agudo
-	[Export(PropertyHint.Range, "0.001,0.05,0.001")] public float SynthPopCrackDecay = GasBrakeDefaults.PopCrackDecay; // s
-	[Export(PropertyHint.Range, "0,0.03,0.0005")] public float SynthPopCrackle = GasBrakeDefaults.PopCrackle; // chisporroteo
-	[Export(PropertyHint.Range, "0,2,0.05")] public float SynthPopTone = GasBrakeDefaults.PopTone;            // seno (0,8 = el de antes)
 	[Export(PropertyHint.Range, "0.05,2,0.01")] public float SynthBlowDecay = GasBrakeDefaults.BlowDecay;      // s
 	[Export(PropertyHint.Range, "50,4000,10")] public float SynthBlowBandBase = GasBrakeDefaults.BlowBandBase;  // Hz
 	[Export(PropertyHint.Range, "0,6000,10")] public float SynthBlowBandRange = GasBrakeDefaults.BlowBandRange; // Hz
@@ -557,6 +548,26 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0.01,2,0.01")] public float SynthBrakeFall = GasBrakeDefaults.BrakeFall;      // s
 	[Export(PropertyHint.Range, "0,40,0.5")] public float SynthBeatBase = GasBrakeDefaults.BeatBase;          // latido: vueltas por s
 	[Export(PropertyHint.Range, "0,40,0.5")] public float SynthBeatSpeed = GasBrakeDefaults.BeatSpeed;        // …+ esto · u
+	// Válvula de descarga y golpe al retomar el gas (spec docs/sonido-3-motores-naves.md, 6.3, 7 y 11)
+	[ExportSubgroup("Válvula y golpe")]
+	[Export] public bool SynthValve = GasBrakeDefaults.Valve;
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthValveVolume = GasBrakeDefaults.ValveVolume;   // ov
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthBlowGain = GasBrakeDefaults.BlowGain;         // × del soplido al soltar
+	[Export] public bool SynthKick = GasBrakeDefaults.Kick;
+	[Export(PropertyHint.Range, "0,4,0.05")] public float SynthPopVolume = GasBrakeDefaults.PopVolume;       // × del petardeo («pujj»)
+	[Export(PropertyHint.Range, "0.3,1.5,0.01")] public float SynthPopPitch = GasBrakeDefaults.PopPitch;      // × de sus frecuencias (menos = más grave)
+	[Export(PropertyHint.Range, "0,6,0.05")] public float SynthKickVolume = GasBrakeDefaults.KickVolume;     // kv
+	[Export(PropertyHint.Range, "0.25,1,0.01")] public float SynthKickLow = GasBrakeDefaults.KickLow;         // tono respecto al núcleo
+	[Export(PropertyHint.Range, "0.1,1.2,0.01")] public float SynthKickRev = GasBrakeDefaults.KickRev;        // subida de tono
+	[Export(PropertyHint.Range, "0.5,2,0.01")] public float SynthKickDuration = GasBrakeDefaults.KickDuration; // s
+	[Export(PropertyHint.Range, "3,14,0.5")] public float SynthKickBoo = GasBrakeDefaults.KickBoo;           // Hz al empezar
+	[Export(PropertyHint.Range, "2,12,0.5")] public float SynthKickAccel = GasBrakeDefaults.KickAccel;       // × al final
+	[Export(PropertyHint.Range, "0.1,1.5,0.01")] public float SynthKickFade = GasBrakeDefaults.KickFade;      // s
+	[Export(PropertyHint.Range, "0,0.5,0.01")] public float SynthKickGasThreshold = GasBrakeDefaults.KickGasThreshold;
+	[Export(PropertyHint.Range, "0,30,0.5")] public float SynthKickStopSpeed = GasBrakeDefaults.KickStopSpeed;       // km/h
+	[Export(PropertyHint.Range, "0,300,1")] public float SynthKickBoostMinSpeed = GasBrakeDefaults.KickBoostMinSpeed; // km/h
+	[Export(PropertyHint.Range, "1,3,0.05")] public float SynthKickBoostDuration = GasBrakeDefaults.KickBoostDuration;
+	[Export(PropertyHint.Range, "1,3,0.05")] public float SynthKickBoostPitch = GasBrakeDefaults.KickBoostPitch;
 	private static readonly EngineRecipe RecipeDefaults = new();
 	private readonly EngineRecipe _engineRecipe = new();
 
@@ -595,6 +606,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	private static readonly GasBrakeSettings GasBrakeDefaults = new();
 	private readonly GasBrakeSettings _gasBrakeSettings = new();
 	private readonly GasBrakeEvents _gasBrake = new();
+	private readonly GasKick _gasKick = new();   // golpe al retomar el gas (sonido-3, 7)
 	private SynthRandom _gasBrakeRng;
 	private GasBrakeInput _gasBrakeInput;
 
@@ -613,13 +625,6 @@ public partial class Player : CharacterBody3D, IContactShip
 		g.BrakeVolume = SynthBrakeVolume;
 		g.AirGain = SynthAirBrakeGain;
 		g.MagneticGain = SynthMagneticGain;
-		g.PopDecay = SynthPopDecay;
-		g.PopBody = SynthPopBody;
-		g.PopDrive = SynthPopDrive;
-		g.PopCrack = SynthPopCrack;
-		g.PopCrackDecay = SynthPopCrackDecay;
-		g.PopCrackle = SynthPopCrackle;
-		g.PopTone = SynthPopTone;
 		g.BlowDecay = SynthBlowDecay;
 		g.BlowBandBase = SynthBlowBandBase;
 		g.BlowBandRange = SynthBlowBandRange;
@@ -627,12 +632,28 @@ public partial class Player : CharacterBody3D, IContactShip
 		g.PopWindow = SynthPopWindow;
 		g.PopRate = SynthPopRate;
 		g.PopStrengthMin = SynthPopStrengthMin;
-		g.PopPitchMin = SynthPopPitchMin;
-		g.PopPitchRange = SynthPopPitchRange;
 		g.BrakeRise = SynthBrakeRise;
 		g.BrakeFall = SynthBrakeFall;
 		g.BeatBase = SynthBeatBase;
 		g.BeatSpeed = SynthBeatSpeed;
+		g.Valve = SynthValve;
+		g.ValveVolume = SynthValveVolume;
+		g.BlowGain = SynthBlowGain;
+		g.Kick = SynthKick;
+		g.PopVolume = SynthPopVolume;
+		g.PopPitch = SynthPopPitch;
+		g.KickVolume = SynthKickVolume;
+		g.KickLow = SynthKickLow;
+		g.KickRev = SynthKickRev;
+		g.KickDuration = SynthKickDuration;
+		g.KickBoo = SynthKickBoo;
+		g.KickAccel = SynthKickAccel;
+		g.KickFade = SynthKickFade;
+		g.KickGasThreshold = SynthKickGasThreshold;
+		g.KickStopSpeed = SynthKickStopSpeed;
+		g.KickBoostMinSpeed = SynthKickBoostMinSpeed;
+		g.KickBoostDuration = SynthKickBoostDuration;
+		g.KickBoostPitch = SynthKickBoostPitch;
 	}
 
 	// Soltar gas y frenar (sonido-2, 3): cada frame, con las entradas del último paso; los golpes y el soplido van al
@@ -645,10 +666,20 @@ public partial class Player : CharacterBody3D, IContactShip
 		BuildGasBrakeSettings();
 		BuildEngineRecipe();
 		_gasBrake.Update(dt, _gasBrakeInput, _gasBrakeSettings, _gasBrakeRng);
-		_engineSound?.Feed(_gasBrake);
+		GasBrakeInput gi = _gasBrakeInput;
+		_gasKick.Update(dt, gi.Gas, gi.Boost, gi.SpeedKmh, _gasBrakeSettings);
+		_engineSound?.Feed(_gasBrake, _gasKick);
 
 		BuildAfterfireSettings();
-		_afterfire.Update(dt, _gasBrake, ActiveSettings.ParticlesLevel == 0);
+		bool low = ActiveSettings.ParticlesLevel == 0;
+		_afterfire.Update(dt, _gasBrake, low);
+		// Pop del golpe al retomar (sonido-3, 7.4): una bola en cada boca, con a = 1 y 0,9 (con una sola boca, una)
+		if (_gasKick.HasPop && gi.Nozzles > 0)
+		{
+			_afterfire.Spawn(1f, 0, low);
+			if (gi.Nozzles > 1)
+				_afterfire.Spawn(0.9f, 1, low);
+		}
 		_afterfireView?.Show(_afterfire, View == CameraView.Chase, AfterfireFloor());
 	}
 
@@ -1142,6 +1173,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.ResetTrails();
 		_engineSound?.ResetDrive();
 		_gasBrake.Reset();
+		_gasKick.Reset();
 		_afterfire.Reset();
 		ResetCameraEffects();
 		SettleOnSurface();
@@ -1163,6 +1195,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.ResetTrails();
 		_engineSound?.ResetDrive();
 		_gasBrake.Reset();
+		_gasKick.Reset();
 		_afterfire.Reset();
 		ResetCameraEffects();
 		SettleOnSurface();
@@ -1503,7 +1536,9 @@ public partial class Player : CharacterBody3D, IContactShip
 			Gas = shown.Accelerate || Boost.IsImpulseActive,
 			Brake = shown.Brake,
 			SpeedRatio = speedRatio,
-			Nozzles = HullPieces.Exhausts.Length
+			Nozzles = HullPieces.Exhausts.Length,
+			Boost = Boost.IsImpulseActive,
+			SpeedKmh = Dynamics.RealSpeed * KmhPerMs
 		};
 		_ship.FeedLightContext(new ShipLightContext
 		{

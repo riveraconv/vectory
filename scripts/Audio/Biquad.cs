@@ -8,7 +8,8 @@ public enum BiquadType
 	HighPass,
 	BandPass,   // pico de 0 dB
 	LowShelf,
-	HighShelf
+	HighShelf,
+	Peaking     // campana: gainDb en la frecuencia, con su Q
 }
 
 // Filtro biquad de la «Audio EQ Cookbook» (spec docs/sonido-1b-motores-sinteticos.md, 4.3; clase BQ de la maqueta
@@ -35,6 +36,9 @@ public sealed class Biquad
 				break;
 			case BiquadType.BandPass:
 				b0 = al; b1 = 0; b2 = -al; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al;
+				break;
+			case BiquadType.Peaking:
+				b0 = 1 + al * a; b1 = -2 * c; b2 = 1 - al * a; a0 = 1 + al / a; a1 = -2 * c; a2 = 1 - al / a;
 				break;
 			case BiquadType.LowShelf:
 			{

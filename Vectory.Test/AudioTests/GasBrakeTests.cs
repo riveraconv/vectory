@@ -77,13 +77,20 @@ public class GasBrakeTests
         Assert.Equal(a, PopFrames(7, LiftSound.Pops));
         Assert.Empty(PopFrames(7, LiftSound.Blow));
         Assert.Empty(PopFrames(7, LiftSound.None));
-        // Cada vez más espaciados: más golpes en el primer medio segundo que en el siguiente
-        Assert.True(Array.FindAll(a, f => f < 30).Length > Array.FindAll(a, f => f >= 30 && f < 60).Length);
+        // Cada vez más espaciados: más golpes en el primer medio segundo que en el siguiente (sumando 40 semillas)
+        int first = 0, second = 0;
+        for (int seed = 1; seed <= 40; seed++)
+        {
+            int[] f = PopFrames(seed, LiftSound.Both);
+            first += Array.FindAll(f, x => x < 30).Length;
+            second += Array.FindAll(f, x => x >= 30 && x < 60).Length;
+        }
+        Assert.True(first > second, $"{first} / {second}");
     }
 
     // 4
     [Fact]
-    public void Each_pop_has_its_strength_pitch_and_a_valid_nozzle()
+    public void Each_pop_has_its_strength_and_a_valid_nozzle()
     {
         var settings = new GasBrakeSettings();
         bool[] nozzles = new bool[2];
@@ -99,7 +106,6 @@ public class GasBrakeTests
                     continue;
                 count++;
                 Assert.InRange(ev.Pop.Strength, 0.5f, 1f);
-                Assert.InRange(ev.Pop.Pitch, 110f, 260f);
                 Assert.InRange(ev.Pop.Nozzle, 0, 1);
                 nozzles[ev.Pop.Nozzle] = true;
             }
@@ -144,7 +150,7 @@ public class GasBrakeTests
         Assert.Equal(1, synth.PitchDip);
     }
 
-    // 6
+    // 6 (con el «pujj» y el soplido × 0,4 de docs/sonido-3-motores-naves.md, 6.1 y 6.2; prueba 11 de esa spec)
     [Fact]
     public void A_pop_and_a_blow_sound_and_fade_and_nothing_sounds_without_events()
     {
@@ -152,12 +158,15 @@ public class GasBrakeTests
         Peak(synth, 0.5);
         Assert.Equal(0f, Peak(synth, 0.5));
 
-        synth.TriggerPop(1, 150);
+        synth.TriggerPop(1);
         Assert.True(Peak(synth, 0.3) > 0.1);
-        Assert.True(Peak(synth, 0.2) < 0.001);
+        Peak(synth, 0.2);
+        Assert.True(Peak(synth, 0.2) < 0.01);   // de 0,5 a 0,7 s
+        Peak(synth, 0.01);
+        Assert.Equal(0, synth.Pops.Active);
 
         synth.TriggerBlow(1);
-        Assert.True(Peak(synth, 0.3) > 0.1);
+        Assert.True(Peak(synth, 0.3) > 0.03);
         Peak(synth, 1.7);
         Assert.True(Peak(synth, 0.2) < 0.01);
     }
@@ -192,8 +201,10 @@ public class GasBrakeTests
         Assert.Equal((0f, 0f, false, false), (ev.LiftWindow, ev.BrakeStrength, ev.HasPop, ev.HasBlow));
 
         var synth = QuietSynth();
-        synth.TriggerPop(1, 150);
+        synth.TriggerPop(1);
         synth.TriggerBlow(1);
+        synth.TriggerValve(1);
+        synth.StartKick(false);
         synth.ResetDrive();
         Assert.Equal(0f, Peak(synth, 0.1));
     }

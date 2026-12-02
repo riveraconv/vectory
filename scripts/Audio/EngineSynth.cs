@@ -5,10 +5,11 @@ namespace Vectory.Audio;
 
 // Sintetizador del motor de tu nave (spec docs/sonido-3-motores-naves.md; maqueta designs/sonido-motores-naves.html):
 // el núcleo «soplo» de la nave (4), con su tono casi fijo, su bamboleo antigravedad y su difuminado en punta, y las capas
-// de encima (5, EngineLayers: rugido, empuje, aire, boost, turbina y propulsor). Al soltar
-// el gas, bajón de vueltas, petardeo y soplido; al frenar, aerofreno y freno magnético (spec docs/sonido-2-gas-freno.md,
-// 4 y 5). Los golpes, el soplido, la fuerza de frenada y el latido no los decide aquí: llegan de GasBrakeEvents cada
-// frame (TriggerPop, TriggerBlow, BrakeStrength, SetBeat). Sin filtros de cabina generales (8): la cabina solo cambia lo
+// de encima (5, EngineLayers: rugido, empuje, aire, boost, turbina y propulsor). Al soltar el gas, bajón de vueltas,
+// petardeo «pujj», soplido y válvula de descarga (6); al retomarlo, el golpe (7, KickVoice); al frenar, aerofreno y freno
+// magnético (spec docs/sonido-2-gas-freno.md, 5). Los golpes, el soplido, la válvula, el golpe, la fuerza de frenada y el
+// latido no los decide aquí: llegan de GasBrakeEvents y GasKick cada frame (TriggerPop, TriggerBlow, TriggerValve,
+// StartKick, CutKick, TriggerKickPop, BrakeStrength, SetBeat). Sin filtros de cabina generales (8): la cabina solo cambia lo
 // que dice cada capa (núcleo, empuje, aire y propulsor). Trabaja en bloques de 128 muestras: al empezar cada uno calcula suavizados, tono,
 // filtros y ganancias, y dentro va muestra a muestra. Mono, salida tanh(m·master) en −1…1. No sabe nada de Godot: se
 // prueba con un array. Sin basura por bloque.
@@ -25,11 +26,14 @@ public sealed class EngineSynth
 	private readonly EngineLayers _layers;
 	private bool _previousBoost;
 
-	private readonly Biquad _popBP = new(), _popHP = new(), _bwBP = new(), _abrBP = new(), _abrLP = new();
+	private readonly Biquad _bwBP = new(), _abrBP = new(), _abrLP = new();
+	private readonly PujjVoices _pujj;
+	private readonly ValveVoices _valves;
+	private readonly KickVoice _kick;
 
 	private double _br, _fl;
 	private double _amPh, _pmPh;
-	private double _popPh, _popF = 150, _bwU, _crackE;
+	private double _bwU, _rateTarget;
 	private double _mgPh;
 
 	// Entradas (3.2)
@@ -58,8 +62,8 @@ public sealed class EngineSynth
 	public double WobbleRateHz { get; private set; }   // wr, τ 0,3
 	public double WobbleGain { get; private set; }     // prof, τ 0,2
 	public double WobbleCents { get; private set; }    // amplitud del bamboleo de tono, τ 0,2
-	public double PopEnvelope { get; private set; }    // popE
 	public double BlowEnvelope { get; private set; }   // bw
+	public double BlowGain { get; private set; }       // ganancia del soplido (sonido-3, 6.2: × 0,4)
 	public double BeatPhase { get; private set; }      // mgT, en vueltas: lo fija la lógica al empezar cada frame
 	public double AirBrakeGain { get; private set; }   // abrG
 	public double MagneticGain { get; private set; }   // mgG
@@ -71,11 +75,13 @@ public sealed class EngineSynth
 		_seed = seed;
 		_core = new BlowCore(core ?? CoreCatalog.Vector, sampleRate, seed);
 		_layers = new EngineLayers(sampleRate, seed);
-		_popBP.Set(BiquadType.BandPass, 300, 0.7, 0, sampleRate);
-		_popHP.Set(BiquadType.HighPass, 1500, 0.7, 0, sampleRate);
+		_pujj = new PujjVoices(sampleRate, seed);
+		_valves = new ValveVoices(sampleRate, seed);
+		_kick = new KickVoice(_core.Core, sampleRate, seed);
 		_abrLP.Set(BiquadType.LowPass, 300, 0.7, 0, sampleRate);
 		// En reposo desde el principio: sin barrido de tono ni de filtro al arrancar
 		Rate = CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
+		_rateTarget = Rate;
 		CoreCutoff = CoreMath.Cutoff(_core.Core, 0, 0, false, Recipe);
 		WobbleRateHz = Recipe.WobbleFast;
 	}
@@ -83,6 +89,9 @@ public sealed class EngineSynth
 	public double SampleRate => _sr;
 	public ShipCore Core => _core.Core;
 	public EngineLayers Layers => _layers;   // las capas, para las pruebas
+	public PujjVoices Pops => _pujj;
+	public ValveVoices Valves => _valves;
+	public KickVoice Kick => _kick;
 
 	// Otro núcleo (F10, panel de ajuste): crea su voz una vez, no por bloque
 	public void SetCore(ShipCore core)
@@ -91,17 +100,41 @@ public sealed class EngineSynth
 			return;
 		_core = new BlowCore(core, _sr, _seed);
 		_coreLP.Clear();
+		_kick.SetCore(core);
 	}
 
-	// Un golpe del petardeo (sonido-2, 4.2, con ruido de postquemador): sustituye al que esté sonando. El tono pf centra
-	// la banda del cuerpo (2·pf) y es la frecuencia del seno, si está puesto.
-	public void TriggerPop(double strength, double pitch)
+	// Un golpe del petardeo: «pujj» (sonido-3, 6.1) con amp = a · 0,7 · lv (× volumen y tono del petardeo); suena junto a
+	// los que ya suenen
+	public void TriggerPop(double strength)
 	{
-		PopEnvelope = strength;
-		_crackE = strength;
-		_popF = pitch;
-		_popPh = 0;
-		_popBP.Set(BiquadType.BandPass, 2 * pitch, 0.7, 0, _sr);
+		GasBrakeSettings s = GasBrake;
+		_pujj.Trigger(strength * 0.7 * s.LiftVolume * s.PopVolume, 1, s.PopPitch);
+	}
+
+	// La válvula de descarga de la nave (sonido-3, 6.3), con u = velocidad / punta al soltar
+	public void TriggerValve(double speed)
+	{
+		_valves.Trigger(_core.Core.Valve, GasBrake.ValveVolume * (0.4 + 0.6 * Math.Clamp(speed, 0, 1)));
+	}
+
+	// Golpe al retomar el gas (sonido-3, 7.2), desde la nota y el filtro del núcleo de ahora; con el boost, largo y agudo
+	public void StartKick(bool boost)
+	{
+		GasBrakeSettings s = GasBrake;
+		_kick.Start(_rateTarget, CoreCutoff, boost ? s.KickBoostDuration : 1, boost ? s.KickBoostPitch : 1, s);
+	}
+
+	// Soltar el gas en mitad del golpe (7.3)
+	public void CutKick()
+	{
+		_kick.Cut();
+	}
+
+	// El pop del pico del golpe (7.4): un «pujj» con amp = 0,7 · 1,6 · kv y brillo 1,3 (con el volumen y el tono del petardeo)
+	public void TriggerKickPop()
+	{
+		GasBrakeSettings s = GasBrake;
+		_pujj.Trigger(0.7 * 1.6 * s.KickVolume * s.PopVolume, 1.3, s.PopPitch);
 	}
 
 	// El soplido al soltar (sonido-2, 4.3), con bu = u en el momento de soltar
@@ -118,14 +151,16 @@ public sealed class EngineSynth
 		BeatPhase = phase;
 	}
 
-	// Recolocación (10): g, b, unl y brS a 0 al momento, sin petardeo, soplido ni soplido del boost
+	// Recolocación (10): g, b, unl y brS a 0 al momento; se cortan sin sonido el golpe, la válvula, el soplido, los
+	// petardeos y el soplido del boost
 	public void ResetDrive()
 	{
 		Throttle = 0;
 		Boost = 0;
 		Unload = 0;
-		PopEnvelope = 0;
-		_crackE = 0;
+		_pujj.Clear();
+		_valves.Clear();
+		_kick.Stop();
 		BlowEnvelope = 0;
 		_layers.Reset();
 		BrakeStrength = 0;
@@ -165,7 +200,8 @@ public sealed class EngineSynth
 		// Tono (4.1), con el bajón de vueltas (sonido-2, 4.1)
 		Unload = Follow(Unload, gas > 0 ? 0 : 1, gas > 0 ? 0.08 : 0.25, dt);
 		PitchDip = gb.RevDip ? CoreMath.RevDip(Unload, v, top, gb.RevDipAmount) : 1;
-		Rate = Follow(Rate, CoreMath.PitchRate(v, top, g, b, r) * PitchDip, 0.09, dt);
+		_rateTarget = CoreMath.PitchRate(v, top, g, b, r) * PitchDip;
+		Rate = Follow(Rate, _rateTarget, 0.09, dt);
 
 		// Bamboleo antigravedad (4.5): el de tono, por bloque (va por debajo de 1,2 Hz); el de volumen, por muestra
 		WobbleRateHz = Follow(WobbleRateHz, CoreMath.WobbleRate(v, top, r), 0.3, dt);
@@ -214,12 +250,13 @@ public sealed class EngineSynth
 		_previousBoost = BoostActive;
 		_layers.Block(n, v, top, g, b, cab, r.Layers, r.Volumes);
 
-		// Petardeo y soplido (sonido-2, 4.2 y 4.3)
-		double lv = gb.LiftVolume, popE = PopEnvelope, popF = _popF, bw = BlowEnvelope;
-		double dP = Math.Exp(-1 / (gb.PopDecay * sr)), dC = Math.Exp(-1 / (gb.PopCrackDecay * sr));
-		double crE = _crackE, popBody = gb.PopBody, popDrive = gb.PopDrive, popCrack = gb.PopCrack;
-		double popCrackle = gb.PopCrackle, popTone = gb.PopTone;
-		double bwG = 0.45 * (0.3 + 0.7 * _bwU) * lv;
+		// Petardeo, válvula y golpe (sonido-3, 6 y 7) y soplido al soltar (sonido-2, 4.3, × 0,4)
+		_pujj.Block(n);
+		_valves.Block(n);
+		_kick.Block(n);
+		double bw = BlowEnvelope;
+		double bwG = 0.45 * (0.3 + 0.7 * _bwU) * gb.LiftVolume * gb.BlowGain;
+		BlowGain = bwG;
 		if (bw >= 0.001)
 			_bwBP.Set(BiquadType.BandPass, gb.BlowBandBase + gb.BlowBandRange * bw, 1.4, 0, sr);
 
@@ -240,24 +277,7 @@ public sealed class EngineSynth
 				m += _coreLP.Process(_core.Sample()) * am * (g0 + coreStep * (i + 1));
 			}
 
-			// Golpe: cuerpo de ruido grave saturado, chasquido agudo y chisporroteo (los filtros, en todas las muestras)
-			double imp = 0;
-			if (popE >= 0.001 && popCrackle > 0 && _rng.Next() < popCrackle * popE)
-				imp = _rng.NextSigned() * 1.5;
-			double body = _popBP.Process(bn * 1.2 + w * 0.25);
-			double crack = _popHP.Process(w * crE + imp);
-			if (popE >= 0.001)
-			{
-				_popPh += popF / sr;
-				double x = (body * popBody + Math.Sin(SynthMath.Tau * _popPh) * popTone) * popE;
-				m += (Math.Tanh(x * popDrive) + crack * popCrack) * 0.7 * lv;
-				popE *= dP;
-				crE *= dC;
-			}
-			else if (crE > 0)
-			{
-				crE = 0;
-			}
+			m += _pujj.Sample() + _valves.Sample() + _kick.Sample(i);
 			if (bw >= 0.001)
 				m += _bwBP.Process(w) * bw * bwG;
 			if (abrG > 0.0005)
@@ -279,8 +299,6 @@ public sealed class EngineSynth
 
 			buf[offset + i] = (float)Math.Tanh(m * master);
 		}
-		PopEnvelope = popE;
-		_crackE = crE;
 		BeatPhase = mgT;
 		BlowEnvelope = bw * Math.Exp(-dt / gb.BlowDecay);
 	}

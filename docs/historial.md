@@ -1084,6 +1084,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (Release, sin Godot, todo sonando): 0,14–0,16 ms de media por frame, peor 0,36–0,41 ms, sin basura (antes 0,14 ms sin las capas nuevas). Con boost en punta, petardeo y freno a la vez la salida llega a −0,4 dB y la satura el tanh.
 - **Trampas**: con F10 (panel de ajuste) el núcleo se quedaba en la nave del menú y las tres sonaban igual; ahora el `Player` le pasa el de la nave del panel (`EngineSynthView.SetCore`).
 
+## Sonido 3: motores de naves, etapa 3 (soltar, válvula y golpe al retomar)
+
+(spec `docs/sonido-3-motores-naves.md`, secciones 6 y 7, rama `feature/audio-gas-brake`): hecha, con tests de la lógica pura y validada por el usuario jugando. Solo tu nave.
+
+- Petardeo «pujj» en lugar del de ruido de postquemador (fuera sus ajustes y el tono `pf` que sorteaban los eventos); soplido al soltar × 0,4; válvula de descarga por nave, con su propio interruptor (salta al soltar aunque el soplido esté apagado, como en la maqueta); golpe al retomar con su pop y dos bolas de fuego (`AfterfireFx.Spawn`). La lógica del golpe (`GasKick`) lleva su propio gas suavizado por frame, aparte del sintetizador.
+- **Decisiones del usuario**: golpe mucho más fuerte, `kv` **3** (la spec, 1); petardeo más fuerte y más grave, volumen **× 2,5** y frecuencias **× 0,6** (el «puj» arranca en 420–660 Hz y se cierra en 132 Hz), también en el pop del golpe.
+- Medido (Release, sin Godot): golpe en su pico unos 7 dB por encima del motor; más `kv` apenas suma porque la salida ya llega a 0 dB y la satura el tanh. Caso exagerado (petardeo cada 7 frames, golpe y válvula cada 3 s, todas las capas y freno): 0,26–0,29 ms de media por frame, peor 0,74–1 ms, sin basura.
+- **Trampas**: la voz del «pujj» se quita en el primer bloque que empieza pasados 0,7 s. Al quitar el sorteo del tono, los golpes del petardeo caen en otros frames con la misma semilla.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
