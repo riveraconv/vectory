@@ -36,7 +36,7 @@ public sealed class RivalEngineSynth
 	// Fijo por rival: desafinado de 0,95 a 1,07
 	public double Detune { get; }
 
-	public readonly bool[] Layers = { true, true, true, true, true, true };
+	public readonly bool[] Layers = { true, true, true };
 	public readonly float[] Volumes = (float[])SynthMix.Default.Volumes.Clone();
 	public float Master = SynthMix.Default.Master;
 

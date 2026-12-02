@@ -1071,6 +1071,18 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - `FreeRevSettings` + `FreeRevMath` (puros): vueltas propias que suben con W (τ 0,3 s) y bajan sin él (τ 0,6 s); los dos motores suenan con la velocidad de las vueltas (a fondo, el 60 % de la punta) si es mayor que la real. Se funden con la velocidad del 5 % al 15 % de la punta. El resto de capas sigue con la velocidad real. A 0 al recolocar.
 - Se oye sobre todo en la cuenta atrás de RACE (W ya llegaba al motor con la nave quieta). Al salir a fondo en el GO, el tono baja un poco hasta que la velocidad lo alcanza (como soltar el embrague); aceptado así.
 - Parado no petardea al soltar: el petardeo pide más de 0,35 de la punta real.
+- **Quitado** con `docs/sonido-3-motores-naves.md` (etapa 1, decisión del usuario): el núcleo nuevo no tiene vueltas; parado suena el núcleo en reposo y el arranque lo hará el golpe al retomar (etapa 3).
+
+## Sonido 3: motores de naves, etapas 1 y 2 (núcleo y capas)
+
+(spec `docs/sonido-3-motores-naves.md`, maqueta `designs/sonido-motores-naves.html`, rama `feature/audio-gas-brake`, sin subir versión hasta la etapa 4): hechas en un solo commit, con tests de la lógica pura y validadas por el usuario jugando. Solo tu nave; los rivales siguen con el 5-B hasta la etapa 4.
+
+- Inventario (etapa 0) sin sorpresas: la tabla de válvulas de la spec coincide con la semilla de la maqueta. La spec cita `design/motores-naves-soplos.md`, que no existe. Juego solo para PC: no se mide en Android.
+- **Decisiones del usuario**: fuera «revolucionar parado» (arriba); el freno se queda el del juego, no el de la maqueta (allí el aire va × 0,8 con otra saturación y sin temblor, y el magnético × 1,6). Decididas sin objeción, para la etapa 3: si el boost se pulsa sin gas, gana su golpe (en la maqueta el golpe normal lo machaca en el mismo frame); el filtro del golpe va hacia el valor que tenía el del núcleo al disparar, como la maqueta. Umbrales escalados por la punta de cada nave, salvo los 5 y 60 km/h del golpe.
+- **Se aparta de la spec** (manda la maqueta): chisporroteo del propulsor con amplitud al azar hasta ±1 o ±0,35, no fija; propulsor desde 290 km/h (el resumen dice 300). El rugido grave no se aclara con la velocidad (la spec deja ignorarlo). El soplo, el soplido del boost y las capas llevan cada uno su generador de ruido.
+- Sin filtros de cabina generales: el petardeo, el soplido y el freno suenan en cabina más abiertos que antes. Master del núcleo en 1 (el usuario no pidió otro).
+- Medido (Release, sin Godot, todo sonando): 0,14–0,16 ms de media por frame, peor 0,36–0,41 ms, sin basura (antes 0,14 ms sin las capas nuevas). Con boost en punta, petardeo y freno a la vez la salida llega a −0,4 dB y la satura el tanh.
+- **Trampas**: con F10 (panel de ajuste) el núcleo se quedaba en la nave del menú y las tres sonaban igual; ahora el `Player` le pasa el de la nave del panel (`EngineSynthView.SetCore`).
 
 ## Pendiente
 

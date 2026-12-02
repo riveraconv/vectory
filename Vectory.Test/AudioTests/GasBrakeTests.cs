@@ -111,8 +111,7 @@ public class GasBrakeTests
     private static EngineSynth QuietSynth()
     {
         var synth = new EngineSynth(Sr, 3);
-        for (int i = 0; i < SynthLayer.Count; i++)
-            synth.Layers[i] = false;   // solo lo nuevo
+        Array.Fill(synth.Recipe.Layers, false);   // solo petardeo, soplido y freno
         return synth;
     }
 

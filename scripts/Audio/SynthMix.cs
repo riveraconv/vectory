@@ -1,25 +1,24 @@
 namespace Vectory.Audio;
 
-// Capas del sintetizador, con los índices de la maqueta (spec docs/sonido-1b-motores-sinteticos.md, 5)
+// Capas del sintetizador de los rivales, combo 5-B (spec docs/sonido-1b-motores-sinteticos.md, 5). El silbido, el boost
+// y la antigravedad se quitaron con docs/sonido-3-motores-naves.md (etapa 2): los rivales no los usaban.
 public static class SynthLayer
 {
 	public const int Plane = 0;      // motor avión · AFTERBURNER
 	public const int Thruster = 1;
-	public const int Air = 2;        // silbido
-	public const int Boost = 3;
-	public const int AntiGrav = 4;
-	public const int Ship = 5;       // motor nave · ANTIGRAV
-	public const int Count = 6;
+	public const int Ship = 2;       // motor nave · ANTIGRAV
+	public const int Count = 3;
 }
 
-// Mezcla del sonido del motor (spec docs/sonido-1c-motor-5b.md, 1): encendido y volumen de cada capa (1 = 100 %) y el
-// volumen general. Sale del Inspector (bloque «Sintetizador» del Player); la usan tu nave y los rivales. Datos puros.
+// Mezcla del sonido del motor de los rivales (spec docs/sonido-1c-motor-5b.md, 1): encendido y volumen de cada capa
+// (1 = 100 %) y el volumen general. Sale del Inspector (bloque «Sintetizador» del Player). Tu nave usa EngineRecipe.
+// Datos puros.
 public sealed class SynthMix
 {
-	public readonly bool[] Layers = { true, true, true, true, true, true };
-	// Motor avión al 60 % y silbido al 50 %, no al 120 % y al 100 % de la spec (decisión del usuario: AFTERBURNER, casi todo
-	// ruido, ensuciaba el resto del espectro)
-	public readonly float[] Volumes = { 0.6f, 0.7f, 0.5f, 1f, 1f, 0.75f };
+	public readonly bool[] Layers = { true, true, true };
+	// Motor avión al 60 %, no al 120 % de la spec (decisión del usuario: AFTERBURNER, casi todo ruido, ensuciaba el
+	// resto del espectro)
+	public readonly float[] Volumes = { 0.6f, 0.7f, 0.75f };
 	public float Master = 0.7f;
 
 	// Rivales: volumen (1 = 100 %) y distancia (m) hasta la que suenan enteros; más lejos caen como

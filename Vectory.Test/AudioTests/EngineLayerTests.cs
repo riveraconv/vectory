@@ -1,0 +1,159 @@
+using System;
+using Vectory.Audio;
+using Xunit;
+
+namespace Vectory.Test.AudioTests;
+
+// Capas de tu nave (spec docs/sonido-3-motores-naves.md, 13: pruebas 7–9)
+public class EngineLayerTests
+{
+    private const double Sr = 44100;
+    private const double Top = EngineRecipe.ReferenceTopKmh;
+
+    [Fact]
+    public void The_default_layers_are_the_ones_of_the_spec()
+    {
+        var r = new EngineRecipe();
+        Assert.All(r.Layers, Assert.True);
+        Assert.Equal(new[] { 1f, 0.7f, 0.6f, 0.5f, 1f, 0.6f, 0.5f }, r.Volumes);
+        Assert.Equal(EngineLayer.Count, r.Layers.Length);
+    }
+
+    // 7
+    [Theory]
+    [InlineData(0)]
+    [InlineData(250)]
+    [InlineData(290)]
+    public void Turbine_and_jet_are_silent_below_their_speed(double v)
+    {
+        Assert.Equal(0, LayerMath.TurbineAmount(v, Top));
+        Assert.Equal(0, LayerMath.JetAmount(v, Top));
+        Assert.Equal(0, LayerMath.TurbineAmount(299.9, Top));
+    }
+
+    [Fact]
+    public void Turbine_and_jet_are_full_at_the_top()
+    {
+        Assert.Equal(1, LayerMath.TurbineAmount(Top, Top), 6);
+        Assert.Equal(1, LayerMath.JetAmount(400, Top), 6);
+        Assert.True(LayerMath.JetAmount(Top, Top) > 0.99);
+        Assert.Equal(2300, LayerMath.TurbineFrequency(300, Top), 6);
+        Assert.Equal(3800, LayerMath.TurbineFrequency(496, Top), 6);
+
+        // En el sintetizador, por debajo de 290 km/h ni se calculan
+        var synth = new EngineSynth(Sr, 1) { SpeedRatio = (float)(250 / Top), Accelerate = true };
+        Run(synth, 1);
+        Assert.Equal((0.0, 0.0), (synth.Layers.TurbineGain, synth.Layers.JetGain));
+        synth.SpeedRatio = 1f;
+        Run(synth, 2);
+        Assert.True(synth.Layers.TurbineGain > 0.6 * 0.05 * 0.99);
+        Assert.True(synth.Layers.JetGain > 0.5 * 0.09 * 0.98);
+    }
+
+    // 8
+    [Fact]
+    public void The_air_is_half_in_chase_than_in_the_cockpit()
+    {
+        Assert.Equal(0.5, LayerMath.AirGain(300, Top, false) / LayerMath.AirGain(300, Top, true), 6);
+        Assert.Equal(0.22, LayerMath.AirGain(Top, Top, true), 6);
+        Assert.Equal(0.22 * 1.69, LayerMath.AirGain(600, Top, true), 6);   // va hasta 1,3
+    }
+
+    // 9
+    [Fact]
+    public void With_every_layer_and_the_core_off_the_output_is_exact_silence()
+    {
+        var synth = new EngineSynth(Sr, 3) { SpeedRatio = 1.2f, Accelerate = true, BoostActive = true };
+        Array.Fill(synth.Recipe.Layers, false);
+        foreach (float x in Run(synth, 1))
+            Assert.Equal(0f, x);
+    }
+
+    [Theory]
+    [InlineData(EngineLayer.Rumble)]
+    [InlineData(EngineLayer.Thrust)]
+    [InlineData(EngineLayer.Air)]
+    [InlineData(EngineLayer.Boost)]
+    [InlineData(EngineLayer.Turbine)]
+    [InlineData(EngineLayer.Jet)]
+    public void Each_layer_alone_is_finite_bounded_and_audible_at_the_top_with_boost(int layer)
+    {
+        var synth = new EngineSynth(Sr, 5 + layer) { SpeedRatio = 1.2f, Accelerate = true, BoostActive = true, Cockpit = true };
+        Array.Fill(synth.Recipe.Layers, false);
+        synth.Recipe.Layers[layer] = true;
+        synth.Recipe.Volumes[layer] = 1.5f;
+        Run(synth, 2);
+        float[] output = Run(synth, 0.5);
+        double sum = 0;
+        foreach (float v in output)
+        {
+            Assert.False(float.IsNaN(v));
+            Assert.InRange(v, -1f, 1f);
+            sum += v * (double)v;
+        }
+        Assert.True(Math.Sqrt(sum / output.Length) > 0.001, $"layer {layer}");
+    }
+
+    [Fact]
+    public void Everything_together_stays_finite_and_bounded()
+    {
+        foreach (ShipCore core in new[] { CoreCatalog.Vector, CoreCatalog.Blade, CoreCatalog.Hammer })
+        {
+            var synth = new EngineSynth(Sr, 2, core) { Accelerate = true };
+            for (double s = 0; s <= 1.26; s += 0.0625)
+            {
+                synth.SpeedRatio = (float)s;
+                synth.BoostActive = s > 0.9;
+                synth.Cockpit = s > 0.5;
+                foreach (float v in Run(synth, 0.1))
+                {
+                    Assert.False(float.IsNaN(v), core.Name);
+                    Assert.InRange(v, -1f, 1f);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void The_boost_whoosh_starts_with_the_boost_and_ends_at_1_2_s()
+    {
+        var synth = new EngineSynth(Sr, 1) { SpeedRatio = 0.5f, Accelerate = true };
+        Run(synth, 0.2);
+        Assert.False(synth.Layers.WhooshActive);
+        synth.BoostActive = true;
+        Run(synth, 0.1);
+        Assert.True(synth.Layers.WhooshActive);
+        Run(synth, 1.15);
+        Assert.False(synth.Layers.WhooshActive);
+
+        // Recolocar lo corta
+        synth.BoostActive = false;
+        Run(synth, 0.1);
+        synth.BoostActive = true;
+        Run(synth, 0.1);
+        synth.ResetDrive();
+        Assert.False(synth.Layers.WhooshActive);
+    }
+
+    [Fact]
+    public void Thrust_follows_the_gas_and_is_lower_in_the_cockpit()
+    {
+        var synth = new EngineSynth(Sr, 1) { SpeedRatio = 1f };
+        Run(synth, 1);
+        Assert.True(synth.Layers.ThrustGain < 0.001);
+        synth.Accelerate = true;
+        Run(synth, 2);
+        double chase = synth.Layers.ThrustGain;
+        Assert.Equal(0.6 * 0.28, chase, 2);
+        synth.Cockpit = true;
+        Run(synth, 1);
+        Assert.Equal(0.6, synth.Layers.ThrustGain / chase, 2);
+    }
+
+    private static float[] Run(EngineSynth synth, double seconds)
+    {
+        var output = new float[(int)(seconds * Sr)];
+        synth.Mix(output, output.Length);
+        return output;
+    }
+}

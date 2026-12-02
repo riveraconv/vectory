@@ -5,8 +5,8 @@ using Xunit;
 
 namespace Vectory.Test.AudioTests;
 
-// Sintetizador con el combo 5-B fijo (spec docs/sonido-1c-motor-5b.md, 5: pruebas 1–5; las del sintetizador, 1–9 de
-// docs/sonido-1b-motores-sinteticos.md, 13; Doppler, distancia y soplido, 11–13 de docs/sonido-1-motor-vector.md)
+// Rivales con el combo 5-B fijo (spec docs/sonido-1c-motor-5b.md, 5: pruebas 1, 2, 4 y 5; las del sintetizador de rival,
+// docs/sonido-1b-motores-sinteticos.md, 13; Doppler, distancia y soplido, 11–13 de docs/sonido-1-motor-vector.md). Tu nave: EngineCoreTests
 public class EngineSynthTests
 {
     private const double Sr = 44100;
@@ -24,7 +24,7 @@ public class EngineSynthTests
         Assert.Equal(2, Enum.GetValues<SynthKind>().Length);
     }
 
-    // 1c · 2
+    // 1c · 2 (la mezcla del 5-B ya solo la usan los rivales)
     [Fact]
     public void The_default_mix_is_the_chosen_one()
     {
@@ -33,16 +33,9 @@ public class EngineSynthTests
         Assert.Equal(0.6f, mix.Volumes[SynthLayer.Plane]);
         Assert.Equal(0.75f, mix.Volumes[SynthLayer.Ship]);
         Assert.Equal(0.7f, mix.Volumes[SynthLayer.Thruster]);
-        Assert.Equal(0.5f, mix.Volumes[SynthLayer.Air]);
-        Assert.Equal(1f, mix.Volumes[SynthLayer.Boost]);
-        Assert.Equal(1f, mix.Volumes[SynthLayer.AntiGrav]);
         Assert.Equal(0.7f, mix.Master);
         Assert.Equal(4.8f, mix.RivalVolume);
         Assert.Equal(10f, mix.RivalReach);
-
-        var synth = new EngineSynth(Sr, 1);
-        Assert.Equal(mix.Volumes, synth.Volumes);
-        Assert.Equal(mix.Master, synth.Master);
     }
 
     // 1b · 1
@@ -81,117 +74,6 @@ public class EngineSynthTests
     {
         Assert.True(LowPassGain(100) > 0.95);
         Assert.True(LowPassGain(8000) < Math.Pow(10, -30.0 / 20));
-    }
-
-    // 1b · 5
-    [Fact]
-    public void Same_seed_and_inputs_give_the_same_output()
-    {
-        float[] a = Run(NewSynth(7, 0.7f, true, true), 2);
-        float[] b = Run(NewSynth(7, 0.7f, true, true), 2);
-        Assert.Equal(a, b);
-        Assert.Contains(a, v => v != 0f);
-    }
-
-    // 1b · 6
-    [Fact]
-    public void With_every_layer_off_the_output_is_exact_silence()
-    {
-        EngineSynth synth = NewSynth(3, 0.9f, true, true);
-        Array.Fill(synth.Layers, false);
-        foreach (float v in Run(synth, 1))
-            Assert.Equal(0f, v);
-    }
-
-    // 1b · 7, con los dos motores
-    [Theory]
-    [InlineData(SynthLayer.Plane)]
-    [InlineData(SynthLayer.Ship)]
-    public void Each_engine_alone_is_finite_bounded_and_audible(int layer)
-    {
-        foreach (bool gas in new[] { false, true })
-        {
-            for (double s = 0; s <= 1.2501; s += 0.25)
-            {
-                var synth = new EngineSynth(Sr, 11 + layer);
-                Array.Fill(synth.Layers, false);
-                synth.Layers[layer] = true;
-                synth.Volumes[layer] = 1f;
-                synth.SpeedRatio = (float)s;
-                synth.Accelerate = gas;
-                Run(synth, 0.3);   // asentar suavizados y filtros
-                AssertFiniteBoundedAudible(Run(synth, 0.3), $"layer {layer} s={s} gas={gas}");
-            }
-        }
-    }
-
-    // 1b · 8
-    [Fact]
-    public void A_paused_mix_changes_nothing()
-    {
-        EngineSynth synth = NewSynth(5, 0.6f, true, true);
-        Run(synth, 0.2);
-        double s = synth.S, thr = synth.Throttle, bon = synth.Boost, te = synth.ThrusterEnvelope, cab = synth.Cabin,
-            air = synth.AirWave, flare = synth.BoostFlare, t = synth.Time;
-        synth.SpeedRatio = 1.2f;
-        synth.Accelerate = false;
-        synth.BoostActive = false;
-        synth.Cockpit = true;
-        synth.Mix(new float[16], 0);
-        Assert.Equal(s, synth.S);
-        Assert.Equal(thr, synth.Throttle);
-        Assert.Equal(bon, synth.Boost);
-        Assert.Equal(te, synth.ThrusterEnvelope);
-        Assert.Equal(cab, synth.Cabin);
-        Assert.Equal(air, synth.AirWave);
-        Assert.Equal(flare, synth.BoostFlare);
-        Assert.Equal(t, synth.Time);
-        Assert.Equal(0, synth.Whoosh);
-    }
-
-    // 1b · 9
-    [Fact]
-    public void Boost_ignites_on_and_whooshes_off()
-    {
-        EngineSynth synth = NewSynth(9, 0.8f, true, false);
-        Run(synth, 0.1);
-        Assert.Equal(0, synth.Ignition);
-
-        synth.BoostActive = true;
-        synth.Mix(new float[EngineSynth.BlockSize], EngineSynth.BlockSize);
-        Assert.InRange(synth.Ignition, 0.98, 1.0);   // 1 al encender, menos lo que cae en un bloque
-        Assert.Equal(0, synth.Whoosh);
-
-        synth.BoostActive = false;
-        synth.Mix(new float[EngineSynth.BlockSize], EngineSynth.BlockSize);
-        Assert.InRange(synth.Whoosh, 0.99, 1.0);
-    }
-
-    [Fact]
-    public void A_respawn_drops_drive_without_the_boost_whoosh()
-    {
-        EngineSynth synth = NewSynth(9, 0.8f, true, true);
-        Run(synth, 0.5);
-        synth.ResetDrive();
-        Assert.Equal(0, synth.Throttle);
-        Assert.Equal(0, synth.Boost);
-        Assert.Equal(0, synth.ThrusterEnvelope);
-        Assert.Equal(0, synth.BoostFlare);
-        Run(synth, 0.1);
-        Assert.Equal(0, synth.Whoosh);
-    }
-
-    [Fact]
-    public void The_mix_is_copied_into_the_synth()
-    {
-        var mix = new SynthMix { Master = 0.4f };
-        mix.Layers[SynthLayer.Air] = false;
-        mix.Volumes[SynthLayer.Boost] = 1.8f;
-        var synth = new EngineSynth(Sr, 1);
-        synth.ApplyMix(mix);
-        Assert.False(synth.Layers[SynthLayer.Air]);
-        Assert.Equal(1.8f, synth.Volumes[SynthLayer.Boost]);
-        Assert.Equal(0.4f, synth.Master);
     }
 
     // 1c · 4
@@ -296,18 +178,8 @@ public class EngineSynthTests
         Assert.True(rms > 0.01, $"{what}: rms {rms}");
     }
 
-    private static EngineSynth NewSynth(int seed, float s, bool gas, bool boost) =>
-        new(Sr, seed) { SpeedRatio = s, Accelerate = gas, BoostActive = boost };
-
     private static RivalEngineSynth NewRival(int seed, float s, bool gas, float distance) =>
         new(Sr, seed, 1.0, 0) { SpeedRatio = s, Accelerate = gas, Distance = distance };
-
-    private static float[] Run(EngineSynth synth, double seconds)
-    {
-        var output = new float[(int)(seconds * Sr)];
-        synth.Mix(output, output.Length);
-        return output;
-    }
 
     private static float[] RunRival(RivalEngineSynth synth, double seconds)
     {
