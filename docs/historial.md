@@ -1106,6 +1106,20 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (banco con la parrilla real y la cámara de persecución): con el 5-B los rivales en parrilla iban unos 17 dB por encima de tu motor; ahora, unos 10 dB por debajo, y un rival que adelanta a 4 m, 2–3 dB por encima. Coste de 7 rivales: 0,25 ms por frame (0,59 con el 5-B), peor bloque 0,19 ms, sin basura.
 - **Trampas**: igualar la energía o la sonoridad ponderada con el 5-B no sirve, porque el núcleo, casi tonal, destaca mucho más con la misma energía y ocho casi al unísono baten. El siseo del empuje apenas tenía energía pero era lo que más se notaba (900–2300 Hz).
 
+## Sonido 4: etapa 1, núcleo 2 antigravedad y salida como la maqueta
+
+(spec `docs/sonido-4-nucleo2-firma.md`, sección 2, maqueta `designs/sonido-nucleo2-firma.html`, rama `feature/audio-core2-signature`, sin subir versión hasta la etapa 3): hecha, con tests de la lógica pura y validada por el usuario jugando. Solo tu nave.
+
+- Núcleo 2 (`AntiGravCore`) con la voz de cada nave (VECTOR K1, BLADE K2, HAMMER K3) y el freno pisado como entrada nueva (`EngineSynth.Brake`). Sigue el objetivo de tono del núcleo, suavizado una vez, como la maqueta (la spec lo suavizaba dos veces).
+- **Decisiones del usuario: que suene exactamente como la maqueta.** Se midió la maqueta en el navegador, capa a capa, contra el C#, y difería en la salida, no en la síntesis:
+  - Fuera el `tanh` de la salida de tu nave (le quitaba 1,5–2,5 dB al núcleo 2, que va a golpes). Los picos de más de 1 los recoge el limitador de Master.
+  - Estéreo: dos `EngineSynth`, uno por canal, con los mismos cálculos y distintos ruidos (en la maqueta cada ruido es distinto en cada canal; tonos, chisporroteo y sorteos de los golpes, iguales). El canal 0 conserva las semillas del mono.
+  - El compresor de la maqueta en C# a la salida (`BrowserCompressor`: curva estática de Chromium, knee 30 dB, makeup +0,59 dB; ataque y relajación aproximados), y el compresor de Master desactivado (solo el limitador).
+  - Volúmenes de la maqueta: fuera las decisiones de `sonido-2` y `sonido-3` (golpe ×3, petardeo ×2,5 y tono ×0,6, empuje, aire y turbina a la mitad). Difuminado en punta como la maqueta: solo el núcleo, de 370 km/h al 53 %, sin que lo quite el boost; los rivales siguen con el suyo («Rival Fade» en el Inspector).
+  - Después, de oído: núcleo al **30 %**, aire **0,2** y turbina **0,25**.
+- Medido (Release, sin Godot): con todo igual que la maqueta, cada capa y la mezcla a menos de 0,5 dB de la maqueta en las tres naves (0,8 dB el núcleo 2 de HAMMER sin gas); el compresor, a menos de 0,07 dB de Chromium con ruido. Coste de tu nave con dos canales y compresor: 0,3–0,43 ms de media por frame, peor 1,4 ms (antes 0,2 y 0,7), sin basura. Picos de hasta +7 dB cuando coinciden golpe y petardeo.
+- **Trampas**: el `AnalyserNode` de Web Audio suma los canales a mono; con canales distintos, lo medido tras el compresor salía 3 dB más bajo y parecía que comprimía siempre. El compresor de Godot (sin knee ni makeup) con los números de la maqueta aprieta mucho más que el de Chromium. El navegador integrado no ejecuta páginas abiertas como archivo: hace falta un servidor local.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

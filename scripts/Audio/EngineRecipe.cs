@@ -10,11 +10,11 @@ public sealed class EngineRecipe
 {
 	public const double ReferenceTopKmh = 396;   // punta base de VECTOR: la de los umbrales de la spec
 
-	// Encendido y volumen de cada capa (1 = 100 %): núcleo, rugido, empuje, aire, boost, turbina y propulsor
-	public readonly bool[] Layers = { true, true, true, true, true, true, true };
-	// Empuje, aire y turbina, a la mitad de la spec (0,6, 0,5 y 0,6; decisión del usuario: el soplido de ruido molestaba todo
-	// el rato y la turbina destacaba)
-	public readonly float[] Volumes = { 1f, 0.7f, 0.3f, 0.25f, 1f, 0.3f, 0.5f };
+	// Encendido y volumen de cada capa (1 = 100 %): núcleo, rugido, empuje, aire, boost, turbina, propulsor y núcleo 2
+	public readonly bool[] Layers = { true, true, true, true, true, true, true, true };
+	// Los de la maqueta, salvo núcleo al 30 % y aire y turbina a menos de la mitad (sonido-4, decisiones del usuario:
+	// volúmenes de la maqueta y luego ajustar; con la salida de la maqueta, aire y turbina sobresalían)
+	public readonly float[] Volumes = { 0.3f, 0.7f, 0.6f, 0.2f, 1f, 0.25f, 0.5f, 1f };
 
 	public float Rise = 0.18f;          // subida de tono con la velocidad
 	public float Saturation = 140f;     // sat, km/h: velocidad a la que llega el tono
@@ -23,12 +23,35 @@ public sealed class EngineRecipe
 	public float Wobble = 0.4f;         // bamboleo antigravedad
 	public float WobbleFast = 3.6f;     // Hz: ritmo del bamboleo a 0 km/h
 	public float WobbleDeep = 1.6f;     // amplitud del bamboleo en punta (×)
-	// Difuminado en punta de todo lo continuo (núcleo, rugido, empuje, aire, turbina y propulsor; también en los rivales):
-	// del 90 % a la punta, hasta la mitad; el boost lo quita. La spec solo difuminaba el núcleo, de 370 km/h al 53 %
-	// (decisión del usuario: en punta, empujando, el sonido fijo cansaba)
+	// Difuminado en punta de tu nave: solo el núcleo, de 370 km/h a la punta hasta el 53 % (40/75), y el boost no lo quita,
+	// como en la maqueta (sonido-4, decisión del usuario; antes, todo lo continuo del 90 % hasta la mitad)
+	public float CoreFadeFrom = 370f;          // km/h
+	public float CoreFadeLevel = 40f / 75f;
+	// Difuminado en punta de los rivales: todo lo continuo (núcleo y empuje), del 90 % a la punta, hasta la mitad; el boost
+	// lo quita (sonido-3, decisión del usuario: en punta, empujando, el sonido fijo cansaba)
 	public float FadeFrom = 356.4f;     // km/h: desde aquí se difumina hasta la punta…
 	public float FadeLevel = 0.5f;      // …hasta este volumen
-	public float Master = 1f;           // salida tanh(m · master); ajustar de oído (8)
+	public float Master = 1f;           // salida m · master, sin saturar (sonido-4, como la maqueta); ajustar de oído (8)
+
+	// Núcleo 2 antigravedad (spec docs/sonido-4-nucleo2-firma.md, 2 y 10; subgrupo «Núcleo 2» del Inspector)
+	public float AgIn = 40f;            // km/h: parado no suena; entra con la velocidad hasta aquí
+	public float AgBrake = 0.25f;       // al frenar: tono y ciclos más abajo
+	public float AgStop = 1f;           // s: al parar se apaga en esto (τ = AgStop / 3)
+	public float AgPast = 0.25f;        // al parar: sigue bajando de tono mientras se apaga
+	public float AgBackground = 0.15f;  // sin gas: en segundo plano…
+	public float AgLiftVolume = 0.2f;   // …más este volumen extra (35 % en total)
+	public float AgDrop = 0.25f;        // sin gas: bajada de vueltas, tono
+	public float AgDropRate = 0.45f;    // sin gas: frenada de los ciclos
+	public float AgDropTime = 1.2f;     // s: tiempo de la bajada (τ = AgDropTime / 2,5)
+	public float AgLow = 2f;            // ciclos por s a 0 km/h…
+	public float AgMid = 6.5f;          // …a 200 km/h…
+	public float AgHigh = 17f;          // …y donde empieza el difuminado
+	public float AgFade = 40f;          // km/h: se difumina del todo en los últimos antes de la punta
+	public float AgDepth = 0.9f;        // profundidad de la oscilación
+	public int AgSharp = 2;             // forma: ((1 + cos) / 2)^AgSharp (más = más seca)
+	public float AgWow = 25f;           // cents: vaivén de tono en cada ciclo
+	public float AgBright = 0.6f;       // brillo con gas
+	public float AgOctave = 0.5f;       // nota respecto al núcleo
 }
 
 // Las cuentas del núcleo (4.1, 4.4 y 4.5), por bloque. v y top en km/h; k = top / 396 escala los umbrales. Lógica pura.
@@ -54,11 +77,14 @@ public static class CoreMath
 		1 - amount * unl * Math.Min(1, top > 0 ? v / top : 0);
 
 	// Difuminado en punta (4.4, ampliado): 1 hasta FadeFrom, FadeLevel desde la punta, smoothstep entre medias
-	public static double HighFade(double v, double top, EngineRecipe r)
+	public static double HighFade(double v, double top, EngineRecipe r) => HighFade(v, top, r.FadeFrom, r.FadeLevel);
+
+	// El mismo difuminado con otro comienzo (km/h de VECTOR) y otro nivel: el del núcleo de tu nave
+	public static double HighFade(double v, double top, double fadeFrom, double fadeLevel)
 	{
-		double from = r.FadeFrom * Scale(top), span = top - from;
+		double from = fadeFrom * Scale(top), span = top - from;
 		double k = span > 0 ? (v - from) / span : v >= top ? 1 : 0;
-		return 1 - (1 - r.FadeLevel) * SynthMath.Smooth(k);
+		return 1 - (1 - fadeLevel) * SynthMath.Smooth(k);
 	}
 
 	// Difuminado en punta de todo lo continuo: HighFade, que el boost (b, de 0 a 1) quita mientras dura

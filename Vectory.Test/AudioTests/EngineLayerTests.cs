@@ -15,7 +15,9 @@ public class EngineLayerTests
     {
         var r = new EngineRecipe();
         Assert.All(r.Layers, Assert.True);
-        Assert.Equal(new[] { 1f, 0.7f, 0.3f, 0.25f, 1f, 0.3f, 0.5f }, r.Volumes);
+        // Los de la maqueta, con el núcleo 2 al 100 % (sonido-4, 10), salvo núcleo, aire y turbina (0,3, 0,2 y 0,25; decisión
+        // del usuario)
+        Assert.Equal(new[] { 0.3f, 0.7f, 0.6f, 0.2f, 1f, 0.25f, 0.5f, 1f }, r.Volumes);
         Assert.Equal(EngineLayer.Count, r.Layers.Length);
     }
 
@@ -88,7 +90,7 @@ public class EngineLayerTests
         foreach (float v in output)
         {
             Assert.False(float.IsNaN(v));
-            Assert.InRange(v, -1f, 1f);
+            Assert.InRange(v, -2f, 2f);
             sum += v * (double)v;
         }
         Assert.True(Math.Sqrt(sum / output.Length) > 0.001, $"layer {layer}");
@@ -108,7 +110,7 @@ public class EngineLayerTests
                 foreach (float v in Run(synth, 0.1))
                 {
                     Assert.False(float.IsNaN(v), core.Name);
-                    Assert.InRange(v, -1f, 1f);
+                    Assert.InRange(v, -2f, 2f);   // sin saturar (sonido-4): los picos de poco más de 1 los recoge el bus Master
                 }
             }
         }
@@ -144,35 +146,32 @@ public class EngineLayerTests
         synth.Accelerate = true;
         Run(synth, 2);
         double chase = synth.Layers.ThrustGain;
-        Assert.Equal(0.3 * 0.28 * 0.5, chase, 3);   // en punta, difuminado a la mitad
+        Assert.Equal(0.6 * 0.28, chase, 3);   // en punta, sin difuminar (maqueta)
         synth.Cockpit = true;
         Run(synth, 1);
         Assert.Equal(0.6, synth.Layers.ThrustGain / chase, 2);
     }
 
-    // Difuminado en punta de todo lo continuo (decisión del usuario): a la mitad en punta; el boost lo quita; el boost no baja
+    // Difuminado en punta como en la maqueta (sonido-4, decisión del usuario): solo el núcleo, de 370 km/h al 53 % en la
+    // punta; el boost no lo quita y las capas no bajan
     [Fact]
-    public void At_the_top_the_sustained_sound_halves_and_the_boost_lifts_it()
+    public void At_the_top_only_the_core_fades_and_the_boost_does_not_lift_it()
     {
-        var cruise = new EngineSynth(Sr, 1) { SpeedRatio = 0.85f, Accelerate = true };
+        var cruise = new EngineSynth(Sr, 1) { SpeedRatio = 365f / 396f, Accelerate = true };
         Run(cruise, 3);
         var top = new EngineSynth(Sr, 1) { SpeedRatio = 1f, Accelerate = true };
         Run(top, 3);
-        Assert.Equal(0.5, top.HighFade, 2);
+        Assert.Equal(40.0 / 75, top.HighFade, 2);
         Assert.Equal(1, cruise.HighFade, 6);
-        Assert.Equal(0.5, top.Layers.AirGain / LayerMath.AirGain(Top, Top, false) / top.Recipe.Volumes[EngineLayer.Air], 2);
-        Assert.Equal(0.5, top.Layers.ThrustGain / (0.3 * 0.28), 2);
-        Assert.Equal(0.5, top.Layers.RumbleGain / (0.7 * 0.9), 2);
+        Assert.Equal(1, top.Layers.AirGain / LayerMath.AirGain(Top, Top, false) / top.Recipe.Volumes[EngineLayer.Air], 2);
+        Assert.Equal(1, top.Layers.ThrustGain / (0.6 * 0.28), 2);
+        Assert.Equal(1, top.Layers.RumbleGain / (0.7 * 0.9), 2);
 
         top.BoostActive = true;
         top.SpeedRatio = 1.2f;
         Run(top, 3);
-        Assert.True(top.HighFade > 0.999);
+        Assert.Equal(40.0 / 75, top.HighFade, 2);
         Assert.Equal(0.55, top.Layers.BoostGain, 3);
-        top.BoostActive = false;
-        top.SpeedRatio = 1f;
-        Run(top, 4);
-        Assert.Equal(0.5, top.HighFade, 2);
     }
 
     private static float[] Run(EngineSynth synth, double seconds)

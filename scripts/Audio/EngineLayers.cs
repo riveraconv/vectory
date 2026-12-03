@@ -13,7 +13,8 @@ public static class EngineLayer
 	public const int Boost = 4;     // rugido sostenido y soplido al encender
 	public const int Turbine = 5;   // turbina alta (> 300 km/h)
 	public const int Jet = 6;       // propulsor de caza (> 290 km/h)
-	public const int Count = 7;
+	public const int AntiGrav = 7;  // núcleo 2 antigravedad (spec docs/sonido-4-nucleo2-firma.md, 2)
+	public const int Count = 8;
 }
 
 // Cuánto suena cada capa que entra con la velocidad (5.5 y 5.6), sin el volumen. v y top en km/h; los umbrales son
@@ -82,17 +83,19 @@ public sealed class EngineLayers
 	private double _r0, _r1, _t0, _t1, _a0, _a1, _b0, _b1, _u0, _u1, _j0, _j1, _whVol;
 	private int _n;
 
-	public EngineLayers(double sampleRate, int seed)
+	// seed: el chisporroteo del propulsor, igual en los dos canales (en la maqueta es un búfer mono); noiseSeed: los demás
+	// ruidos, distintos en cada canal (sonido-4: estéreo como la maqueta)
+	public EngineLayers(double sampleRate, int seed, int noiseSeed)
 	{
 		_sr = sampleRate;
-		_rumbleN = new SynthRandom(seed * 104729 + 11);
-		_thrustN = new SynthRandom(seed * 104729 + 12);
-		_airN = new SynthRandom(seed * 104729 + 13);
-		_boostN = new SynthRandom(seed * 104729 + 14);
-		_whooshN = new SynthRandom(seed * 104729 + 15);
-		_turbN = new SynthRandom(seed * 104729 + 16);
-		_jetN = new SynthRandom(seed * 104729 + 17);
-		_jetBodyN = new SynthRandom(seed * 104729 + 18);
+		_rumbleN = new SynthRandom(noiseSeed * 104729 + 11);
+		_thrustN = new SynthRandom(noiseSeed * 104729 + 12);
+		_airN = new SynthRandom(noiseSeed * 104729 + 13);
+		_boostN = new SynthRandom(noiseSeed * 104729 + 14);
+		_whooshN = new SynthRandom(noiseSeed * 104729 + 15);
+		_turbN = new SynthRandom(noiseSeed * 104729 + 16);
+		_jetN = new SynthRandom(noiseSeed * 104729 + 17);
+		_jetBodyN = new SynthRandom(noiseSeed * 104729 + 18);
 		_crackleN = new SynthRandom(seed * 104729 + 19);
 		_bstLP.Set(BiquadType.LowPass, 650, 1.11, 0, sampleRate);
 		_turbHP.Set(BiquadType.HighPass, 1400, 1.08, 0, sampleRate);

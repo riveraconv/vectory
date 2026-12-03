@@ -31,10 +31,10 @@ public sealed class GasBrakeSettings
 	public bool RevDip = true;           // bajón de vueltas al soltar
 	public float RevDipAmount = 0.06f;   // la frecuencia de los motores × (1 − esto · unl · u)
 	public float LiftVolume = 1f;        // lv: petardeo y soplido (1 = 100 %)
-	// El golpe del petardeo es el «pujj» de docs/sonido-3-motores-naves.md, 6.1 (PujjVoices). Más fuerte y más grave que en
-	// la spec (decisión del usuario): volumen × 2,5 y frecuencias × 0,6, también en el pop del golpe al retomar
-	public float PopVolume = 2.5f;       // × de amp
-	public float PopPitch = 0.6f;        // × de las frecuencias del «puj» (inicio y final) y del «jj»
+	// El golpe del petardeo es el «pujj» de docs/sonido-3-motores-naves.md, 6.1 (PujjVoices), también en el pop del golpe al
+	// retomar. Como en la maqueta (sonido-4, decisión del usuario: volúmenes de la maqueta y luego ajustar; antes, × 2,5 y × 0,6)
+	public float PopVolume = 1f;         // × de amp
+	public float PopPitch = 1f;          // × de las frecuencias del «puj» (inicio y final) y del «jj»
 	public float BlowDecay = 0.4f;       // s: caída del soplido
 	public float BlowGain = 0.4f;        // × del soplido (sonido-3, 6.2)
 	public bool Valve = true;            // válvula de descarga al soltar (sonido-3, 6.3)
@@ -57,7 +57,7 @@ public sealed class GasBrakeSettings
 
 	// Golpe al retomar el gas (sonido-3, 7 y 11)
 	public bool Kick = true;
-	public float KickVolume = 3f;        // kv (1 = el de la spec; 3, decisión del usuario: mucho más fuerte)
+	public float KickVolume = 1f;        // kv: el de la maqueta (sonido-4, decisión del usuario; antes 3)
 	public float KickLow = 0.5f;         // tono del golpe respecto al núcleo
 	public float KickRev = 0.55f;        // subida de tono del golpe
 	public float KickDuration = 1.4f;    // s: d

@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTORY · Firma de nave</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: banco de pruebas de sonido de VECTORY, técnico y directo
+   IDEA: el puesto de un ingeniero de sonido junto a la pista: pista a la izquierda, mesa de mezclas a la derecha
+   PICTURE: la pista wireframe con la nave, a pantalla grande
+   COLOUR and TYPE: paleta VECTORY (cian, azul, magenta, naranja sobre #05070D); Orbitron para cifras, Rajdhani para texto
+   LAYOUT: pista 2/3, panel 1/3; debajo, la receta medida */
+:root{color-scheme:dark;--bg:#05070D;--p:#0b1020;--p2:#111833;--ln:#1c2a4d;--ink:#e6efff;--mut:#A6B8D8;--c:#36E7FF;--b:#245BFF;--m:#FF43D0;--o:#FF9D32}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rajdhani,system-ui,sans-serif;overflow-x:clip}
+h1{font:700 26px/1.1 Orbitron,sans-serif;margin:0;letter-spacing:.02em}
+h1 span{color:var(--c)}
+h2{font:600 15px/1.2 Orbitron,sans-serif;margin:0 0 10px;color:var(--c)}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:baseline;padding:16px 20px 10px}
+header p{margin:0;color:var(--mut)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;padding:0 20px 14px}
+@media(max-width:1050px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;background:#000;border:1px solid var(--ln);border-radius:8px;overflow:hidden;aspect-ratio:16/9;min-height:360px}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;right:18px;bottom:16px;text-align:right;pointer-events:none}
+.spd{font:700 56px/1 Orbitron,sans-serif;color:var(--c);text-shadow:0 0 14px #36e7ff66}
+.spd small{font-size:16px;color:var(--mut);margin-left:4px}
+.bar{width:220px;height:8px;background:#ffffff14;border-radius:4px;margin:8px 0 0 auto;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--o)}
+.hud .lbl{font-size:13px;color:var(--mut);margin-top:3px}
+.hudL{position:absolute;left:16px;bottom:16px;pointer-events:none;font:600 14px/1.5 Rajdhani;color:var(--mut)}
+.hudL b{font-family:Orbitron;color:var(--ink);font-weight:500}
+.keys{position:absolute;left:16px;top:12px;font-size:14px;color:var(--mut);pointer-events:none}
+.keys kbd{font:600 12px Orbitron;border:1px solid var(--ln);border-radius:4px;padding:1px 5px;color:var(--ink);background:#0b1020cc}
+.start{position:absolute;inset:0;display:grid;place-items:center;background:#05070dcc;z-index:3}
+.start button{font:700 18px Orbitron;padding:16px 28px}
+.panel{background:var(--p);border:1px solid var(--ln);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:16px}
+button,.chip{font:600 15px Rajdhani;color:var(--ink);background:var(--p2);border:1px solid var(--ln);border-radius:6px;padding:8px 12px;cursor:pointer;min-height:40px}
+button:hover,.chip:hover{border-color:var(--b)}
+button:focus-visible,.chip:focus-visible,input:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.on{border-color:var(--c)!important;color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.chip{text-align:left;line-height:1.15;padding:7px 10px}
+.chip small{display:block;color:var(--mut);font-weight:500;font-size:13px}
+.row{display:grid;grid-template-columns:22px 1fr 110px 38px;gap:8px;align-items:center;font-size:15px}
+.row output{font:500 12px Orbitron;color:var(--mut);text-align:right}
+.row.p{grid-template-columns:1fr 120px 52px}
+input[type=range]{width:100%;accent-color:var(--c)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--c)}
+.line{display:flex;gap:6px;flex-wrap:wrap}
+.hint{font-size:14px;color:var(--mut);margin:6px 0 0}
+.receta{padding:4px 20px 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.card{background:var(--p);border:1px solid var(--ln);border-radius:8px;padding:14px}
+.card p{margin:0;color:var(--mut)}
+.card h3{margin:0 0 6px;font:600 15px Orbitron;color:var(--o)}
+.note{padding:0 20px 24px;color:var(--mut);font-size:14px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--p2);border:1px solid var(--c);padding:8px 14px;border-radius:6px;opacity:0;transition:opacity .2s}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>VECTORY <span>· firma de cada nave</span></h1>
+<p>Todo lo que ya tienes (soplo, núcleo 2, golpe, soltar y frenar) más una capa de firma por nave, sutil, que dice quién eres: VECTOR limpia y fluida, BLADE eléctrica y precisa, HAMMER pesada y con grano.</p>
+</header>
+<main>
+<section class="stage" id="stage">
+<canvas id="cv"></canvas>
+<div class="keys"><kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> freno · <kbd>A</kbd><kbd>D</kbd> giro · <kbd>Shift</kbd> boost · <kbd>R</kbd> pasa un rival · <kbd>C</kbd> cámara</div>
+<div class="hudL">Tono <b id="hTone">—</b><br>Gas <b id="hGas">0 %</b><br>Fuente <b id="hSrc">—</b><br>Bamboleo <b id="hWob">—</b><br>Núcleo 2 <b id="hAg">—</b><br>Firma <b id="hSig">—</b></div>
+<div class="hud"><div class="spd"><span id="hSpd">0</span><small>km/h</small></div><div class="bar"><i id="hBoost"></i></div><div class="lbl">Boost</div></div>
+<div class="start" id="start"><button id="go">▶ Arrancar motor</button></div>
+</section>
+<aside class="panel">
+<div>
+<h2>Nave</h2>
+<div class="tabs" style="display:none"><button id="tOrig" class="on">Original Wipeout</button><button id="tSyn">Síntesis con la receta</button><button id="tF1">Naves</button></div>
+<div class="grid" id="list" style="margin-top:8px"></div>
+<div class="line" style="margin-top:8px"><button id="raw">▶ Escuchar crudo (20 s)</button><button id="view">Cámara: persecución</button></div>
+<p class="hint" id="srcHint"></p>
+</div>
+<div>
+<h2>Firma de la nave</h2>
+<div class="grid" id="sigList"></div>
+<div id="sigPar" style="margin-top:8px"></div>
+<p class="hint" id="sigHint"></p>
+</div>
+<div>
+<h2>Núcleo 2 · antigravedad</h2>
+<div class="grid" id="agList"></div>
+<div id="agPar" style="margin-top:8px"></div>
+<p class="hint">El volumen y el interruptor están en Capas («Núcleo 2»). Cada nave lleva el suyo: VECTOR K1, BLADE K2, HAMMER K3 (al cambiar de nave cambia solo).</p>
+</div>
+<div>
+<h2>Capas</h2>
+<div id="layers"></div>
+</div>
+<div>
+<h2>Soltar, frenar y retomar</h2>
+<div id="fxs"></div>
+</div>
+<div>
+<h2>Receta</h2>
+<div id="params"></div>
+</div>
+<div class="line"><button id="copy">Copiar ajustes</button><button id="reset">Valores por defecto</button></div>
+</aside>
+</main>
+<section class="receta">
+<div class="card"><h3>Una nota por nave</h3><p>En las 12 naves analizadas hay un zumbido tonal entre 250 y 450 Hz que se mantiene casi plano toda la carrera. No hay subidas largas de rpm.</p></div>
+<div class="card"><h3>Empujón al salir</h3><p>En la salida el tono sube un 15-25 % en 2-3 s y ahí se queda. A velocidad de crucero solo se mueve unos pocos por ciento.</p></div>
+<div class="card"><h3>El gas da cuerpo</h3><p>Al acelerar suben el volumen, los agudos y el rugido grave de 60-200 Hz, que es la capa con más energía. Al soltar, todo se apaga de forma suave.</p></div>
+<div class="card"><h3>Soltar, frenar y retomar</h3><p>Soltar y frenar, igual que en el juego (specs sonido-2 y 2b): bajón de vueltas, petardeo con bola de fuego y soplido (ahora más bajo y con válvula de descarga nueva); aire y magnético al frenar. Golpe al retomar: bucle corto del núcleo, una octava por debajo y por encima del motor (el núcleo se aparta mientras suena), que se acelera (woo-boo-boo-boo) subiendo de tono y volumen hasta un pop, y luego se funde y se apaga poco a poco, subiendo un poco de tono al final y dejando un eco agudo; el núcleo 2 espera y entra justo cuando el golpe se apaga. Salta si el gas había bajado por debajo del 5 %, y también al pulsar el boost (más largo y más agudo). Si sueltas antes, se corta.</p></div>
+<div class="card"><h3>Firma de la nave</h3><p>Una capa sutil por nave que no toca nada más y sigue la nota del núcleo. Cada una se distingue por la textura y por cómo se mueve, no por la nota: VECTOR limpia y continua (V1-V3), BLADE eléctrica y vibrante con un «tsik» al soltar y al frenar (B1-B3), HAMMER grave, áspera e irregular con un quejido metálico al frenar (H1-H3). Suena en toda la curva, más con el gas.</p></div>
+<div class="card"><h3>Núcleo 2 · antigravedad</h3><p>La misma voz del golpe al retomar el gas (el núcleo de la nave una octava abajo, por un paso bajo), pero siempre puesta y oscilando: unos 2 ciclos por segundo parado, 6,5 a 200 km/h y 17 justo antes de la punta. Con el gas pisado va delante y se abre de brillo; al soltar baja de vueltas poco a poco (tono más grave y ciclos más lentos, en algo más de 1 s) y se queda al 35 %, oscurecido. En los últimos 40 km/h antes de la punta (356 → 396) se difumina del todo y con el boost sigue apagado.</p></div>
+<div class="card"><h3>Bamboleo antigravedad</h3><p>En la v2 depende de la velocidad: va más rápido por debajo de 200 km/h y gana amplitud de 200 a la punta. El zumbido tiene un temblor lento de volumen y de tono, como si la nave flotara. Las franjas de ruido son las placas, las pasadas y el boost.</p></div>
+</section>
+<p class="note">Receta sacada de tus grabaciones de Wipeout Omega Collection. Velocidades de VECTOR: 396 km/h de punta y 496 km/h con boost.</p>
+<div id="toast"></div>
+<script>
+{
+const REFS=[
+['R01','Feisar','azul y amarilla · t1 1:03'],['R02','Púrpura','t1 3:01'],['R03','Roja y amarilla','t1 5:33'],
+['R04','Roja y blanca','t2 1:31'],['R05','Granate','t2 3:11'],['R06','Amarilla y rosa','t3 0:36'],
+['R07','Amarilla y negra','t3 5:49'],['R08','Verde','t4 2:07'],['R09','Naranja y turquesa','t4 4:46'],
+['R10','Tricolor','t4 5:12'],['R11','Negra','t5 2:31'],['R12','Roja morro ancho','t6 5:29']];
+const SYN=[
+{id:'S1',n:'Hum Feisar',d:'nota 352 Hz, cálida',idle:.35,f0:88,pk:[[4,1,.8],[8,.25,1]],tilt:1.3,lp:3000},
+{id:'S2',n:'Grave Qirex',d:'nota 272 Hz, oscura',f0:68,pk:[[4,.9,.7],[2,.6,.5]],tilt:1.6,lp:2000},
+{id:'S3',n:'Zumbido AG',d:'117 Hz, áspero',idle:.35,f0:117,pk:[[1,.8,.5],[3,.7,.6]],tilt:1.0,lp:3500,odd:1},
+{id:'S4',n:'Pitido 2048',d:'líneas 900/1180 Hz',idle:.35,f0:98,pk:[[4,.6,.6],[9,.8,.7],[12,.5,.7]],tilt:1.4,lp:5000},
+{id:'S5',n:'Metal Piranha',d:'nota + quinta',f0:74,pk:[[4,1,.7]],tilt:1.2,lp:3200,fifth:.4}];
+const F1=[
+{id:'VE2',bov:'B2',n:'VECTOR',d:'carreras · soplo a 270 Hz con cuerpo',kind:'blow',f0:270,hz:270,bands:[[1,1,10],[2,.5,8],[.5,.35,6]],body:.6,lpb:1800},
+{id:'BL2',n:'BLADE',d:'militar · 392 Hz con quinta',kind:'blow',f0:392,hz:392,bands:[[1,1,14],[1.5,.4,12],[2,.35,10]],body:.3,lpb:2800},
+{id:'HA3',n:'HAMMER',d:'industrial · 247 Hz con zumbido',kind:'blow',f0:247,hz:247,bands:[[1,.8,9],[2,.4,8]],tone:.45,body:.6,lpb:1700}];
+const LAY=[['core','Núcleo',100],['ag2','Núcleo 2 · antigravedad',100],['sig','Firma de la nave',100],['rumble','Rugido grave',70],['thrust','Empuje (soplido)',60],['air','Aire de velocidad',50],['boost','Boost',100],['turb','Turbina alta (> 300 km/h)',60],['jet','Propulsor de caza tipo F-22 (> 300 km/h)',50]];
+const PAR=[['rise','Subida de tono con la velocidad',0,40,18,'%'],['sat','Velocidad a la que llega el tono',60,300,140,'km/h'],['push','Empujón de tono por gas',0,12,5,'%'],['bright','Brillo por gas',0,100,70,''],['wob','Bamboleo antigravedad',0,100,40,''],['wobFast','Ritmo del bamboleo a 0 km/h',22,60,36,'×0,1 Hz'],['wobDeep','Amplitud del bamboleo en punta',100,250,160,'%'],['kickLow','Tono del golpe respecto al núcleo',25,100,50,'%'],['kickRev','Subida de tono del golpe',10,120,55,'%'],['kickDur','Duración del golpe',50,200,140,'×10 ms'],['kickBoo','Ritmo del boo-boo al empezar',3,14,7,'Hz'],['kickAcc','Aceleración del boo-boo al final',2,12,7,'×'],['kickFade','Difuminado final',10,150,60,'×10 ms'],['kickEnd','Golpe: subida de tono al final',0,60,20,'%'],['kickEcho','Golpe: eco agudo al final',0,100,50,''],['kickDuck','Núcleo 2: espera a que acabe el golpe',0,100,100,'%'],['vol','Volumen general',0,150,100,'']];
+const AGV=[
+{id:'K1',n:'Golpe',d:'el núcleo de la nave una octava abajo, oscilando'},
+{id:'K2',n:'Golpe doble',d:'octava abajo y octava arriba a la vez'},
+{id:'K3',n:'Golpe con cuerpo',d:'octava abajo con un tono grave debajo'}];
+const SIGV={
+VE2:[{id:'V1',n:'Canto',d:'armónico limpio que canta y sube con la velocidad'},{id:'V2',n:'Brillo de flujo',d:'aire afinado y brillante, muy liso'},{id:'V3',n:'Coro',d:'dos armónicos que se mecen despacio'}],
+BL2:[{id:'B1',n:'Servo',d:'zumbido eléctrico que vibra rápido'},{id:'B2',n:'Campo',d:'campo de energía metálico (modulación en anillo)'},{id:'B3',n:'Pulso digital',d:'pulso fino que tartamudea, muy preciso'}],
+HA3:[{id:'H1',n:'Subgrave',d:'peso por debajo, con grano e irregular'},{id:'H2',n:'Grano',d:'rugido sordo y áspero de máquina'},{id:'H3',n:'Máquina pesada',d:'sierra muy grave que no va del todo fina'}]};
+const SIGHINT={VE2:'VECTOR: nada de cortes ni texturas, solo un brillo liso encima del soplo.',BL2:'BLADE: además, un «tsik» digital al soltar el gas y al empezar a frenar.',HA3:'HAMMER: además, un quejido metálico grave mientras frenas.'};
+const PAR3=[['sigGas','Sube con el gas',0,100,50,'%'],['sigMot','Movimiento (vibrato, temblor, irregularidad)',0,200,100,'%'],['sigEvt','Tsik / quejido',0,200,100,'%']];
+const AGSHIP={VE2:'K1',BL2:'K2',HA3:'K3'};
+const PAR2=[['agIn','Parado: entra con la velocidad hasta',5,80,40,'km/h'],['agBrake','Al frenar: bajada de vueltas extra',0,60,25,'%'],['agStop','Al parar: se apaga en',2,30,10,'×0,1 s'],['agPast','Al parar: sigue bajando de tono',0,60,25,'%'],['agBg','Sin gas: en segundo plano',0,60,15,'%'],['agLiftVol','Sin gas: volumen extra',0,60,20,'%'],['agDrop','Sin gas: bajada de vueltas (tono)',0,60,25,'%'],['agDropRate','Sin gas: frenada de los ciclos',0,80,45,'%'],['agDropTime','Sin gas: tiempo de la bajada',3,30,12,'×0,1 s'],['agLow','Ciclos a 0 km/h',5,60,20,'×0,1 Hz'],['agMid','Ciclos a 200 km/h',20,150,65,'×0,1 Hz'],['agHigh','Ciclos en alta (antes del difuminado)',60,300,170,'×0,1 Hz'],['agFade','Se difumina en los últimos',20,80,40,'km/h'],['agDepth','Profundidad de la oscilación',0,100,90,'%'],['agSharp','Forma (suave → seca)',1,8,2,''],['agWow','Vaivén de tono en cada ciclo',0,80,25,'cents'],['agBright','Brillo con gas',0,100,60,''],['agOct','Nota respecto al núcleo',25,200,50,'%']];
+const VMAX=396,VBOOST=496;
+const $=id=>document.getElementById(id);
+const S={sigSel:{VE2:'V2',BL2:'B2',HA3:'H1'},agIdle:'off',ag:'K1',mode:'f1',ref:'R01',syn:'S1',f1:'VE2',view:'chase',lay:{},on:{},par:{},fx:{}};
+const FX=[['dip','Bajón de vueltas al soltar'],['pop','Petardeo + bola de fuego'],['blow','Soplido al soltar'],['bov','Válvula de descarga (tu-tu-tu)'],['air','Freno: aire'],['mag','Freno: magnético'],['kick','Golpe al retomar el gas']];
+const FXV=[['lv','Volumen al soltar'],['ov','Volumen de la válvula'],['bv','Volumen de freno'],['kv','Volumen del golpe']];
+const grp=()=>S.mode==='f1'?F1:SYN,curId=()=>S.mode==='orig'?S.ref:S.mode==='f1'?S.f1:S.syn,curVar=()=>grp().find(x=>x.id===curId())||grp()[0];
+function defaults(){LAY.forEach(l=>{S.lay[l[0]]=l[2];S.on[l[0]]=true});S.on.rumble=S.mode!=='orig';PAR.concat(PAR2,PAR3).forEach(p=>S.par[p[0]]=p[4]);FX.forEach(f=>S.fx[f[0]]=1);FXV.forEach(f=>S.fx[f[0]]=100);S.fx.ov=100}
+defaults();
+try{const s=JSON.parse(localStorage.getItem('vx-firma2')||'null');if(s){const par=Object.assign({},S.par,s.par||{}),lay=Object.assign({},S.lay,s.lay||{}),on=Object.assign({},S.on,s.on||{}),fx=Object.assign({},S.fx,s.fx||{});Object.assign(S,s,{par,lay,on,fx})}}catch(e){}
+if(S.mode!=='f1'){S.mode='f1';S.on.rumble=true}if(!F1.some(x=>x.id===S.f1))S.f1='VE2';S.ag=AGSHIP[S.f1]||'K1';S.sigSel=Object.assign({VE2:'V2',BL2:'B2',HA3:'H1'},S.sigSel||{});if(S.agIdle!=='idle')S.agIdle='off';
+function save(){try{localStorage.setItem('vx-firma2',JSON.stringify(S))}catch(e){}}
+function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.opacity=0,1600)}
+
+/* ---------- panel ---------- */
+function renderList(){
+ const L=S.mode==='orig'?REFS.map(r=>({id:r[0],n:r[1],d:r[2]})):grp();
+ const cur=curId();
+ $('list').innerHTML=L.map(x=>`<button class="chip${x.id===cur?' on':''}" data-id="${x.id}">${x.id} · ${x.n}<small>${x.d}</small></button>`).join('');
+ $('tOrig').classList.toggle('on',S.mode==='orig');$('tSyn').classList.toggle('on',S.mode==='syn');$('tF1').classList.toggle('on',S.mode==='f1');
+ $('raw').style.display='none';
+ $('srcHint').textContent=S.mode==='orig'?'Grabación real con la receta encima. El rugido grave ya viene dentro: actívalo solo si quieres más cuerpo.':S.mode==='f1'?'Un motor por nave, con la misma receta y los mismos valores. Las demás versiones están en «Vector núcleo Wipeout · archivo completo».':'Recreación con osciladores siguiendo la receta medida.';
+}
+function renderCtl(){
+ $('layers').innerHTML=LAY.map(l=>`<label class="row"><input type="checkbox" data-on="${l[0]}"${S.on[l[0]]?' checked':''}><span>${l[1]}</span><input type="range" min="0" max="150" value="${S.lay[l[0]]}" data-lay="${l[0]}"><output>${S.lay[l[0]]}</output></label>`).join('');
+ $('fxs').innerHTML=FX.map(f=>`<label class="row" style="grid-template-columns:22px 1fr"><input type="checkbox" data-fx="${f[0]}"${S.fx[f[0]]?' checked':''}><span>${f[1]}</span></label>`).join('')+FXV.map(f=>`<label class="row p"><span>${f[1]}</span><input type="range" min="0" max="200" value="${S.fx[f[0]]}" data-fxv="${f[0]}"><output>${S.fx[f[0]]}</output></label>`).join('');
+const parRow=p=>`<label class="row p"><span>${p[1]}</span><input type="range" min="${p[2]}" max="${p[3]}" value="${S.par[p[0]]}" data-par="${p[0]}"><output>${S.par[p[0]]}${p[5]?' '+p[5]:''}</output></label>`;
+ $('agList').innerHTML=AGV.map(x=>`<button class="chip${x.id===S.ag?' on':''}" data-ag="${x.id}">${x.id} · ${x.n}<small>${x.d}</small></button>`).join('');
+ {const sv=SIGV[S.f1]||SIGV.VE2,cur=S.sigSel[S.f1];$('sigList').innerHTML=sv.map(x=>`<button class="chip${x.id===cur?' on':''}" data-sig="${x.id}">${x.id} · ${x.n}<small>${x.d}</small></button>`).join('');
+  $('sigPar').innerHTML=PAR3.map(parRow).join('');$('sigHint').textContent=(SIGHINT[S.f1]||'')+' Volumen e interruptor en Capas («Firma de la nave»).'}
+ $('agPar').innerHTML=`<div class="grid" style="margin-bottom:8px"><button class="chip${S.agIdle==='off'?' on':''}" data-idle="off">Parado: quitado<small>entra al empezar a moverse</small></button><button class="chip${S.agIdle==='idle'?' on':''}" data-idle="idle">Parado: ralentí<small>latido suave y normal</small></button></div>`+PAR2.map(parRow).join('');
+ $('params').innerHTML=PAR.map(p=>`<label class="row p"><span>${p[1]}</span><input type="range" min="${p[2]}" max="${p[3]}" value="${S.par[p[0]]}" data-par="${p[0]}"><output>${S.par[p[0]]}${p[5]?' '+p[5]:''}</output></label>`).join('');
+}
+renderList();renderCtl();
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;if(S.mode==='orig')S.ref=b.dataset.id;else if(S.mode==='f1'){S.f1=b.dataset.id;S.ag=AGSHIP[S.f1]||S.ag;renderCtl()}else S.syn=b.dataset.id;renderList();save();if(A){buildCore();buildAG();buildSig()}});
+$('sigList').addEventListener('click',e=>{const b=e.target.closest('[data-sig]');if(!b)return;S.sigSel[S.f1]=b.dataset.sig;renderCtl();save();if(A)buildSig()});
+$('agPar').addEventListener('click',e=>{const b=e.target.closest('[data-idle]');if(!b)return;S.agIdle=b.dataset.idle;renderCtl();save()});
+$('agList').addEventListener('click',e=>{const b=e.target.closest('[data-ag]');if(!b)return;S.ag=b.dataset.ag;renderCtl();save();if(A)buildAG()});
+function setMode(m){if(S.mode===m)return;S.mode=m;S.on.rumble=m!=='orig';renderList();renderCtl();save();if(A)buildCore()}
+$('tOrig').onclick=()=>setMode('orig');$('tSyn').onclick=()=>setMode('syn');$('tF1').onclick=()=>setMode('f1');
+document.querySelector('.panel').addEventListener('input',e=>{const t=e.target,o=t.parentElement.querySelector('output');
+ if(t.dataset.on){S.on[t.dataset.on]=t.checked}
+ if(t.dataset.fx){S.fx[t.dataset.fx]=t.checked?1:0}
+ if(t.dataset.fxv){S.fx[t.dataset.fxv]=+t.value;o.textContent=t.value}
+ if(t.dataset.lay){S.lay[t.dataset.lay]=+t.value;o.textContent=t.value}
+ if(t.dataset.par){S.par[t.dataset.par]=+t.value;const p=PAR.concat(PAR2,PAR3).find(x=>x[0]===t.dataset.par);o.textContent=t.value+(p[5]?' '+p[5]:'');if(t.dataset.par==='agSharp'&&A&&L.agLfo)agShape()}
+ save()});
+function setView(v){S.view=v;$('view').textContent='Cámara: '+(v==='chase'?'persecución':'cabina');save()}
+setView(S.view);$('view').onclick=()=>setView(S.view==='chase'?'cockpit':'chase');
+$('reset').onclick=()=>{const m=S.mode;S.mode=m;defaults();renderCtl();save();toast('Valores por defecto')};
+$('copy').onclick=()=>{const t=JSON.stringify({fuente:curId(),nucleo2:S.ag,firma:S.sigSel,capas:Object.fromEntries(LAY.map(l=>[l[0],S.on[l[0]]?S.lay[l[0]]:0])),soltarFrenar:S.fx,receta:S.par},null,1);
+ navigator.clipboard.writeText(t).then(()=>toast('Ajustes copiados'),()=>toast('No se pudo copiar'))};
+
+/* ---------- audio ---------- */
+let A=null,M,comp,bufs={},noiseW,noiseB,core=null,L={},rawSrc=null,lfoA,lfoP;
+function mkNoise(brown){const n=A.sampleRate*4,b=A.createBuffer(2,n,A.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let l=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;if(brown){l=(l+.02*w)/1.02;d[i]=l*3.5}else d[i]=w*.5}}return b}
+function loop(buf){const s=A.createBufferSource();s.buffer=buf;s.loop=true;return s}
+function chain(...n){for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[n.length-1]}
+function filt(type,f,q){const x=A.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q||.7;return x}
+function gain(v){const g=A.createGain();g.gain.value=v;return g}
+async function loadRef(id,kind){const k=id+'_'+kind;if(bufs[k])return bufs[k];const r=await fetch('audio/'+k+'.ogg');const ab=await r.arrayBuffer();bufs[k]=await A.decodeAudioData(ab);return bufs[k]}
+function wave(v){const N=64,re=new Float32Array(N),im=new Float32Array(N);for(let k=1;k<N;k++){let a=1/Math.pow(k,v.tilt);v.pk.forEach(([kp,amp,w])=>a+=amp*Math.exp(-Math.pow((k-kp)/w,2)));if(v.odd&&k%2===0)a*=.35;im[k]=a}return A.createPeriodicWave(re,im)}
+/* crea una voz de núcleo (sirve para la nave y para los rivales) */
+function coreVoice(dest){
+ const out=gain(1);out.connect(dest);const v={out,srcs:[],det:[],setRate(){},stop(){}};
+ if(S.mode==='orig'){const b=bufs[S.ref+'_bucle'];if(!b)return v;const s=loop(b);s.connect(out);s.start();v.srcs.push(s);
+  v.setRate=(r,t,tc)=>s.playbackRate.setTargetAtTime(r,t,tc);v.det=[s.detune]}
+ else if(curVar().kind==='blow')blowVoice(v,out,curVar());
+ else{const sy=curVar(),w=wave(sy);const parts=[[1,-6,.5],[1,6,.5]];if(sy.fifth)parts.push([1.498,0,sy.fifth]);
+  let dst=out;if(sy.drive){const sh=A.createWaveShaper(),c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(sy.drive*2*x)/Math.tanh(sy.drive*2)}sh.curve=c;const pre=gain(1),post=gain(.75);chain(pre,sh,post,out);dst=pre}
+  let lfoAm=null;if(sy.am){const ag=gain(1-sy.amD/2);ag.connect(dst);lfoAm=A.createOscillator();lfoAm.frequency.value=sy.am;const lg=gain(sy.amD/2);chain(lfoAm,lg,ag.gain);lfoAm.start();dst=ag}
+  parts.forEach(([ra,dt,gv])=>{const o=A.createOscillator();o.setPeriodicWave(w);o.detune.value=dt;o.frequency.value=sy.f0*ra;const g=gain(gv*.5);chain(o,g,dst);o.start();v.srcs.push(o);o._ra=ra});
+  v.det=v.srcs.map(o=>o.detune);
+  v.setRate=(r,t,tc)=>{v.srcs.forEach(o=>o.frequency.setTargetAtTime(sy.f0*o._ra*r,t,tc));if(lfoAm)lfoAm.frequency.setTargetAtTime(sy.am*r,t,tc)};
+  if(lfoAm){const st=v.srcs;v.lfoAm=lfoAm}}
+ v.stop=t=>{v.srcs.forEach(s=>{try{s.stop(t)}catch(e){}});if(v.lfoAm)try{v.lfoAm.stop(t)}catch(e){}};return v}
+/* núcleo "soplo": ruido que atraviesa resonancias afinadas (como un chorro o un tubo soplado) */
+function blowVoice(v,out,sy){const sr=A.sampleRate,src=loop(noiseW);src.start(0,Math.random()*3);v.srcs.push(src);const bps=[];
+ sy.bands.forEach(([ra,amp,q])=>{const f=sy.f0*ra,bp=filt('bandpass',f,q),g=gain(amp*.13/(.29*Math.sqrt((f/q)/(sr/2))));bp._ra=ra;chain(src,bp,g,out);bps.push(bp)});
+ let dl=null;if(sy.comb){const ig=gain(.08),fb=gain(sy.comb),lp=filt('lowpass',2200,-3),og=gain(.28),sh=A.createWaveShaper(),c=new Float32Array(512);for(let i=0;i<512;i++)c[i]=Math.tanh((i/255.5-1)*1.5)/Math.tanh(1.5);sh.curve=c;
+  dl=A.createDelay(.05);dl.delayTime.value=1/sy.f0;chain(src,ig,dl,lp,sh,fb,dl);chain(sh,og,out)}
+ const ton=[];if(sy.tone){const w=A.createPeriodicWave(new Float32Array([0,0,0,0,0]),new Float32Array([0,1,.35,.15,.06]));[-7,7].forEach(dt=>{const o=A.createOscillator();o.setPeriodicWave(w);o.detune.value=dt;o.frequency.value=sy.f0;const g=gain(sy.tone*.22);chain(o,g,out);o.start();v.srcs.push(o);ton.push(o)})}
+ const bs=loop(noiseB),blp=filt('lowpass',sy.f0*.6,.7),bg=gain(sy.body);chain(bs,blp,bg,out);bs.start();v.srcs.push(bs);
+ if(sy.air){const ah=filt('bandpass',sy.f0*6,1.2),ag=gain(sy.air);chain(src,ah,ag,out);bps.push(Object.assign(ah,{_ra:6}))}
+ v.det=bps.map(b=>b.detune).concat(ton.map(o=>o.detune));
+ v.setRate=(r,t,tc)=>{bps.forEach(b=>b.frequency.setTargetAtTime(sy.f0*b._ra*r,t,tc));ton.forEach(o=>o.frequency.setTargetAtTime(sy.f0*r,t,tc));blp.frequency.setTargetAtTime(sy.f0*.6*r,t,tc);if(dl)dl.delayTime.setTargetAtTime(1/(sy.f0*r),t,tc)}}
+async function buildCore(){
+ if(S.mode==='orig'){$('hSrc').textContent='cargando…';await loadRef(S.ref,'bucle')}
+ if(core){const old=core;old.out.gain.setTargetAtTime(0,A.currentTime,.05);old.stop(A.currentTime+.3)}
+ core=coreVoice(L.coreF);(core.det||[]).forEach(d=>L.lfoPg.connect(d));
+ $('hSrc').textContent=S.mode==='orig'?S.ref+' '+REFS.find(r=>r[0]===S.ref)[1]:curId()+' '+curVar().n}
+async function initAudio(){
+ A=new (window.AudioContext||window.webkitAudioContext)();
+ comp=A.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;M=gain(1);chain(M,comp,A.destination);
+ noiseW=mkNoise(false);noiseB=mkNoise(true);
+ // núcleo: voz -> filtro -> bamboleo -> ganancia
+ L.coreF=filt('lowpass',3000,.6);L.coreAM=gain(1);L.core=gain(0);chain(L.coreF,L.coreAM,L.core,M);
+ // bamboleo antigravedad: volumen (2,2 Hz) y tono (0,7 Hz)
+ lfoA=A.createOscillator();lfoA.frequency.value=2.2;L.lfoAg=gain(0);chain(lfoA,L.lfoAg,L.coreAM.gain);lfoA.start();
+ lfoP=A.createOscillator();lfoP.frequency.value=.7;L.lfoPg=gain(0);lfoP.connect(L.lfoPg);lfoP.start();
+ // rugido grave
+ L.rumF=filt('lowpass',160,.8);L.rumble=gain(0);chain(L.rumF,L.rumble,M);
+ // empuje
+ L.thrF=filt('bandpass',1600,.8);L.thrust=gain(0);const ts=loop(noiseW);chain(ts,L.thrF,L.thrust,M);ts.start();
+ // aire
+ L.airF=filt('highpass',2600,.7);L.air=gain(0);const as=loop(noiseW);as.playbackRate.value=.93;chain(as,L.airF,L.air,M);as.start();
+ // boost: rugido sostenido
+ L.bF=filt('lowpass',650,.9);L.boost=gain(0);const bs=loop(noiseB);bs.playbackRate.value=1.3;chain(bs,L.bF,L.boost,M);bs.start();
+ initBrake();initTurb();initJet();initAG();initSig();
+ const rs=A.createBufferSource();rs.buffer=noiseB;rs.loop=true;rs.connect(L.rumF);rs.start();L.rumSrc=rs;
+ await buildCore();buildAG();buildSig()}
+/* ---- núcleo 2 · antigravedad: un segundo núcleo que late. Voz -> latido (AM) -> ganancia.
+   El latido es un LFO con forma de pulso ((0,5+0,5·cos)^forma); el mismo LFO mueve el tono unos cents (vaivén) ---- */
+function agShape(){const p=S.par.agSharp,N=2048,K=24,re=new Float32Array(K),im=new Float32Array(K);let mean=0;const sh=new Float32Array(N);
+ for(let i=0;i<N;i++){sh[i]=Math.pow(.5+.5*Math.cos(2*Math.PI*i/N),p);mean+=sh[i]}mean/=N;
+ for(let k=1;k<K;k++){let a=0;for(let i=0;i<N;i++)a+=sh[i]*Math.cos(2*Math.PI*k*i/N);re[k]=2*a/N}
+ L.agLfo.setPeriodicWave(A.createPeriodicWave(re,im,{disableNormalization:true}));L.agMean=mean}
+function initAG(){L.agOut=gain(0);L.agAM=gain(1);L.agLP=filt('lowpass',900,1.1);L.agDuck=gain(1);chain(L.agLP,L.agAM,L.agDuck,L.agOut,M);
+ L.agLfo=A.createOscillator();L.agLfo.frequency.value=1.5;L.agLfoG=gain(0);chain(L.agLfo,L.agLfoG,L.agAM.gain);
+ L.agWowG=gain(0);L.agLfo.connect(L.agWowG);agShape();L.agLfo.start()}
+/* la voz es la del golpe al retomar: el núcleo de la nave (coreVoice), por un paso bajo, una octava abajo (agOct).
+   K2 suma la octava de arriba; K3, un tono grave de cuerpo */
+function agVoice(){const sh=curVar(),f0=sh.f0||270,out=gain(1);out.connect(L.agLP);const parts=[];
+ const a=coreVoice(out);parts.push({v:a,k:1});
+ if(S.ag==='K2'){const g2=gain(.45);g2.connect(out);parts.push({v:coreVoice(g2),k:2})}
+ let tone=null;if(S.ag==='K3'){const w=A.createPeriodicWave(new Float32Array(4),new Float32Array([0,1,.3,.1])),lp=filt('lowpass',600,.7);lp.connect(out);tone=[];
+  [-5,5].forEach(dt=>{const o=A.createOscillator();o.setPeriodicWave(w);o.detune.value=dt;const g=gain(.18);chain(o,g,lp);o.start();tone.push(o)})}
+ const det=[];parts.forEach(q=>(q.v.det||[]).forEach(d=>det.push(d)));if(tone)tone.forEach(o=>det.push(o.detune));
+ return{out,f0,det,
+  setF(f,t,tc){const r=f/f0;parts.forEach(q=>q.v.setRate(r*q.k,t,tc));if(tone)tone.forEach(o=>o.frequency.setTargetAtTime(f*.5,t,tc))},
+  stop(t){parts.forEach(q=>q.v.stop(t));if(tone)tone.forEach(o=>{try{o.stop(t)}catch(e){}})}}}
+function buildAG(){if(L.agV){const o=L.agV;o.out.gain.setTargetAtTime(0,A.currentTime,.05);o.stop(A.currentTime+.3)}
+ L.agV=agVoice();L.agV.det.forEach(d=>L.agWowG.connect(d));L.agV.setF(L.agV.f0*S.par.agOct/100*rateNow,A.currentTime,.001)}
+/* ciclos por segundo según la velocidad: bajos parado, medios a 200, altos al empezar el difuminado */
+let pbrk=0,sigR=0,sigRT=0,sigRN=0,agD=0,agT=0,agIn=0,agBr=0;
+function agRate(v,P){const from=VMAX-P.agFade,lo=P.agLow/10,mi=P.agMid/10,hi=P.agHigh/10,smt=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+ return v<=200?lo+(mi-lo)*smt(v/200):mi+(hi-mi)*smt((v-200)/Math.max(1,from-200))}
+/* ---- firma de la nave: una capa sutil por nave, encima de todo. Sigue la nota del núcleo (f0 · tono).
+   VECTOR limpia (V1-V3), BLADE eléctrica (B1-B3) con «tsik», HAMMER pesada (H1-H3) con quejido al frenar ---- */
+function pw(h){const N=h.length+1,re=new Float32Array(N),im=new Float32Array(N);h.forEach((a,i)=>im[i+1]=a);return A.createPeriodicWave(re,im)}
+function osc(w,f){const o=A.createOscillator();if(typeof w==='string')o.type=w;else o.setPeriodicWave(w);o.frequency.value=f;o.start();return o}
+function shaper(k){const sh=A.createWaveShaper(),c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(k*x)/Math.tanh(k)}sh.curve=c;return sh}
+function initSig(){L.sigOut=gain(0);chain(L.sigOut,M);
+ // irregularidad lenta de HAMMER: un valor que se mueve al azar, suavizado
+ L.sigRnd=A.createConstantSource();L.sigRnd.offset.value=0;L.sigRnd.start();
+ // quejido de HAMMER al frenar
+ L.grnO=osc(pw([1,.4,.25,.1]),370);const bp=filt('bandpass',370,4),sh=shaper(2),lp=filt('lowpass',1400,.7);L.grnG=gain(0);chain(L.grnO,bp,sh,lp,L.grnG,M);L.grnBP=bp;
+ const gv=A.createOscillator();gv.frequency.value=3.2;const gvg=gain(14);chain(gv,gvg,L.grnO.detune);gv.start()}
+// nivel de cada firma, medido: unos 8 dB por debajo del soplo (las de HAMMER, graves, unos 4)
+const SIGLV={V1:.75,V2:1.12,V3:.85,B1:2,B2:.6,B3:1.05,H1:.3,H2:.5,H3:.45};
+function sigVoice(){const sh=curVar(),f0=sh.f0||270,id=S.sigSel[S.f1]||'V1',out=gain(SIGLV[id]||1);out.connect(L.sigOut);const srcs=[],up=[];
+ const keep=o=>{srcs.push(o);return o},M2=S.par.sigMot/100;
+ if(id==='V1'){const o=keep(osc('sine',f0*3)),o2=keep(osc('sine',f0*6)),vb=keep(osc('sine',4.5)),vg=gain(6*M2);chain(vb,vg,o.detune);vg.connect(o2.detune);
+  const g=gain(.16),g2=gain(.035);chain(o,g,out);chain(o2,g2,out);up.push((f,u,t)=>{o.frequency.setTargetAtTime(f*3*(1+.12*u),t,.1);o2.frequency.setTargetAtTime(f*6*(1+.12*u),t,.1)})}
+ if(id==='V2'){const n=keep(loop(noiseW));n.start(0,Math.random()*3);const bp=filt('bandpass',f0*4,22),g=gain(2.4);chain(n,bp,g,out);
+  const o=keep(osc('sine',f0*2)),vb=keep(osc('sine',3)),vg=gain(5*M2);chain(vb,vg,o.detune);const go=gain(.07);chain(o,go,out);
+  up.push((f,u,t)=>{bp.frequency.setTargetAtTime(f*4*(1+.15*u),t,.1);o.frequency.setTargetAtTime(f*2*(1+.1*u),t,.1)})}
+ if(id==='V3'){const a=keep(osc('sine',f0*2)),b=keep(osc('sine',f0*3)),c=keep(osc('sine',f0*3)),l=keep(osc('sine',.35)),lg=gain(10*M2),li=gain(-10*M2);
+  chain(l,lg,b.detune);chain(l,li,c.detune);lg.connect(a.detune);[[a,.07],[b,.06],[c,.06]].forEach(([o,v])=>{const g=gain(v);chain(o,g,out)});
+  up.push((f,u,t)=>{a.frequency.setTargetAtTime(f*2*(1+.1*u),t,.1);b.frequency.setTargetAtTime(f*3*(1+.1*u),t,.1);c.frequency.setTargetAtTime(f*3*(1+.1*u),t,.1)})}
+ if(id==='B1'){const o=keep(osc(pw([1,0,1/3,0,1/5,0,1/7,0,1/9]),f0*2)),bp=filt('bandpass',f0*4,3),am=gain(1-.55*Math.min(1,M2)),tr=keep(osc('sine',30)),tg=gain(.55*Math.min(1,M2)),g=gain(.22);
+  chain(o,bp,am,g,out);chain(tr,tg,am.gain);up.push((f,u,t)=>{o.frequency.setTargetAtTime(f*2,t,.08);bp.frequency.setTargetAtTime(f*4,t,.08);tr.frequency.setTargetAtTime(28+22*u,t,.2)})}
+ if(id==='B2'){const car=keep(osc('sine',f0*2.5)),mod=keep(osc('sine',70)),rm=gain(0),am=gain(1),tr=keep(osc('sine',12)),tg=gain(.3*Math.min(1,M2)),g=gain(.2);
+  chain(car,rm,am,g,out);mod.connect(rm.gain);am.gain.value=1-.3*Math.min(1,M2);chain(tr,tg,am.gain);
+  up.push((f,u,t)=>{car.frequency.setTargetAtTime(f*2.5,t,.08);mod.frequency.setTargetAtTime(70+50*u,t,.2)})}
+ if(id==='B3'){const N=20,h=[];for(let k=1;k<=N;k++)h.push(Math.sin(Math.PI*k*.25)/k);const o=keep(osc(pw(h),f0)),hp=filt('highpass',1200,.7),am=gain(1-.7*Math.min(1,M2)),sq=keep(osc('square',16)),sl=filt('lowpass',120,.7),sg=gain(.7*Math.min(1,M2)/2),g=gain(.3);
+  chain(o,hp,am,g,out);chain(sq,sl,sg,am.gain);am.gain.value=1-.35*Math.min(1,M2);up.push((f,u,t)=>{o.frequency.setTargetAtTime(f,t,.08);sq.frequency.setTargetAtTime(16+10*u,t,.2)})}
+ if(id[0]==='H'){const am=gain(1),rg=gain(.35*M2);chain(L.sigRnd,rg,am.gain);am.connect(out);
+  if(id==='H1'){const o=keep(osc(pw([1,.5,.2]),f0/2)),sh2=shaper(2.5),lp=filt('lowpass',600,.7),g=gain(.32);chain(o,sh2,lp,g,am);up.push((f,u,t)=>o.frequency.setTargetAtTime(f/2,t,.1))}
+  if(id==='H2'){const n=keep(loop(noiseB));const bp=filt('bandpass',f0/2,3),g1=gain(2.2),sh2=shaper(4),lp=filt('lowpass',900,.7),g=gain(.32),n2=keep(loop(noiseB)),lp2=filt('lowpass',160,.7),g2=gain(.22);
+   n.start(0,Math.random()*3);n2.start(0,Math.random()*3);chain(n,bp,g1,sh2,lp,g,am);chain(n2,lp2,g2,am);up.push((f,u,t)=>bp.frequency.setTargetAtTime(f/2,t,.1))}
+  if(id==='H3'){const o=keep(osc('sawtooth',f0/4)),lp=filt('lowpass',260,2),g=gain(.3),wg=gain(15*M2);chain(o,lp,g,am);chain(L.sigRnd,wg,o.detune);
+   up.push((f,u,t)=>{o.frequency.setTargetAtTime(f/4,t,.1);lp.frequency.setTargetAtTime(220+120*u,t,.2)})}}
+ return{out,f0,id,update(f,u,t){up.forEach(fn=>fn(f,u,t))},stop(t){srcs.forEach(o=>{try{o.stop(t)}catch(e){}})}}}
+function buildSig(){if(!A)return;if(L.sigV){const o=L.sigV;o.out.gain.setTargetAtTime(0,A.currentTime,.05);o.stop(A.currentTime+.3)}L.sigV=sigVoice()}
+/* «tsik» digital de BLADE: chasquido agudo corto y un pitido que baja */
+function tsik(u){if(S.f1!=='BL2'||!S.on.sig)return;const t=A.currentTime,a=S.lay.sig/100*S.par.sigEvt/100*(.5+.5*u);
+ const n=A.createBufferSource();n.buffer=noiseW;const hp=filt('highpass',4500,.7),g=gain(0);chain(n,hp,g,M);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22*a,t+.003);g.gain.setTargetAtTime(0,t+.005,.018);
+ const o=A.createOscillator();o.frequency.setValueAtTime(3400,t);o.frequency.exponentialRampToValueAtTime(1500,t+.07);const go=gain(0);chain(o,go,M);go.gain.setValueAtTime(0,t);go.gain.linearRampToValueAtTime(.09*a,t+.004);go.gain.setTargetAtTime(0,t+.02,.025);
+ n.start(t,Math.random()*2);n.stop(t+.3);o.start(t);o.stop(t+.3)}
+/* ---- turbina alta: silbido de turbina muy revolucionada que entra por encima de 300 km/h ---- */
+function initTurb(){L.turb=gain(0);const hp=filt('highpass',1400,.7);chain(hp,L.turb,M);L.tOsc=[];
+ [[1,.6],[1.5,.22],[2.01,.12],[.5,.18]].forEach(([ra,gv])=>{const o=A.createOscillator();o.frequency.value=2400*ra;o._ra=ra;const g=gain(gv);chain(o,g,hp);o.start();L.tOsc.push(o)});
+ const n=loop(noiseW),bp=filt('bandpass',2400,9),gn=gain(.9);chain(n,bp,gn,hp);n.start();L.tBP=bp;
+ const vib=A.createOscillator(),vg=gain(4);vib.frequency.value=5.3;chain(vib,vg);L.tOsc.forEach(o=>vg.connect(o.detune));vib.start()}
+/* ---- propulsor de caza (tipo F-22): grito agudo y rasgado con chisporroteo, poco aire ---- */
+function initJet(){L.jet=gain(0);const out=filt('highpass',600,.7);chain(out,L.jet,M);
+ const sh=A.createWaveShaper(),c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(3*x)}sh.curve=c;
+ // rasgado: ruido estrecho y saturado
+ const w=loop(noiseW),bp=filt('bandpass',1700,1.6),gw=gain(1.6);chain(w,bp,gw,sh);const gr=gain(.55);chain(sh,gr,out);w.start();L.jetBP=bp;
+ // grito: dos sierras desafinadas filtradas
+ L.jetOsc=[];const sb=filt('bandpass',2600,2.2),gs=gain(.22);chain(sb,gs,out);L.jetSB=sb;
+ [[-9,1],[9,1],[0,2.003]].forEach(([dt,ra])=>{const o=A.createOscillator();o.type='sawtooth';o.detune.value=dt;o._ra=ra;o.frequency.value=1250*ra;const g=gain(ra>1?.4:.6);chain(o,g,sb);o.start();L.jetOsc.push(o)});
+ // chisporroteo: chasquidos sueltos al azar
+ const n=A.sampleRate*3,bf=A.createBuffer(1,n,A.sampleRate),d=bf.getChannelData(0);for(let i=0;i<n;i++)if(Math.random()<.006)d[i]=(Math.random()*2-1)*(Math.random()<.15?1:.35);
+ const cs=loop(bf),ch=filt('highpass',1800,.7),gc=gain(.9);chain(cs,ch,gc,out);cs.start();
+ // un poco de cuerpo, mucho menos que antes
+ const nb=loop(noiseB),lp=filt('lowpass',700,.7),gb=gain(.25);chain(nb,lp,gb,out);nb.start();L.jetLP=lp}
+/* ---- frenar (spec sonido-2, 5.1 y 5.2) ---- */
+function initBrake(){
+ L.abrBP=filt('bandpass',500,.6);L.abrLP=filt('lowpass',300,.7);L.abr=gain(0);
+ const w1=loop(noiseW),b1=loop(noiseB),gw=gain(1.6),gb=gain(.6),sh=A.createWaveShaper();
+ const c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(1.5*x*2)}sh.curve=c;
+ chain(w1,L.abrBP,gw,sh);chain(b1,L.abrLP,gb,sh);chain(sh,L.abr,M);w1.start();b1.start();
+ L.mg1=A.createOscillator();L.mg2=A.createOscillator();const g2=gain(.5),mix=gain(1),ms=A.createWaveShaper();
+ const c2=new Float32Array(1024);for(let i=0;i<1024;i++){const x=(i/511.5-1)*1.5;c2[i]=Math.tanh(3*x)}ms.curve=c2;
+ L.mg1.connect(mix);chain(L.mg2,g2,mix);const pre=gain(.66);chain(mix,pre,ms);
+ L.mgAM=gain(.75);L.mgLfo=A.createOscillator();L.mgLfoG=gain(.25);chain(L.mgLfo,L.mgLfoG,L.mgAM.gain);
+ L.mag=gain(0);chain(ms,L.mgAM,L.mag,M);[L.mg1,L.mg2,L.mgLfo].forEach(o=>o.start())}
+/* ---- soltar (spec sonido-2, 4.2 y 4.3) ---- */
+function crack(a,vol,bright){const t=A.currentTime,amp=a*vol,br=bright||1;
+ // cuerpo: aire grave que se apaga cerrándose (puff)
+ const b=A.createBufferSource();b.buffer=noiseB;b.playbackRate.value=.9+Math.random()*.2;const lp=filt('lowpass',(700+400*Math.random())*br,.9),be=gain(0);chain(b,lp,be,M);
+ lp.frequency.setValueAtTime((700+400*Math.random())*br,t);lp.frequency.exponentialRampToValueAtTime(220,t+.18);
+ be.gain.setValueAtTime(0,t);be.gain.linearRampToValueAtTime(amp*1.5,t+.008);be.gain.setTargetAtTime(0,t+.02,.075);
+ // la "jj": soplido medio que dura un poco más
+ const n=A.createBufferSource();n.buffer=noiseW;const bp=filt('bandpass',(900+300*Math.random())*br,.8),ne=gain(0);chain(n,bp,ne,M);
+ ne.gain.setValueAtTime(0,t);ne.gain.linearRampToValueAtTime(amp*.35,t+.015);ne.gain.setTargetAtTime(0,t+.03,.1);
+ b.start(t,Math.random()*3);n.start(t,Math.random()*3);b.stop(t+.7);n.stop(t+.7)}
+function pop(a,pf){crack(a,.7*S.fx.lv/100,1)}
+function blow(u){const t=A.currentTime,lv=S.fx.lv/100;const n=A.createBufferSource();n.buffer=noiseW;const bp=filt('bandpass',2300,1.4),g=gain(0);
+ chain(n,bp,g,M);bp.frequency.setValueAtTime(2300,t);bp.frequency.setTargetAtTime(500,t,.4);
+ g.gain.setValueAtTime(.4*2*.45*(.3+.7*u)*lv,t);g.gain.setTargetAtTime(0,t,.4);n.start(t,Math.random()*1.5);n.stop(t+2.5)}
+/* ---- válvula de descarga: aire agudo neumático que aletea (tu-tu-tu-tu) y se frena.
+   Cada núcleo (R01-R12, S1-S5) tiene la suya, sacada de su nombre con una semilla fija ---- */
+function bovCfg(id){let s=2166136261;for(const c of id){s^=c.charCodeAt(0);s=Math.imul(s,16777619)>>>0}
+ const rnd=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
+ return{f0:2300+rnd()*2900,f1k:.55+rnd()*.35,q:1.4+rnd()*2.8,r0:15+rnd()*17,r1:6+rnd()*8,d:.5+rnd()*.6,
+  wave:rnd()<.5?'square':'sawtooth',psh:rnd()*.9,pk:4000+rnd()*3000,sm:45+rnd()*60}}
+function bov(u){const id=(S.mode!=='orig'&&curVar().bov)||curId(),c=bovCfg(id),t=A.currentTime,vol=S.fx.ov/100*(.4+.6*u),d=c.d;
+ const n=A.createBufferSource();n.buffer=noiseW;const hp=filt('highpass',1600,.7),bp=filt('bandpass',c.f0,c.q),pk=filt('peaking',c.pk,3);pk.gain.value=6;
+ const am=gain(0),env=gain(0);chain(n,hp,bp,pk,am,env,M);
+ const lfo=A.createOscillator();lfo.type=c.wave;const sm=filt('lowpass',c.sm,.7),lg=gain(.5),off=A.createConstantSource();off.offset.value=.5;
+ chain(lfo,sm,lg,am.gain);off.connect(am.gain);
+ lfo.frequency.setValueAtTime(c.r0,t);lfo.frequency.exponentialRampToValueAtTime(c.r1,t+d);
+ bp.frequency.setValueAtTime(c.f0,t);bp.frequency.exponentialRampToValueAtTime(c.f0*c.f1k,t+d);
+ env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(1.4*vol,t+.015);env.gain.setTargetAtTime(0,t+.05,d/3);
+ // algunas llevan un "pssh" inicial antes del aleteo
+ if(c.psh>.25){const n2=A.createBufferSource();n2.buffer=noiseW;const h2=filt('highpass',3000,.7),g2=gain(0);chain(n2,h2,g2,M);
+  g2.gain.setValueAtTime(c.psh*.9*vol,t);g2.gain.setTargetAtTime(0,t+.01,.06);n2.start(t,Math.random()*2);n2.stop(t+.5)}
+ n.start(t,Math.random()*2);lfo.start(t);off.start(t);[n,lfo,off].forEach(s=>s.stop(t+d*2.2))}
+/* ---- golpe al retomar el gas: bucle del núcleo que se acelera (woo-boo-boo-boo) en crescendo y acaba en pop ---- */
+let kickK=null;
+function pop2(a,pf,vol){crack(a,.7*vol,1.3)}
+function stopKick(){if(!kickK)return;const k=kickK;kickK=null;clearTimeout(k.tm);clearTimeout(k.tm2);const t=A.currentTime;
+ k.g.gain.cancelScheduledValues(t);k.g.gain.setTargetAtTime(0,t,.015);if(L.agDuck){L.agDuck.gain.cancelScheduledValues(t);L.agDuck.gain.setTargetAtTime(1,t,.08)}k.v.stop(t+.1);try{k.lfo.stop(t+.1)}catch(e){}}
+function kick(o){o=o||{};if(!core)return;stopKick();const t=A.currentTime,P=S.par,d=P.kickDur/100*(o.dur||1),kv=S.fx.kv/100,fade=P.kickFade/100*(o.dur||1),tp=t+d*.8;
+ const f=filt('lowpass',900,1.1),am=gain(.5),g=gain(0);chain(f,am,g,M);
+ const lfo=A.createOscillator(),lg=gain(.5);chain(lfo,lg,am.gain);
+ // el ritmo se dispara al final y el boo-boo se funde en un tono continuo
+ const b0=P.kickBoo,b1=b0*P.kickAcc;lfo.frequency.setValueAtTime(b0,t);lfo.frequency.exponentialRampToValueAtTime(b0*1.6,t+d*.5);lfo.frequency.exponentialRampToValueAtTime(b1,tp);lfo.frequency.setTargetAtTime(b1*1.3,tp,fade);
+ lg.gain.setValueAtTime(.5,t);lg.gain.setValueAtTime(.5,t+d*.55);lg.gain.linearRampToValueAtTime(.12,tp);lg.gain.setTargetAtTime(0,tp,fade*.6);
+ f.frequency.setValueAtTime(900,t);f.frequency.exponentialRampToValueAtTime(4500,tp);f.frequency.setTargetAtTime(L.coreF.frequency.value,tp,fade*.8);
+ const v=coreVoice(f),r0=rateNow*P.kickLow/100*(o.pitch||1),r1=r0*(1+P.kickRev/100);v.setRate(r0,t,.004);v.setRate(r1,t+.01,d/2.2);
+ // empalme: en el difuminado, el golpe se desliza hasta la nota del núcleo y un poco más arriba (subida de tono al final)
+ v.setRate(rateNow*(1+P.kickEnd/100),tp,fade*.7);
+ // más fuerte que en sonido-3 (×3 → ×5) y desde el principio (25 % → 40 %): tiene que oírse al salir de las curvas
+ const amp=5*kv;
+ g.gain.setValueAtTime(amp*.4,t);g.gain.linearRampToValueAtTime(amp,tp);g.gain.setTargetAtTime(0,tp,fade);
+ // eco agudo: solo la parte final del golpe entra en un eco corto con paso alto, que se apaga solo
+ const es=gain(0),ehp=filt('highpass',1800,.7),dl=A.createDelay(.5),fb=gain(.42),eo=gain(1);dl.delayTime.value=.13;
+ chain(g,es,ehp,dl,eo,M);chain(dl,fb,dl);const ea=P.kickEcho/100*.9;es.gain.setValueAtTime(0,t);es.gain.setValueAtTime(0,tp);es.gain.linearRampToValueAtTime(ea,tp+fade*.4);
+ const endT=tp+fade*5;lfo.start(t);lfo.stop(endT);v.stop(endT);
+ // el núcleo 2 espera: se aparta al empezar el golpe y entra cuando el golpe se apaga, sin corte
+ if(L.agDuck){const dg=L.agDuck.gain;dg.cancelScheduledValues(t);dg.setTargetAtTime(1-P.kickDuck/100,t,.03);dg.setTargetAtTime(1,tp+fade*.5,fade*.8)}
+ const k={g,v,lfo,t0:t,tp,fade};k.tm=setTimeout(()=>{if(kickK!==k)return;pop2(1,(230+30*Math.random())*(o.pitch||1),kv*1.6);balls.push({t:0,a:1,side:-1},{t:0,a:.9,side:1})},(tp-t)*1000);
+ k.tm2=setTimeout(()=>{if(kickK===k)kickK=null},(endT-t)*1000);kickK=k}
+function whoosh(t,dur,f0,f1,amp,pan){const s=A.createBufferSource();s.buffer=noiseW;const f=filt('bandpass',f0,1.2);const g=gain(0);const p=A.createStereoPanner();p.pan.value=pan||0;chain(s,f,g,p,M);
+ f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+dur*.6);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+dur*.25);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.start(t);s.stop(t+dur+.1);return p}
+function rival(){if(!A||!core)return;const t=A.currentTime,p=A.createStereoPanner(),g=gain(0);chain(g,p,M);const v=coreVoice(g);const fac=S.lay.core/100*.9;
+ const base=rateNow;v.setRate(base*1.12,t,.01);v.setRate(base*.86,t+.75,.18);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(fac,t+.7);g.gain.linearRampToValueAtTime(0,t+1.9);
+ p.pan.setValueAtTime(-.8,t);p.pan.linearRampToValueAtTime(.8,t+1.6);v.stop(t+2);whoosh(t+.45,1,500,2600,.35,0)}
+$('raw').onclick=async()=>{if(!A)return;if(rawSrc){rawSrc.stop();return}
+ $('raw').textContent='cargando…';const b=await loadRef(S.ref,'original');rawSrc=A.createBufferSource();rawSrc.buffer=b;rawSrc.connect(A.destination);
+ M.gain.setTargetAtTime(0,A.currentTime,.05);rawSrc.start();$('raw').textContent='■ Parar crudo';
+ rawSrc.onended=()=>{rawSrc=null;$('raw').textContent='▶ Escuchar crudo (20 s)'}};
+$('go').onclick=async()=>{$('go').textContent='Cargando…';try{await initAudio();$('start').remove()}catch(e){$('go').textContent='Error de audio: '+e.message}};
+
+/* ---------- simulación ---------- */
+const K={};
+const map={KeyW:'gas',ArrowUp:'gas',KeyS:'brk',ArrowDown:'brk',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',ShiftLeft:'bst',ShiftRight:'bst'};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.type==='range'&&e.code.startsWith('Arrow'))e.target.blur();const m=map[e.code];if(m){K[m]=1;e.preventDefault()}
+ if(e.code==='KeyR'&&!e.repeat)rival();if(e.code==='KeyC'&&!e.repeat)setView(S.view==='chase'?'cockpit':'chase')});
+addEventListener('keyup',e=>{const m=map[e.code];if(m)K[m]=0});
+addEventListener('blur',()=>{for(const k in K)K[k]=0});
+let v=0,g=0,b=0,en=1,dist=0,x=0,boosting=false,rateNow=1,pgas=0,liftWin=0,unl=0,brS=0,offT=9;const balls=[];
+function sm(cur,tgt,dt,up,down){return cur+(tgt-cur)*(1-Math.exp(-dt/(tgt>cur?up:down)))}
+function step(dt){
+ const wantB=K.bst&&en>.02&&v>40;
+ if(wantB&&!boosting&&A)whoosh(A.currentTime,1.1,250,2800,.55,0);
+ if(!boosting&&wantB&&v>60&&S.fx.kick&&A)kick({dur:1.5,pitch:1.5});
+ boosting=wantB;const vm=boosting?VBOOST:VMAX;
+ if(K.gas||boosting){const ac=boosting?260:160;v+=ac*Math.max(0,1-v/vm)*dt}
+ if(v>vm)v-=70*dt;
+ if(!K.gas&&!boosting)v-=(18+v*.07)*dt;
+ if(K.brk)v-=230*dt;v=Math.max(0,v);
+ en=boosting?Math.max(0,en-.22*dt):Math.min(1,en+.05*dt);
+ const g0=g;g=sm(g,(K.gas||boosting)?1:0,dt,.18,.5);b=sm(b,boosting?1:0,dt,.15,.6);
+ x+=((K.r?1:0)-(K.l?1:0))*dt*1.4*(.3+.7*Math.min(1,v/150));x=Math.max(-.85,Math.min(.85,x));
+ dist+=v/3.6/4*dt;
+ // soltar / retomar / frenar (los mismos eventos mueven sonido e imagen)
+ const gas=(K.gas||boosting)?1:0,s=v/VMAX,u=Math.min(1,s);
+ if(pgas&&!gas&&s>.2&&A)tsik(u);if(K.brk&&!pbrk&&s>.1&&A)tsik(u);pbrk=K.brk;
+ if(pgas&&!gas&&s>.35){if(S.fx.pop)liftWin=1;if(S.fx.blow&&A)blow(u);if(S.fx.bov&&A)bov(u)}
+ if(gas){if(!pgas&&(g0<.05||v<5)&&S.fx.kick&&A)kick();liftWin=0;offT=0}else{if(pgas&&A)stopKick();offT+=dt}
+ pgas=gas;liftWin*=Math.exp(-dt/.6);
+ if(liftWin>.01&&S.fx.pop&&Math.random()<Math.min(1,14*liftWin*(.4+.6*u)*dt)){const a=.5+.5*Math.random();if(A)pop(a,110+150*Math.random());balls.push({t:0,a,side:Math.random()<.5?-1:1})}
+ unl=sm(unl,gas?0:1,dt,.25,.08);
+ brS=sm(brS,K.brk&&s>.02?1:0,dt,.12,.25);
+ for(const q of balls)q.t+=dt;while(balls.length&&balls[0].t>.25)balls.shift();
+}
+function audio(){
+ if(!A||!core)return;const t=A.currentTime,P=S.par,tc=.05;
+ const s=(1-Math.exp(-v/P.sat))/(1-Math.exp(-VMAX/P.sat));
+ const rise=P.rise/100,push=P.push/100;
+ const Pn=1+rise*Math.min(1.15,s)+push*g+.06*b;rateNow=Pn/(1+rise+push);
+ if(S.fx.dip)rateNow*=1-.06*unl*Math.min(1,v/VMAX);
+ core.setRate(rateNow,t,.09);
+ const cock=S.view==='cockpit';
+ const on=k=>S.on[k]?S.lay[k]/100:0;
+ const idK=S.mode==='orig'?1:(curVar().idle||1),idleF=idK+(1-idK)*Math.max(g,Math.min(1,v/120));
+ // por encima de 370 km/h el núcleo se difumina: de su volumen al 53 % (75 → 40) al llegar a la punta
+ const kH=Math.max(0,Math.min(1,(v-370)/26)),hiF=1-(1-40/75)*kH*kH*(3-2*kH);
+ L.core.gain.setTargetAtTime(on('core')*idleF*hiF*(.5+.5*g+.15*b)*(cock?.9:1),t,.03);
+ L.coreF.frequency.setTargetAtTime((S.mode==='orig'?900:(curVar().lpb||900))+P.bright/100*5200*g+1500*b+(cock?-300:0),t,tc);
+ // bamboleo: más rápido por debajo de 200 km/h, más amplio de 200 a la punta
+ const lo=Math.min(1,v/200),hiS=Math.max(0,Math.min(1,(v-200)/(VMAX-200)));
+ const wr=P.wobFast/10+(2.2-P.wobFast/10)*lo,wd=1+(P.wobDeep/100-1)*hiS;
+ lfoA.frequency.setTargetAtTime(wr,t,.3);lfoP.frequency.setTargetAtTime(wr*.32,t,.3);
+ L.lfoAg.gain.setTargetAtTime(Math.min(.45,P.wob/100*.16*wd),t,.2);L.lfoPg.gain.setTargetAtTime(P.wob/100*9*wd,t,.2);
+ { const from=VMAX-P.agFade,kf=Math.max(0,Math.min(1,(v-from)/P.agFade)),agF=1-kf*kf*(3-2*kf),dp=P.agDepth/100;
+   // al soltar: d va de 0 a 1 en el tiempo de la bajada (de más a menos); al pisar vuelve rápido
+   const dtA=Math.min(.1,Math.max(0,t-agT));agT=t;const gon=(K.gas||boosting)?1:0;agD=sm(agD,gon?0:1,dtA,P.agDropTime/10/2.5,.12);
+   const smt=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)},idle=S.agIdle==='idle';
+   // parado: «quitado» entra con la velocidad; «ralentí» quita la bajada de vueltas por debajo de 60 km/h (tono y ciclos normales)
+   // al frenar se fuerzan más las vueltas hacia abajo; al parar no se corta: se apaga en su tiempo y sigue bajando de tono (pasa de largo)
+   agBr=sm(agBr,K.brk&&v>1?1:0,dtA,.35,.6);
+   const inT=idle?1:smt(v/Math.max(1,P.agIn));agIn=sm(agIn,inT,dtA,.15,P.agStop/10/3);const inK=agIn;
+   const dK=idle?smt(v/60):1,past=P.agPast/100*(1-inK)*(idle?0:1),dd=agD*dK;
+   const brD=P.agBrake/100*agBr;
+   const ar=agRate(v,P)*(1-P.agDropRate/100*dd)*(1-brD)*(1-past*.6);
+   L.agLfo.frequency.setTargetAtTime(ar,t,.25);L.agLfoG.gain.setTargetAtTime(dp,t,.1);L.agAM.gain.setTargetAtTime(1-dp+dp*L.agMean,t,.1);L.agWowG.gain.setTargetAtTime(P.agWow,t,.1);
+   if(L.agV)L.agV.setF(L.agV.f0*P.agOct/100*rateNow*(1-P.agDrop/100*dd)*(1-brD)*(1-past),t,.09);
+   const bg=Math.min(1,(P.agBg+P.agLiftVol)/100);L.agOut.gain.setTargetAtTime(on('ag2')*2.8*(.55+.45*Math.min(1,v/200))*(bg+(1-bg)*g)*agF*inK*(cock?.9:1),t,.06);
+   L.agLP.frequency.setTargetAtTime(800+P.agBright/100*2600*g+700*Math.min(1,v/VMAX)+(cock?-200:0),t,.06);
+   $('hAg').textContent=agF<.02?'difuminado':inK<.02?'quitado (parado)':ar.toFixed(1)+' ciclos/s · '+(g>.5?'delante':'soltando '+Math.round(agD*100)+' %'); }
+ { const P3=S.par,uu=Math.min(1,v/VMAX),gk=P3.sigGas/100,f=(curVar().f0||270)*rateNow;
+   if(L.sigV)L.sigV.update(f,uu,t);
+   // irregularidad de HAMMER: cada 0,4-1,2 s un objetivo nuevo al azar, suavizado
+   if(t>sigRT){sigRT=t+.4+.8*Math.random();sigRN=Math.random()*2-1}L.sigRnd.offset.setTargetAtTime(sigRN,t,.35);
+   L.sigOut.gain.setTargetAtTime(on('sig')*.9*(.45+.55*Math.min(1,v/150))*(1-gk+gk*g),t,.08);
+   const ham=S.f1==='HA3';L.grnO.frequency.setTargetAtTime((curVar().f0||247)*1.5*(.75+.35*uu),t,.2);L.grnBP.frequency.setTargetAtTime((curVar().f0||247)*1.5*(.75+.35*uu),t,.2);
+   L.grnG.gain.setTargetAtTime(ham&&S.on.sig?S.lay.sig/100*P3.sigEvt/100*.16*brS*Math.min(1,uu*2.5):0,t,.08);
+   $('hSig').textContent=L.sigV?L.sigV.id+(ham&&brS>.1?' · quejido':''):'—'; }
+ L.rumble.gain.setTargetAtTime(on('rumble')*(.25+.75*g)*.9,t,tc);L.rumF.frequency.setTargetAtTime(110+120*g+80*b,t,tc);
+ L.rumSrc.playbackRate.setTargetAtTime(.8+.3*(v/VMAX),t,.1);
+ L.thrust.gain.setTargetAtTime(on('thrust')*g*.28*(.35+.65*Math.min(1,v/VMAX))*(cock?.6:1),t,tc);L.thrF.frequency.setTargetAtTime(900+1400*(v/VMAX)+800*b,t,tc);
+ const va=Math.min(1.3,v/VMAX);L.air.gain.setTargetAtTime(on('air')*va*va*.22*(cock?1:.5),t,.1);L.airF.frequency.setTargetAtTime(2000+2500*va,t,.1);
+ L.boost.gain.setTargetAtTime(on('boost')*b*.55,t,tc);
+ { const kT=Math.max(0,Math.min(1,(v-300)/96)),sT=kT*kT*(3-2*kT),fT=2300+1500*Math.max(0,Math.min(1,(v-300)/196));
+   L.tOsc.forEach(o=>o.frequency.setTargetAtTime(fT*o._ra,t,.12));L.tBP.frequency.setTargetAtTime(fT,t,.12);
+   L.turb.gain.setTargetAtTime(on('turb')*sT*.05*(.55+.45*g),t,.1);
+   const kJ=Math.max(0,Math.min(1,(v-290)/110)),sJ=kJ*kJ*(3-2*kJ);
+   const vj=Math.min(1.25,v/VMAX);L.jetBP.frequency.setTargetAtTime(1300+700*vj+500*b,t,.15);L.jetSB.frequency.setTargetAtTime(2200+900*vj+600*b,t,.15);
+   L.jetOsc.forEach(o=>o.frequency.setTargetAtTime((1050+400*vj+250*b)*o._ra,t,.2));
+   L.jet.gain.setTargetAtTime(on('jet')*sJ*.09*(.35+.65*g)*(1+.5*b)*(cock?.6:1),t,.12); }
+ const u=Math.min(1,v/VMAX),bv=S.fx.bv/100;
+ L.abrBP.frequency.setTargetAtTime(500+900*u,t,tc);L.abr.gain.setTargetAtTime(S.fx.air?.7*brS*u*bv*.8:0,t,tc);
+ const mgF=40+60*u;L.mg1.frequency.setTargetAtTime(mgF,t,tc);L.mg2.frequency.setTargetAtTime(mgF*2,t,tc);L.mgLfo.frequency.setTargetAtTime(12+10*u,t,tc);
+ L.mag.gain.setTargetAtTime(S.fx.mag?.25*brS*bv*(.3+.7*u)*1.6:0,t,tc);
+ M.gain.setTargetAtTime(rawSrc?0:P.vol/100,t,.05);
+ $('hWob').textContent=wr.toFixed(1)+' Hz · ×'+wd.toFixed(2);$('hTone').textContent=(S.mode==='orig'?(rateNow*100).toFixed(0)+' %':((curVar().hz||curVar().f0*4)*rateNow).toFixed(0)+' Hz');
+}
+
+/* ---------- pista ---------- */
+const cv=$('cv'),cx=cv.getContext('2d');let W=0,H=0;
+const towers=Array.from({length:70},(_,i)=>({x:Math.random(),w:.008+Math.random()*.03,h:.05+Math.random()*.22,l:Math.random()}));
+const ro=new ResizeObserver(()=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)});ro.observe(cv);
+const curv=z=>.0016*Math.sin(z/90)+.0009*Math.sin(z/37+1);
+function draw(){
+ if(!W)return;const hz=H*.44,cock=S.view==='cockpit',F=W*.75,camH=cock?.32:.6,camX=x*(cock?1:.75);
+ const bg=cx.createLinearGradient(0,0,0,hz);bg.addColorStop(0,'#05070D');bg.addColorStop(1,'#2a1606');cx.fillStyle=bg;cx.fillRect(0,0,W,hz);
+ cx.fillStyle='#05070D';cx.fillRect(0,hz,W,H-hz);
+ const sh=(dist*.02)%1;towers.forEach(t=>{const tx=((t.x-sh*.1+1)%1)*W;cx.fillStyle=`rgba(255,157,50,${.05+t.l*.08})`;cx.fillRect(tx,hz-t.h*H,t.w*W,t.h*H)});
+ const glow=cx.createLinearGradient(0,hz-60,0,hz+10);glow.addColorStop(0,'rgba(255,157,50,0)');glow.addColorStop(1,'rgba(255,157,50,.22)');cx.fillStyle=glow;cx.fillRect(0,hz-60,W,70);
+ const seg=2,N=70,off=dist%seg;let dx=0,ddx=0;const pts=[];
+ for(let i=0;i<N;i++){const z=i*seg-off+1.2;if(z<=.3)continue;ddx+=curv(dist+z)*seg*1.6;dx+=ddx*seg;
+  const sc=F/z;pts.push({z,cx:W/2+(dx-camX)*sc,y:hz+camH*sc,sc})}
+ cx.lineWidth=1;
+ for(let i=pts.length-1;i>0;i--){const p=pts[i],q=pts[i-1],a=Math.max(0,1-p.z/(N*seg));
+  [[-1,'#36E7FF',2],[1,'#36E7FF',2],[-.33,'#245BFF',1],[.33,'#245BFF',1]].forEach(([o,c,w])=>{cx.strokeStyle=c;cx.globalAlpha=a;cx.lineWidth=w;cx.beginPath();cx.moveTo(p.cx+o*p.sc,p.y);cx.lineTo(q.cx+o*q.sc,q.y);cx.stroke()});
+  if(Math.round((p.z+off)/seg)%2===0){cx.strokeStyle='#36E7FF';cx.globalAlpha=a*.35;cx.lineWidth=1;cx.beginPath();cx.moveTo(p.cx-p.sc,p.y);cx.lineTo(p.cx+p.sc,p.y);cx.stroke()}}
+ cx.globalAlpha=1;
+ // líneas de velocidad
+ const sp=v/VMAX;if(sp>.5){cx.strokeStyle='#A6B8D8';for(let i=0;i<14;i++){const ang=(i*2.4+dist*.3)%6.28,r0=W*.25+((dist*9+i*77)%200),r1=r0+40*sp;cx.globalAlpha=(sp-.5)*.5;cx.beginPath();cx.moveTo(W/2+Math.cos(ang)*r0,hz+Math.sin(ang)*r0*.6);cx.lineTo(W/2+Math.cos(ang)*r1,hz+Math.sin(ang)*r1*.6);cx.stroke()}cx.globalAlpha=1}
+ if(!cock){const sx=W/2+(x-camX)*F/3.2,sy=H*.82,s=W*.06,tilt=((K.r?1:0)-(K.l?1:0))*.12;
+  cx.save();cx.translate(sx,sy);cx.rotate(tilt);
+  const fl=s*(.25+.6*g+.9*b);const gr=cx.createRadialGradient(0,s*.25,0,0,s*.25,fl+4);gr.addColorStop(0,b>.1?'#ffffff':'#FF9D32');gr.addColorStop(.4,'rgba(255,157,50,.7)');gr.addColorStop(1,'rgba(255,67,208,0)');cx.fillStyle=gr;cx.beginPath();cx.arc(0,s*.25,fl+4,0,7);cx.fill();
+  cx.strokeStyle='#36E7FF';cx.lineWidth=2;cx.shadowColor='#36E7FF';cx.shadowBlur=8;cx.beginPath();cx.moveTo(0,-s*.9);cx.lineTo(s,s*.2);cx.lineTo(s*.35,s*.25);cx.lineTo(0,s*.1);cx.lineTo(-s*.35,s*.25);cx.lineTo(-s,s*.2);cx.closePath();cx.stroke();
+  cx.beginPath();cx.moveTo(0,-s*.9);cx.lineTo(0,s*.1);cx.moveTo(-s*.3,-s*.1);cx.lineTo(s*.3,-s*.1);cx.stroke();cx.shadowBlur=0;
+  cx.globalCompositeOperation='lighter';
+  for(const q of balls){const nx=q.side*s*.32,ny=s*.32;
+   const kr=q.t/.25,fr=Math.exp(-4*kr);if(kr<1){cx.save();cx.translate(nx,ny+s*.35);cx.scale(1,.3);const rg=cx.createRadialGradient(0,0,0,0,0,s*1.1);rg.addColorStop(0,`rgba(255,115,30,${.5*fr*q.a})`);rg.addColorStop(1,'rgba(255,115,30,0)');cx.fillStyle=rg;cx.beginPath();cx.arc(0,0,s*1.1,0,7);cx.fill();cx.restore()}
+   const kf=q.t/.12;if(kf<1){const ff=Math.exp(-4*kf),rr=s*.55*(.6+.8*(1-ff)),fg=cx.createRadialGradient(nx,ny+s*.12,0,nx,ny+s*.12,rr);fg.addColorStop(0,`rgba(255,240,220,${ff*q.a})`);fg.addColorStop(.25,`rgba(255,140,50,${.55*ff*q.a})`);fg.addColorStop(1,'rgba(255,140,50,0)');cx.fillStyle=fg;cx.beginPath();cx.arc(nx,ny+s*.12,rr,0,7);cx.fill()}
+   const k=q.t/.2;if(k<1){const R=s*.6*(.3+.85*(1-Math.pow(1-k,3)))*(.7+.3*q.a),kk=Math.min(1,1.2*k+.1),
+    col=kk<.5?[255,235-120*kk*2,190-165*kk*2]:[255-115*(kk-.5)*2,115-95*(kk-.5)*2,25-20*(kk-.5)*2],br=(1.8*(1-k)+.3)*q.a/2.1;
+    for(let j=0;j<5;j++){const an=j*1.26+q.a*9+k*2,jx=nx+Math.cos(an)*R*.45,jy=ny+s*.15+Math.sin(an)*R*.45,rj=R*(.55+.25*Math.sin(j*3.1+q.a*20));
+     const bg=cx.createRadialGradient(jx,jy,0,jx,jy,rj);bg.addColorStop(0,`rgba(${col[0]|0},${col[1]|0},${col[2]|0},${Math.min(1,br)*(1-k*.6)})`);bg.addColorStop(1,`rgba(${col[0]|0},${col[1]|0},${col[2]|0},0)`);cx.fillStyle=bg;cx.beginPath();cx.arc(jx,jy,rj,0,7);cx.fill()}}}
+  cx.globalCompositeOperation='source-over';cx.restore()}
+ else{cx.strokeStyle='#245BFF';cx.lineWidth=3;cx.beginPath();cx.moveTo(0,H*.18);cx.lineTo(W*.2,H*.06);cx.lineTo(W*.8,H*.06);cx.lineTo(W,H*.18);cx.moveTo(0,H*.86);cx.quadraticCurveTo(W/2,H*.7,W,H*.86);cx.stroke();
+  cx.strokeStyle='#36E7FF';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(W*.2,H*.06);cx.lineTo(W*.08,H*.8);cx.moveTo(W*.8,H*.06);cx.lineTo(W*.92,H*.8);cx.stroke()}
+}
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt);audio();draw();
+ $('hSpd').textContent=Math.round(v);$('hBoost').style.width=(en*100)+'%';$('hGas').textContent=Math.round(g*100)+' %';requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

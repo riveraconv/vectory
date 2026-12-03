@@ -512,6 +512,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthTurbineVolume = RecipeDefaults.Volumes[EngineLayer.Turbine];
 	[Export] public bool SynthJetOn = RecipeDefaults.Layers[EngineLayer.Jet];                                // propulsor de caza (> 290 km/h)
 	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthJetVolume = RecipeDefaults.Volumes[EngineLayer.Jet];
+	[Export] public bool SynthAntiGravOn = RecipeDefaults.Layers[EngineLayer.AntiGrav];                      // núcleo 2 antigravedad (sonido-4, 2)
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthAntiGravVolume = RecipeDefaults.Volumes[EngineLayer.AntiGrav];
 	// Núcleo de tu nave (11): receta; velocidades en km/h de VECTOR (punta 396)
 	[ExportSubgroup("Núcleo")]
 	[Export(PropertyHint.Range, "0,0.4,0.01")] public float SynthCoreRise = RecipeDefaults.Rise;             // subida de tono con la velocidad
@@ -521,9 +523,31 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthCoreWobble = RecipeDefaults.Wobble;           // bamboleo antigravedad
 	[Export(PropertyHint.Range, "2.2,6,0.1")] public float SynthCoreWobbleFast = RecipeDefaults.WobbleFast;  // Hz a 0 km/h
 	[Export(PropertyHint.Range, "1,2.5,0.05")] public float SynthCoreWobbleDeep = RecipeDefaults.WobbleDeep; // × en punta
-	[Export(PropertyHint.Range, "200,396,1")] public float SynthCoreFadeFrom = RecipeDefaults.FadeFrom;      // km/h: difuminado de todo lo continuo hasta la punta (el boost lo quita)…
-	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthCoreFadeLevel = RecipeDefaults.FadeLevel;     // …hasta este volumen
+	[Export(PropertyHint.Range, "200,396,1")] public float SynthCoreFadeFrom = RecipeDefaults.CoreFadeFrom;  // km/h: difuminado del núcleo hasta la punta (el boost no lo quita)…
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthCoreFadeLevel = RecipeDefaults.CoreFadeLevel; // …hasta este volumen
+	[Export(PropertyHint.Range, "200,396,1")] public float SynthRivalFadeFrom = RecipeDefaults.FadeFrom;     // rivales: km/h desde los que difuminan todo lo continuo (el boost lo quita)…
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalFadeLevel = RecipeDefaults.FadeLevel;    // …hasta este volumen
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthCoreMaster = RecipeDefaults.Master;           // salida de tu nave
+	// Núcleo 2 antigravedad de tu nave (spec docs/sonido-4-nucleo2-firma.md, 2 y 10); km/h de VECTOR (punta 396)
+	[ExportSubgroup("Núcleo 2")]
+	[Export(PropertyHint.Range, "5,80,1")] public float SynthAgIn = RecipeDefaults.AgIn;                       // parado: entra con la velocidad hasta (km/h)
+	[Export(PropertyHint.Range, "0,0.6,0.01")] public float SynthAgBrake = RecipeDefaults.AgBrake;             // al frenar: bajada de vueltas extra
+	[Export(PropertyHint.Range, "0.2,3,0.1")] public float SynthAgStop = RecipeDefaults.AgStop;                // al parar: se apaga en (s)
+	[Export(PropertyHint.Range, "0,0.6,0.01")] public float SynthAgPast = RecipeDefaults.AgPast;               // al parar: sigue bajando de tono
+	[Export(PropertyHint.Range, "0,0.6,0.01")] public float SynthAgBackground = RecipeDefaults.AgBackground;   // sin gas: en segundo plano
+	[Export(PropertyHint.Range, "0,0.6,0.01")] public float SynthAgLiftVolume = RecipeDefaults.AgLiftVolume;   // sin gas: volumen extra
+	[Export(PropertyHint.Range, "0,0.6,0.01")] public float SynthAgDrop = RecipeDefaults.AgDrop;               // sin gas: bajada de vueltas, tono
+	[Export(PropertyHint.Range, "0,0.8,0.01")] public float SynthAgDropRate = RecipeDefaults.AgDropRate;       // sin gas: frenada de los ciclos
+	[Export(PropertyHint.Range, "0.3,3,0.1")] public float SynthAgDropTime = RecipeDefaults.AgDropTime;        // sin gas: tiempo de la bajada (s)
+	[Export(PropertyHint.Range, "0.5,6,0.1")] public float SynthAgLow = RecipeDefaults.AgLow;                  // ciclos por s a 0 km/h
+	[Export(PropertyHint.Range, "2,15,0.1")] public float SynthAgMid = RecipeDefaults.AgMid;                   // …a 200 km/h
+	[Export(PropertyHint.Range, "6,30,0.1")] public float SynthAgHigh = RecipeDefaults.AgHigh;                 // …al empezar el difuminado
+	[Export(PropertyHint.Range, "20,80,1")] public float SynthAgFade = RecipeDefaults.AgFade;                  // se difumina en los últimos (km/h)
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthAgDepth = RecipeDefaults.AgDepth;               // profundidad de la oscilación
+	[Export(PropertyHint.Range, "1,8,1")] public int SynthAgSharp = RecipeDefaults.AgSharp;                     // forma (suave → seca)
+	[Export(PropertyHint.Range, "0,80,1")] public float SynthAgWow = RecipeDefaults.AgWow;                     // vaivén de tono (cents)
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthAgBright = RecipeDefaults.AgBright;             // brillo con gas
+	[Export(PropertyHint.Range, "0.25,2,0.01")] public float SynthAgOctave = RecipeDefaults.AgOctave;          // nota respecto al núcleo
 	// Soltar gas y frenar (spec docs/sonido-2-gas-freno.md, 8): solo tu nave
 	[ExportSubgroup("Gas y freno")]
 	[Export] public LiftSound SynthLiftSound = GasBrakeDefaults.Lift;                // al soltar: nada, petardeo, soplido o los dos
@@ -586,6 +610,8 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.Volumes[EngineLayer.Turbine] = SynthTurbineVolume;
 		r.Layers[EngineLayer.Jet] = SynthJetOn;
 		r.Volumes[EngineLayer.Jet] = SynthJetVolume;
+		r.Layers[EngineLayer.AntiGrav] = SynthAntiGravOn;
+		r.Volumes[EngineLayer.AntiGrav] = SynthAntiGravVolume;
 		r.Rise = SynthCoreRise;
 		r.Saturation = SynthCoreSaturation;
 		r.Push = SynthCorePush;
@@ -593,9 +619,29 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.Wobble = SynthCoreWobble;
 		r.WobbleFast = SynthCoreWobbleFast;
 		r.WobbleDeep = SynthCoreWobbleDeep;
-		r.FadeFrom = SynthCoreFadeFrom;
-		r.FadeLevel = SynthCoreFadeLevel;
+		r.CoreFadeFrom = SynthCoreFadeFrom;
+		r.CoreFadeLevel = SynthCoreFadeLevel;
+		r.FadeFrom = SynthRivalFadeFrom;
+		r.FadeLevel = SynthRivalFadeLevel;
 		r.Master = SynthCoreMaster;
+		r.AgIn = SynthAgIn;
+		r.AgBrake = SynthAgBrake;
+		r.AgStop = SynthAgStop;
+		r.AgPast = SynthAgPast;
+		r.AgBackground = SynthAgBackground;
+		r.AgLiftVolume = SynthAgLiftVolume;
+		r.AgDrop = SynthAgDrop;
+		r.AgDropRate = SynthAgDropRate;
+		r.AgDropTime = SynthAgDropTime;
+		r.AgLow = SynthAgLow;
+		r.AgMid = SynthAgMid;
+		r.AgHigh = SynthAgHigh;
+		r.AgFade = SynthAgFade;
+		r.AgDepth = SynthAgDepth;
+		r.AgSharp = SynthAgSharp;
+		r.AgWow = SynthAgWow;
+		r.AgBright = SynthAgBright;
+		r.AgOctave = SynthAgOctave;
 	}
 
 	private static readonly SynthMix MixDefaults = new();
@@ -1525,7 +1571,8 @@ public partial class Player : CharacterBody3D, IContactShip
 		// Sonido del motor: el mismo gas que los propulsores (en la cuenta atrás, la tecla aunque la nave no se mueva)
 		BuildSynthMix();
 		float speedRatio = MaxSpeed > 0f ? Dynamics.RealSpeed / MaxSpeed : 0f;
-		_engineSound?.SetSource(speedRatio, MaxSpeed * KmhPerMs, shown.Accelerate, Boost.IsImpulseActive, View == CameraView.Cockpit);
+		_engineSound?.SetSource(speedRatio, MaxSpeed * KmhPerMs, shown.Accelerate, Boost.IsImpulseActive, View == CameraView.Cockpit,
+			shown.Brake);
 		// …y las mismas entradas para soltar gas y frenar (sonido-2, 3.1), que avanzan en _Process
 		_gasBrakeInput = new GasBrakeInput
 		{

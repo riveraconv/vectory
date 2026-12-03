@@ -7,11 +7,12 @@ namespace Vectory.Audio;
 // el núcleo «soplo» de la nave (4), con su tono casi fijo, su bamboleo antigravedad y su difuminado en punta, y las capas
 // de encima (5, EngineLayers: rugido, empuje, aire, boost, turbina y propulsor). Al soltar el gas, bajón de vueltas,
 // petardeo «pujj», soplido y válvula de descarga (6); al retomarlo, el golpe (7, KickVoice); al frenar, aerofreno y freno
-// magnético (spec docs/sonido-2-gas-freno.md, 5). Los golpes, el soplido, la válvula, el golpe, la fuerza de frenada y el
+// magnético (spec docs/sonido-2-gas-freno.md, 5). Encima, el núcleo 2 antigravedad (spec docs/sonido-4-nucleo2-firma.md,
+// 2, AntiGravCore), que oscila y baja de vueltas al soltar y al frenar. Los golpes, el soplido, la válvula, el golpe, la fuerza de frenada y el
 // latido no los decide aquí: llegan de GasBrakeEvents y GasKick cada frame (TriggerPop, TriggerBlow, TriggerValve,
 // StartKick, CutKick, TriggerKickPop, BrakeStrength, SetBeat). Sin filtros de cabina generales (8): la cabina solo cambia lo
 // que dice cada capa (núcleo, empuje, aire y propulsor). Trabaja en bloques de 128 muestras: al empezar cada uno calcula suavizados, tono,
-// filtros y ganancias, y dentro va muestra a muestra. Mono, salida tanh(m·master) en −1…1. No sabe nada de Godot: se
+// filtros y ganancias, y dentro va muestra a muestra. Un canal (EngineSynthView usa dos), salida m·master sin saturar. No sabe nada de Godot: se
 // prueba con un array. Sin basura por bloque.
 public sealed class EngineSynth
 {
@@ -30,6 +31,7 @@ public sealed class EngineSynth
 	private readonly PujjVoices _pujj;
 	private readonly ValveVoices _valves;
 	private readonly KickVoice _kick;
+	private readonly AntiGravCore _antiGrav;
 
 	private double _br, _fl;
 	private double _amPh, _pmPh;
@@ -43,6 +45,7 @@ public sealed class EngineSynth
 	public bool BoostActive;
 	public bool Cockpit;
 	public float BrakeStrength;   // brS, de GasBrakeEvents (sonido-2, 3.3): aquí no se calcula
+	public bool Brake;            // freno pisado, sin suavizar (sonido-4, 1.3)
 
 	// Receta (capas y núcleo) y soltar gas y frenar (los del Inspector; el Player pasa siempre los mismos objetos)
 	public EngineRecipe Recipe = new();
@@ -56,7 +59,7 @@ public sealed class EngineSynth
 	public double Rate { get; private set; }           // factor de tono del núcleo, τ 0,09
 	public double Unload { get; private set; }         // unl: tiende a 0 con gas y a 1 sin gas (bajón de vueltas)
 	public double PitchDip { get; private set; } = 1;  // lo que multiplica el tono del núcleo
-	public double HighFade { get; private set; } = 1;  // hiF, con el boost: difumina núcleo y capas continuas
+	public double HighFade { get; private set; } = 1;  // hiF: difuminado en punta del núcleo (el boost no lo quita)
 	public double CoreCutoff { get; private set; }     // Hz, τ 0,05
 	public double CoreGain { get; private set; }       // τ 0,03
 	public double WobbleRateHz { get; private set; }   // wr, τ 0,3
@@ -68,23 +71,32 @@ public sealed class EngineSynth
 	public double AirBrakeGain { get; private set; }   // abrG
 	public double MagneticGain { get; private set; }   // mgG
 
-	public EngineSynth(double sampleRate, int seed, ShipCore core = null)
+	// channel: 0 izquierdo, 1 derecho (sonido-4, estéreo como la maqueta: allí cada ruido es distinto en cada canal y los
+	// osciladores, el chisporroteo del propulsor y los sorteos de cada golpe son los mismos). Dos sintetizadores con la misma
+	// semilla y distinto canal hacen las mismas cuentas con otros ruidos; el canal 0 suena como el sintetizador mono de antes
+	public EngineSynth(double sampleRate, int seed, ShipCore core = null, int channel = 0)
 	{
 		_sr = sampleRate;
-		_rng = new SynthRandom(seed);
-		_seed = seed;
-		_core = new BlowCore(core ?? CoreCatalog.Vector, sampleRate, seed);
-		_layers = new EngineLayers(sampleRate, seed);
-		_pujj = new PujjVoices(sampleRate, seed);
-		_valves = new ValveVoices(sampleRate, seed);
-		_kick = new KickVoice(_core.Core, sampleRate, seed);
+		int noise = NoiseSeed(seed, channel);
+		_rng = new SynthRandom(noise);
+		_seed = noise;
+		_core = new BlowCore(core ?? CoreCatalog.Vector, sampleRate, noise);
+		_layers = new EngineLayers(sampleRate, seed, noise);
+		_pujj = new PujjVoices(sampleRate, seed, noise);
+		_valves = new ValveVoices(sampleRate, noise);
+		_kick = new KickVoice(_core.Core, sampleRate, noise);
+		_antiGrav = new AntiGravCore(_core.Core, sampleRate, noise);
 		_abrLP.Set(BiquadType.LowPass, 300, 0.7, 0, sampleRate);
 		// En reposo desde el principio: sin barrido de tono ni de filtro al arrancar
 		Rate = CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
 		_rateTarget = Rate;
+		_antiGrav.Settle(Rate, Recipe);
 		CoreCutoff = CoreMath.Cutoff(_core.Core, 0, 0, false, Recipe);
 		WobbleRateHz = Recipe.WobbleFast;
 	}
+
+	// Semilla de los ruidos de un canal: la misma en el 0; otra en el 1
+	public static int NoiseSeed(int seed, int channel) => channel == 0 ? seed : unchecked(seed * 1103515245 + 12345 * channel);
 
 	public double SampleRate => _sr;
 	public ShipCore Core => _core.Core;
@@ -92,6 +104,7 @@ public sealed class EngineSynth
 	public PujjVoices Pops => _pujj;
 	public ValveVoices Valves => _valves;
 	public KickVoice Kick => _kick;
+	public AntiGravCore AntiGrav => _antiGrav;
 
 	// Otro núcleo (F10, panel de ajuste): crea su voz una vez, no por bloque
 	public void SetCore(ShipCore core)
@@ -101,6 +114,7 @@ public sealed class EngineSynth
 		_core = new BlowCore(core, _sr, _seed);
 		_coreLP.Clear();
 		_kick.SetCore(core);
+		_antiGrav.SetCore(core);
 	}
 
 	// Un golpe del petardeo: «pujj» (sonido-3, 6.1) con amp = a · 0,7 · lv (× volumen y tono del petardeo); suena junto a
@@ -152,12 +166,13 @@ public sealed class EngineSynth
 	}
 
 	// Recolocación (10): g, b, unl y brS a 0 al momento; se cortan sin sonido el golpe, la válvula, el soplido, los
-	// petardeos y el soplido del boost
+	// petardeos y el soplido del boost; el núcleo 2, sin bajada ni frenada (sonido-4, 6)
 	public void ResetDrive()
 	{
 		Throttle = 0;
 		Boost = 0;
 		Unload = 0;
+		_antiGrav.Reset();
 		_pujj.Clear();
 		_valves.Clear();
 		_kick.Stop();
@@ -215,7 +230,7 @@ public sealed class EngineSynth
 
 		// Cadena del núcleo (4.4): filtro, bamboleo de volumen y ganancia, rampa lineal dentro del bloque
 		double coreVolume = r.Layers[EngineLayer.Core] ? r.Volumes[EngineLayer.Core] : 0;
-		HighFade = CoreMath.TopFade(v, top, b, r);   // difuminado en punta de todo lo continuo, que el boost quita
+		HighFade = CoreMath.HighFade(v, top, r.CoreFadeFrom, r.CoreFadeLevel);   // difuminado en punta del núcleo, como la maqueta
 		double g0 = CoreGain;
 		if (coreVolume > 0)
 		{
@@ -248,7 +263,11 @@ public sealed class EngineSynth
 		if (BoostActive && !_previousBoost)
 			_layers.TriggerWhoosh();
 		_previousBoost = BoostActive;
-		_layers.Block(n, v, top, g, b, cab, HighFade, r.Layers, r.Volumes);
+		_layers.Block(n, v, top, g, b, cab, 1, r.Layers, r.Volumes);   // las capas no se difuminan (maqueta)
+
+		// Núcleo 2 antigravedad (sonido-4, 2): sigue el objetivo de tono del núcleo, como la maqueta; sin HighFade
+		double agVolume = r.Layers[EngineLayer.AntiGrav] ? r.Volumes[EngineLayer.AntiGrav] : 0;
+		_antiGrav.Block(n, v, top, g, gas > 0, Brake, _rateTarget, cab, agVolume, r);
 
 		// Petardeo, válvula y golpe (sonido-3, 6 y 7) y soplido al soltar (sonido-2, 4.3, × 0,4)
 		_pujj.Block(n);
@@ -277,7 +296,7 @@ public sealed class EngineSynth
 				m += _coreLP.Process(_core.Sample()) * am * (g0 + coreStep * (i + 1));
 			}
 
-			m += _pujj.Sample() + _valves.Sample() + _kick.Sample(i);
+			m += _pujj.Sample() + _valves.Sample() + _kick.Sample(i) + _antiGrav.Sample(i);
 			if (bw >= 0.001)
 				m += _bwBP.Process(w) * bw * bwG;
 			if (abrG > 0.0005)
@@ -297,7 +316,9 @@ public sealed class EngineSynth
 				m += Math.Tanh(x * 3) * (1 - 0.5 * (0.5 + 0.5 * Math.Sin(SynthMath.Tau * mgT))) * mgG;
 			}
 
-			buf[offset + i] = (float)Math.Tanh(m * master);
+			// Sin saturación, como la maqueta (sonido-4, decisión del usuario: el tanh se comía los picos del núcleo 2); lo que
+			// pase de 1 lo recogen el compresor y el limitador del bus Master
+			buf[offset + i] = (float)(m * master);
 		}
 		BeatPhase = mgT;
 		BlowEnvelope = bw * Math.Exp(-dt / gb.BlowDecay);

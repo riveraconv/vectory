@@ -214,7 +214,7 @@ public class EngineCoreTests
         foreach (float v in output)
         {
             Assert.False(float.IsNaN(v), what);
-            Assert.InRange(v, -1f, 1f);
+            Assert.InRange(v, -2f, 2f);   // sin saturar (sonido-4): los picos de poco más de 1 los recoge el bus Master
             sum += v * (double)v;
         }
         double rms = Math.Sqrt(sum / output.Length);

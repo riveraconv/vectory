@@ -22,14 +22,15 @@ public sealed class PujjVoices
 	private readonly double[] _t = new double[Max], _amp = new double[Max], _f0 = new double[Max], _floor = new double[Max],
 		_br = new double[Max];
 
-	public PujjVoices(double sampleRate, int seed)
+	// seed: los sorteos de cada golpe, iguales en los dos canales; noiseSeed: sus ruidos, distintos en cada canal
+	public PujjVoices(double sampleRate, int seed, int noiseSeed)
 	{
 		_sr = sampleRate;
 		_pick = new SynthRandom(seed * 92821 + 1);
 		for (int i = 0; i < Max; i++)
 		{
-			_white[i] = new SynthRandom(seed * 92821 + 10 + i);
-			_brown[i] = new SynthRandom(seed * 92821 + 20 + i);
+			_white[i] = new SynthRandom(noiseSeed * 92821 + 10 + i);
+			_brown[i] = new SynthRandom(noiseSeed * 92821 + 20 + i);
 			_lp[i] = new Biquad();
 			_bp[i] = new Biquad();
 		}
