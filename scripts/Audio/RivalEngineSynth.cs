@@ -15,7 +15,8 @@ namespace Vectory.Audio;
 //
 // Con docs/sonido-5-rivales-completos.md, lo de tu nave de la sonido-4: el bajón de vueltas al soltar (2.4) y el núcleo 2
 // antigravedad de su nave (3, AntiGravCore), con su tono por el desafinado y el Doppler y sin nada de cabina (la cabina va
-// al final). Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
+// al final); y el golpe al retomar el gas (4, GasKick + KickVoice), con su eco, su pop y la espera del núcleo 2, con el
+// tono por el desafinado y el Doppler de cada bloque. Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
 // calcula. A más de 400 m los suavizados de la conducción siguen avanzando, sin calcular voces.
 public sealed class RivalEngineSynth
 {
@@ -31,6 +32,9 @@ public sealed class RivalEngineSynth
 	private readonly BlowCore _core;
 	private readonly AntiGravCore _antiGrav;
 	private readonly RivalDriveHold _hold = new();
+	private readonly GasKick _gasKick = new();
+	private readonly KickVoice _kick;
+	private readonly PujjVoices _pujj;
 	private readonly Biquad _coreLP = new(), _thrBP = new(), _distLP = new(), _cabLP = new(), _whooshBP = new();
 	private double _coreGain;
 
@@ -58,13 +62,18 @@ public sealed class RivalEngineSynth
 	public float IdleLevel = SynthMix.Default.RivalIdleLevel;
 	public float IdleSpeed = SynthMix.Default.RivalIdleSpeed;
 	// Capas (sonido-5, 11; 1 = 100 %, a 0 no se calculan), Doppler y retenidos: los de SynthMix
-	public float CoreLayer = 1f, ThrustLayer = 1f, AntiGravLayer = 1f, PassLayer = 1f;
+	public float CoreLayer = 1f, ThrustLayer = 1f, AntiGravLayer = 1f, PassLayer = 1f, KickLayer = 1f;
 	public float DopplerAmount = 1f;
 	public float GasHold = RivalDriveHold.DefaultGasHold, BrakeHold = RivalDriveHold.DefaultBrakeHold;
 
 	// Suavizados, para las pruebas
 	public ShipCore Core => _core.Core;
 	public AntiGravCore AntiGrav => _antiGrav;
+	public GasKick GasKick => _gasKick;
+	public KickVoice Kick => _kick;
+	public PujjVoices Pops => _pujj;
+	// Lo que multiplica el golpe, su eco y su pop (sonido-5, 4.2 y 4.3): × 0,87 y su capa
+	public double KickGain => CoreFactor * KickLayer;
 	public bool HeldGas => _hold.Gas;
 	public bool HeldBrake => _hold.Brake;
 	public double Gas { get; private set; }         // g
@@ -93,6 +102,8 @@ public sealed class RivalEngineSynth
 		Detune = detune;
 		_core = new BlowCore(core ?? CoreCatalog.Vector, sampleRate, seed);
 		_antiGrav = new AntiGravCore(_core.Core, sampleRate, seed);
+		_kick = new KickVoice(_core.Core, sampleRate, seed);
+		_pujj = new PujjVoices(sampleRate, seed, seed);
 		Rate = CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
 		RateTarget = Rate;
 		_antiGrav.Settle(Rate * detune, Recipe);
@@ -111,7 +122,8 @@ public sealed class RivalEngineSynth
 	public static double ScaledDoppler(double real, double amount) =>
 		amount == 1 ? real : Math.Clamp(1 + (real - 1) * amount, RivalSoundMath.MinDoppler, RivalSoundMath.MaxDoppler);
 
-	// Recolocación (sonido-5, 9): gas, boost y unl a 0 al momento, sin retenidos; el núcleo 2, sin bajada ni frenada
+	// Recolocación (sonido-5, 9): gas, boost y unl a 0 al momento, sin retenidos; el núcleo 2, sin bajada ni frenada; se
+	// cortan sin sonido el golpe, su eco y su pop, y no salta otro al seguir pisando
 	public void ResetDrive()
 	{
 		Gas = 0;
@@ -119,6 +131,9 @@ public sealed class RivalEngineSynth
 		Unload = 0;
 		_hold.Reset();
 		_antiGrav.Reset();
+		_gasKick.Reset();
+		_kick.Stop();
+		_pujj.Clear();
 	}
 
 	public void Mix(float[] output, int frames)
@@ -158,6 +173,28 @@ public sealed class RivalEngineSynth
 		RateTarget = CoreMath.PitchRate(v, top, g, b, r) * PitchDip;
 
 		Silent = Distance > SilenceDistance;
+
+		// Golpe al retomar el gas (sonido-5, 4): las reglas de tu nave (GasKick), con el gas retenido; avanzan también en
+		// silencio. Lejos (o con la capa a 0) no empieza ninguno, y el que sonaba se corta sin pop
+		_gasKick.Update((float)dt, gon, BoostActive, (float)v, gb);
+		bool kickVoice = !Silent && KickLayer > 0;
+		if (!kickVoice)
+		{
+			if (_kick.Active || _kick.EchoActive)
+				_kick.Stop();
+			_pujj.Clear();
+		}
+		else if (_gasKick.HasStart)
+		{
+			bool boost = _gasKick.StartIsBoost;
+			_kick.Start(RateTarget, CoreCutoff, boost ? gb.KickBoostDuration : 1, boost ? gb.KickBoostPitch : 1, gb);
+		}
+		else if (_gasKick.HasCut)
+			_kick.Cut();
+		// El pop del pico (4.3): el «pujj» de tu nave, solo si este golpe suena
+		if (kickVoice && _gasKick.HasPop && _kick.Active)
+			_pujj.Trigger(0.7 * 1.6 * gb.KickVolume * gb.PopVolume, 1.3, gb.PopPitch);
+
 		if (Silent)
 		{
 			// Sin voces: el núcleo 2 solo avanza sus suavizados (con volumen 0 no calcula la voz)
@@ -194,9 +231,14 @@ public sealed class RivalEngineSynth
 		ThrustFrequency = Follow(ThrustFrequency, 900 + 1400 * (v / top) + 800 * b, 0.05, dt);
 
 		_core.SetRate(Rate * Detune * fac, 0);
+		// Golpe (4.4): su tono, × el desafinado y el Doppler de cada bloque; va antes que el núcleo 2 por su espera (4.5)
+		_kick.Block(n, Detune * fac);
+		_pujj.Block(n);
+		bool kicking = _kick.Active || _kick.EchoActive || _pujj.Active > 0;
+		double kickGain = KickGain;
 		// Núcleo 2 (sonido-5, 3): el objetivo de tono con el desafinado y el Doppler, sin cabina, × 0,87 y su capa
 		double agVolume = AntiGravLayer > 0 ? CoreFactor * AntiGravLayer : 0;
-		_antiGrav.Block(n, v2, top, g, gon, brake, RateTarget * Detune * fac, false, agVolume, r);
+		_antiGrav.Block(n, v2, top, g, gon, brake, RateTarget * Detune * fac, false, agVolume, r, _kick.Duck);
 
 		_coreLP.Set(BiquadType.LowPass, CoreCutoff, 1.07, 0, sr);
 		_thrBP.Set(BiquadType.BandPass, ThrustFrequency, 0.8, 0, sr);
@@ -213,8 +255,11 @@ public sealed class RivalEngineSynth
 			if (thG > 0.0005)
 				e += _thrBP.Process(0.5 * w) * thG;
 
-			// El ralentí baja el núcleo y el empuje; el núcleo 2 ya calla parado
-			double m = _distLP.Process(e * idle + _antiGrav.Sample(i));
+			// El ralentí baja el núcleo y el empuje; el núcleo 2 ya calla parado, y el golpe es el arranque
+			double x = e * idle + _antiGrav.Sample(i);
+			if (kicking)
+				x += (_kick.Sample(i) + _pujj.Sample()) * kickGain;
+			double m = _distLP.Process(x);
 			if (whoosh > 0.0005)
 				m += _whooshBP.Process(_rng.NextSigned()) * whoosh;
 			m = _cabLP.Process(m) * cabinGain * (gr0 + grStep * (i + 1));

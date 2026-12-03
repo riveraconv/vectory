@@ -29,6 +29,7 @@ public sealed class SynthMix
 	public float RivalThrustLayer = 1f;     // rthr: empuje, 0,075·g
 	public float RivalAntiGravLayer = 1f;   // rag2: núcleo 2 antigravedad, × 0,87
 	public float RivalPassLayer = 1f;       // rpass: soplido al pasar
+	public float RivalKickLayer = 1f;       // rkick: golpe al retomar el gas, con su eco y su pop, × 0,87
 	// Doppler (receta.rDop): 1 = el real; fac = clamp(1 + (real − 1)·esto; 0,6; 1,6)
 	public float RivalDoppler = 1f;
 	// Gas y freno retenidos para el sonido (RivalDriveHold), s

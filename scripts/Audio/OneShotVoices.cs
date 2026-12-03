@@ -277,6 +277,8 @@ public sealed class KickVoice
 	public double Duration => _d;
 	public double Fade => _fade;
 	public double Rate => _rate;    // factor de tono actual
+	public double Amplitude => _amp;   // pico del golpe: KickPeak · kv
+	public double Pitch { get; private set; } = 1;   // lo que multiplica su tono en este bloque (el Doppler de un rival)
 	public double Duck { get; private set; } = 1;   // lo que multiplica el núcleo 2: 1 − KickDuck durante el golpe
 	public bool EchoActive => _echoLeft > 0;
 
@@ -353,9 +355,11 @@ public sealed class KickVoice
 		return 0.12 * Math.Exp(-(t - _tp) / (0.6 * _fade));
 	}
 
-	// Una vez por bloque de n muestras
-	public void Block(int n)
+	// Una vez por bloque de n muestras. pitch: lo que multiplica su tono en este bloque (el desafinado y el Doppler de un
+	// rival, sonido-5, 4.4); tu nave, 1
+	public void Block(int n, double pitch = 1)
 	{
+		Pitch = pitch;
 		_n = n;
 		double dt = n / _sr;
 		// El núcleo 2 espera (3.4): apartado desde el disparo; desde tp + 0,5·fade vuelve (τ 0,8·fade)
@@ -380,7 +384,7 @@ public sealed class KickVoice
 			_rate = SynthMath.Follow(_rate, _r1, _d / 2.2, dt);
 		else
 			_rate = SynthMath.Follow(_rate, _rateEnd, 0.7 * _fade, dt);
-		_core.SetRate(_rate, 0);
+		_core.SetRate(_rate * pitch, 0);
 		// Filtro: de 900 a 4500 Hz en exponencial hasta tp; luego hacia el del núcleo (τ 0,8·fade)
 		_cutoff = t < _tp ? FilterStart * Math.Pow(FilterPeak / FilterStart, t / _tp)
 			: SynthMath.Follow(_cutoff, _cutoffEnd, 0.8 * _fade, dt);

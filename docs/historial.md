@@ -1147,6 +1147,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Núcleo 2 del rival (`AntiGravCore`, uno por rival): tono con desafinado y Doppler, sin cabina, × 0,87 y su capa; fuera del volumen de ralentí (parado ya calla). A más de 400 m la conducción y el núcleo 2 siguen avanzando sin calcular voces. Subgrupo **Rivales** del Inspector: capas (núcleo, empuje, núcleo 2, soplido), Doppler y retenidos; una capa a 0 no se calcula.
 - Medido (Release, sin Godot): con las capas nuevas a 0 y sin retenidos ni bajón, salida igual muestra a muestra que antes en las tres naves. Coste de 7 rivales: **0,26 → 0,51 ms** de media por frame, p99,9 ≈ 0,9 ms, peor 1,3 ms, sin basura. En Godot, sin medir.
 
+## Sonido 5: etapa 2, golpe al retomar el gas de los rivales
+
+(spec `docs/sonido-5-rivales-completos.md`, secciones 4 y 7): hecha, con tests de la lógica pura y validada por el usuario jugando.
+
+- Cada rival con su `GasKick`, su `KickVoice` y su `PujjVoices` (el pop), con los ajustes de tu nave; avanzan por bloque dentro del sintetizador, con el gas retenido. Golpe, eco y pop × 0,87 y la capa `rkick`, fuera del volumen de ralentí; el tono del golpe × desafinado y Doppler de cada bloque (`KickVoice.Block` con multiplicador; tu nave, 1). Sin bolas de fuego.
+- Salida en parrilla: sin cambios de IA (cada piloto ya pisa con su reacción). Por el retenido, soltar antes del pico corta el golpe 0,25 s después de soltar, no al momento.
+- Medido (Release, sin Godot): con la capa a 0, salida igual muestra a muestra que la etapa 1 en las tres naves. Coste de 7 rivales: **0,52 → 0,62 ms** de media por frame, también con los 7 golpes a la vez; p99,9 1–1,5 ms, sin basura. Pico de un rival a 4 m: 0,97 → 1,00 (lo recoge su `tanh`).
+- **Trampas**: un rival que nace con el gas pisado da golpe en el primer bloque (pisa con g = 0); en el juego no pasa (en parrilla no pisa hasta el GO y la recolocación lo impide). En las pruebas, crear el rival sin gas y pisar después.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

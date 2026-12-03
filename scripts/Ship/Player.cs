@@ -607,6 +607,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalThrustLayer = MixDefaults.RivalThrustLayer;     // empuje
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalAntiGravLayer = MixDefaults.RivalAntiGravLayer; // núcleo 2 antigravedad
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalPassLayer = MixDefaults.RivalPassLayer;         // soplido al pasar
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalKickLayer = MixDefaults.RivalKickLayer;         // golpe al retomar el gas
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalDoppler = MixDefaults.RivalDoppler;             // Doppler
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalGasHold = MixDefaults.RivalGasHold;             // s sin pisar para contar como suelto
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalBrakeHold = MixDefaults.RivalBrakeHold;         // s que sigue frenando tras un pulso
@@ -833,6 +834,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		m.RivalThrustLayer = SynthRivalThrustLayer;
 		m.RivalAntiGravLayer = SynthRivalAntiGravLayer;
 		m.RivalPassLayer = SynthRivalPassLayer;
+		m.RivalKickLayer = SynthRivalKickLayer;
 		m.RivalDoppler = SynthRivalDoppler;
 		m.RivalGasHold = SynthRivalGasHold;
 		m.RivalBrakeHold = SynthRivalBrakeHold;

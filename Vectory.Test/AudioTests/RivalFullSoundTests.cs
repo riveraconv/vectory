@@ -256,7 +256,7 @@ public class RivalFullSoundTests
         Assert.Equal(0, rival.AntiGrav.Gain);
 
         RivalEngineSynth mute = NewRival(s: 0.5f);
-        mute.CoreLayer = mute.ThrustLayer = mute.AntiGravLayer = mute.PassLayer = 0f;
+        mute.CoreLayer = mute.ThrustLayer = mute.AntiGravLayer = mute.PassLayer = mute.KickLayer = 0f;
         mute.RelativeSpeed = 60f;
         mute.Distance = 3f;
         foreach (float v in Run(mute, 1))
@@ -287,5 +287,208 @@ public class RivalFullSoundTests
                 }
             }
         }
+    }
+
+    // ---- Etapa 2: golpe al retomar el gas ----
+
+    // Avanza bloque a bloque y cuenta los golpes que empiezan
+    private static int Starts(RivalEngineSynth rival, double seconds)
+    {
+        var block = new float[N];
+        int starts = 0;
+        for (int i = 0; i < (int)Math.Round(seconds * Sr / N); i++)
+        {
+            rival.Mix(block, N);
+            if (rival.GasKick.HasStart)
+                starts++;
+        }
+        return starts;
+    }
+
+    // 4
+    [Fact]
+    public void A_rival_kicks_once_when_it_presses_from_standstill()
+    {
+        RivalEngineSynth rival = NewRival(s: 0f, gas: false);
+        Assert.Equal(0, Starts(rival, 0.5));
+        rival.Accelerate = true;
+        Assert.Equal(1, Starts(rival, 0.05));
+        Assert.True(rival.Kick.Active);
+        Assert.False(rival.GasKick.StartIsBoost);
+        Assert.Equal(0, Starts(rival, 3));
+    }
+
+    [Fact]
+    public void A_rival_kicks_after_a_full_lift_but_not_after_a_short_one()
+    {
+        RivalEngineSynth rival = NewRival(s: 0.6f);
+        Assert.Equal(1, Starts(rival, 2));   // nace pisando con g = 0: golpe
+        // Suelta 0,5 s: retenido 0,25 s, g no baja del 5 %
+        rival.Accelerate = false;
+        Starts(rival, 0.5);
+        Assert.True(rival.Gas >= 0.05);
+        rival.Accelerate = true;
+        Assert.Equal(0, Starts(rival, 1));
+        // Suelta del todo
+        rival.Accelerate = false;
+        Starts(rival, 4);
+        Assert.True(rival.Gas < 0.05);
+        rival.Accelerate = true;
+        Assert.Equal(1, Starts(rival, 0.05));
+    }
+
+    [Fact]
+    public void A_rival_gives_a_long_kick_when_it_boosts_above_60_kmh()
+    {
+        RivalEngineSynth rival = NewRival(s: 0.5f);
+        Starts(rival, 2);
+        rival.BoostActive = true;
+        Assert.Equal(1, Starts(rival, 0.05));
+        Assert.True(rival.GasKick.StartIsBoost);
+        var gb = new GasBrakeSettings();
+        Assert.Equal(gb.KickDuration * gb.KickBoostDuration, rival.Kick.Duration, 6);
+
+        RivalEngineSynth slow = NewRival(s: 50f / 396);
+        Starts(slow, 2);
+        slow.BoostActive = true;
+        Assert.Equal(0, Starts(slow, 0.5));
+    }
+
+    [Fact]
+    public void Releasing_before_the_peak_cuts_the_rival_kick_without_pop()
+    {
+        RivalEngineSynth rival = NewRival(s: 0f, gas: false);
+        Starts(rival, 0.2);
+        rival.Accelerate = true;
+        Starts(rival, 0.3);
+        rival.Accelerate = false;
+        Starts(rival, 0.35);   // el retenido suelta a los 0,25 s
+        Assert.True(rival.Kick.Cutting || !rival.Kick.Active);
+        Starts(rival, 1.5);
+        Assert.False(rival.Kick.Active);
+        Assert.Equal(0, rival.Pops.Active);
+    }
+
+    [Fact]
+    public void A_rival_kick_pops_at_its_peak()
+    {
+        RivalEngineSynth rival = NewRival(s: 0f, gas: false);
+        Starts(rival, 0.2);
+        rival.Accelerate = true;
+        Starts(rival, 1.0);
+        Assert.Equal(0, rival.Pops.Active);
+        Starts(rival, 0.2);
+        Assert.Equal(1, rival.Pops.Active);
+    }
+
+    // 5
+    [Fact]
+    public void The_rival_kick_peaks_at_087_of_your_ship_kick()
+    {
+        RivalEngineSynth rival = NewRival(s: 0f, gas: false);
+        rival.GasBrake = new GasBrakeSettings { KickVolume = 1.7f };
+        Starts(rival, 0.2);
+        rival.Accelerate = true;
+        Starts(rival, 0.05);
+        var own = new EngineSynth(Sr, 9) { GasBrake = new GasBrakeSettings { KickVolume = 1.7f } };
+        own.StartKick(false);
+        Assert.Equal(own.Kick.Amplitude, rival.Kick.Amplitude, 9);
+        Assert.Equal(0.87, rival.KickGain, 9);
+        rival.KickLayer = 0.5f;
+        Assert.Equal(0.435, rival.KickGain, 9);
+    }
+
+    // 2: el golpe también sube con el Doppler (y el desafinado), en cada bloque
+    [Fact]
+    public void The_doppler_raises_the_rival_kick_pitch()
+    {
+        RivalEngineSynth still = NewRival(s: 0f, gas: false), closing = NewRival(s: 0f, gas: false);
+        closing.DopplerTarget = 1.2f;
+        Starts(still, 1);
+        Starts(closing, 1);
+        still.Accelerate = closing.Accelerate = true;
+        Starts(still, 0.5);
+        Starts(closing, 0.5);
+        Assert.Equal(1.2, closing.Kick.Rate * closing.Kick.Pitch / (still.Kick.Rate * still.Kick.Pitch), 3);
+    }
+
+    // 6
+    [Fact]
+    public void Only_the_kicking_rival_moves_its_core_2_aside()
+    {
+        RivalEngineSynth rival = NewRival(s: 0.5f, gas: false), other = NewRival(s: 0.5f, gas: false, seed: 4);
+        Starts(rival, 5);
+        Starts(other, 5);
+        rival.Accelerate = true;
+        Starts(rival, 0.4);
+        Starts(other, 0.4);
+        Assert.True(rival.Kick.Active);
+        Assert.True(rival.AntiGrav.Duck < 0.05);
+        Assert.Equal(1, other.AntiGrav.Duck);
+        Starts(rival, 3);
+        Assert.True(rival.AntiGrav.Duck > 0.95);
+    }
+
+    // 9
+    [Fact]
+    public void A_far_rival_kick_does_not_sound_and_leaves_nothing_behind()
+    {
+        RivalEngineSynth rival = NewRival(s: 0f, gas: false, distance: 401f);
+        Starts(rival, 0.2);
+        rival.Accelerate = true;
+        Starts(rival, 0.3);
+        Assert.True(rival.GasKick.Active);
+        Assert.False(rival.Kick.Active);
+        rival.Distance = 10f;
+        Starts(rival, 2.5);
+        Assert.False(rival.Kick.Active || rival.Kick.EchoActive);
+        Assert.Equal(0, rival.Pops.Active);
+    }
+
+    [Fact]
+    public void A_rival_kick_is_cut_silently_when_it_goes_beyond_400_m()
+    {
+        RivalEngineSynth rival = NewRival(s: 0f, gas: false);
+        Starts(rival, 0.2);
+        rival.Accelerate = true;
+        Starts(rival, 0.5);
+        Assert.True(rival.Kick.Active);
+        rival.Distance = 401f;
+        Starts(rival, 0.05);
+        Assert.False(rival.Kick.Active || rival.Kick.EchoActive);
+        rival.Distance = 10f;
+        Starts(rival, 2);
+        Assert.False(rival.Kick.Active || rival.Kick.EchoActive);
+        Assert.Equal(0, rival.Pops.Active);
+    }
+
+    // 10
+    [Fact]
+    public void A_respawn_leaves_no_rival_kick_sounding_and_no_new_kick_while_pressing()
+    {
+        RivalEngineSynth rival = NewRival(s: 0f, gas: false);
+        Starts(rival, 0.2);
+        rival.Accelerate = true;
+        Starts(rival, 1.3);   // pasado el pico: golpe, eco y pop sonando
+        Assert.True(rival.Kick.EchoActive);
+        rival.ResetDrive();
+        Assert.False(rival.Kick.Active || rival.Kick.EchoActive);
+        Assert.Equal(0, rival.Pops.Active);
+        Assert.Equal(1, rival.AntiGrav.Duck);
+        rival.SpeedRatio = 0f;
+        Assert.Equal(0, Starts(rival, 1));
+    }
+
+    [Fact]
+    public void With_the_kick_layer_at_zero_no_rival_kick_sounds()
+    {
+        RivalEngineSynth rival = NewRival(s: 0f, gas: false);
+        rival.KickLayer = 0f;
+        Starts(rival, 0.2);
+        rival.Accelerate = true;
+        Starts(rival, 2);
+        Assert.False(rival.Kick.Active || rival.Kick.EchoActive);
+        Assert.Equal(0, rival.Pops.Active);
+        Assert.Equal(1, rival.AntiGrav.Duck);
     }
 }
