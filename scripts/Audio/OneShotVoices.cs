@@ -227,23 +227,37 @@ public sealed class ValveVoices
 
 // Golpe al retomar el gas (7.2; kick de la maqueta): una copia del núcleo de la nave, sin bamboleo, que empieza una
 // octava por debajo y sube de tono (woo), con un boo-boo de volumen que se acelera hasta fundirse en un tono continuo,
-// crece hasta el pico en tp = 0,8·d y se difumina hacia la nota del núcleo. Una sola voz: si salta otro golpe, empieza
-// de nuevo. Cut lo corta (τ 15 ms, se quita a los 0,1 s). Tono, filtro y ritmo por bloque; volumen y boo-boo por muestra.
-// El pop del pico no lo decide aquí: lo emite GasKick. Sin basura. Lógica pura.
+// crece hasta el pico en tp = 0,8·d y se difumina hacia la nota del núcleo (un poco más arriba: KickEnd). Una sola voz:
+// si salta otro golpe, empieza de nuevo. Cut lo corta (τ 15 ms, se quita a los 0,1 s). Desde tp, su final entra en un eco
+// agudo (sonido-4, 3.3: paso alto 1800 Hz, retardo 0,13 s, realimentación 0,42) que se apaga solo; y mientras suena, Duck
+// aparta el núcleo 2 (3.4). Tono, filtro, ritmo y Duck por bloque; volumen, boo-boo y eco por muestra. El pop del pico no
+// lo decide aquí: lo emite GasKick. Sin basura. Lógica pura.
 public sealed class KickVoice
 {
 	private const double FilterQ = 1.14;   // 1,1 dB de Web Audio
 	private const double FilterStart = 900, FilterPeak = 4500;
+	private const double EchoHighPass = 1800, EchoQ = 1.08;   // 0,7 dB de Web Audio
+	private const double EchoDelay = 0.13, EchoFeedback = 0.42, EchoTail = 1.5;
+	private const double DuckIn = 0.03, DuckCut = 0.08;   // s: τ al apartarse y al volver tras un corte
 
 	private readonly double _sr;
 	private readonly int _seed;
 	private BlowCore _core;
 	private readonly Biquad _lp = new();
 
+	// Eco: un búfer fijo de 0,5 s; se usan sus primeras EchoDelay·sr muestras como anillo
+	private readonly double[] _echo;
+	private readonly int _echoLength;
+	private readonly Biquad _echoHP = new();
+	private int _echoPos;
+	private long _echoLeft;   // muestras que le quedan al eco
+	private double _echoSend;
+
 	private bool _cutting;
 	private double _t, _d, _fade, _tp, _end, _cutT;
-	private double _r0, _r1, _rateEnd, _cutoffEnd, _amp, _boo, _acc;
+	private double _r0, _r1, _rateEnd, _cutoffEnd, _amp, _from, _boo, _acc;
 	private double _rate, _cutoff, _lfoRate, _lfoPh, _lg0, _lg1;
+	private double _duckAmount, _duckTarget = 1, _duckTau = DuckIn;
 	private int _n;
 
 	public KickVoice(ShipCore core, double sampleRate, int seed)
@@ -251,13 +265,20 @@ public sealed class KickVoice
 		_sr = sampleRate;
 		_seed = seed;
 		_core = new BlowCore(core, sampleRate, seed * 6151 + 3);
+		_echo = new double[(int)Math.Ceiling(0.5 * sampleRate)];
+		_echoLength = Math.Min(_echo.Length, (int)Math.Round(EchoDelay * sampleRate));
+		_echoHP.Set(BiquadType.HighPass, EchoHighPass, EchoQ, 0, sampleRate);
 	}
 
 	public bool Active { get; private set; }
+	public bool Cutting => _cutting;
 	public double Time => _t;
 	public double Peak => _tp;      // s desde el disparo
 	public double Duration => _d;
+	public double Fade => _fade;
 	public double Rate => _rate;    // factor de tono actual
+	public double Duck { get; private set; } = 1;   // lo que multiplica el núcleo 2: 1 − KickDuck durante el golpe
+	public bool EchoActive => _echoLeft > 0;
 
 	// Otra nave (F10): solo entre golpes
 	public void SetCore(ShipCore core)
@@ -266,7 +287,8 @@ public sealed class KickVoice
 		Active = false;
 	}
 
-	// Empieza un golpe: rate y cutoff, el tono y el filtro del núcleo ahora; dur y pitch, 1 (o × 1,5 con el boost)
+	// Empieza un golpe: rate y cutoff, el tono y el filtro del núcleo ahora; dur y pitch, 1 (o × 1,5 con el boost). La cola
+	// del eco del golpe anterior sigue apagándose (en la maqueta cada golpe tiene su eco, y los dos se suman)
 	public void Start(double rate, double cutoff, double dur, double pitch, GasBrakeSettings s)
 	{
 		Active = true;
@@ -278,9 +300,10 @@ public sealed class KickVoice
 		_end = _tp + 5 * _fade;
 		_r0 = rate * s.KickLow * pitch;
 		_r1 = _r0 * (1 + s.KickRev);
-		_rateEnd = rate;
+		_rateEnd = rate * (1 + s.KickEnd);
 		_cutoffEnd = cutoff;
-		_amp = 3 * s.KickVolume;
+		_amp = s.KickPeak * s.KickVolume;
+		_from = s.KickFrom;
 		_boo = s.KickBoo;
 		_acc = s.KickAccel;
 		_rate = _r0;
@@ -288,20 +311,37 @@ public sealed class KickVoice
 		_lfoRate = _boo;
 		_lfoPh = 0;
 		_lp.Clear();
+		_echoSend = 0.9 * s.KickEcho;
+		if (_echoSend > 0)
+			_echoLeft = Math.Max(_echoLeft, (long)((_end + EchoTail) * _sr));
+		_duckAmount = s.KickDuck;
+		_duckTarget = 1 - _duckAmount;
+		_duckTau = DuckIn;
 	}
 
-	// Soltar el gas mientras suena (7.3)
+	// Soltar el gas mientras suena (7.3): el núcleo 2 vuelve (τ 0,08); lo que ya esté en el eco se apaga solo
 	public void Cut()
 	{
 		if (!Active || _cutting)
 			return;
 		_cutting = true;
 		_cutT = _t;
+		_duckTarget = 1;
+		_duckTau = DuckCut;
 	}
 
+	// Recolocación (sonido-4, 6): sin golpe, eco vacío y el núcleo 2 sin apartar
 	public void Stop()
 	{
 		Active = false;
+		_cutting = false;
+		Array.Clear(_echo);
+		_echoHP.Clear();
+		_echoPos = 0;
+		_echoLeft = 0;
+		Duck = 1;
+		_duckTarget = 1;
+		_duckTau = DuckIn;
 	}
 
 	private double Lg(double t)
@@ -317,6 +357,14 @@ public sealed class KickVoice
 	public void Block(int n)
 	{
 		_n = n;
+		double dt = n / _sr;
+		// El núcleo 2 espera (3.4): apartado desde el disparo; desde tp + 0,5·fade vuelve (τ 0,8·fade)
+		if (Active && !_cutting && _t >= _tp + 0.5 * _fade)
+		{
+			_duckTarget = 1;
+			_duckTau = 0.8 * _fade;
+		}
+		Duck = SynthMath.Follow(Duck, _duckTarget, _duckTau, dt);
 		if (!Active)
 			return;
 		if (_cutting ? _t >= _cutT + 0.1 : _t >= _end)
@@ -324,8 +372,8 @@ public sealed class KickVoice
 			Active = false;
 			return;
 		}
-		double dt = n / _sr, t = _t + 0.5 * dt;
-		// Tono: r0 al momento; desde 10 ms hacia r1 (τ d/2,2); desde tp hacia la nota del núcleo (τ 0,7·fade)
+		double t = _t + 0.5 * dt;
+		// Tono: r0 al momento; desde 10 ms hacia r1 (τ d/2,2); desde tp hacia la nota final (τ 0,7·fade)
 		if (t < 0.01)
 			_rate = _r0;
 		else if (t < _tp)
@@ -349,19 +397,33 @@ public sealed class KickVoice
 	[MethodImpl(MethodImplOptions.AggressiveOptimization)]
 	public double Sample(int i)
 	{
-		if (!Active)
-			return 0;
-		double t = _t;
-		// Volumen: 0,25·amp → amp en rampa lineal hasta tp; luego hacia 0 con τ fade
-		double g = t < _tp ? _amp * (0.25 + 0.75 * t / _tp) : _amp * Math.Exp(-(t - _tp) / _fade);
-		if (_cutting)
-			g *= Math.Exp(-(t - _cutT) / 0.015);
-		_lfoPh += _lfoRate / _sr;
-		if (_lfoPh >= 1)
-			_lfoPh -= 1;
-		double lg = _lg0 + (_lg1 - _lg0) * (i + 1.0) / _n;
-		double am = 0.5 + lg * Math.Sin(2 * Math.PI * _lfoPh);
-		_t = t + 1 / _sr;
-		return _lp.Process(_core.Sample()) * am * g;
+		double x = 0, send = 0;
+		if (Active)
+		{
+			double t = _t;
+			// Volumen: from·amp → amp en rampa lineal hasta tp; luego hacia 0 con τ fade
+			double g = t < _tp ? _amp * (_from + (1 - _from) * t / _tp) : _amp * Math.Exp(-(t - _tp) / _fade);
+			if (_cutting)
+				g *= Math.Exp(-(t - _cutT) / 0.015);
+			_lfoPh += _lfoRate / _sr;
+			if (_lfoPh >= 1)
+				_lfoPh -= 1;
+			double lg = _lg0 + (_lg1 - _lg0) * (i + 1.0) / _n;
+			double am = 0.5 + lg * Math.Sin(2 * Math.PI * _lfoPh);
+			_t = t + 1 / _sr;
+			x = _lp.Process(_core.Sample()) * am * g;
+			// Envío al eco: 0 hasta tp; rampa lineal hasta 0,9·KickEcho en tp + 0,4·fade
+			if (t >= _tp)
+				send = t < _tp + 0.4 * _fade ? _echoSend * (t - _tp) / (0.4 * _fade) : _echoSend;
+		}
+		if (_echoLeft <= 0)
+			return x;
+		// Eco: la salida es la del retardo; entra el golpe ya con su volumen, por el paso alto, más la realimentación
+		_echoLeft--;
+		double e = _echo[_echoPos];
+		_echo[_echoPos] = _echoHP.Process(x * send) + EchoFeedback * e;
+		if (++_echoPos >= _echoLength)
+			_echoPos = 0;
+		return x + e;
 	}
 }

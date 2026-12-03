@@ -93,7 +93,7 @@ public sealed class AntiGravCore
 	private BlowCore _a, _b;
 	private readonly Biquad _lp = new(), _bodyLP = new();
 	private double _ph, _bodyPh1, _bodyPh2, _bodyInc1, _bodyInc2;
-	private double _g0, _step;
+	private double _g0, _step, _d0 = 1, _dStep;
 	private int _sharp = 2;
 	private bool _on;
 
@@ -116,6 +116,7 @@ public sealed class AntiGravCore
 	public double PitchRate { get; private set; }   // rate2, τ 0,09
 	public double Cutoff { get; private set; }      // Hz, τ 0,06
 	public double Gain { get; private set; }        // τ 0,06
+	public double Duck { get; private set; } = 1;   // la espera del golpe (3.4), por muestra en rampa
 	public double Phase => _ph;
 
 	// Otra nave (F10): rehace la voz una vez, no por bloque
@@ -143,12 +144,14 @@ public sealed class AntiGravCore
 	{
 		Drop = 0;
 		Braking = 0;
+		Duck = 1;
 	}
 
 	// Una vez por bloque de n muestras. rate: el objetivo de tono del núcleo; gon: gas o boost; brake: freno pisado;
-	// volume: el de la capa (0 = apagada: no suena ni se calcula la voz)
+	// volume: el de la capa (0 = apagada: no suena ni se calcula la voz); duck: lo que la aparta el golpe (KickVoice.Duck,
+	// sonido-4, 3.4)
 	public void Block(int n, double v, double top, double g, bool gon, bool brake, double rate, bool cockpit, double volume,
-		EngineRecipe r)
+		EngineRecipe r, double duck = 1)
 	{
 		double dt = n / _sr, u = Math.Min(1, v / top);
 		Drop = SynthMath.Follow(Drop, gon ? 0 : 1, gon ? 0.12 : r.AgDropTime / 2.5, dt);
@@ -171,6 +174,9 @@ public sealed class AntiGravCore
 		if (volume <= 0)
 			_g0 = Gain = 0;
 		_step = (Gain - _g0) / n;
+		_d0 = Duck;
+		Duck = duck;
+		_dStep = (duck - _d0) / n;
 		// Con la capa apagada o en silencio (parado, en punta) no se calcula la voz
 		_on = _g0 > 1e-6 || Gain > 1e-6;
 		if (!_on)
@@ -212,7 +218,7 @@ public sealed class AntiGravCore
 				_bodyPh2 -= 1;
 			x += _bodyLP.Process((Body(_bodyPh1) + Body(_bodyPh2)) * BodyNorm * BodyGain);
 		}
-		return _lp.Process(x) * am * (_g0 + _step * (i + 1));
+		return _lp.Process(x) * am * (_g0 + _step * (i + 1)) * (_d0 + _dStep * (i + 1));
 	}
 
 	// sen φ + 0,3·sen 2φ + 0,1·sen 3φ, con un solo seno y un solo coseno

@@ -266,13 +266,14 @@ public sealed class EngineSynth
 		_layers.Block(n, v, top, g, b, cab, 1, r.Layers, r.Volumes);   // las capas no se difuminan (maqueta)
 
 		// Núcleo 2 antigravedad (sonido-4, 2): sigue el objetivo de tono del núcleo, como la maqueta; sin HighFade
+		// Mientras suena el golpe se aparta (sonido-4, 3.4): el golpe va antes para que su espera sea la de este bloque
+		_kick.Block(n);
 		double agVolume = r.Layers[EngineLayer.AntiGrav] ? r.Volumes[EngineLayer.AntiGrav] : 0;
-		_antiGrav.Block(n, v, top, g, gas > 0, Brake, _rateTarget, cab, agVolume, r);
+		_antiGrav.Block(n, v, top, g, gas > 0, Brake, _rateTarget, cab, agVolume, r, _kick.Duck);
 
 		// Petardeo, válvula y golpe (sonido-3, 6 y 7) y soplido al soltar (sonido-2, 4.3, × 0,4)
 		_pujj.Block(n);
 		_valves.Block(n);
-		_kick.Block(n);
 		double bw = BlowEnvelope;
 		double bwG = 0.45 * (0.3 + 0.7 * _bwU) * gb.LiftVolume * gb.BlowGain;
 		BlowGain = bwG;

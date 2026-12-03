@@ -589,6 +589,9 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,300,1")] public float SynthKickBoostMinSpeed = GasBrakeDefaults.KickBoostMinSpeed; // km/h
 	[Export(PropertyHint.Range, "1,3,0.05")] public float SynthKickBoostDuration = GasBrakeDefaults.KickBoostDuration;
 	[Export(PropertyHint.Range, "1,3,0.05")] public float SynthKickBoostPitch = GasBrakeDefaults.KickBoostPitch;
+	[Export(PropertyHint.Range, "0,0.6,0.01")] public float SynthKickEnd = GasBrakeDefaults.KickEnd;       // subida de tono al final
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthKickEcho = GasBrakeDefaults.KickEcho;       // eco agudo al final
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthKickDuck = GasBrakeDefaults.KickDuck;       // el núcleo 2 espera al golpe
 	private static readonly EngineRecipe RecipeDefaults = new();
 	private readonly EngineRecipe _engineRecipe = new();
 
@@ -697,6 +700,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		g.KickBoostMinSpeed = SynthKickBoostMinSpeed;
 		g.KickBoostDuration = SynthKickBoostDuration;
 		g.KickBoostPitch = SynthKickBoostPitch;
+		g.KickEnd = SynthKickEnd;
+		g.KickEcho = SynthKickEcho;
+		g.KickDuck = SynthKickDuck;
 	}
 
 	// Soltar gas y frenar (sonido-2, 3): cada frame, con las entradas del último paso; los golpes y el soplido van al

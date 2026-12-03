@@ -69,6 +69,13 @@ public sealed class GasBrakeSettings
 	public float KickBoostMinSpeed = 60f;   // km/h: golpe del boost por encima de esto
 	public float KickBoostDuration = 1.5f;  // × de la duración con el boost
 	public float KickBoostPitch = 1.5f;     // × del tono con el boost
+	// Golpe de sonido-4 (3): más fuerte (pico 5·kv, antes 3), desde el 40 % (antes 25 %), con subida de tono al final, eco
+	// agudo y el núcleo 2 apartado mientras suena. KickPeak y KickFrom no van al Inspector: si suena fuerte, se baja kv
+	public float KickPeak = 5f;             // pico: KickPeak · kv
+	public float KickFrom = 0.4f;           // arranca en esta fracción del pico
+	public float KickEnd = 0.2f;            // al final, el tono va a la nota del núcleo × (1 + esto)
+	public float KickEcho = 0.5f;           // eco agudo: envío 0,9 · esto
+	public float KickDuck = 1f;             // el núcleo 2 baja a 1 − esto mientras suena el golpe
 }
 
 // Un golpe del petardeo (3.2): fuerza a (0,5–1) y boca de la nave (índice). Sin el tono pf: el «pujj» de sonido-3 no lo usa

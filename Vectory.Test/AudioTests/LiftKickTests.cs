@@ -289,6 +289,7 @@ public class LiftKickTests
     public void The_kick_voice_grows_to_its_peak_fades_and_a_cut_silences_it()
     {
         EngineSynth synth = QuietSynth();
+        synth.GasBrake.KickEcho = 0;   // sin la cola del eco de sonido-4 (KickEchoDuckTests)
         synth.StartKick(false);
         float early = Peak(Run(synth, 0.2));
         Run(synth, 0.7);
@@ -308,9 +309,10 @@ public class LiftKickTests
     }
 
     [Fact]
-    public void The_kick_starts_an_octave_below_and_ends_on_the_core_note()
+    public void The_kick_starts_an_octave_below_and_ends_on_the_core_note_without_the_end_rise()
     {
         var synth = new EngineSynth(Sr, 1) { SpeedRatio = 0.5f, Accelerate = true };
+        synth.GasBrake.KickEnd = 0;   // sin la subida del final de sonido-4 (KickEchoDuckTests)
         Run(synth, 2);
         double rate = synth.Rate;
         synth.StartKick(false);

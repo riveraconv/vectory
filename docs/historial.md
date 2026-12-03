@@ -1120,6 +1120,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (Release, sin Godot): con todo igual que la maqueta, cada capa y la mezcla a menos de 0,5 dB de la maqueta en las tres naves (0,8 dB el núcleo 2 de HAMMER sin gas); el compresor, a menos de 0,07 dB de Chromium con ruido. Coste de tu nave con dos canales y compresor: 0,3–0,43 ms de media por frame, peor 1,4 ms (antes 0,2 y 0,7), sin basura. Picos de hasta +7 dB cuando coinciden golpe y petardeo.
 - **Trampas**: el `AnalyserNode` de Web Audio suma los canales a mono; con canales distintos, lo medido tras el compresor salía 3 dB más bajo y parecía que comprimía siempre. El compresor de Godot (sin knee ni makeup) con los números de la maqueta aprieta mucho más que el de Chromium. El navegador integrado no ejecuta páginas abiertas como archivo: hace falta un servidor local.
 
+## Sonido 4: etapa 2, golpe al retomar el gas
+
+(spec `docs/sonido-4-nucleo2-firma.md`, sección 3): hecha, con tests de la lógica pura y validada por el usuario jugando.
+
+- `KickVoice`: pico `KickPeak · kv` (5) desde `KickFrom` (40 %), tono final × (1 + `KickEnd`), eco agudo y la espera `Duck`, que el sintetizador pasa al núcleo 2 (`AntiGravCore.Block`, en rampa por muestra). El golpe se calcula ahora antes que el núcleo 2 en cada bloque. `KickPeak` y `KickFrom` no van al Inspector (si suena fuerte, se baja kv); `KickEnd`, `KickEcho` y `KickDuck`, sí.
+- **Se aparta de la spec**: el eco no se vacía al empezar otro golpe. En la maqueta cada golpe tiene su eco y la cola del anterior sigue apagándose; con una sola línea lineal sale lo mismo. Se vacía solo al recolocar. Con `KickEcho` 0 el eco ni se calcula.
+- Medido (Release, sin Godot): con pico ×3, 25 %, `KickEnd`, `KickEcho` y `KickDuck` a 0, la salida es igual muestra a muestra que la de la etapa 1 en las tres naves. Coste de tu nave: 0,39–0,53 ms de media por frame, peor 1,8 ms (VECTOR; 0,9 las otras), sin basura.
+- **Trampas**: la cola del eco dura hasta 1,5 s tras el golpe; los tests que esperan silencio justo después de otro golpe ponen `KickEcho` a 0. Con todas las capas apagadas y velocidad, sigue sonando lo que no es capa (las voces de gas y freno): para comprobar el silencio del golpe, mirar `Active` y `EchoActive`.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
