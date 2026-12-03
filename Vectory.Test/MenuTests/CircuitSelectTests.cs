@@ -183,6 +183,13 @@ public class CircuitSelectFormatTests
         Assert.Equal("—", CircuitSelectFormat.Grid(GameMode.TimeTrial, 8));
     }
 
+    // RACE sin final (TrackDefinition.EndlessRace, el óvalo de pruebas)
+    [Fact]
+    public void EndlessRace_FreeLaps()
+    {
+        Assert.Equal("FREE", CircuitSelectFormat.Laps(GameMode.Race, Vectory.Circuit.RaceTracker.UnlimitedLaps));
+    }
+
     [Theory]
     [InlineData(0, 2, "01 / 02")]
     [InlineData(1, 2, "02 / 02")]

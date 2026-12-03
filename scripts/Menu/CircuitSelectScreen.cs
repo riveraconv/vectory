@@ -298,7 +298,7 @@ public partial class CircuitSelectScreen : CanvasLayer
 		// TRACK DATA
 		string none = CircuitSelectFormat.None;
 		SetData("LENGTH", data != null ? CircuitSelectFormat.Length(data.Length) : none);
-		SetData("LAPS", CircuitSelectFormat.Laps(mode, RaceSession.RaceLaps));
+		SetData("LAPS", CircuitSelectFormat.Laps(mode, RaceSession.LapsFor(definition)));
 		SetData("TURNS", data != null ? CircuitSelectFormat.Count(data.Turns) : none);
 		SetData("LONGEST STRAIGHT", data != null ? CircuitSelectFormat.Straight(data.LongestStraight) : none);
 		SetData("TRACK WIDTH", data != null ? CircuitSelectFormat.Width(data.TrackWidth) : none);

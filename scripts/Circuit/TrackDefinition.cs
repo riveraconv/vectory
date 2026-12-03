@@ -23,6 +23,9 @@ public partial class TrackDefinition : Resource
 	// Circuito de pruebas (etiqueta TEST en SELECT CIRCUIT). CircuitCatalog.IncludeTestCircuits los oculta todos.
 	[Export] public bool IsTest = false;
 
+	// RACE sin final (vueltas libres, también los rivales): para probar con calma en los circuitos de pruebas
+	[Export] public bool EndlessRace = false;
+
 	// Puntos de control en píxeles de la imagen, en sentido horario visto desde arriba,
 	// empezando en la línea de salida/meta.
 	[Export] public Vector2[] ControlPoints = System.Array.Empty<Vector2>();

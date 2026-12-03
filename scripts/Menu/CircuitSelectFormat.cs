@@ -46,9 +46,9 @@ public static class CircuitSelectFormat
 	public static string Banking(float degrees) =>
 		$"{Math.Round(degrees, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture)}°";
 
-	// Vueltas: las de RACE ("3") o FREE en TIME TRIAL
+	// Vueltas: las de RACE ("3") o FREE en TIME TRIAL y en RACE sin final (vueltas libres)
 	public static string Laps(GameMode mode, int raceLaps) =>
-		mode == GameMode.TimeTrial ? Free : raceLaps.ToString(CultureInfo.InvariantCulture);
+		mode == GameMode.TimeTrial || raceLaps == Circuit.RaceTracker.UnlimitedLaps ? Free : raceLaps.ToString(CultureInfo.InvariantCulture);
 
 	// Parrilla: "8 SHIPS" en RACE, "—" en TIME TRIAL
 	public static string Grid(GameMode mode, int slots) =>

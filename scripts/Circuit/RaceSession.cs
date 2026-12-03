@@ -78,10 +78,14 @@ public sealed class RaceSession
 	// Vueltas de una carrera de RACE (también las muestra SELECT CIRCUIT)
 	public const int RaceLaps = 3;
 
-	// Carrera desde parrilla, con semáforo y el número de vueltas por defecto. shipName: para el resultado.
+	// Vueltas de RACE en un circuito: RaceLaps, o vueltas libres si es de los de RACE sin final (TrackDefinition.EndlessRace)
+	public static int LapsFor(TrackDefinition definition) =>
+		definition != null && definition.EndlessRace ? RaceTracker.UnlimitedLaps : RaceLaps;
+
+	// Carrera desde parrilla, con semáforo y las vueltas del circuito (LapsFor). shipName: para el resultado.
 	public static RaceSession ForRace(Track track, StartSettings startSettings, int participantCount, string shipName)
 	{
-		return new RaceSession(track, startSettings, participantCount, RaceLaps, shipName);
+		return new RaceSession(track, startSettings, participantCount, LapsFor(track.Definition), shipName);
 	}
 
 	// Contrarreloj: READY? / GO!, salida lanzada, vueltas libres y un solo participante

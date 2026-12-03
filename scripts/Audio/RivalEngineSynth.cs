@@ -12,6 +12,11 @@ namespace Vectory.Audio;
 // ralentí (en segundo plano parado) y el factor de conjunto de todos los rivales (RivalVoiceGroup), los dos suavizados.
 // A más de 400 m entrega silencio sin calcular. Bloques de 128 muestras, como EngineSynth. El lado y la atenuación por
 // distancia los pone el AudioStreamPlayer3D. Sin Godot y sin basura. Lógica pura.
+//
+// Con docs/sonido-5-rivales-completos.md, lo de tu nave de la sonido-4: el bajón de vueltas al soltar (2.4) y el núcleo 2
+// antigravedad de su nave (3, AntiGravCore), con su tono por el desafinado y el Doppler y sin nada de cabina (la cabina va
+// al final). Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
+// calcula. A más de 400 m los suavizados de la conducción siguen avanzando, sin calcular voces.
 public sealed class RivalEngineSynth
 {
 	public const double CoreFactor = 0.87;
@@ -24,6 +29,8 @@ public sealed class RivalEngineSynth
 	private readonly double _sr;
 	private readonly SynthRandom _rng;
 	private readonly BlowCore _core;
+	private readonly AntiGravCore _antiGrav;
+	private readonly RivalDriveHold _hold = new();
 	private readonly Biquad _coreLP = new(), _thrBP = new(), _distLP = new(), _cabLP = new(), _whooshBP = new();
 	private double _coreGain;
 
@@ -32,6 +39,7 @@ public sealed class RivalEngineSynth
 	public float TopKmh = (float)EngineRecipe.ReferenceTopKmh;   // punta base de su nave
 	public bool Accelerate;
 	public bool BoostActive;
+	public bool Brake;            // freno pisado, sin suavizar (sonido-5, 2.3)
 	public bool Cockpit;          // tu cámara
 	public float Distance;        // m a la cámara
 	public float DopplerTarget = 1f;
@@ -43,15 +51,28 @@ public sealed class RivalEngineSynth
 
 	// Tono y filtro del núcleo: la receta de tu nave (el mismo objeto del Player)
 	public EngineRecipe Recipe = new();
+	// El bajón de vueltas al soltar: el de tu nave (el mismo objeto del Player)
+	public GasBrakeSettings GasBrake = new();
 	public float Master = SynthMix.Default.Master;
 	// Al ralentí, en segundo plano: volumen del motor parado, que sube hasta 1 al llegar a IdleSpeed de la punta
 	public float IdleLevel = SynthMix.Default.RivalIdleLevel;
 	public float IdleSpeed = SynthMix.Default.RivalIdleSpeed;
+	// Capas (sonido-5, 11; 1 = 100 %, a 0 no se calculan), Doppler y retenidos: los de SynthMix
+	public float CoreLayer = 1f, ThrustLayer = 1f, AntiGravLayer = 1f, PassLayer = 1f;
+	public float DopplerAmount = 1f;
+	public float GasHold = RivalDriveHold.DefaultGasHold, BrakeHold = RivalDriveHold.DefaultBrakeHold;
 
 	// Suavizados, para las pruebas
 	public ShipCore Core => _core.Core;
+	public AntiGravCore AntiGrav => _antiGrav;
+	public bool HeldGas => _hold.Gas;
+	public bool HeldBrake => _hold.Brake;
 	public double Gas { get; private set; }         // g
 	public double Boost { get; private set; }       // b
+	public double Unload { get; private set; }      // unl: 0 con gas, 1 sin gas (τ 0,08 y 0,25)
+	public double S { get; private set; }           // velocidad / punta, τ 0,03 (la del núcleo 2)
+	public double PitchDip { get; private set; } = 1;   // bajón de vueltas: lo que multiplica el tono
+	public double RateTarget { get; private set; }  // objetivo de tono, con el bajón; sin desafinado ni Doppler
 	public double Rate { get; private set; }        // factor de tono, sin desafinado ni Doppler; τ 0,09
 	public double CoreCutoff { get; private set; }
 	public double ThrustFrequency { get; private set; } = 900;
@@ -71,7 +92,10 @@ public sealed class RivalEngineSynth
 		_rng = new SynthRandom(seed);
 		Detune = detune;
 		_core = new BlowCore(core ?? CoreCatalog.Vector, sampleRate, seed);
+		_antiGrav = new AntiGravCore(_core.Core, sampleRate, seed);
 		Rate = CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
+		RateTarget = Rate;
+		_antiGrav.Settle(Rate * detune, Recipe);
 		CoreCutoff = CoreMath.Cutoff(_core.Core, 0, 0, false, Recipe);
 		Idle = IdleLevel;
 	}
@@ -83,11 +107,18 @@ public sealed class RivalEngineSynth
 	// Desafinado al azar entre 0,95 y 1,07
 	public static double RandomDetune(Random rng) => 0.95 + 0.12 * rng.NextDouble();
 
-	// Recolocación: gas y boost a 0 al momento
+	// El Doppler que suena (sonido-5, 11): 1 + (real − 1)·amount, entre 0,6 y 1,6; al 100 %, el real tal cual
+	public static double ScaledDoppler(double real, double amount) =>
+		amount == 1 ? real : Math.Clamp(1 + (real - 1) * amount, RivalSoundMath.MinDoppler, RivalSoundMath.MaxDoppler);
+
+	// Recolocación (sonido-5, 9): gas, boost y unl a 0 al momento, sin retenidos; el núcleo 2, sin bajada ni frenada
 	public void ResetDrive()
 	{
 		Gas = 0;
 		Boost = 0;
+		Unload = 0;
+		_hold.Reset();
+		_antiGrav.Reset();
 	}
 
 	public void Mix(float[] output, int frames)
@@ -107,24 +138,36 @@ public sealed class RivalEngineSynth
 	[MethodImpl(MethodImplOptions.AggressiveOptimization)]
 	private void ProcessBlock(float[] buf, int offset, int n)
 	{
-		Silent = Distance > SilenceDistance;
-		if (Silent)
-		{
-			Array.Clear(buf, offset, n);
-			return;
-		}
-
 		double sr = _sr, dt = n / sr;
 		EngineRecipe r = Recipe;
 		double top = TopKmh > 0f ? TopKmh : EngineRecipe.ReferenceTopKmh;
 		double v = Math.Max(0, SpeedRatio) * top;
-		double gas = Accelerate || BoostActive ? 1 : 0, bst = BoostActive ? 1 : 0;
+
+		// Conducción (sonido-5, 2.3), también en silencio: gas y freno retenidos, g, b, unl y S
+		_hold.Update(dt, Accelerate || BoostActive, Brake, GasHold, BrakeHold);
+		bool gon = _hold.Gas, brake = _hold.Brake;
+		double gas = gon ? 1 : 0, bst = BoostActive ? 1 : 0;
 		Gas = Follow(Gas, gas, gas > Gas ? GasRise : GasFall, dt);
 		Boost = Follow(Boost, bst, bst > Boost ? BoostRise : BoostFall, dt);
-		double g = Gas, b = Boost;
+		Unload = Follow(Unload, gon ? 0 : 1, gon ? 0.08 : 0.25, dt);
+		S = Follow(S, Math.Max(0, SpeedRatio), 0.03, dt);
+		double g = Gas, b = Boost, v2 = S * top;
+		// Tono (2.4): el de tu nave, con el bajón al soltar
+		GasBrakeSettings gb = GasBrake;
+		PitchDip = gb.RevDip ? CoreMath.RevDip(Unload, v, top, gb.RevDipAmount) : 1;
+		RateTarget = CoreMath.PitchRate(v, top, g, b, r) * PitchDip;
+
+		Silent = Distance > SilenceDistance;
+		if (Silent)
+		{
+			// Sin voces: el núcleo 2 solo avanza sus suavizados (con volumen 0 no calcula la voz)
+			_antiGrav.Block(n, v2, top, g, gon, brake, RateTarget * Detune * ScaledDoppler(Doppler, DopplerAmount), false, 0, r);
+			Array.Clear(buf, offset, n);
+			return;
+		}
 
 		// Núcleo (4.1 y 4.4): tono, filtro y ganancia, sin bamboleo; la cabina la pone el final de la cadena
-		Rate = Follow(Rate, CoreMath.PitchRate(v, top, g, b, r), 0.09, dt);
+		Rate = Follow(Rate, RateTarget, 0.09, dt);
 		CoreCutoff = Follow(CoreCutoff, CoreMath.Cutoff(_core.Core, g, b, false, r), 0.05, dt);
 		// Ralentí y conjunto: el ralentí baja solo el motor; el conjunto, también el soplido
 		Idle = Follow(Idle, IdleGain(Math.Max(0, SpeedRatio), IdleLevel, IdleSpeed), 0.15, dt);
@@ -134,33 +177,44 @@ public sealed class RivalEngineSynth
 		double g0 = _coreGain;
 		// Difuminado en punta (el de tu nave, que el boost quita): núcleo y empuje
 		TopFade = CoreMath.TopFade(v, top, b, r);
-		_coreGain = Follow(_coreGain, CoreFactor * CoreMath.Gain(TopFade, g, b, false), 0.03, dt);
+		double coreLayer = CoreLayer;
+		bool coreOn = coreLayer > 0;
+		if (coreOn)
+			_coreGain = Follow(_coreGain, CoreFactor * coreLayer * CoreMath.Gain(TopFade, g, b, false), 0.03, dt);
+		else
+			_coreGain = g0 = 0;
 		double coreStep = (_coreGain - g0) / n;
 
 		Cabin = Follow(Cabin, Cockpit ? 1 : 0, 0.08, dt);
 		Doppler += (DopplerTarget - Doppler) * Math.Min(1, 12 * dt);
+		double fac = ScaledDoppler(Doppler, DopplerAmount);
 		Cutoff = Follow(Cutoff, RivalSoundMath.DistanceCutoff(Distance), 0.05, dt);
-		WhooshFrequency = Follow(WhooshFrequency, 900 * Doppler, 0.05, dt);
+		WhooshFrequency = Follow(WhooshFrequency, 900 * fac, 0.05, dt);
 		Whoosh = Follow(Whoosh, RivalSoundMath.WhooshGain(RelativeSpeed, Distance), 0.03, dt);
 		ThrustFrequency = Follow(ThrustFrequency, 900 + 1400 * (v / top) + 800 * b, 0.05, dt);
 
-		_core.SetRate(Rate * Detune * Doppler, 0);
+		_core.SetRate(Rate * Detune * fac, 0);
+		// Núcleo 2 (sonido-5, 3): el objetivo de tono con el desafinado y el Doppler, sin cabina, × 0,87 y su capa
+		double agVolume = AntiGravLayer > 0 ? CoreFactor * AntiGravLayer : 0;
+		_antiGrav.Block(n, v2, top, g, gon, brake, RateTarget * Detune * fac, false, agVolume, r);
+
 		_coreLP.Set(BiquadType.LowPass, CoreCutoff, 1.07, 0, sr);
 		_thrBP.Set(BiquadType.BandPass, ThrustFrequency, 0.8, 0, sr);
 		_distLP.Set(BiquadType.LowPass, Cutoff, 0.707, 0, sr);
 		_whooshBP.Set(BiquadType.BandPass, WhooshFrequency, 0.7, 0, sr);
 		_cabLP.Set(BiquadType.LowPass, 18000 * Math.Pow(CabinCutoff / 18000, Cabin), 0.707, 0, sr);
 		double cabinGain = 1 - (1 - CabinVolume) * Cabin;
-		double thG = ThrustGain * g * TopFade, whoosh = Whoosh, master = Master, idle = Idle;
+		double thG = ThrustGain * ThrustLayer * g * TopFade, whoosh = Whoosh * PassLayer, master = Master, idle = Idle;
 
 		for (int i = 0; i < n; i++)
 		{
 			double w = _rng.NextSigned();
-			double e = _coreLP.Process(_core.Sample()) * (g0 + coreStep * (i + 1));
+			double e = coreOn ? _coreLP.Process(_core.Sample()) * (g0 + coreStep * (i + 1)) : 0;
 			if (thG > 0.0005)
 				e += _thrBP.Process(0.5 * w) * thG;
 
-			double m = _distLP.Process(e * idle);
+			// El ralentí baja el núcleo y el empuje; el núcleo 2 ya calla parado
+			double m = _distLP.Process(e * idle + _antiGrav.Sample(i));
 			if (whoosh > 0.0005)
 				m += _whooshBP.Process(_rng.NextSigned()) * whoosh;
 			m = _cabLP.Process(m) * cabinGain * (gr0 + grStep * (i + 1));

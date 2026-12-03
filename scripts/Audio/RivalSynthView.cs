@@ -10,7 +10,8 @@ namespace Vectory.Audio;
 // quedaba corto); su filtro de atenuación y su Doppler, apagados: el filtro de distancia y el Doppler los hace el
 // sintetizador. El volumen de los rivales (RivalVolume) va al bus.
 //
-// Sin reglas: el RivalShip le pasa cada paso la velocidad relativa, la punta base, el gas, el boost, su velocidad en el
+// Sin reglas: el RivalShip le pasa cada paso la velocidad relativa, la punta base, el gas, el freno, el boost, su velocidad
+// en el
 // mundo y tu cámara (SetSource). Aquí se mide la cámara activa (posición y velocidad, por diferencia entre pasos de
 // física) y se le pasan al sintetizador la distancia, el Doppler y la velocidad relativa, con RivalSoundMath. Con la
 // pausa no avanza.
@@ -28,6 +29,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	private RivalEngineSynth _synth;
 	private SynthMix _mix;
 	private EngineRecipe _recipe;
+	private GasBrakeSettings _gasBrake;
 	private ShipCore _core;
 	private RivalVoiceGroup _group;
 	private int _groupSlot = -1;
@@ -42,25 +44,29 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 
 	public RivalEngineSynth Synth => _synth;
 
-	// Antes de entrar en el árbol: la mezcla, la receta de tu nave y el grupo de rivales (los objetos del Player) y el
+	// Antes de entrar en el árbol: la mezcla, la receta y el gas y freno de tu nave y el grupo de rivales (los objetos del
+	// Player) y el
 	// núcleo de su nave
-	public void Setup(SynthMix mix, EngineRecipe recipe, RivalVoiceGroup group, ShipCore core, int seed, double detune)
+	public void Setup(SynthMix mix, EngineRecipe recipe, GasBrakeSettings gasBrake, RivalVoiceGroup group, ShipCore core, int seed,
+		double detune)
 	{
 		_group = group;
 		_mix = mix;
 		_recipe = recipe;
+		_gasBrake = gasBrake;
 		_core = core;
 		_seed = seed;
 		_detune = detune;
 	}
 
-	public void SetSource(float speedRatio, float topKmh, bool accelerate, bool boost, NVec3 velocity, bool cockpit)
+	public void SetSource(float speedRatio, float topKmh, bool accelerate, bool brake, bool boost, NVec3 velocity, bool cockpit)
 	{
 		if (_synth == null)
 			return;
 		_synth.SpeedRatio = speedRatio;
 		_synth.TopKmh = topKmh;
 		_synth.Accelerate = accelerate;
+		_synth.Brake = brake;
 		_synth.BoostActive = boost;
 		_synth.Cockpit = cockpit;
 		_sourceVelocity = velocity;
@@ -85,6 +91,8 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_mix ??= SynthMix.Default;
 		if (_recipe != null)
 			_synth.Recipe = _recipe;
+		if (_gasBrake != null)
+			_synth.GasBrake = _gasBrake;
 		ApplyMix();
 		_groupSlot = _group?.Register() ?? -1;
 		Stream = new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
@@ -115,6 +123,13 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.Master = _mix.Master;
 		_synth.IdleLevel = _mix.RivalIdleLevel;
 		_synth.IdleSpeed = _mix.RivalIdleSpeed;
+		_synth.CoreLayer = _mix.RivalCoreLayer;
+		_synth.ThrustLayer = _mix.RivalThrustLayer;
+		_synth.AntiGravLayer = _mix.RivalAntiGravLayer;
+		_synth.PassLayer = _mix.RivalPassLayer;
+		_synth.DopplerAmount = _mix.RivalDoppler;
+		_synth.GasHold = _mix.RivalGasHold;
+		_synth.BrakeHold = _mix.RivalBrakeHold;
 		if (_group != null)
 		{
 			_group.Enabled = _mix.RivalGroup;

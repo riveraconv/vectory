@@ -256,7 +256,7 @@ public partial class TuningLabPanel : CanvasLayer
 			RivalCar car = ship.Car;
 			HullStyle style = HullPaints.StyleOf(car.Ship.Id) ?? HullStyle.Racing;
 			string lap = car.Tracker.State == Circuit.RaceState.Finished ? "FIN"
-				: $"{car.Tracker.CurrentLap}/{car.Tracker.TotalLaps}";
+				: car.Tracker.HasLapLimit ? $"{car.Tracker.CurrentLap}/{car.Tracker.TotalLaps}" : $"{car.Tracker.CurrentLap}";
 			if (text.Length > 0)
 				text.Append('\n');
 			RivalDriver driver = car.Driver;

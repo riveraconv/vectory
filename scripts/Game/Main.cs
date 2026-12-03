@@ -673,7 +673,7 @@ public partial class Main : Node3D
 
 		// Antes de arrancar CurrentLap vale 0; se muestra como vuelta 1
 		int lap = Math.Max(1, tracker.CurrentLap);
-		string text = $"LAP {lap}/{tracker.TotalLaps}";
+		string text = tracker.HasLapLimit ? $"LAP {lap}/{tracker.TotalLaps}" : $"LAP {lap}";
 		_hud.SetLapInfo(text, tracker.CurrentLapTime, tracker.BestLapTime);
 		_player.SetCockpitLap(text, lapFraction);
 	}
@@ -684,6 +684,7 @@ public partial class Main : Node3D
 	// ni el fantasma
 	private void SetupStandings()
 	{
+		// En RACE sin final (EndlessRace) nadie llega a la meta y las vueltas de la clasificación no se usan
 		_standings = new RaceStandings(_track.CheckpointDistances, _track.LapLength, PlayerStandingsId, StandingsMarkStep,
 			RaceSession.RaceLaps);
 		_standings.FinalChanged += OnFinalClassificationChanged;
@@ -986,7 +987,7 @@ public partial class Main : Node3D
 			BarrierOffset = _track.BarrierOffset,
 			LapLength = _track.LapLength,
 			CheckpointIndices = _track.CheckpointIndices,
-			Laps = RaceSession.RaceLaps,
+			Laps = RaceSession.LapsFor(_track.Definition),
 			Grid = _track.GridSettings,
 			Hover = Track.ShipHover,
 			Physics = _player.BuildPhysicsSettings(),

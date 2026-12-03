@@ -132,8 +132,8 @@ public partial class RivalShip : Node3D
 		// Sonido del motor: el núcleo de su nave, desafinado al azar por rival (spec docs/sonido-3-motores-naves.md, 9)
 		var soundRandom = new System.Random(System.Random.Shared.Next() ^ (_car.Entry.Number * 7919));
 		_sound = new RivalSynthView { Name = "EngineSound" };
-		_sound.Setup(Listener?.SoundMix, Listener?.SoundRecipe, Listener?.RivalVoices, CoreCatalog.For(definition.Id), soundRandom.Next(),
-			RivalEngineSynth.RandomDetune(soundRandom));
+		_sound.Setup(Listener?.SoundMix, Listener?.SoundRecipe, Listener?.SoundGasBrake, Listener?.RivalVoices, CoreCatalog.For(definition.Id),
+			soundRandom.Next(), RivalEngineSynth.RandomDetune(soundRandom));
 		AddChild(_sound);
 
 		_car.Damage.LevelChanged += OnDamageLevelChanged;
@@ -192,8 +192,8 @@ public partial class RivalShip : Node3D
 			_ship.FeedTrails((float)delta, new WingTrailMotion { Velocity = d.Velocity, Drifting = d.Drifting, SlipAngle = d.SlipAngle });
 			_cone.Feed(d.RealSpeed, _car.Ship.Technical.MaxSpeed, _car.Boost.IsImpulseActive, (float)delta);
 			float baseTop = _car.Ship.Technical.MaxSpeed;
-			_sound.SetSource(baseTop > 0f ? d.RealSpeed / baseTop : 0f, baseTop * KmhPerMs, input.Accelerate, _car.Boost.IsImpulseActive,
-				new NVec3(d.Velocity.X, physics.Vertical.VerticalSpeed, d.Velocity.Y), Listener != null && Listener.View == CameraView.Cockpit);
+			_sound.SetSource(baseTop > 0f ? d.RealSpeed / baseTop : 0f, baseTop * KmhPerMs, input.Accelerate, input.Brake,
+				_car.Boost.IsImpulseActive, new NVec3(d.Velocity.X, physics.Vertical.VerticalSpeed, d.Velocity.Y), Listener != null && Listener.View == CameraView.Cockpit);
 		}
 		Publish();
 	}

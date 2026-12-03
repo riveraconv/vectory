@@ -600,6 +600,16 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,0.6,0.01")] public float SynthKickEnd = GasBrakeDefaults.KickEnd;       // subida de tono al final
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthKickEcho = GasBrakeDefaults.KickEcho;       // eco agudo al final
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthKickDuck = GasBrakeDefaults.KickDuck;       // el núcleo 2 espera al golpe
+	// Rivales (spec docs/sonido-5-rivales-completos.md, 11; bloque «Rivales» de la maqueta): volumen de cada capa (1 = 100 %;
+	// a 0 no se calcula), Doppler (1 = el real) y gas y freno retenidos para su sonido (la IA los pisa a pulsos)
+	[ExportSubgroup("Rivales")]
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalCoreLayer = MixDefaults.RivalCoreLayer;         // núcleo (soplo)
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalThrustLayer = MixDefaults.RivalThrustLayer;     // empuje
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalAntiGravLayer = MixDefaults.RivalAntiGravLayer; // núcleo 2 antigravedad
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalPassLayer = MixDefaults.RivalPassLayer;         // soplido al pasar
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalDoppler = MixDefaults.RivalDoppler;             // Doppler
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalGasHold = MixDefaults.RivalGasHold;             // s sin pisar para contar como suelto
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalBrakeHold = MixDefaults.RivalBrakeHold;         // s que sigue frenando tras un pulso
 	private static readonly EngineRecipe RecipeDefaults = new();
 	private readonly EngineRecipe _engineRecipe = new();
 
@@ -671,6 +681,8 @@ public partial class Player : CharacterBody3D, IContactShip
 
 	// Eventos de soltar gas y frenar de tu nave (para los efectos visuales y las pruebas)
 	public GasBrakeEvents GasBrake => _gasBrake;
+	// Los ajustes de gas y freno de tu nave: los rivales toman de aquí su bajón de vueltas (sonido-5, 2.4)
+	public GasBrakeSettings SoundGasBrake => _gasBrakeSettings;
 
 	// Copia el subgrupo Gas y freno al objeto de ajustes (siempre el mismo: sin basura)
 	private void BuildGasBrakeSettings()
@@ -817,6 +829,13 @@ public partial class Player : CharacterBody3D, IContactShip
 		m.RivalIdleLevel = SynthRivalIdleLevel;
 		m.RivalIdleSpeed = SynthRivalIdleSpeed;
 		m.RivalGroup = SynthRivalGroup;
+		m.RivalCoreLayer = SynthRivalCoreLayer;
+		m.RivalThrustLayer = SynthRivalThrustLayer;
+		m.RivalAntiGravLayer = SynthRivalAntiGravLayer;
+		m.RivalPassLayer = SynthRivalPassLayer;
+		m.RivalDoppler = SynthRivalDoppler;
+		m.RivalGasHold = SynthRivalGasHold;
+		m.RivalBrakeHold = SynthRivalBrakeHold;
 	}
 
 	// Copia el grupo Cono de vapor al objeto de ajustes (siempre el mismo: sin basura por paso)

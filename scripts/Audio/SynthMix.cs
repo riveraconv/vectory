@@ -23,5 +23,17 @@ public sealed class SynthMix
 	// Que el grupo de rivales suene como el más fuerte de ellos, no como la suma (RivalVoiceGroup)
 	public bool RivalGroup = true;
 
+	// Capas de los rivales (spec docs/sonido-5-rivales-completos.md, 11; bloque «Rivales» de la maqueta): 1 = 100 %; a 0 no
+	// se calculan. El resto de valores salen de la receta de tu nave
+	public float RivalCoreLayer = 1f;       // rcore: núcleo (soplo), × 0,87
+	public float RivalThrustLayer = 1f;     // rthr: empuje, 0,075·g
+	public float RivalAntiGravLayer = 1f;   // rag2: núcleo 2 antigravedad, × 0,87
+	public float RivalPassLayer = 1f;       // rpass: soplido al pasar
+	// Doppler (receta.rDop): 1 = el real; fac = clamp(1 + (real − 1)·esto; 0,6; 1,6)
+	public float RivalDoppler = 1f;
+	// Gas y freno retenidos para el sonido (RivalDriveHold), s
+	public float RivalGasHold = RivalDriveHold.DefaultGasHold;
+	public float RivalBrakeHold = RivalDriveHold.DefaultBrakeHold;
+
 	public static SynthMix Default => new();
 }

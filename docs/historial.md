@@ -1138,6 +1138,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido: firma sola, a 277 km/h, a menos de 0,5 dB de la maqueta en las tres naves (canal izquierdo, antes del compresor); unos 10 dB por debajo del núcleo al 100 % (14 BLADE, 9 HAMMER), no los 8 de la spec. Con la capa apagada, salida igual muestra a muestra que la etapa 2. Coste: unos 0,05 ms más por frame; todo junto, 0,4–0,6 ms de media y peor 1,2 ms, sin basura. Tsik y quejido, sin medir contra la maqueta.
 - **Trampas**: las pruebas de «sin basura» fallaban a ratos (cada vez una) por el JIT escalonado de .NET, que reserva en el hilo que llama al recompilar los métodos calientes; con `DOTNET_TieredCompilation=0` nunca. Ahora calientan antes con `JitWarmup`. La irregularidad de HAMMER hace fluctuar su nivel ±0,5 dB: medir 9 s o más.
 
+## Sonido 5: etapas 0 y 1, inventario y núcleo 2 de los rivales
+
+(spec `docs/sonido-5-rivales-completos.md`, secciones 1–3, maqueta `designs/sonido-rivales.html`, rama `feature/audio-rivals-full`, sin subir versión hasta la etapa 3): hechas, con tests de la lógica pura y validadas por el usuario jugando. Tu nave no cambia.
+
+- Inventario: el freno no llegaba al sonido del rival (ahora sí, de `LastInput`) y no tenía el bajón al soltar (añadido, con los ajustes de «Gas y freno» de tu nave). Cada piloto ya sale con su reacción (0,15–0,40 s y las malas salidas): no hace falta `StartReaction` ni tocar la IA. Empuje del rival en **0,075·g** (decisión de la sonido-3), no el 0,15 de la spec y la maqueta.
+- **La IA pisa a pulsos**: medido en `circuit_01`, unas 12 sueltas por segundo y frenadas de unos 3 frames; sueltas de más de 1,5 s solo en BLADE (0–3 en 3 vueltas). Con eso el tsik saltaría sin parar y el núcleo 2 temblaría. **Decisión del usuario**: gas y freno retenidos solo para el sonido (`RivalDriveHold`): suelto tras **0,25 s** sin pisar; frenando hasta **0,3 s** tras el último pulso. Con 0 s, las entradas tal cual.
+- Núcleo 2 del rival (`AntiGravCore`, uno por rival): tono con desafinado y Doppler, sin cabina, × 0,87 y su capa; fuera del volumen de ralentí (parado ya calla). A más de 400 m la conducción y el núcleo 2 siguen avanzando sin calcular voces. Subgrupo **Rivales** del Inspector: capas (núcleo, empuje, núcleo 2, soplido), Doppler y retenidos; una capa a 0 no se calcula.
+- Medido (Release, sin Godot): con las capas nuevas a 0 y sin retenidos ni bajón, salida igual muestra a muestra que antes en las tres naves. Coste de 7 rivales: **0,26 → 0,51 ms** de media por frame, p99,9 ≈ 0,9 ms, peor 1,3 ms, sin basura. En Godot, sin medir.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
