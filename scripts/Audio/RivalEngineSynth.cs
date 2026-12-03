@@ -16,7 +16,8 @@ namespace Vectory.Audio;
 // Con docs/sonido-5-rivales-completos.md, lo de tu nave de la sonido-4: el bajón de vueltas al soltar (2.4) y el núcleo 2
 // antigravedad de su nave (3, AntiGravCore), con su tono por el desafinado y el Doppler y sin nada de cabina (la cabina va
 // al final); y el golpe al retomar el gas (4, GasKick + KickVoice), con su eco, su pop y la espera del núcleo 2, con el
-// tono por el desafinado y el Doppler de cada bloque. Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
+// tono por el desafinado y el Doppler de cada bloque. Y la firma de su nave (5, ShipSignature), con el tsik de BLADE al soltar y al
+// empezar a frenar y el quejido de HAMMER al frenar (su fuerza de frenada, brS), este con el Doppler. Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
 // calcula. A más de 400 m los suavizados de la conducción siguen avanzando, sin calcular voces.
 public sealed class RivalEngineSynth
 {
@@ -35,6 +36,8 @@ public sealed class RivalEngineSynth
 	private readonly GasKick _gasKick = new();
 	private readonly KickVoice _kick;
 	private readonly PujjVoices _pujj;
+	private readonly ShipSignature _signature;
+	private bool _previousGas, _previousBrake;
 	private readonly Biquad _coreLP = new(), _thrBP = new(), _distLP = new(), _cabLP = new(), _whooshBP = new();
 	private double _coreGain;
 
@@ -63,6 +66,8 @@ public sealed class RivalEngineSynth
 	public float IdleSpeed = SynthMix.Default.RivalIdleSpeed;
 	// Capas (sonido-5, 11; 1 = 100 %, a 0 no se calculan), Doppler y retenidos: los de SynthMix
 	public float CoreLayer = 1f, ThrustLayer = 1f, AntiGravLayer = 1f, PassLayer = 1f, KickLayer = 1f;
+	public float SignatureLayer = 1f;   // rsig: la firma
+	public float EventsLayer = 1f;      // revt: tsik de BLADE y quejido de HAMMER
 	public float DopplerAmount = 1f;
 	public float GasHold = RivalDriveHold.DefaultGasHold, BrakeHold = RivalDriveHold.DefaultBrakeHold;
 
@@ -72,6 +77,7 @@ public sealed class RivalEngineSynth
 	public GasKick GasKick => _gasKick;
 	public KickVoice Kick => _kick;
 	public PujjVoices Pops => _pujj;
+	public ShipSignature Signature => _signature;
 	// Lo que multiplica el golpe, su eco y su pop (sonido-5, 4.2 y 4.3): × 0,87 y su capa
 	public double KickGain => CoreFactor * KickLayer;
 	public bool HeldGas => _hold.Gas;
@@ -80,6 +86,7 @@ public sealed class RivalEngineSynth
 	public double Boost { get; private set; }       // b
 	public double Unload { get; private set; }      // unl: 0 con gas, 1 sin gas (τ 0,08 y 0,25)
 	public double S { get; private set; }           // velocidad / punta, τ 0,03 (la del núcleo 2)
+	public double BrakeStrength { get; private set; }   // brS: 1 frenando con S > 0,02 (τ 0,12 y 0,25)
 	public double PitchDip { get; private set; } = 1;   // bajón de vueltas: lo que multiplica el tono
 	public double RateTarget { get; private set; }  // objetivo de tono, con el bajón; sin desafinado ni Doppler
 	public double Rate { get; private set; }        // factor de tono, sin desafinado ni Doppler; τ 0,09
@@ -104,6 +111,7 @@ public sealed class RivalEngineSynth
 		_antiGrav = new AntiGravCore(_core.Core, sampleRate, seed);
 		_kick = new KickVoice(_core.Core, sampleRate, seed);
 		_pujj = new PujjVoices(sampleRate, seed, seed);
+		_signature = new ShipSignature(_core.Core, sampleRate, seed, seed);
 		Rate = CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
 		RateTarget = Rate;
 		_antiGrav.Settle(Rate * detune, Recipe);
@@ -123,7 +131,7 @@ public sealed class RivalEngineSynth
 		amount == 1 ? real : Math.Clamp(1 + (real - 1) * amount, RivalSoundMath.MinDoppler, RivalSoundMath.MaxDoppler);
 
 	// Recolocación (sonido-5, 9): gas, boost y unl a 0 al momento, sin retenidos; el núcleo 2, sin bajada ni frenada; se
-	// cortan sin sonido el golpe, su eco y su pop, y no salta otro al seguir pisando
+	// cortan sin sonido el golpe, su eco, su pop y el tsik, y no salta otro al seguir pisando; brS a 0
 	public void ResetDrive()
 	{
 		Gas = 0;
@@ -134,6 +142,9 @@ public sealed class RivalEngineSynth
 		_gasKick.Reset();
 		_kick.Stop();
 		_pujj.Clear();
+		_signature.Reset();
+		BrakeStrength = 0;
+		_previousGas = _previousBrake = false;
 	}
 
 	public void Mix(float[] output, int frames)
@@ -166,6 +177,10 @@ public sealed class RivalEngineSynth
 		Boost = Follow(Boost, bst, bst > Boost ? BoostRise : BoostFall, dt);
 		Unload = Follow(Unload, gon ? 0 : 1, gon ? 0.08 : 0.25, dt);
 		S = Follow(S, Math.Max(0, SpeedRatio), 0.03, dt);
+		// Fuerza de frenada (2.3), la del quejido de HAMMER
+		double sNow = Math.Max(0, SpeedRatio);
+		double brT = brake && sNow > 0.02 ? 1 : 0;
+		BrakeStrength = Follow(BrakeStrength, brT, brT > BrakeStrength ? 0.12 : 0.25, dt);
 		double g = Gas, b = Boost, v2 = S * top;
 		// Tono (2.4): el de tu nave, con el bajón al soltar
 		GasBrakeSettings gb = GasBrake;
@@ -173,6 +188,21 @@ public sealed class RivalEngineSynth
 		RateTarget = CoreMath.PitchRate(v, top, g, b, r) * PitchDip;
 
 		Silent = Distance > SilenceDistance;
+
+		// Tsik de BLADE (5.1): al soltar con S > 0,2 y al empezar a frenar con S > 0,1, con el gas y el freno retenidos; lejos
+		// (o con la capa a 0) no salta, y el que sonaba se corta. Las demás naves no lo tienen (TriggerTsik no hace nada)
+		if (!Silent && EventsLayer > 0)
+		{
+			double evt = CoreFactor * EventsLayer * r.SigEvents, uNow = Math.Min(1, sNow);
+			if (_previousGas && !gon && sNow > 0.2)
+				_signature.TriggerTsik(uNow, evt);
+			if (brake && !_previousBrake && sNow > 0.1)
+				_signature.TriggerTsik(uNow, evt);
+		}
+		else if (_signature.TsikActive)
+			_signature.Reset();
+		_previousGas = gon;
+		_previousBrake = brake;
 
 		// Golpe al retomar el gas (sonido-5, 4): las reglas de tu nave (GasKick), con el gas retenido; avanzan también en
 		// silencio. Lejos (o con la capa a 0) no empieza ninguno, y el que sonaba se corta sin pop
@@ -197,8 +227,10 @@ public sealed class RivalEngineSynth
 
 		if (Silent)
 		{
-			// Sin voces: el núcleo 2 solo avanza sus suavizados (con volumen 0 no calcula la voz)
-			_antiGrav.Block(n, v2, top, g, gon, brake, RateTarget * Detune * ScaledDoppler(Doppler, DopplerAmount), false, 0, r);
+			// Sin voces: el núcleo 2 y la firma solo avanzan sus suavizados (con volumen 0 no calculan la voz)
+			double farFac = ScaledDoppler(Doppler, DopplerAmount);
+			_antiGrav.Block(n, v2, top, g, gon, brake, RateTarget * Detune * farFac, false, 0, r);
+			_signature.Block(n, v2, top, g, RateTarget * Detune * farFac, BrakeStrength, 0, 0, farFac, r);
 			Array.Clear(buf, offset, n);
 			return;
 		}
@@ -239,6 +271,12 @@ public sealed class RivalEngineSynth
 		// Núcleo 2 (sonido-5, 3): el objetivo de tono con el desafinado y el Doppler, sin cabina, × 0,87 y su capa
 		double agVolume = AntiGravLayer > 0 ? CoreFactor * AntiGravLayer : 0;
 		_antiGrav.Block(n, v2, top, g, gon, brake, RateTarget * Detune * fac, false, agVolume, r, _kick.Duck);
+		// Firma (5): su nota con el desafinado y el Doppler, × 0,87 y su capa; el quejido (5.2), con su capa y el Doppler
+		double sigVolume = SignatureLayer > 0 ? CoreFactor * SignatureLayer : 0;
+		double evVolume = EventsLayer > 0 ? CoreFactor * EventsLayer : 0;
+		bool signing = sigVolume > 0 || evVolume > 0;
+		if (signing)
+			_signature.Block(n, v2, top, g, RateTarget * Detune * fac, BrakeStrength, sigVolume, evVolume, fac, r);
 
 		_coreLP.Set(BiquadType.LowPass, CoreCutoff, 1.07, 0, sr);
 		_thrBP.Set(BiquadType.BandPass, ThrustFrequency, 0.8, 0, sr);
@@ -257,6 +295,8 @@ public sealed class RivalEngineSynth
 
 			// El ralentí baja el núcleo y el empuje; el núcleo 2 ya calla parado, y el golpe es el arranque
 			double x = e * idle + _antiGrav.Sample(i);
+			if (signing)
+				x += _signature.Sample(i);
 			if (kicking)
 				x += (_kick.Sample(i) + _pujj.Sample()) * kickGain;
 			double m = _distLP.Process(x);

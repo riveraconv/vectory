@@ -128,6 +128,8 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.AntiGravLayer = _mix.RivalAntiGravLayer;
 		_synth.PassLayer = _mix.RivalPassLayer;
 		_synth.KickLayer = _mix.RivalKickLayer;
+		_synth.SignatureLayer = _mix.RivalSignatureLayer;
+		_synth.EventsLayer = _mix.RivalEventsLayer;
 		_synth.DopplerAmount = _mix.RivalDoppler;
 		_synth.GasHold = _mix.RivalGasHold;
 		_synth.BrakeHold = _mix.RivalBrakeHold;

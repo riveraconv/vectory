@@ -1156,6 +1156,14 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (Release, sin Godot): con la capa a 0, salida igual muestra a muestra que la etapa 1 en las tres naves. Coste de 7 rivales: **0,52 → 0,62 ms** de media por frame, también con los 7 golpes a la vez; p99,9 1–1,5 ms, sin basura. Pico de un rival a 4 m: 0,97 → 1,00 (lo recoge su `tanh`).
 - **Trampas**: un rival que nace con el gas pisado da golpe en el primer bloque (pisa con g = 0); en el juego no pasa (en parrilla no pisa hasta el GO y la recolocación lo impide). En las pruebas, crear el rival sin gas y pisar después.
 
+## Sonido 5: etapa 3, firma de los rivales (cierre, 0.33.0)
+
+(spec `docs/sonido-5-rivales-completos.md`, sección 5): hecha, con tests de la lógica pura y validada por el usuario jugando.
+
+- Cada rival con su `ShipSignature` (V2, B2, H1), × 0,87 y la capa `rsig`, con su nota × desafinado y Doppler. Va al 100 % de su capa, no hereda el 75 % de la firma de tu nave (como la maqueta). Tsik de BLADE y quejido de HAMMER con la capa `revt`, aparte de la firma: `ShipSignature.Block` gana un volumen del quejido y un factor de su tono (tu nave pasa los de antes). El tsik usa el gas y el freno retenidos, y la fuerza de frenada `brS` del rival se calcula en su sintetizador.
+- Medido (Release, sin Godot): con `rsig` y `revt` a 0, salida igual muestra a muestra que la etapa 2; tu nave, igual. Coste de 7 rivales: **0,59 → 0,79 ms** de media por frame; picos iguales que antes. Con toda la spec, de 0,26 a 0,79 ms.
+- **Trampas**: el quejido tarda en apagarse unos 0,3 s más por el freno retenido; las pruebas que esperan el silencio tras frenar necesitan 3 s.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

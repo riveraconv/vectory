@@ -257,6 +257,7 @@ public class RivalFullSoundTests
 
         RivalEngineSynth mute = NewRival(s: 0.5f);
         mute.CoreLayer = mute.ThrustLayer = mute.AntiGravLayer = mute.PassLayer = mute.KickLayer = 0f;
+        mute.SignatureLayer = mute.EventsLayer = 0f;
         mute.RelativeSpeed = 60f;
         mute.Distance = 3f;
         foreach (float v in Run(mute, 1))
@@ -490,5 +491,252 @@ public class RivalFullSoundTests
         Assert.False(rival.Kick.Active || rival.Kick.EchoActive);
         Assert.Equal(0, rival.Pops.Active);
         Assert.Equal(1, rival.AntiGrav.Duck);
+    }
+
+    // Etapa 3: firma, tsik y quejido (sonido-5, 5)
+
+    // Rival sin retenidos, para que el tsik salte en el bloque del cambio
+    private static RivalEngineSynth NewQuickRival(string ship, float s, bool gas = true)
+    {
+        RivalEngineSynth rival = NewRival(ship, s, gas);
+        rival.GasHold = 0f;
+        rival.BrakeHold = 0f;
+        return rival;
+    }
+
+    // 1
+    [Fact]
+    public void Each_rival_has_the_signature_of_its_ship()
+    {
+        Assert.Equal(SignatureVoice.FlowShine, NewRival("ship_01").Signature.Voice);
+        Assert.Equal(SignatureVoice.Field, NewRival("ship_02").Signature.Voice);
+        Assert.Equal(SignatureVoice.SubBass, NewRival("ship_03").Signature.Voice);
+    }
+
+    // 2
+    [Theory]
+    [MemberData(nameof(Ships))]
+    public void The_doppler_raises_the_signature_note(string ship)
+    {
+        RivalEngineSynth still = NewRival(ship), closing = NewRival(ship);
+        closing.DopplerTarget = 1.2f;
+        Run(still, 2);
+        Run(closing, 2);
+        Assert.Equal(1.2, closing.Signature.Note / still.Signature.Note, 3);
+    }
+
+    [Fact]
+    public void The_detune_also_moves_the_signature_note()
+    {
+        var a = new RivalEngineSynth(Sr, 9, 1.0, CoreCatalog.For("ship_02")) { SpeedRatio = 0.6f, Accelerate = true, Distance = 10f };
+        var b = new RivalEngineSynth(Sr, 9, 1.05, CoreCatalog.For("ship_02")) { SpeedRatio = 0.6f, Accelerate = true, Distance = 10f };
+        Run(a, 2);
+        Run(b, 2);
+        Assert.Equal(1.05, b.Signature.Note / a.Signature.Note, 3);
+    }
+
+    // Volumen (5): 0,87 · 0,9 · nivel de la nave, a más de 150 km/h y con el gas a fondo
+    [Theory]
+    [InlineData("ship_01", 1.12)]
+    [InlineData("ship_02", 0.6)]
+    [InlineData("ship_03", 0.3)]
+    public void The_rival_signature_volume_is_087_with_the_level_of_its_ship(string ship, double level)
+    {
+        RivalEngineSynth rival = NewRival(ship, 0.6f);
+        Run(rival, 3);
+        Assert.Equal(0.87 * 0.9 * level, rival.Signature.Gain, 3);
+
+        RivalEngineSynth half = NewRival(ship, 0.6f);
+        half.SignatureLayer = 0.5f;
+        Run(half, 3);
+        Assert.Equal(0.5, half.Signature.Gain / rival.Signature.Gain, 3);
+    }
+
+    // 7
+    [Fact]
+    public void A_blade_rival_tsiks_when_it_lifts_above_02()
+    {
+        RivalEngineSynth rival = NewQuickRival("ship_02", 0.5f);
+        Run(rival, 1);
+        Assert.False(rival.Signature.TsikActive);
+        rival.Accelerate = false;
+        Run(rival, 0.01);
+        Assert.True(rival.Signature.TsikActive);
+        // a = revt · sigEvt · 0,87 · (0,5 + 0,5·u)
+        Assert.Equal(0.87 * (0.5 + 0.5 * 0.5), rival.Signature.TsikAmplitude, 6);
+        Run(rival, 0.4);
+        Assert.False(rival.Signature.TsikActive);
+
+        RivalEngineSynth slow = NewQuickRival("ship_02", 0.15f);
+        Run(slow, 1);
+        slow.Accelerate = false;
+        Run(slow, 0.01);
+        Assert.False(slow.Signature.TsikActive);
+    }
+
+    [Fact]
+    public void A_blade_rival_tsiks_when_it_starts_braking_above_01()
+    {
+        RivalEngineSynth rival = NewQuickRival("ship_02", 0.15f, gas: false);
+        Run(rival, 1);
+        Assert.False(rival.Signature.TsikActive);
+        rival.Brake = true;
+        Run(rival, 0.01);
+        Assert.True(rival.Signature.TsikActive);
+        Run(rival, 0.5);
+        Assert.False(rival.Signature.TsikActive);   // uno solo por frenada
+
+        RivalEngineSynth slow = NewQuickRival("ship_02", 0.05f, gas: false);
+        Run(slow, 1);
+        slow.Brake = true;
+        Run(slow, 0.01);
+        Assert.False(slow.Signature.TsikActive);
+    }
+
+    [Theory]
+    [InlineData("ship_01")]
+    [InlineData("ship_03")]
+    public void Only_blade_rivals_tsik(string ship)
+    {
+        RivalEngineSynth rival = NewQuickRival(ship, 0.5f);
+        Run(rival, 1);
+        rival.Accelerate = false;
+        Run(rival, 0.01);
+        rival.Brake = true;
+        Run(rival, 0.01);
+        Assert.False(rival.Signature.TsikActive);
+    }
+
+    [Fact]
+    public void A_gas_pulse_shorter_than_the_hold_does_not_tsik()
+    {
+        RivalEngineSynth rival = NewRival("ship_02", 0.5f);
+        Run(rival, 1);
+        rival.Accelerate = false;
+        Run(rival, 0.15);
+        rival.Accelerate = true;
+        Run(rival, 0.5);
+        Assert.False(rival.Signature.TsikActive);
+        rival.Accelerate = false;
+        Run(rival, 0.27);   // pasada la retención (0,25 s)
+        Assert.True(rival.Signature.TsikActive);
+    }
+
+    [Fact]
+    public void The_tsik_does_not_follow_the_doppler()
+    {
+        RivalEngineSynth still = NewQuickRival("ship_02", 0.5f), closing = NewQuickRival("ship_02", 0.5f);
+        closing.DopplerTarget = 1.3f;
+        foreach (RivalEngineSynth r in new[] { still, closing })
+        {
+            Run(r, 1);
+            r.Accelerate = false;
+        }
+        Run(still, 0.004);
+        Run(closing, 0.004);
+        Assert.True(still.Signature.TsikActive && closing.Signature.TsikActive);
+        Assert.Equal(still.Signature.TsikAmplitude, closing.Signature.TsikAmplitude);
+    }
+
+    [Fact]
+    public void A_far_rival_does_not_tsik_and_a_tsik_is_cut_beyond_400_m()
+    {
+        RivalEngineSynth far = NewQuickRival("ship_02", 0.5f);
+        far.Distance = 500f;
+        Run(far, 1);
+        far.Accelerate = false;
+        Run(far, 0.01);
+        Assert.False(far.Signature.TsikActive);
+        far.Distance = 10f;
+        Run(far, 0.01);
+        Assert.False(far.Signature.TsikActive);
+
+        RivalEngineSynth rival = NewQuickRival("ship_02", 0.5f);
+        Run(rival, 1);
+        rival.Accelerate = false;
+        Run(rival, 0.01);
+        Assert.True(rival.Signature.TsikActive);
+        rival.Distance = 500f;
+        Run(rival, 0.01);
+        Assert.False(rival.Signature.TsikActive);
+    }
+
+    // 10
+    [Fact]
+    public void A_respawn_cuts_the_tsik_and_the_brake_strength()
+    {
+        RivalEngineSynth rival = NewQuickRival("ship_02", 0.5f);
+        Run(rival, 1);
+        rival.Accelerate = false;
+        rival.Brake = true;
+        Run(rival, 0.05);
+        Assert.True(rival.Signature.TsikActive);
+        Assert.True(rival.BrakeStrength > 0);
+        rival.ResetDrive();
+        Assert.False(rival.Signature.TsikActive);
+        Assert.Equal(0, rival.BrakeStrength);
+    }
+
+    // 8
+    [Fact]
+    public void A_hammer_rival_groans_only_while_braking()
+    {
+        RivalEngineSynth rival = NewRival("ship_03", 0.5f, gas: false);
+        Run(rival, 1);
+        Assert.Equal(0, rival.Signature.GroanGain, 6);
+        rival.Brake = true;
+        Run(rival, 1);
+        Assert.Equal(1, rival.BrakeStrength, 3);
+        // revt · sigEvt · 0,87 · 0,16 · brS · min(1; 2,5·u)
+        Assert.Equal(0.87 * 0.16, rival.Signature.GroanGain, 3);
+        rival.Brake = false;
+        Run(rival, 3);
+        Assert.Equal(0, rival.Signature.GroanGain, 4);
+    }
+
+    [Theory]
+    [InlineData("ship_01")]
+    [InlineData("ship_02")]
+    public void Only_hammer_rivals_groan(string ship)
+    {
+        RivalEngineSynth rival = NewRival(ship, 0.5f, gas: false);
+        rival.Brake = true;
+        Run(rival, 1);
+        Assert.Equal(0, rival.Signature.GroanGain);
+    }
+
+    [Fact]
+    public void The_doppler_raises_the_groan_frequency()
+    {
+        RivalEngineSynth still = NewRival("ship_03", 0.5f, gas: false), closing = NewRival("ship_03", 0.5f, gas: false);
+        closing.DopplerTarget = 1.2f;
+        still.Brake = closing.Brake = true;
+        Run(still, 2);
+        Run(closing, 2);
+        Assert.Equal(1.2, closing.Signature.GroanFrequency / still.Signature.GroanFrequency, 3);
+    }
+
+    [Fact]
+    public void The_events_layer_drives_tsik_and_groan_apart_from_the_signature()
+    {
+        RivalEngineSynth hammer = NewRival("ship_03", 0.5f, gas: false);
+        hammer.SignatureLayer = 0f;
+        hammer.Brake = true;
+        Run(hammer, 1);
+        Assert.Equal(0, hammer.Signature.Gain);
+        Assert.Equal(0.87 * 0.16, hammer.Signature.GroanGain, 3);
+
+        RivalEngineSynth muted = NewRival("ship_03", 0.5f, gas: false);
+        muted.EventsLayer = 0f;
+        muted.Brake = true;
+        Run(muted, 1);
+        Assert.Equal(0, muted.Signature.GroanGain);
+
+        RivalEngineSynth blade = NewQuickRival("ship_02", 0.5f);
+        blade.EventsLayer = 0f;
+        Run(blade, 1);
+        blade.Accelerate = false;
+        Run(blade, 0.01);
+        Assert.False(blade.Signature.TsikActive);
     }
 }

@@ -65,6 +65,9 @@ public sealed class ShipSignature
 	public double GroanGain { get; private set; }   // volumen del quejido, τ 0,08
 	public bool TsikActive => _tsikOn;
 	public double Wander => _wander;                // irregularidad de HAMMER (−1…1)
+	public double Note { get; private set; }        // fs = f0 · rate, Hz
+	public double GroanFrequency => _groanF;        // Hz, τ 0,2
+	public double TsikAmplitude => _tsikA;          // a del último tsik
 
 	// Otra nave (F10): voz nueva desde cero (una vez, no por bloque)
 	public void SetCore(ShipCore core)
@@ -104,10 +107,17 @@ public sealed class ShipSignature
 	}
 
 	// Una vez por bloque de n muestras. rate: el objetivo de tono del núcleo; brS: fuerza de frenada; volume: el de la capa
-	// (0 = apagada: ni suena ni se calcula)
-	public void Block(int n, double v, double top, double g, double rate, double brS, double volume, EngineRecipe r)
+	// (0 = apagada: ni suena ni se calcula). Tu nave: el quejido sigue al volumen de la firma
+	public void Block(int n, double v, double top, double g, double rate, double brS, double volume, EngineRecipe r) =>
+		Block(n, v, top, g, rate, brS, volume, volume, 1, r);
+
+	// Con el volumen del quejido aparte (events, sin SigEvents; 0 = apagado) y un factor de su tono (los rivales:
+	// sonido-5, 5.2, su capa y su Doppler)
+	public void Block(int n, double v, double top, double g, double rate, double brS, double volume, double events,
+		double groanPitch, EngineRecipe r)
 	{
 		double dt = n / _sr, u = Math.Min(1, v / top), fs = _ship.F0 * rate;
+		Note = fs;
 		_motion = r.SigMotion;
 		_time += dt;
 
@@ -161,14 +171,14 @@ public sealed class ShipSignature
 		// Quejido de HAMMER al frenar (4.6): no sigue el tono del núcleo
 		_gr0 = GroanGain;
 		double groanTarget = _ship.Signature == SignatureVoice.SubBass
-			? volume * r.SigEvents * GroanLevel * brS * Math.Min(1, 2.5 * u) : 0;
-		GroanGain = volume > 0 ? SynthMath.Follow(GroanGain, groanTarget, 0.08, dt) : 0;
-		if (volume <= 0)
+			? events * r.SigEvents * GroanLevel * brS * Math.Min(1, 2.5 * u) : 0;
+		GroanGain = events > 0 ? SynthMath.Follow(GroanGain, groanTarget, 0.08, dt) : 0;
+		if (events <= 0)
 			_gr0 = 0;
 		_grStep = (GroanGain - _gr0) / n;
 		if (_ship.Signature == SignatureVoice.SubBass)
 		{
-			_groanF = Follow(_groanF, _ship.F0 * 1.5 * (0.75 + 0.35 * u), 0.2, dt);
+			_groanF = Follow(_groanF, _ship.F0 * 1.5 * (0.75 + 0.35 * u) * groanPitch, 0.2, dt);
 			if (_gr0 > 1e-6 || GroanGain > 1e-6)
 			{
 				_groanBP.Set(BiquadType.BandPass, _groanF, GroanQ, 0, _sr);
