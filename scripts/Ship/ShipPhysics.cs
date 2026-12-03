@@ -217,7 +217,7 @@ public sealed class ShipPhysics
 			if (boostPressed)
 				Boost.TryActivate(s.Boost);
 			if (input.Brake)
-				Boost.CancelImpulse();
+				Boost.CancelImpulse(braking: true);
 			boostGain = Boost.Update(s.Boost, dt);
 		}
 		else

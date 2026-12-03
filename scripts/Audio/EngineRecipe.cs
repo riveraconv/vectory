@@ -57,6 +57,16 @@ public sealed class EngineRecipe
 	public float SigGas = 0.5f;         // sube con el gas
 	public float SigMotion = 1f;        // movimiento: × vibrato, temblor e irregularidad
 	public float SigEvents = 1f;        // tsik de BLADE y quejido de HAMMER
+
+	// Cola del boost (spec docs/sonido-6-cola-boost.md, 3.1 y 7; subgrupo «Cola del boost» del Inspector)
+	public float TailVolume = 1f;          // todas las colas (para subirlas o bajarlas, esto, no los niveles)
+	public bool TailShortOnCancel = true;  // al cancelar el boost frenando, la cola corta (si no, nada)
+	public float TailShortDuration = 0.5f; // cola corta: × duración…
+	public float TailShortDepth = 0.55f;   // …profundidad de la caída…
+	public float TailShortVolume = 0.75f;  // …y volumen
+	// Por cola, con BoostTailVoice de índice (V3, B1, H3): duración D (s) y nivel, que iguala las tres entre sí
+	public readonly float[] TailDur = { 1.6f, 1.5f, 2.1f };
+	public readonly float[] TailLevel = { 2.3f, 0.95f, 1.53f };
 }
 
 // Las cuentas del núcleo (4.1, 4.4 y 4.5), por bloque. v y top en km/h; k = top / 396 escala los umbrales. Lógica pura.

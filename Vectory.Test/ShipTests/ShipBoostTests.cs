@@ -419,4 +419,77 @@ public class ShipBoostTests
 
         Assert.True(boost.TryActivate(tuning));
     }
+
+    // ---------------------------------------------------------------
+    // Final del impulso (spec docs/sonido-6-cola-boost.md: la cola del boost)
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void ImpulseThatRunsOut_EndsCompleted()
+    {
+        var tuning = CreateTuning();
+        var boost = Activated(tuning);
+        Assert.Equal(0, boost.ImpulseEnds);
+
+        boost.Update(tuning, 0.5f);
+        boost.Update(tuning, 1f);
+        Assert.Equal(0, boost.ImpulseEnds);
+        boost.Update(tuning, 1f);
+
+        Assert.Equal(1, boost.ImpulseEnds);
+        Assert.Equal(BoostEnd.Completed, boost.LastImpulseEnd);
+    }
+
+    [Fact]
+    public void ImpulseWithoutHold_EndsCompletedAfterTheRamp()
+    {
+        var tuning = CreateTuning();
+        tuning.HoldDuration = 0f;
+        var boost = Activated(tuning);
+
+        boost.Update(tuning, 0.5f);
+
+        Assert.Equal(BoostPhase.None, boost.Phase);
+        Assert.Equal(1, boost.ImpulseEnds);
+        Assert.Equal(BoostEnd.Completed, boost.LastImpulseEnd);
+    }
+
+    [Theory]
+    [InlineData(true, BoostEnd.Braked)]
+    [InlineData(false, BoostEnd.Stopped)]
+    public void CancelledImpulse_EndsBrakedOrStopped(bool braking, BoostEnd expected)
+    {
+        var tuning = CreateTuning();
+        var boost = Activated(tuning);
+        boost.Update(tuning, 0.25f);
+
+        boost.CancelImpulse(braking);
+
+        Assert.Equal(1, boost.ImpulseEnds);
+        Assert.Equal(expected, boost.LastImpulseEnd);
+    }
+
+    [Fact]
+    public void CancelWithoutImpulse_AndReset_DoNotCountAsEnds()
+    {
+        var tuning = CreateTuning();
+        var boost = NewBoost(tuning);
+        boost.CancelImpulse(braking: true);
+        boost.CancelImpulse();
+        Assert.Equal(0, boost.ImpulseEnds);
+        Assert.Equal(BoostEnd.None, boost.LastImpulseEnd);
+
+        Advance(boost, tuning, 35);
+        boost.TryActivate(tuning);
+        boost.Reset(tuning);
+        Assert.Equal(BoostPhase.None, boost.Phase);
+        Assert.Equal(0, boost.ImpulseEnds);
+
+        // Un freno pisado tras acabar no cuenta otra vez
+        Advance(boost, tuning, 35);
+        boost.TryActivate(tuning);
+        boost.CancelImpulse(braking: true);
+        boost.CancelImpulse(braking: true);
+        Assert.Equal(1, boost.ImpulseEnds);
+    }
 }

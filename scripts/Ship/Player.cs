@@ -600,6 +600,20 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,0.6,0.01")] public float SynthKickEnd = GasBrakeDefaults.KickEnd;       // subida de tono al final
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthKickEcho = GasBrakeDefaults.KickEcho;       // eco agudo al final
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthKickDuck = GasBrakeDefaults.KickDuck;       // el núcleo 2 espera al golpe
+	// Cola del boost (spec docs/sonido-6-cola-boost.md, 7): VECTOR V3 estela de aire, BLADE B1 postquemador y HAMMER H3
+	// turbina pesada. Para subirlas o bajarlas todas, el volumen, no los niveles (los niveles las igualan entre sí)
+	[ExportSubgroup("Cola del boost")]
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthTailVolume = RecipeDefaults.TailVolume;
+	[Export] public bool SynthTailShortOnCancel = RecipeDefaults.TailShortOnCancel;                              // al cancelar frenando, la cola corta (si no, nada)
+	[Export(PropertyHint.Range, "0.1,1,0.01")] public float SynthTailShortDuration = RecipeDefaults.TailShortDuration; // cola corta: × duración
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthTailShortDepth = RecipeDefaults.TailShortDepth;    // cola corta: profundidad de la caída
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthTailShortVolume = RecipeDefaults.TailShortVolume;  // cola corta: × volumen
+	[Export(PropertyHint.Range, "0.3,4,0.05")] public float SynthTailDurVector = RecipeDefaults.TailDur[(int)BoostTailVoice.AirWake];        // s
+	[Export(PropertyHint.Range, "0.3,4,0.05")] public float SynthTailDurBlade = RecipeDefaults.TailDur[(int)BoostTailVoice.Afterburner];     // s
+	[Export(PropertyHint.Range, "0.3,4,0.05")] public float SynthTailDurHammer = RecipeDefaults.TailDur[(int)BoostTailVoice.HeavyTurbine];   // s
+	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelVector = RecipeDefaults.TailLevel[(int)BoostTailVoice.AirWake];
+	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelBlade = RecipeDefaults.TailLevel[(int)BoostTailVoice.Afterburner];
+	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelHammer = RecipeDefaults.TailLevel[(int)BoostTailVoice.HeavyTurbine];
 	// Rivales (spec docs/sonido-5-rivales-completos.md, 11; bloque «Rivales» de la maqueta): volumen de cada capa (1 = 100 %;
 	// a 0 no se calcula), Doppler (1 = el real) y gas y freno retenidos para su sonido (la IA los pisa a pulsos)
 	[ExportSubgroup("Rivales")]
@@ -671,6 +685,17 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.SigGas = SynthSigGas;
 		r.SigMotion = SynthSigMotion;
 		r.SigEvents = SynthSigEvents;
+		r.TailVolume = SynthTailVolume;
+		r.TailShortOnCancel = SynthTailShortOnCancel;
+		r.TailShortDuration = SynthTailShortDuration;
+		r.TailShortDepth = SynthTailShortDepth;
+		r.TailShortVolume = SynthTailShortVolume;
+		r.TailDur[(int)BoostTailVoice.AirWake] = SynthTailDurVector;
+		r.TailDur[(int)BoostTailVoice.Afterburner] = SynthTailDurBlade;
+		r.TailDur[(int)BoostTailVoice.HeavyTurbine] = SynthTailDurHammer;
+		r.TailLevel[(int)BoostTailVoice.AirWake] = SynthTailLevelVector;
+		r.TailLevel[(int)BoostTailVoice.Afterburner] = SynthTailLevelBlade;
+		r.TailLevel[(int)BoostTailVoice.HeavyTurbine] = SynthTailLevelHammer;
 	}
 
 	private static readonly SynthMix MixDefaults = new();
@@ -958,6 +983,7 @@ public partial class Player : CharacterBody3D, IContactShip
 
 	private ShipDynamics Dynamics => _physics.Dynamics;
 	private ShipBoost Boost => _physics.Boost;
+	private int _boostEndsHeard;   // finales del impulso que ya han dado su cola (sonido-6)
 	private ShipVertical Vertical => _physics.Vertical;
 
 	// Parpadeo de las aristas dañadas de la nave y de la cabina (null hasta que hay daño)
@@ -1617,6 +1643,13 @@ public partial class Player : CharacterBody3D, IContactShip
 		float speedRatio = MaxSpeed > 0f ? Dynamics.RealSpeed / MaxSpeed : 0f;
 		_engineSound?.SetSource(speedRatio, MaxSpeed * KmhPerMs, shown.Accelerate, Boost.IsImpulseActive, View == CameraView.Cockpit,
 			shown.Brake);
+		// Cola del boost (spec docs/sonido-6-cola-boost.md, 4): al acabar el impulso; corta si se canceló frenando, entera si
+		// acabó solo o lo cortó la meta
+		if (Boost.ImpulseEnds != _boostEndsHeard)
+		{
+			_boostEndsHeard = Boost.ImpulseEnds;
+			_engineSound?.TriggerBoostTail(Boost.LastImpulseEnd != BoostEnd.Braked);
+		}
 		// …y las mismas entradas para soltar gas y frenar (sonido-2, 3.1), que avanzan en _Process
 		_gasBrakeInput = new GasBrakeInput
 		{

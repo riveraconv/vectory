@@ -10,10 +10,19 @@ public enum BoostPhase
 	Hold    // mantenimiento: la nave conserva la velocidad alcanzada
 }
 
+// Cómo acabó el último impulso (spec docs/sonido-6-cola-boost.md: la cola del boost, entera o corta)
+public enum BoostEnd
+{
+	None,       // todavía no ha acabado ninguno
+	Completed,  // solo, al terminar el mantenimiento
+	Braked,     // cancelado frenando
+	Stopped     // cortado por otra cosa (la carrera ya no está en marcha: la meta)
+}
+
 // Boost por cargas: cargas, recarga por tiempo, cooldown e impulso (subida + mantenimiento).
 // Lógica pura: no depende de Godot, así que se puede probar sin ejecutar el juego.
 //
-// Cada paso de física: TryActivate (si se ha pulsado boost), CancelImpulse (si se frena)
+// Cada paso de física: TryActivate (si se ha pulsado boost), CancelImpulse (si se frena, con braking)
 // y Update, que devuelve cuánta velocidad (m/s) hay que sumar a la nave en ese paso.
 //
 // Recarga: el contador corre mientras haya menos cargas que el máximo y no se reinicia
@@ -37,6 +46,11 @@ public class ShipBoost
 	public float HoldRemaining { get; private set; }
 
 	public bool IsImpulseActive => Phase != BoostPhase.None;
+
+	// Impulsos acabados desde que existe (Reset no los cuenta) y cómo acabó el último: quien lo escucha compara el contador
+	// con el último que vio, así no se pierde ninguno aunque en un frame entren varios pasos
+	public int ImpulseEnds { get; private set; }
+	public BoostEnd LastImpulseEnd { get; private set; }
 
 	public bool IsCooldownActive => CooldownRemaining > 0f;
 
@@ -74,10 +88,11 @@ public class ShipBoost
 	}
 
 	// Corta el impulso en curso (subida o mantenimiento): se conserva lo ya sumado
-	// y la carga no se devuelve
-	public void CancelImpulse()
+	// y la carga no se devuelve. braking: frenando (si no, por otra cosa). Sin impulso en curso no cuenta como final
+	public void CancelImpulse(bool braking = false)
 	{
-		EndImpulse();
+		if (IsImpulseActive)
+			Finish(braking ? BoostEnd.Braked : BoostEnd.Stopped);
 	}
 
 	// Avanza dt segundos. Devuelve la velocidad (m/s) que hay que sumar a la nave en este paso.
@@ -101,7 +116,7 @@ public class ShipBoost
 			case BoostPhase.Hold:
 				HoldRemaining -= dt;
 				if (HoldRemaining <= 0f)
-					EndImpulse();
+					Finish(BoostEnd.Completed);
 				return 0f;
 
 			default:
@@ -120,10 +135,18 @@ public class ShipBoost
 		}
 		else
 		{
-			EndImpulse();
+			Finish(BoostEnd.Completed);
 		}
 	}
 
+	private void Finish(BoostEnd end)
+	{
+		EndImpulse();
+		ImpulseEnds++;
+		LastImpulseEnd = end;
+	}
+
+	// Sin contar como final (Reset)
 	private void EndImpulse()
 	{
 		Phase = BoostPhase.None;

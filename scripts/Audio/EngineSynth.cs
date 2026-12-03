@@ -7,7 +7,8 @@ namespace Vectory.Audio;
 // el núcleo «soplo» de la nave (4), con su tono casi fijo, su bamboleo antigravedad y su difuminado en punta, y las capas
 // de encima (5, EngineLayers: rugido, empuje, aire, boost, turbina y propulsor). Al soltar el gas, bajón de vueltas,
 // petardeo «pujj», soplido y válvula de descarga (6); al retomarlo, el golpe (7, KickVoice); al frenar, aerofreno y freno
-// magnético (spec docs/sonido-2-gas-freno.md, 5). Encima, el núcleo 2 antigravedad (spec docs/sonido-4-nucleo2-firma.md,
+// magnético (spec docs/sonido-2-gas-freno.md, 5). Al acabar el boost, su cola (spec docs/sonido-6-cola-boost.md, BoostTail,
+// TriggerBoostTail). Encima, el núcleo 2 antigravedad (spec docs/sonido-4-nucleo2-firma.md,
 // 2, AntiGravCore), que oscila y baja de vueltas al soltar y al frenar, y la firma de la nave (4, ShipSignature). Los golpes, el
 // soplido, la válvula, el golpe, el tsik, la fuerza de frenada y el latido no los decide aquí: llegan de GasBrakeEvents y
 // GasKick cada frame (TriggerPop, TriggerBlow, TriggerValve, StartKick, CutKick, TriggerKickPop, TriggerTsik,
@@ -34,6 +35,7 @@ public sealed class EngineSynth
 	private readonly KickVoice _kick;
 	private readonly AntiGravCore _antiGrav;
 	private readonly ShipSignature _signature;
+	private readonly BoostTail _tail;
 
 	private double _br, _fl;
 	private double _amPh, _pmPh;
@@ -89,6 +91,7 @@ public sealed class EngineSynth
 		_kick = new KickVoice(_core.Core, sampleRate, noise);
 		_antiGrav = new AntiGravCore(_core.Core, sampleRate, noise);
 		_signature = new ShipSignature(_core.Core, sampleRate, seed, noise);
+		_tail = new BoostTail(sampleRate, seed, noise);
 		_abrLP.Set(BiquadType.LowPass, 300, 0.7, 0, sampleRate);
 		// En reposo desde el principio: sin barrido de tono ni de filtro al arrancar
 		Rate = CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
@@ -109,8 +112,9 @@ public sealed class EngineSynth
 	public KickVoice Kick => _kick;
 	public AntiGravCore AntiGrav => _antiGrav;
 	public ShipSignature Signature => _signature;
+	public BoostTail Tail => _tail;
 
-	// Otro núcleo (F10, panel de ajuste): crea su voz una vez, no por bloque
+	// Otro núcleo (F10, panel de ajuste): crea su voz una vez, no por bloque; la cola que suene se calla
 	public void SetCore(ShipCore core)
 	{
 		if (core == null || core == _core.Core)
@@ -120,6 +124,18 @@ public sealed class EngineSynth
 		_kick.SetCore(core);
 		_antiGrav.SetCore(core);
 		_signature.SetCore(core);
+		_tail.Stop();
+	}
+
+	// Final del impulso del boost (sonido-6, 4): solo (o en la meta), la cola entera; cancelado frenando, la corta, si
+	// TailShortOnCancel. Desde el objetivo de tono del núcleo de ahora (rateNow de la maqueta, como el golpe; la spec dice
+	// Rate, el suavizado), que queda fijo durante la cola
+	public void TriggerBoostTail(bool full)
+	{
+		EngineRecipe r = Recipe;
+		if (!full && !r.TailShortOnCancel)
+			return;
+		_tail.Start(_core.Core, _rateTarget, 1, full, r);
 	}
 
 	// Un golpe del petardeo: «pujj» (sonido-3, 6.1) con amp = a · 0,7 · lv (× volumen y tono del petardeo); suena junto a
@@ -179,9 +195,11 @@ public sealed class EngineSynth
 	}
 
 	// Recolocación (10): g, b, unl y brS a 0 al momento; se cortan sin sonido el golpe, la válvula, el soplido, los
-	// petardeos y el soplido del boost; el núcleo 2, sin bajada ni frenada, y sin tsik (sonido-4, 6)
+	// petardeos y el soplido del boost; el núcleo 2, sin bajada ni frenada, y sin tsik (sonido-4, 6); y la cola del boost
+	// (sonido-6, 4)
 	public void ResetDrive()
 	{
+		_tail.Stop();
 		Throttle = 0;
 		Boost = 0;
 		Unload = 0;
@@ -292,6 +310,7 @@ public sealed class EngineSynth
 		// Petardeo, válvula y golpe (sonido-3, 6 y 7) y soplido al soltar (sonido-2, 4.3, × 0,4)
 		_pujj.Block(n);
 		_valves.Block(n);
+		_tail.Block(n);   // cola del boost (sonido-6), en la misma mezcla que las voces de un golpe
 		double bw = BlowEnvelope;
 		double bwG = 0.45 * (0.3 + 0.7 * _bwU) * gb.LiftVolume * gb.BlowGain;
 		BlowGain = bwG;
@@ -315,7 +334,8 @@ public sealed class EngineSynth
 				m += _coreLP.Process(_core.Sample()) * am * (g0 + coreStep * (i + 1));
 			}
 
-			m += _pujj.Sample() + _valves.Sample() + _kick.Sample(i) + _antiGrav.Sample(i) + _signature.Sample(i);
+			m += _pujj.Sample() + _valves.Sample() + _kick.Sample(i) + _antiGrav.Sample(i) + _signature.Sample(i)
+				+ _tail.Sample();
 			if (bw >= 0.001)
 				m += _bwBP.Process(w) * bw * bwG;
 			if (abrG > 0.0005)

@@ -102,6 +102,13 @@ public partial class EngineSynthView : AudioStreamPlayer
 		}
 	}
 
+	// Final del impulso del boost (sonido-6): la cola, entera (full) o corta, en los dos sintetizadores
+	public void TriggerBoostTail(bool full)
+	{
+		for (int c = 0; c < 2; c++)
+			_synths[c]?.TriggerBoostTail(full);
+	}
+
 	// Recolocación: gas, boost, bajón y frenada a 0 al momento
 	public void ResetDrive()
 	{

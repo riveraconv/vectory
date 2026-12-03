@@ -1164,6 +1164,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (Release, sin Godot): con `rsig` y `revt` a 0, salida igual muestra a muestra que la etapa 2; tu nave, igual. Coste de 7 rivales: **0,59 → 0,79 ms** de media por frame; picos iguales que antes. Con toda la spec, de 0,26 a 0,79 ms.
 - **Trampas**: el quejido tarda en apagarse unos 0,3 s más por el freno retenido; las pruebas que esperan el silencio tras frenar necesitan 3 s.
 
+## Sonido 6: etapas 0 y 1, inventario y cola del boost de tu nave
+
+(spec `docs/sonido-6-cola-boost.md`, secciones 1–4, 6 y 7, maqueta `designs/sonido-cola-boost.html`, rama `feature/audio-boost-tail`, sin subir versión hasta la etapa 2): hechas, con tests de la lógica pura y validadas por el usuario jugando. Solo tu nave.
+
+- Inventario: `ShipBoost` no distinguía cómo acababa el impulso. Ahora cuenta los finales (`ImpulseEnds`) y apunta el último (`LastImpulseEnd`: `Completed`, `Braked` o `Stopped`), sin cambiar el boost; `Reset` y cancelar sin impulso no cuentan. Los rivales usan el mismo `ShipPhysics`: también tienen el dato de la cancelación por frenada.
+- **Decisión del usuario**: si el impulso lo corta la meta (`canDrive` falso), cola **entera**, como si acabara solo (habrá una secuencia de cámaras al acabar). Solo frenar da la corta.
+- **Se aparta de la spec** (manda la maqueta): la nota parte del objetivo de tono del núcleo (`rateNow`, como el golpe), no de `Rate` suavizado; la saturación limita la entrada a −1…1 (WaveShaper); cada chasquido del chisporroteo con amplitud al azar hasta ±1 (20 %) o ±0,4, no fija. El búfer del chisporroteo guarda solo los chasquidos (posición y valor), igual en los dos canales.
+- Recolocar no toca el boost: si recolocas en pleno impulso, la cola suena cuando acabe. Lo que se corta en silencio es la cola que ya suene (y con F10).
+- Medido (Release, sin Godot): sin cola, salida igual muestra a muestra que el commit anterior en las tres naves y los dos canales. Pico de la cola entera sobre el rugido del boost: VECTOR +4,1 dB, BLADE +4,2, HAMMER +4,7 (la spec, unos 3 y 4). Coste: +0,02–0,05 ms de media por frame, sin basura.
+- **Trampas**: la cola de V3 (τ D/2,6) solo está a unos −53 dB de su pico al quitarse a los 2,4·D; la prueba de −60 dB de la spec se cumple en valor absoluto (dBFS), no respecto al pico.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
