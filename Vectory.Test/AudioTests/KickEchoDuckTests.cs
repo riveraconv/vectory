@@ -183,6 +183,8 @@ public class KickEchoDuckTests
         var synth = new EngineSynth(Sr, 2) { SpeedRatio = 0.5f, Accelerate = true };
         var buf = new float[512];
         synth.Mix(buf, buf.Length);
+        int w = 0;
+        JitWarmup.Run(() => { if (w++ % 60 == 0) synth.StartKick(w % 120 == 1); if (w % 60 == 40) synth.CutKick(); synth.Mix(buf, buf.Length); });
         synth.StartKick(true);
         synth.Mix(buf, buf.Length);
         long before = GC.GetAllocatedBytesForCurrentThread();

@@ -14,7 +14,8 @@ public static class EngineLayer
 	public const int Turbine = 5;   // turbina alta (> 300 km/h)
 	public const int Jet = 6;       // propulsor de caza (> 290 km/h)
 	public const int AntiGrav = 7;  // núcleo 2 antigravedad (spec docs/sonido-4-nucleo2-firma.md, 2)
-	public const int Count = 8;
+	public const int Signature = 8; // firma de la nave (sonido-4, 4)
+	public const int Count = 9;
 }
 
 // Cuánto suena cada capa que entra con la velocidad (5.5 y 5.6), sin el volumen. v y top en km/h; los umbrales son

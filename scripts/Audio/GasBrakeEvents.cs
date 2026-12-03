@@ -97,7 +97,9 @@ public struct GasBrakeInput
 // cambia nada. Como mucho un golpe por frame (la probabilidad está limitada a 1). Lógica pura, sin basura.
 public sealed class GasBrakeEvents
 {
-	private bool _previousGas;
+	private const float TsikLiftSpeed = 0.2f, TsikBrakeSpeed = 0.1f;   // s por encima de los que salta el tsik (sonido-4, 4.5)
+
+	private bool _previousGas, _previousBrake;
 
 	public float LiftWindow { get; private set; }   // liftWin
 	public float BrakeStrength { get; private set; } // brS
@@ -109,12 +111,19 @@ public sealed class GasBrakeEvents
 	public bool HasBlow { get; private set; }
 	public bool HasValve { get; private set; }     // válvula de descarga (sonido-3, 6.3): salta con el soplido
 	public float BlowSpeed { get; private set; }     // bu = u al soltar (también la de la válvula)
+	// Tsik de BLADE (sonido-4, 4.5): al soltar con s > 0,2 y al empezar a frenar con s > 0,1; qué nave lo tiene lo decide el
+	// sintetizador
+	public bool HasTsikLift { get; private set; }
+	public bool HasTsikBrake { get; private set; }
+	public float TsikSpeed { get; private set; }     // u al saltar
 
 	public void Update(float dt, in GasBrakeInput input, GasBrakeSettings settings, SynthRandom rng)
 	{
 		HasPop = false;
 		HasBlow = false;
 		HasValve = false;
+		HasTsikLift = false;
+		HasTsikBrake = false;
 		if (dt <= 0f)
 			return;
 
@@ -132,6 +141,10 @@ public sealed class GasBrakeEvents
 				HasValve = true;
 			BlowSpeed = u;
 		}
+		HasTsikLift = _previousGas && !input.Gas && s > TsikLiftSpeed;
+		HasTsikBrake = input.Brake && !_previousBrake && s > TsikBrakeSpeed;
+		_previousBrake = input.Brake;
+		TsikSpeed = u;
 		if (input.Gas)
 			LiftWindow = 0f;
 		_previousGas = input.Gas;
@@ -165,6 +178,9 @@ public sealed class GasBrakeEvents
 		HasPop = false;
 		HasBlow = false;
 		HasValve = false;
+		HasTsikLift = false;
+		HasTsikBrake = false;
 		_previousGas = false;
+		_previousBrake = false;
 	}
 }

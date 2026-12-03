@@ -514,6 +514,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthJetVolume = RecipeDefaults.Volumes[EngineLayer.Jet];
 	[Export] public bool SynthAntiGravOn = RecipeDefaults.Layers[EngineLayer.AntiGrav];                      // núcleo 2 antigravedad (sonido-4, 2)
 	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthAntiGravVolume = RecipeDefaults.Volumes[EngineLayer.AntiGrav];
+	[Export] public bool SynthSignatureOn = RecipeDefaults.Layers[EngineLayer.Signature];                    // firma de la nave (sonido-4, 4)
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthSignatureVolume = RecipeDefaults.Volumes[EngineLayer.Signature];
 	// Núcleo de tu nave (11): receta; velocidades en km/h de VECTOR (punta 396)
 	[ExportSubgroup("Núcleo")]
 	[Export(PropertyHint.Range, "0,0.4,0.01")] public float SynthCoreRise = RecipeDefaults.Rise;             // subida de tono con la velocidad
@@ -548,6 +550,12 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,80,1")] public float SynthAgWow = RecipeDefaults.AgWow;                     // vaivén de tono (cents)
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthAgBright = RecipeDefaults.AgBright;             // brillo con gas
 	[Export(PropertyHint.Range, "0.25,2,0.01")] public float SynthAgOctave = RecipeDefaults.AgOctave;          // nota respecto al núcleo
+	// Firma de tu nave (spec docs/sonido-4-nucleo2-firma.md, 4 y 10): VECTOR brillo de flujo, BLADE campo con tsik y HAMMER
+	// subgrave con quejido al frenar
+	[ExportSubgroup("Firma")]
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthSigGas = RecipeDefaults.SigGas;                // sube con el gas
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthSigMotion = RecipeDefaults.SigMotion;          // vibrato, temblor e irregularidad
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthSigEvents = RecipeDefaults.SigEvents;          // tsik y quejido
 	// Soltar gas y frenar (spec docs/sonido-2-gas-freno.md, 8): solo tu nave
 	[ExportSubgroup("Gas y freno")]
 	[Export] public LiftSound SynthLiftSound = GasBrakeDefaults.Lift;                // al soltar: nada, petardeo, soplido o los dos
@@ -615,6 +623,8 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.Volumes[EngineLayer.Jet] = SynthJetVolume;
 		r.Layers[EngineLayer.AntiGrav] = SynthAntiGravOn;
 		r.Volumes[EngineLayer.AntiGrav] = SynthAntiGravVolume;
+		r.Layers[EngineLayer.Signature] = SynthSignatureOn;
+		r.Volumes[EngineLayer.Signature] = SynthSignatureVolume;
 		r.Rise = SynthCoreRise;
 		r.Saturation = SynthCoreSaturation;
 		r.Push = SynthCorePush;
@@ -645,6 +655,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.AgWow = SynthAgWow;
 		r.AgBright = SynthAgBright;
 		r.AgOctave = SynthAgOctave;
+		r.SigGas = SynthSigGas;
+		r.SigMotion = SynthSigMotion;
+		r.SigEvents = SynthSigEvents;
 	}
 
 	private static readonly SynthMix MixDefaults = new();

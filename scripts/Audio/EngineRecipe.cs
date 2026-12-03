@@ -10,11 +10,11 @@ public sealed class EngineRecipe
 {
 	public const double ReferenceTopKmh = 396;   // punta base de VECTOR: la de los umbrales de la spec
 
-	// Encendido y volumen de cada capa (1 = 100 %): núcleo, rugido, empuje, aire, boost, turbina, propulsor y núcleo 2
-	public readonly bool[] Layers = { true, true, true, true, true, true, true, true };
-	// Los de la maqueta, salvo núcleo al 30 % y aire y turbina a menos de la mitad (sonido-4, decisiones del usuario:
-	// volúmenes de la maqueta y luego ajustar; con la salida de la maqueta, aire y turbina sobresalían)
-	public readonly float[] Volumes = { 0.3f, 0.7f, 0.6f, 0.2f, 1f, 0.25f, 0.5f, 1f };
+	// Encendido y volumen de cada capa (1 = 100 %): núcleo, rugido, empuje, aire, boost, turbina, propulsor, núcleo 2 y firma
+	public readonly bool[] Layers = { true, true, true, true, true, true, true, true, true };
+	// Los de la maqueta, salvo núcleo al 30 %, aire y turbina a menos de la mitad y firma al 75 % (sonido-4, decisiones del
+	// usuario: volúmenes de la maqueta y luego ajustar; con la salida de la maqueta, aire y turbina sobresalían)
+	public readonly float[] Volumes = { 0.3f, 0.7f, 0.6f, 0.2f, 1f, 0.25f, 0.5f, 1f, 0.75f };
 
 	public float Rise = 0.18f;          // subida de tono con la velocidad
 	public float Saturation = 140f;     // sat, km/h: velocidad a la que llega el tono
@@ -52,6 +52,11 @@ public sealed class EngineRecipe
 	public float AgWow = 25f;           // cents: vaivén de tono en cada ciclo
 	public float AgBright = 0.6f;       // brillo con gas
 	public float AgOctave = 0.5f;       // nota respecto al núcleo
+
+	// Firma de la nave (spec docs/sonido-4-nucleo2-firma.md, 4 y 10; subgrupo «Firma» del Inspector)
+	public float SigGas = 0.5f;         // sube con el gas
+	public float SigMotion = 1f;        // movimiento: × vibrato, temblor e irregularidad
+	public float SigEvents = 1f;        // tsik de BLADE y quejido de HAMMER
 }
 
 // Las cuentas del núcleo (4.1, 4.4 y 4.5), por bloque. v y top en km/h; k = top / 396 escala los umbrales. Lógica pura.

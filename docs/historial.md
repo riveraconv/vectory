@@ -1129,6 +1129,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (Release, sin Godot): con pico ×3, 25 %, `KickEnd`, `KickEcho` y `KickDuck` a 0, la salida es igual muestra a muestra que la de la etapa 1 en las tres naves. Coste de tu nave: 0,39–0,53 ms de media por frame, peor 1,8 ms (VECTOR; 0,9 las otras), sin basura.
 - **Trampas**: la cola del eco dura hasta 1,5 s tras el golpe; los tests que esperan silencio justo después de otro golpe ponen `KickEcho` a 0. Con todas las capas apagadas y velocidad, sigue sonando lo que no es capa (las voces de gas y freno): para comprobar el silencio del golpe, mirar `Active` y `EchoActive`.
 
+## Sonido 4: etapa 3, firma de cada nave (cierre, 0.32.0)
+
+(spec `docs/sonido-4-nucleo2-firma.md`, sección 4): hecha, con tests de la lógica pura y validada por el usuario jugando. Cierra la spec; versión 0.32.0.
+
+- `ShipSignature` (capa `Signature` = 8): V2, B2 y H1 con el tsik de BLADE y el quejido de HAMMER dentro. El tsik lo decide `GasBrakeEvents` (`HasTsikLift`, `HasTsikBrake`); con F7 no salta al soltar. La irregularidad de HAMMER usa la semilla común, igual en los dos canales (en la maqueta es una sola fuente); los ruidos de V2 y del tsik van por canal. Subgrupo «Firma» del Inspector.
+- **Decisión del usuario**: firma al **75 %** (tsik y quejido bajan con ella). Con el núcleo al 30 %, la firma al 100 % de la maqueta sonaba casi tan fuerte como él.
+- Medido: firma sola, a 277 km/h, a menos de 0,5 dB de la maqueta en las tres naves (canal izquierdo, antes del compresor); unos 10 dB por debajo del núcleo al 100 % (14 BLADE, 9 HAMMER), no los 8 de la spec. Con la capa apagada, salida igual muestra a muestra que la etapa 2. Coste: unos 0,05 ms más por frame; todo junto, 0,4–0,6 ms de media y peor 1,2 ms, sin basura. Tsik y quejido, sin medir contra la maqueta.
+- **Trampas**: las pruebas de «sin basura» fallaban a ratos (cada vez una) por el JIT escalonado de .NET, que reserva en el hilo que llama al recompilar los métodos calientes; con `DOTNET_TieredCompilation=0` nunca. Ahora calientan antes con `JitWarmup`. La irregularidad de HAMMER hace fluctuar su nivel ±0,5 dB: medir 9 s o más.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -254,6 +254,8 @@ public class AntiGravTests
         synth.Accelerate = true;
         var output = new float[1024];
         synth.Mix(output, output.Length);
+        int w = 0;
+        JitWarmup.Run(() => { w++; synth.Accelerate = w % 50 < 25; synth.Brake = w % 70 > 60; synth.Mix(output, output.Length); });
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 200; i++)
         {

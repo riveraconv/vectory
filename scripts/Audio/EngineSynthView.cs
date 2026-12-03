@@ -75,7 +75,7 @@ public partial class EngineSynthView : AudioStreamPlayer
 
 	// Lo de este frame (sonido-2, 3.4; sonido-3, 6 y 7): golpes, soplido, válvula, golpe al retomar con su corte y su pop,
 	// fuerza de frenada y latido magnético; entra en los dos sintetizadores antes de rellenar el búfer. Con quietLift (el
-	// piloto de depuración, F7, que suelta y pisa sin parar) no suenan los petardeos al soltar ni la válvula
+	// piloto de depuración, F7, que suelta y pisa sin parar) no suenan los petardeos al soltar, la válvula ni el tsik al soltar
 	public void Feed(GasBrakeEvents events, GasKick kick, bool quietLift = false)
 	{
 		for (int c = 0; c < 2; c++)
@@ -97,6 +97,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 				s.CutKick();
 			if (kick.HasPop)
 				s.TriggerKickPop();
+			if ((events.HasTsikLift && !quietLift) || events.HasTsikBrake)
+				s.TriggerTsik(events.TsikSpeed);
 		}
 	}
 

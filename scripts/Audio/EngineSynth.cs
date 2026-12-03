@@ -8,9 +8,10 @@ namespace Vectory.Audio;
 // de encima (5, EngineLayers: rugido, empuje, aire, boost, turbina y propulsor). Al soltar el gas, bajón de vueltas,
 // petardeo «pujj», soplido y válvula de descarga (6); al retomarlo, el golpe (7, KickVoice); al frenar, aerofreno y freno
 // magnético (spec docs/sonido-2-gas-freno.md, 5). Encima, el núcleo 2 antigravedad (spec docs/sonido-4-nucleo2-firma.md,
-// 2, AntiGravCore), que oscila y baja de vueltas al soltar y al frenar. Los golpes, el soplido, la válvula, el golpe, la fuerza de frenada y el
-// latido no los decide aquí: llegan de GasBrakeEvents y GasKick cada frame (TriggerPop, TriggerBlow, TriggerValve,
-// StartKick, CutKick, TriggerKickPop, BrakeStrength, SetBeat). Sin filtros de cabina generales (8): la cabina solo cambia lo
+// 2, AntiGravCore), que oscila y baja de vueltas al soltar y al frenar, y la firma de la nave (4, ShipSignature). Los golpes, el
+// soplido, la válvula, el golpe, el tsik, la fuerza de frenada y el latido no los decide aquí: llegan de GasBrakeEvents y
+// GasKick cada frame (TriggerPop, TriggerBlow, TriggerValve, StartKick, CutKick, TriggerKickPop, TriggerTsik,
+// BrakeStrength, SetBeat). Sin filtros de cabina generales (8): la cabina solo cambia lo
 // que dice cada capa (núcleo, empuje, aire y propulsor). Trabaja en bloques de 128 muestras: al empezar cada uno calcula suavizados, tono,
 // filtros y ganancias, y dentro va muestra a muestra. Un canal (EngineSynthView usa dos), salida m·master sin saturar. No sabe nada de Godot: se
 // prueba con un array. Sin basura por bloque.
@@ -32,6 +33,7 @@ public sealed class EngineSynth
 	private readonly ValveVoices _valves;
 	private readonly KickVoice _kick;
 	private readonly AntiGravCore _antiGrav;
+	private readonly ShipSignature _signature;
 
 	private double _br, _fl;
 	private double _amPh, _pmPh;
@@ -86,6 +88,7 @@ public sealed class EngineSynth
 		_valves = new ValveVoices(sampleRate, noise);
 		_kick = new KickVoice(_core.Core, sampleRate, noise);
 		_antiGrav = new AntiGravCore(_core.Core, sampleRate, noise);
+		_signature = new ShipSignature(_core.Core, sampleRate, seed, noise);
 		_abrLP.Set(BiquadType.LowPass, 300, 0.7, 0, sampleRate);
 		// En reposo desde el principio: sin barrido de tono ni de filtro al arrancar
 		Rate = CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
@@ -105,6 +108,7 @@ public sealed class EngineSynth
 	public ValveVoices Valves => _valves;
 	public KickVoice Kick => _kick;
 	public AntiGravCore AntiGrav => _antiGrav;
+	public ShipSignature Signature => _signature;
 
 	// Otro núcleo (F10, panel de ajuste): crea su voz una vez, no por bloque
 	public void SetCore(ShipCore core)
@@ -115,6 +119,7 @@ public sealed class EngineSynth
 		_coreLP.Clear();
 		_kick.SetCore(core);
 		_antiGrav.SetCore(core);
+		_signature.SetCore(core);
 	}
 
 	// Un golpe del petardeo: «pujj» (sonido-3, 6.1) con amp = a · 0,7 · lv (× volumen y tono del petardeo); suena junto a
@@ -136,6 +141,14 @@ public sealed class EngineSynth
 	{
 		GasBrakeSettings s = GasBrake;
 		_kick.Start(_rateTarget, CoreCutoff, boost ? s.KickBoostDuration : 1, boost ? s.KickBoostPitch : 1, s);
+	}
+
+	// Tsik de BLADE (sonido-4, 4.5): al soltar o al empezar a frenar, con u de ese momento; las demás naves no lo tienen
+	public void TriggerTsik(double speed)
+	{
+		EngineRecipe r = Recipe;
+		if (r.Layers[EngineLayer.Signature])
+			_signature.TriggerTsik(speed, r.Volumes[EngineLayer.Signature] * r.SigEvents);
 	}
 
 	// Soltar el gas en mitad del golpe (7.3)
@@ -166,13 +179,14 @@ public sealed class EngineSynth
 	}
 
 	// Recolocación (10): g, b, unl y brS a 0 al momento; se cortan sin sonido el golpe, la válvula, el soplido, los
-	// petardeos y el soplido del boost; el núcleo 2, sin bajada ni frenada (sonido-4, 6)
+	// petardeos y el soplido del boost; el núcleo 2, sin bajada ni frenada, y sin tsik (sonido-4, 6)
 	public void ResetDrive()
 	{
 		Throttle = 0;
 		Boost = 0;
 		Unload = 0;
 		_antiGrav.Reset();
+		_signature.Reset();
 		_pujj.Clear();
 		_valves.Clear();
 		_kick.Stop();
@@ -271,6 +285,10 @@ public sealed class EngineSynth
 		double agVolume = r.Layers[EngineLayer.AntiGrav] ? r.Volumes[EngineLayer.AntiGrav] : 0;
 		_antiGrav.Block(n, v, top, g, gas > 0, Brake, _rateTarget, cab, agVolume, r, _kick.Duck);
 
+		// Firma de la nave (sonido-4, 4): sigue el objetivo de tono del núcleo, como el núcleo 2
+		double sigVolume = r.Layers[EngineLayer.Signature] ? r.Volumes[EngineLayer.Signature] : 0;
+		_signature.Block(n, v, top, g, _rateTarget, BrakeStrength, sigVolume, r);
+
 		// Petardeo, válvula y golpe (sonido-3, 6 y 7) y soplido al soltar (sonido-2, 4.3, × 0,4)
 		_pujj.Block(n);
 		_valves.Block(n);
@@ -297,7 +315,7 @@ public sealed class EngineSynth
 				m += _coreLP.Process(_core.Sample()) * am * (g0 + coreStep * (i + 1));
 			}
 
-			m += _pujj.Sample() + _valves.Sample() + _kick.Sample(i) + _antiGrav.Sample(i);
+			m += _pujj.Sample() + _valves.Sample() + _kick.Sample(i) + _antiGrav.Sample(i) + _signature.Sample(i);
 			if (bw >= 0.001)
 				m += _bwBP.Process(w) * bw * bwG;
 			if (abrG > 0.0005)

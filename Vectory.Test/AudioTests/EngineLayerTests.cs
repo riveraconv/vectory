@@ -15,9 +15,9 @@ public class EngineLayerTests
     {
         var r = new EngineRecipe();
         Assert.All(r.Layers, Assert.True);
-        // Los de la maqueta, con el núcleo 2 al 100 % (sonido-4, 10), salvo núcleo, aire y turbina (0,3, 0,2 y 0,25; decisión
-        // del usuario)
-        Assert.Equal(new[] { 0.3f, 0.7f, 0.6f, 0.2f, 1f, 0.25f, 0.5f, 1f }, r.Volumes);
+        // Los de la maqueta, con el núcleo 2 al 100 % (sonido-4, 10), salvo núcleo, aire, turbina y firma (0,3, 0,2,
+        // 0,25 y 0,75; decisión del usuario)
+        Assert.Equal(new[] { 0.3f, 0.7f, 0.6f, 0.2f, 1f, 0.25f, 0.5f, 1f, 0.75f }, r.Volumes);
         Assert.Equal(EngineLayer.Count, r.Layers.Length);
     }
 
