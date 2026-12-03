@@ -63,7 +63,7 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 
 ## Estado
 
-- Versión **0.33.0**. Última spec cerrada: `docs/sonido-5-rivales-completos.md` (los rivales con núcleo 2, golpe al retomar y firma de su nave, con tsik y quejido; gas y freno retenidos para su sonido). El detalle de todo lo hecho, en `docs/historial.md`.
+- Versión **0.34.0**. Última spec cerrada: `docs/sonido-6-cola-boost.md` (al acabar el boost, una cola propia de cada nave que cae de tono y se apaga, entera o corta si se frena; también en los rivales). El detalle de todo lo hecho, en `docs/historial.md`.
 - Capas de pantalla en carrera: visión túnel 1, cabina 3D 2, HUD 3, pausa 10, depuración 11.
 - `docs/escenografia.md` y el resto de `docs/efectos-velocidad.md` (FOV +14°, partículas de las toberas) siguen **sin implementar**. No se tocan hasta que el usuario lo diga.
 - Pendiente: un suelo de pista y de túnel que reciba luz (la luz en pista y los focos de `efectos-8-luces` esperan en la capa 2, y su sombra de contacto, aplazada); CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, ajustar el contorno interior de la cabina, reajustar la dificultad de los rivales cuando haya circuitos nuevos; las mejoras del sonido, por el orden de `docs/sonido-1c-motor-5b.md`, 7, y el grupo AUDIO de SETTINGS.

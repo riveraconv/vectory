@@ -17,7 +17,8 @@ namespace Vectory.Audio;
 // antigravedad de su nave (3, AntiGravCore), con su tono por el desafinado y el Doppler y sin nada de cabina (la cabina va
 // al final); y el golpe al retomar el gas (4, GasKick + KickVoice), con su eco, su pop y la espera del núcleo 2, con el
 // tono por el desafinado y el Doppler de cada bloque. Y la firma de su nave (5, ShipSignature), con el tsik de BLADE al soltar y al
-// empezar a frenar y el quejido de HAMMER al frenar (su fuerza de frenada, brS), este con el Doppler. Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
+// empezar a frenar y el quejido de HAMMER al frenar (su fuerza de frenada, brS), este con el Doppler. Y la cola del boost de
+// su nave (docs/sonido-6-cola-boost.md, 5, BoostTail), × 0,87, con el tono y el Doppler de cuando acaba el impulso. Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
 // calcula. A más de 400 m los suavizados de la conducción siguen avanzando, sin calcular voces.
 public sealed class RivalEngineSynth
 {
@@ -37,6 +38,8 @@ public sealed class RivalEngineSynth
 	private readonly KickVoice _kick;
 	private readonly PujjVoices _pujj;
 	private readonly ShipSignature _signature;
+	private readonly BoostTail _tail;
+	private bool _tailPending, _tailFull;
 	private bool _previousGas, _previousBrake;
 	private readonly Biquad _coreLP = new(), _thrBP = new(), _distLP = new(), _cabLP = new(), _whooshBP = new();
 	private double _coreGain;
@@ -68,6 +71,7 @@ public sealed class RivalEngineSynth
 	public float CoreLayer = 1f, ThrustLayer = 1f, AntiGravLayer = 1f, PassLayer = 1f, KickLayer = 1f;
 	public float SignatureLayer = 1f;   // rsig: la firma
 	public float EventsLayer = 1f;      // revt: tsik de BLADE y quejido de HAMMER
+	public float TailFactor = 0.87f;    // cola del boost (sonido-6, 5): × sobre la de tu nave; a 0 no se calcula
 	public float DopplerAmount = 1f;
 	public float GasHold = RivalDriveHold.DefaultGasHold, BrakeHold = RivalDriveHold.DefaultBrakeHold;
 
@@ -78,6 +82,7 @@ public sealed class RivalEngineSynth
 	public KickVoice Kick => _kick;
 	public PujjVoices Pops => _pujj;
 	public ShipSignature Signature => _signature;
+	public BoostTail Tail => _tail;
 	// Lo que multiplica el golpe, su eco y su pop (sonido-5, 4.2 y 4.3): × 0,87 y su capa
 	public double KickGain => CoreFactor * KickLayer;
 	public bool HeldGas => _hold.Gas;
@@ -112,7 +117,8 @@ public sealed class RivalEngineSynth
 		_kick = new KickVoice(_core.Core, sampleRate, seed);
 		_pujj = new PujjVoices(sampleRate, seed, seed);
 		_signature = new ShipSignature(_core.Core, sampleRate, seed, seed);
-		Rate = CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
+		_tail = new BoostTail(sampleRate, seed, seed);
+		Rate =CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
 		RateTarget = Rate;
 		_antiGrav.Settle(Rate * detune, Recipe);
 		CoreCutoff = CoreMath.Cutoff(_core.Core, 0, 0, false, Recipe);
@@ -130,10 +136,22 @@ public sealed class RivalEngineSynth
 	public static double ScaledDoppler(double real, double amount) =>
 		amount == 1 ? real : Math.Clamp(1 + (real - 1) * amount, RivalSoundMath.MinDoppler, RivalSoundMath.MaxDoppler);
 
+	// Final del impulso del boost del rival (sonido-6, 5): entera (acabó solo o en la meta) o corta (frenando, si
+	// TailShortOnCancel). Empieza en el bloque siguiente, con el objetivo de tono × desafinado y el Doppler de ese momento
+	public void TriggerBoostTail(bool full)
+	{
+		if (!full && !Recipe.TailShortOnCancel)
+			return;
+		_tailPending = true;
+		_tailFull = full;
+	}
+
 	// Recolocación (sonido-5, 9): gas, boost y unl a 0 al momento, sin retenidos; el núcleo 2, sin bajada ni frenada; se
-	// cortan sin sonido el golpe, su eco, su pop y el tsik, y no salta otro al seguir pisando; brS a 0
+	// cortan sin sonido el golpe, su eco, su pop, el tsik y la cola del boost, y no salta otro al seguir pisando; brS a 0
 	public void ResetDrive()
 	{
+		_tail.Stop();
+		_tailPending = false;
 		Gas = 0;
 		Boost = 0;
 		Unload = 0;
@@ -227,6 +245,10 @@ public sealed class RivalEngineSynth
 
 		if (Silent)
 		{
+			// Lejos no hay cola: ni empieza ni sigue la que sonaba (sonido-6, 5)
+			_tailPending = false;
+			if (_tail.Active)
+				_tail.Stop();
 			// Sin voces: el núcleo 2 y la firma solo avanzan sus suavizados (con volumen 0 no calculan la voz)
 			double farFac = ScaledDoppler(Doppler, DopplerAmount);
 			_antiGrav.Block(n, v2, top, g, gon, brake, RateTarget * Detune * farFac, false, 0, r);
@@ -277,6 +299,18 @@ public sealed class RivalEngineSynth
 		bool signing = sigVolume > 0 || evVolume > 0;
 		if (signing)
 			_signature.Block(n, v2, top, g, RateTarget * Detune * fac, BrakeStrength, sigVolume, evVolume, fac, r);
+		// Cola del boost (sonido-6, 5): la de su nave, × TailFactor, con el tono × desafinado y el Doppler al disparar, que
+		// quedan fijos; pasa por la distancia y la cabina como lo demás
+		if (_tailPending)
+		{
+			_tailPending = false;
+			if (TailFactor > 0)
+				_tail.Start(_core.Core, RateTarget * Detune, fac, _tailFull, r, TailFactor);
+		}
+		if (TailFactor <= 0 && _tail.Active)
+			_tail.Stop();
+		_tail.Block(n);
+		bool tailing = _tail.Active;
 
 		_coreLP.Set(BiquadType.LowPass, CoreCutoff, 1.07, 0, sr);
 		_thrBP.Set(BiquadType.BandPass, ThrustFrequency, 0.8, 0, sr);
@@ -299,6 +333,8 @@ public sealed class RivalEngineSynth
 				x += _signature.Sample(i);
 			if (kicking)
 				x += (_kick.Sample(i) + _pujj.Sample()) * kickGain;
+			if (tailing)
+				x += _tail.Sample();
 			double m = _distLP.Process(x);
 			if (whoosh > 0.0005)
 				m += _whooshBP.Process(_rng.NextSigned()) * whoosh;

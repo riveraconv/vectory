@@ -44,6 +44,7 @@ public partial class RivalShip : Node3D
 	private float _blinkTime;
 	private float _hullOpacity = 1f;
 	private RivalSynthView _sound;
+	private int _boostEndsHeard;   // finales del impulso que ya han dado su cola (sonido-6)
 
 	// Tu nave: su mezcla de sonido y su cámara (spec docs/sonido-1c-motor-5b.md, 1). Antes de añadirlo al árbol.
 	public Player Listener { get; set; }
@@ -194,6 +195,12 @@ public partial class RivalShip : Node3D
 			float baseTop = _car.Ship.Technical.MaxSpeed;
 			_sound.SetSource(baseTop > 0f ? d.RealSpeed / baseTop : 0f, baseTop * KmhPerMs, input.Accelerate, input.Brake,
 				_car.Boost.IsImpulseActive, new NVec3(d.Velocity.X, physics.Vertical.VerticalSpeed, d.Velocity.Y), Listener != null && Listener.View == CameraView.Cockpit);
+			// Cola del boost (spec docs/sonido-6-cola-boost.md, 5): corta si lo canceló frenando; entera si acabó solo o en la meta
+			if (_car.Boost.ImpulseEnds != _boostEndsHeard)
+			{
+				_boostEndsHeard = _car.Boost.ImpulseEnds;
+				_sound.TriggerBoostTail(_car.Boost.LastImpulseEnd != BoostEnd.Braked);
+			}
 		}
 		Publish();
 	}

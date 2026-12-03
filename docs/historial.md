@@ -1175,6 +1175,13 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (Release, sin Godot): sin cola, salida igual muestra a muestra que el commit anterior en las tres naves y los dos canales. Pico de la cola entera sobre el rugido del boost: VECTOR +4,1 dB, BLADE +4,2, HAMMER +4,7 (la spec, unos 3 y 4). Coste: +0,02–0,05 ms de media por frame, sin basura.
 - **Trampas**: la cola de V3 (τ D/2,6) solo está a unos −53 dB de su pico al quitarse a los 2,4·D; la prueba de −60 dB de la spec se cumple en valor absoluto (dBFS), no respecto al pico.
 
+## Sonido 6: etapa 2, cola del boost de los rivales (cierre, 0.34.0)
+
+(spec `docs/sonido-6-cola-boost.md`, sección 5): hecha, con tests de la lógica pura y validada por el usuario jugando. Cierra la spec; versión 0.34.0.
+
+- Cada rival con su `BoostTail`, disparada desde `RivalShip` con el mismo contador de finales que tu nave: entera o corta según cómo acabe su impulso (los rivales sí tienen la cancelación por frenada; en la maqueta, siempre entera). × `RivalTail` (0,87, en el subgrupo Rivales; a 0 no se calcula), fuera del ralentí; pasa por la distancia y la cabina. El disparo se apunta y la cola empieza en el bloque siguiente, con el objetivo de tono × desafinado y el Doppler de ese bloque, fijos durante la cola. A más de 400 m ni empieza ni queda pendiente, y la que suena se corta al alejarse.
+- Medido (Release, sin Godot): sin cola, salida igual muestra a muestra que la etapa 1, rivales y tu nave. Coste de 7 rivales con las 7 colas a la vez: **0,65 → 0,76 ms** de media por frame, sin basura.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

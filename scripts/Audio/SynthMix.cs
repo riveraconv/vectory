@@ -32,6 +32,7 @@ public sealed class SynthMix
 	public float RivalKickLayer = 1f;       // rkick: golpe al retomar el gas, con su eco y su pop, × 0,87
 	public float RivalSignatureLayer = 1f;  // rsig: firma de la nave, × 0,87
 	public float RivalEventsLayer = 1f;     // revt: tsik de BLADE y quejido de HAMMER, × 0,87
+	public float RivalTail = 0.87f;         // cola del boost (sonido-6, 5): × sobre la de tu nave (la maqueta, sin el 0,87)
 	// Doppler (receta.rDop): 1 = el real; fac = clamp(1 + (real − 1)·esto; 0,6; 1,6)
 	public float RivalDoppler = 1f;
 	// Gas y freno retenidos para el sonido (RivalDriveHold), s

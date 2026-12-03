@@ -77,6 +77,12 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth?.ResetDrive();
 	}
 
+	// Final del impulso del boost del rival (sonido-6, 5): su cola, entera (full) o corta
+	public void TriggerBoostTail(bool full)
+	{
+		_synth?.TriggerBoostTail(full);
+	}
+
 	public override void _Ready()
 	{
 		Bus = SnBus;
@@ -130,6 +136,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.KickLayer = _mix.RivalKickLayer;
 		_synth.SignatureLayer = _mix.RivalSignatureLayer;
 		_synth.EventsLayer = _mix.RivalEventsLayer;
+		_synth.TailFactor = _mix.RivalTail;
 		_synth.DopplerAmount = _mix.RivalDoppler;
 		_synth.GasHold = _mix.RivalGasHold;
 		_synth.BrakeHold = _mix.RivalBrakeHold;
