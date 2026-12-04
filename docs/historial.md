@@ -1212,6 +1212,18 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - `CabinFilter.Idle` desaparece: con la firma y el magnético el filtro trabaja casi siempre en cabina.
 - Medido (Release): +0,01 ms por frame en cabina, sin basura.
 
+## Sonido 7: etapa 2, aterrizaje de los rivales (cierre, 0.34.1)
+
+(spec `docs/sonido-7-aterrizaje.md` v2.0, sección 5): hecha, con tests de la lógica pura y validada por el usuario jugando. Cierra la spec; versión 0.34.1. Regla nueva en CLAUDE.md: lo de fuera de la nave, oído desde cabina, con filtro.
+
+- Cada rival con su `LandingVoice`, disparada desde `RivalShip` con los umbrales y el mínimo de tu nave y su propia semilla. Sin Doppler. A más de 400 m no se pide, y si se aleja mientras suena, se corta. Al recolocar se calla y lo pedido ya no se entrega.
+- Todos los rivales comparten un hilo (`Player.RivalLandings`, `LandingRenderer` con una plaza y tres búferes por rival, unos 1,15 MB cada uno). Dos aterrizajes a la vez se calculan uno detrás de otro (el segundo, ~15 ms en Release).
+- **Decisión del usuario** (con el 0,87 de la spec «se oyen muy flojo», y tampoco bastó subirlo ×5): el aterrizaje va **fuera del tanh** del rival, que se comía la ganancia (×5 daba unos +4 dB). Pasa por su propia copia del filtro de distancia y de la cabina y se suma a la salida, con factor 1 (`SynthRivalLanding`). Además se oye de lejos: × (d / `RivalReach`)^0,7 (`SynthRivalLandingFar`; 0 atenúa como el motor). Tras el reproductor 3D, en pico: 0,9 a 5 m, ~0,45 a 50 m, ~0,3 a 150 m (antes ~0,1 y ~0,03).
+- TEST HILLS pasa a RACE sin final (`EndlessRace`), como el óvalo, para ver saltar a los rivales sin que acabe la carrera.
+- Trampa: los rivales no limpian su filtro de distancia al callar a más de 400 m; si vuelven a acercarse con algo sonando, se oye un resto unos milisegundos (ya pasaba con la cola del boost; no tocado).
+- Las pruebas de tiempos del aterrizaje (25 y 30 ms, en Release según la spec) admiten el doble en Debug: con todas las pruebas a la vez, o con Godot abierto, a veces daban 25,5 ms.
+- Medido: sin aterrizajes, salida de los rivales igual al bit que el commit anterior (las tres naves, en cabina y fuera, con distancia y Doppler cambiando).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
