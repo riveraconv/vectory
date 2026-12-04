@@ -1293,6 +1293,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Las capturas montan, solo para ellas, una boca, 10 módulos y la otra boca seguidos, con colores provisionales; no se exportan.
 - Trampas: el exportador de glTF da la vuelta a la v, así que en Blender se guarda 1 − y / 11; el script relee el `.glb` y comprueba UV, piezas, materiales y dos caras. Godot importa la raíz con su giro: hay que aplicar la transformación del nodo para tener las (x, y, z) de la maqueta.
 
+## Túnel de paneles: etapa 2, Godot (cierre, 0.36.0)
+
+(spec `docs/circuito-tunel.md` v1.0, secciones 2, 4 a 7): hecha, con tests y validada por el usuario jugando.
+
+- `TunnelBuilder` lee las piezas del `.glb` con la transformación de sus nodos, `TunnelBender` las dobla por el marco de la pista y sale una `ArrayMesh` por túnel y material, con `tunnel_panels.gdshader` (sin luces, `cull_disabled`). El latido es `TunnelBeat`; su tiempo lo pasa `TrackElements._Process`, así que se congela en pausa. La celosía octogonal y `TunnelPulse` desaparecen.
+- Decisiones del usuario al validar, fuera de la maqueta:
+  - **Relieve**: las juntas son un resalte de 8 cm con los cantos en bisel y la franja va hundida entre dos rebordes de 16 cm, que son tubo y recogen su brillo. El módulo pasa de 856 a 1288 triángulos. En el shader, las caras que la cámara ve de lado bajan hasta el 50 %, para que se lea el relieve; ni la piel exterior ni el borde de las bocas.
+  - **Tubo y marco más oscuros** que en la maqueta (`Palette.TunnelShell` y `TunnelFrame`, más o menos a la mitad): en la carrera se veían grises y claros.
+  - **Circuit_Tunnel-Test con 2 checkpoints** (714 y 1428 m), los dos fuera del túnel. Un checkpoint dentro del túnel asomaba por las paredes y el techo, y para un circuito de pruebas no vale la pena hacerle un arco.
+- El borde de las bocas va a 1 ± 0,13, no a 1,5 ± 0,2: la carrera no tiene tonemap y a 1,5 el naranja se recortaba en amarillo. Es el naranja de la maqueta (`Palette.TunnelEdge`), no `Palette.Orange`.
+- Medido con cámara libre por el túnel, sin vsync: peor frame de 3,7 a 10,4 ms según la vista.
+- Trampas: la x de las piezas se estira con `(medio ancho + 2) / 14` y las normales con la inversa de esa escala. Si cambia el `.glb`, Godot hay que reimportarlo (`--import`) antes de una sonda con `-s`. Mirando al fondo del túnel, las juntas lejanas hacen algo de moaré.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

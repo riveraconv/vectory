@@ -51,42 +51,9 @@ public class TrackElementsTests
         Assert.Equal(new[] { new Vector2(-12f, 0f), new Vector2(-12f, 9f), new Vector2(12f, 9f), new Vector2(12f, 0f) }, p);
     }
 
-    [Fact]
-    public void TunnelProfile_EightPointsSymmetricAndOpenAtTheBottom()
-    {
-        Vector2[] p = TrackElementShapes.TunnelProfile(10f, 2f, 11f);
-
-        Assert.Equal(8, p.Length);
-        Assert.Equal(0f, p[0].Y);
-        Assert.Equal(0f, p[7].Y);
-        for (int i = 0; i < p.Length; i++)
-        {
-            Assert.Equal(-p[i].X, p[p.Length - 1 - i].X, 4);
-            Assert.Equal(p[i].Y, p[p.Length - 1 - i].Y, 4);
-        }
-        Assert.Equal(11f, p.Max(v => v.Y), 4);
-    }
-
     // ---------------------------------------------------------------
     // Disposición
     // ---------------------------------------------------------------
-
-    [Fact]
-    public void TunnelRings_EveryEightMetresAndOneAtTheEnd()
-    {
-        float[] rings = TrackElementShapes.TunnelRings(new TrackSpan(0f, 100f), 8f);
-
-        float[] expected = { 0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 100 };
-        Assert.Equal(expected, rings);
-    }
-
-    [Fact]
-    public void TunnelRings_ExactMultipleDoesNotRepeatTheEnd()
-    {
-        float[] rings = TrackElementShapes.TunnelRings(new TrackSpan(10f, 50f), 8f);
-
-        Assert.Equal(new float[] { 10, 18, 26, 34, 42, 50 }, rings);
-    }
 
     [Fact]
     public void ChevronPositions_EveryNineMetresWithinTheSpan()
@@ -264,23 +231,6 @@ public class TrackElementsTests
 
         flash.Update(0.5f);
         Assert.Equal(0.5f, flash.Brightness);
-    }
-
-    [Fact]
-    public void TunnelPulse_GlowByDistanceToTheNearestPulse()
-    {
-        float[] pulses = { 50f };
-
-        Assert.Equal(1f, TunnelPulse.Glow(50f, pulses), 5);
-        Assert.Equal(MathF.Exp(-4f), TunnelPulse.Glow(64f, pulses), 5);
-    }
-
-    [Fact]
-    public void TunnelPulse_PulsesEvenlySpacedAndLooping()
-    {
-        float[] positions = TunnelPulse.Positions(1f, 200f, 120f, 2);
-
-        Assert.Equal(new[] { 120f, 20f }, positions);
     }
 
     [Fact]

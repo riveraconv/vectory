@@ -133,6 +133,38 @@ def rail(pc, u, w, off, zs=ZS):
     pc.grid([_col(a[0], a[1], u), _col(b[0], b[1], u)], zs)
 
 
+# Relieve (no está en la maqueta: lo pidió el usuario al validar la etapa 2). Secciones como listas de
+# (desplazamiento, metido hacia dentro), en m, de un borde al otro: resalte con los cantos en bisel.
+RIB = [(-0.08, 0.005), (-0.05, 0.08), (0.05, 0.08), (0.08, 0.005)]          # juntas: 16 cm de base, 8 cm de alto
+STRIP_HALF = 0.7                                                            # franja de 1,4 m…
+STRIP_OFF = 0.03                                                            # …casi a ras del tubo
+LIP = [(0.7, STRIP_OFF), (0.7, 0.16), (0.85, 0.16), (0.95, 0.005)]          # reborde de la franja, de dentro a fuera
+
+
+# Resalte en anillo a lo largo del perfil, centrado en z0 + 0,08 (sección: (dz, metido))
+def ring_rib(pc, z0, section=RIB):
+    base = len(pc.p)
+    for dz, off in section:
+        for i in range(NP):
+            pc.v(PR[i][0] + NR[i][0] * off, PR[i][1] + NR[i][1] * off, z0 - section[0][0] + dz, UU[i])
+    for r in range(len(section) - 1):
+        for c in range(NP - 1):
+            a = base + r * NP + c
+            b, d = a + 1, a + NP
+            e = d + 1
+            pc.i += [a, d, b, b, d, e]
+
+
+# Resalte a lo largo del módulo, centrado en u (sección: (desplazamiento por el perfil, metido)); cada columna con su u
+def rail_rib(pc, u, section, zs=ZS):
+    # Cada columna, sobre el perfil en su propia u (así sigue la curva y no se sale del tubo) y metida por su normal
+    cols = []
+    for dt, off in section:
+        p, n, _ = at_u(u + dt / PERIM)
+        cols.append(_col(p[0] + n[0] * off, p[1] + n[1] * off, u + dt / PERIM))
+    pc.grid(cols, zs)
+
+
 def shell(pc):
     pc.grid([_col(PR[i][0], PR[i][1], UU[i]) for i in range(NP)], ZS)
     # Repisa de suelo entre la barrera (12 m) y la pared (14 m)
@@ -146,11 +178,15 @@ def build_module():
     shell(k["M_TunnelShell"])
     for z0 in (0.0, 2.0, 4.0, 6.0):
         ring(k["M_TunnelOuter"], z0, z0 + 2.0, -0.35)
-    ring(k["M_TunnelSeam"], 0.0, 0.1, 0.03)
-    ring(k["M_TunnelSeam"], 4.0, 4.1, 0.03)
+    # Juntas en resalte: anillos al principio y a mitad del módulo (dentro de z 0…8) y cuatro a lo largo
+    ring_rib(k["M_TunnelSeam"], 0.0)
+    ring_rib(k["M_TunnelSeam"], 4.0)
     for u in (1 / 6, 2 / 6, 4 / 6, 5 / 6):
-        rail(k["M_TunnelSeam"], u, 0.1, 0.03)
-    rail(k["M_TunnelStrip"], 0.5, 1.4, 0.06)
+        rail_rib(k["M_TunnelSeam"], u, RIB)
+    # Franja del techo hundida entre dos rebordes del tubo (llevan su brillo, como el resto del tubo junto a la franja)
+    rail(k["M_TunnelStrip"], 0.5, STRIP_HALF * 2, STRIP_OFF)
+    rail_rib(k["M_TunnelShell"], 0.5, LIP)
+    rail_rib(k["M_TunnelShell"], 0.5, [(-dt, off) for dt, off in reversed(LIP)])
     return k
 
 

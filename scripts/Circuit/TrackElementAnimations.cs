@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace Vectory.Circuit;
 
@@ -58,41 +57,24 @@ public sealed class GateFlash
 	}
 }
 
-// Pulsos del túnel: "count" pulsos repartidos a la misma distancia que recorren el túnel en bucle, en el
-// sentido de la marcha, a "speed" m/s. Cada anillo brilla según su distancia al pulso más cercano.
-public static class TunnelPulse
+// Latido del túnel de paneles (spec docs/circuito-tunel.md, 4.3): el beatC de la maqueta, dos golpes (el segundo al
+// 60 %) por ciclo. Lo calcula el shader tunnel_panels.gdshader; aquí, la misma fórmula para probarla.
+public static class TunnelBeat
 {
-	public const float DefaultWidth = 7f;
+	public const float DefaultSpeed = 250f;      // m/s: lo que avanza el latido por el túnel
+	public const float DefaultFrequency = 1.1f;  // ciclos por segundo
 
-	// Posición de cada pulso (m desde la entrada del túnel) en el instante "time"
-	public static float[] Positions(float time, float tunnelLength, float speed, int count)
+	// Fase del ciclo en el instante "time" a "s" m de la entrada
+	public static float Phase(float time, float s, float speed = DefaultSpeed, float frequency = DefaultFrequency)
 	{
-		count = Math.Max(0, count);
-		var positions = new float[count];
-		if (tunnelLength <= 0f)
-			return positions;
-		for (int k = 0; k < count; k++)
-			positions[k] = PosMod(time * speed + k * tunnelLength / count, tunnelLength);
-		return positions;
+		float x = (time - s / speed) * frequency;
+		return x - MathF.Floor(x);
 	}
 
-	// g = exp(−(x / width)²), con x la distancia del anillo al pulso más cercano
-	public static float Glow(float ringDistance, IReadOnlyList<float> pulses, float width = DefaultWidth)
-	{
-		if (pulses == null || pulses.Count == 0 || width <= 0f)
-			return 0f;
-		float best = float.MaxValue;
-		foreach (float p in pulses)
-			best = MathF.Min(best, MathF.Abs(ringDistance - p));
-		float x = best / width;
-		return MathF.Exp(-x * x);
-	}
+	// beat = e(f / 0,05) + 0,6 · e((f − 0,2) / 0,05) + e((f − 1) / 0,05), con e(x) = exp(−x²)
+	public static float Beat(float f) => E(f / 0.05f) + 0.6f * E((f - 0.2f) / 0.05f) + E((f - 1f) / 0.05f);
 
-	private static float PosMod(float x, float m)
-	{
-		float r = x % m;
-		return r < 0f ? r + m : r;
-	}
+	private static float E(float x) => MathF.Exp(-x * x);
 }
 
 // Ola de los chevrons: se repite "frequency" veces por segundo con un desfase de un ciclo cada "cycleLength" m,

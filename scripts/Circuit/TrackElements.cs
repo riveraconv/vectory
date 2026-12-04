@@ -11,10 +11,11 @@ namespace Vectory.Circuit;
 // marcas de parrilla, túneles, avisos de curva (chevrons) y señales de cresta. Nada se pinta en la pista salvo las
 // marcas de parrilla, que se apagan en la salida. Hijo de Track: lo crea y lo monta Track.Build con sus parámetros.
 //
-// Todo son mallas de líneas agrupadas, generadas una vez sobre el marco de la pista (siguen pendientes y peraltes).
-// Las partes animadas llevan su propio material (parámetros de shader), sin regenerar geometría. Las animaciones
-// salen de clases puras (GateFlash, TunnelPulse, ChevronWave, Heartbeat, StartLightsState, GridMarksFade,
-// TimedDisplay) y avanzan en _Process, así la pausa las congela. No tiene lógica de carrera: solo escucha.
+// Todo son mallas de líneas agrupadas, generadas una vez sobre el marco de la pista (siguen pendientes y peraltes),
+// salvo los túneles, de paneles (TunnelBuilder, spec docs/circuito-tunel.md). Las partes animadas llevan su propio
+// material (parámetros de shader), sin regenerar geometría. Las animaciones salen de clases puras (GateFlash,
+// ChevronWave, Heartbeat, StartLightsState, GridMarksFade, TimedDisplay; el latido del túnel lo calcula su shader) y
+// avanzan en _Process, así la pausa las congela. No tiene lógica de carrera: solo escucha.
 public partial class TrackElements : Node3D
 {
 	// Nombres de acciones y de parámetros de shader creados una vez: con un texto, cada llamada crea un StringName
@@ -31,11 +32,6 @@ public partial class TrackElements : Node3D
 	private static readonly StringName SnLitColor = "lit_color";
 	private static readonly StringName SnPeakBrightness = "peak_brightness";
 	private static readonly StringName SnPeakWhite = "peak_white";
-	private static readonly StringName SnPulseColor = "pulse_color";
-	private static readonly StringName SnPulseCount = "pulse_count";
-	private static readonly StringName SnPulseSpeed = "pulse_speed";
-	private static readonly StringName SnPulseTime = "pulse_time";
-	private static readonly StringName SnPulseWidth = "pulse_width";
 	private static readonly StringName SnWaveTime = "wave_time";
 	private static readonly StringName SnWhiteColor = "white_color";
 	private static readonly StringName SnWhiteMix = "white_mix";
@@ -88,42 +84,6 @@ void fragment() {
 }
 ";
 
-	// Túnel: UV.x = m desde la entrada, UV.y = largo del túnel; UV2.y = 1 en las líneas que pulsan (anillos),
-	// UV2.x = 1 en el segundo trazo de cada anillo, que solo se ve con el pulso (más grosor)
-	private const string TunnelShaderCode = @"
-shader_type spatial;
-render_mode unshaded, cull_disabled;
-
-uniform float pulse_time = 0.0;
-uniform float pulse_speed = 120.0;
-uniform int pulse_count = 2;
-uniform float pulse_width = 7.0;
-uniform vec3 pulse_color = vec3(1.0);
-
-varying float glow;
-
-void vertex() {
-	float len = max(UV.y, 0.001);
-	float best = 1e9;
-	for (int k = 0; k < pulse_count; k++) {
-		float p = mod(pulse_time * pulse_speed + float(k) * len / float(pulse_count), len);
-		best = min(best, abs(UV.x - p));
-	}
-	float x = best / pulse_width;
-	glow = UV2.y * exp(-x * x);
-}
-
-void fragment() {
-	vec3 c = mix(COLOR.rgb, pulse_color, 0.75 * glow) * (1.0 + 1.8 * glow);
-	if (UV2.x > 0.5) {
-		if (glow < 0.02)
-			discard;
-		c *= glow;
-	}
-	ALBEDO = c;
-}
-";
-
 	// Chevrons: UV.x = m desde el inicio del aviso. Misma fórmula que ChevronWave.
 	private const string ChevronShaderCode = @"
 shader_type spatial;
@@ -159,6 +119,7 @@ void fragment() {
 	private const float PanelFadeOut = 0.3f;
 	private const float PanelTextBrightness = 0.85f;     // brillo contenido: el glow no emborrona los números
 
+
 	private const float LightsBelowTop = 2.1f;           // centro del semáforo por debajo del travesaño (12 → 9,9 m)
 	private const float LightsPanelWidth = 10.8f;
 	private const float LightsPanelHeight = 2.3f;
@@ -172,11 +133,6 @@ void fragment() {
 	private const float GridBrightness = 0.85f;
 	private const float GridNumberHeight = 1.4f;
 	private const float GridNumberGap = 1f;              // detrás del marco (legible desde detrás de la nave)
-
-	private const float TunnelMouthDepth = 1.2f;         // segundo anillo de cada boca, hacia fuera
-	private const float TunnelThickGap = 0.15f;          // segundo trazo de anillos y bocas, sobre el eje
-	private const float TunnelRailBrightness = 0.75f;
-	private const float TunnelLatticeBrightness = 0.45f;
 
 	private const float ChevronPost = 0.4f;
 	private const float ChevronCenter = 1.6f;            // sobre el borde superior de la barrera
@@ -211,7 +167,7 @@ void fragment() {
 	private ShaderMaterial _gridMaterial;
 	private readonly List<(Label3D Label, Color Color)> _gridNumbers = new();
 
-	private ShaderMaterial _tunnelMaterial;
+	private List<ShaderMaterial> _tunnelMaterials = new();
 	private ShaderMaterial _chevronMaterial;
 	private ShaderMaterial _beaconMaterial;
 
@@ -353,7 +309,8 @@ void fragment() {
 
 		UpdateGrid();
 
-		_tunnelMaterial?.SetShaderParameter(SnPulseTime, _time);
+		for (int i = 0; i < _tunnelMaterials.Count; i++)
+			_tunnelMaterials[i].SetShaderParameter(TunnelBuilder.SnTime, _time);
 		_chevronMaterial?.SetShaderParameter(SnWaveTime, _time);
 		_beaconMaterial?.SetShaderParameter(SnBrightness, Heartbeat.Brightness(_time, BeaconBeatFrequency, 1f, 1.5f));
 		if (_track.CrestWarnings.Count > 0)
@@ -530,75 +487,11 @@ void fragment() {
 	// Túneles
 	// ---------------------------------------------------------------
 
-	// Sección octogonal abierta por abajo: anillos azules cada RingSpacing m (con un segundo trazo que se ve con el
-	// pulso), largueros cian en los 8 vértices, una diagonal por cara entre anillos (alternando como un tablero) y
-	// bocas de anillo doble. Una sola malla y un material para todos los túneles.
+	// Túnel de paneles (spec docs/circuito-tunel.md): las piezas de Blender dobladas por el marco de la pista
+	// (TunnelBuilder); aquí solo se guardan sus materiales para pasarles el tiempo
 	private void BuildTunnels()
 	{
-		if (_track.Tunnels.Count == 0)
-			return;
-
-		NVec2[] profile = TrackElementShapes.TunnelProfile(_track.TrackWidth * 0.5f, _track.TunnelClearance, _track.TunnelHeight);
-		Color ring = Palette.TunnelRing;
-		Color rail = Dim(Palette.TunnelRail, TunnelRailBrightness);
-		Color lattice = Dim(Palette.TunnelRing, TunnelLatticeBrightness);
-		var lines = new LineBatch();
-
-		foreach (TrackSpan tunnel in _track.Tunnels)
-		{
-			float length = tunnel.Length;
-			float[] rings = TrackElementShapes.TunnelRings(tunnel, _track.TunnelRingSpacing);
-			var points = new Vector3[rings.Length][];
-			for (int i = 0; i < rings.Length; i++)
-				points[i] = Arch(_frame.At(rings[i]), profile);
-
-			Vector2 Uv(float s) => new(s - tunnel.Start, length);
-			var pulsing = new Vector2(0f, 1f);
-			var pulsingThick = new Vector2(1f, 1f);
-
-			for (int i = 0; i < rings.Length; i++)
-			{
-				AddPolyline(lines, points[i], ring, Uv(rings[i]), pulsing);
-				AddPolyline(lines, Arch(_frame.At(rings[i] + TunnelThickGap), profile), ring, Uv(rings[i]), pulsingThick);
-			}
-
-			for (int i = 0; i < rings.Length - 1; i++)
-			{
-				Vector2 uvA = Uv(rings[i]);
-				Vector2 uvB = Uv(rings[i + 1]);
-				for (int k = 0; k < profile.Length; k++)
-					lines.Add(points[i][k], points[i + 1][k], rail, uvA, uvB);
-				for (int k = 0; k < profile.Length - 1; k++)
-				{
-					if ((i + k) % 2 == 0)
-						lines.Add(points[i][k], points[i + 1][k + 1], lattice, uvA, uvB);
-					else
-						lines.Add(points[i][k + 1], points[i + 1][k], lattice, uvA, uvB);
-				}
-			}
-
-			// Bocas: segundo anillo 1,2 m hacia fuera, unido por los vértices, y las dos con trazo doble siempre visible
-			AddMouth(lines, profile, points[0], tunnel.Start, -TunnelMouthDepth, ring, Uv(tunnel.Start), pulsing);
-			AddMouth(lines, profile, points[^1], tunnel.End, TunnelMouthDepth, ring, Uv(tunnel.End), pulsing);
-		}
-
-		_tunnelMaterial = new ShaderMaterial { Shader = new Shader { Code = TunnelShaderCode } };
-		_tunnelMaterial.SetShaderParameter(SnPulseSpeed, _track.TunnelPulseSpeed);
-		_tunnelMaterial.SetShaderParameter(SnPulseCount, Mathf.Max(0, _track.TunnelPulseCount));
-		_tunnelMaterial.SetShaderParameter(SnPulseWidth, TunnelPulse.DefaultWidth);
-		_tunnelMaterial.SetShaderParameter(SnPulseColor, Rgb(Palette.TunnelPulse));
-		AddMesh("Tunnels", lines, _tunnelMaterial);
-	}
-
-	private void AddMouth(LineBatch lines, NVec2[] profile, Vector3[] inner, float s, float outward, Color color, Vector2 uv, Vector2 uv2)
-	{
-		float sign = Mathf.Sign(outward);
-		Vector3[] outer = Arch(_frame.At(s + outward), profile);
-		AddPolyline(lines, outer, color, uv, uv2);
-		AddPolyline(lines, inner, color, uv, Vector2.Zero);   // trazo doble de la boca interior: sin pulso, siempre visible
-		AddPolyline(lines, Arch(_frame.At(s + outward + sign * TunnelThickGap), profile), color, uv, Vector2.Zero);
-		for (int k = 0; k < inner.Length; k++)
-			lines.Add(inner[k], outer[k], color, uv, uv, uv2);
+		_tunnelMaterials = TunnelBuilder.Build(this, _track);
 	}
 
 	// ---------------------------------------------------------------
@@ -711,12 +604,6 @@ void fragment() {
 		for (int k = 0; k < profile.Length; k++)
 			points[k] = P(f, profile[k].X, profile[k].Y);
 		return points;
-	}
-
-	private static void AddPolyline(LineBatch lines, Vector3[] points, Color color, Vector2 uv, Vector2 uv2)
-	{
-		for (int k = 0; k < points.Length - 1; k++)
-			lines.Add(points[k], points[k + 1], color, uv, uv, uv2);
 	}
 
 	private static Vector3 P(in FramePoint f, float lateral, float height) => G(f.PointAt(lateral, height));

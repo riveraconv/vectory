@@ -30,7 +30,22 @@ public class TunnelTestCircuitTests
         Assert.Equal("circuit_tunnel_test", file.Id);
         Assert.True(file.IsTest);
         Assert.Equal(40f, file.TrackWidth);
-        Assert.Equal(3, file.CheckpointCount);
+        Assert.Equal(2, file.CheckpointCount);
+    }
+
+    // Dos checkpoints, no tres: así ninguno cae dentro del túnel (decisión del usuario en circuito-tunel, etapa 2)
+    [Fact]
+    public void Checkpoints_AreOutsideTheTunnel()
+    {
+        TrackFile file = TrackFile.Load(Name);
+        List<Vector3> plan = file.Centerline();
+        float[] cumulative = CenterlineBuilder.CumulativeDistances(plan);
+
+        List<int> indices = CenterlineBuilder.CheckpointIndices(plan, file.CheckpointCount);
+
+        Assert.Equal(2, indices.Count);
+        foreach (int index in indices)
+            Assert.False(cumulative[index] >= 821f && cumulative[index] <= 1221f, $"checkpoint en {cumulative[index]} m");
     }
 
     [Fact]

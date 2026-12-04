@@ -67,38 +67,6 @@ public static class TrackElementShapes
 		};
 	}
 
-	// Túnel: octógono abierto por abajo (los extremos quedan a ras de pista)
-	public static Vector2[] TunnelProfile(float halfTrackWidth, float clearance, float height)
-	{
-		float w = halfTrackWidth + clearance;
-		return new[]
-		{
-			new Vector2(-w, 0f),
-			new Vector2(-w, 0.42f * height),
-			new Vector2(-0.72f * w, 0.84f * height),
-			new Vector2(-0.32f * w, height),
-			new Vector2(0.32f * w, height),
-			new Vector2(0.72f * w, 0.84f * height),
-			new Vector2(w, 0.42f * height),
-			new Vector2(w, 0f)
-		};
-	}
-
-	// Anillos del túnel: cada "spacing" m desde el inicio; si el último tramo no cuadra, el último va justo en el fin
-	public static float[] TunnelRings(TrackSpan span, float spacing)
-	{
-		var rings = new List<float>();
-		if (span.Length <= 0f)
-			return rings.ToArray();
-
-		spacing = MathF.Max(0.5f, spacing);
-		const float Epsilon = 0.01f;
-		for (int k = 0; span.Start + k * spacing < span.End - Epsilon; k++)
-			rings.Add(span.Start + k * spacing);
-		rings.Add(span.End);
-		return rings.ToArray();
-	}
-
 	// Chevrons de un aviso de curva: cada "spacing" m desde el inicio, sin pasar del fin
 	public static float[] ChevronPositions(TrackSpan span, float spacing)
 	{

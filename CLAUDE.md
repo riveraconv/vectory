@@ -38,7 +38,7 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 
 ## Estilo visual
 
-- Circuitos, entorno, efectos, menús y HUD de las esquinas: solo líneas y aristas luminosas, fondo oscuro, bloom moderado. Naves y cabinas: 3D realista con PBR, cada nave con su estilo (VECTOR carreras, BLADE militar, HAMMER industrial) y su paleta propia.
+- Circuitos, entorno, efectos, menús y HUD de las esquinas: solo líneas y aristas luminosas, fondo oscuro, bloom moderado. Excepción: los túneles son sólidos (paneles de Blender, sin texturas ni luces: color y brillo del shader). Naves y cabinas: 3D realista con PBR, cada nave con su estilo (VECTOR carreras, BLADE militar, HAMMER industrial) y su paleta propia.
 - **`Palette.cs` es la única fuente de colores.** No escribas colores a mano en otros scripts. Verde, rojo y amarillo solo para el delta de TIME TRIAL y los daños; blanco solo para mezclar en destellos y la marca de parrilla del jugador.
 - Respeta el estilo de indentación de cada archivo.
 
@@ -64,7 +64,7 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 
 ## Estado
 
-- Versión **0.35.0**. Última spec cerrada: `docs/sonido-8-choques.md` (golpes medio y fuerte contra la barrera y entre naves, calculados en un búfer en otro hilo, y roce continuo de barrera, de lado y por detrás; sin metralleta, con `CollisionSoundGate`; en tu nave y en los rivales), con el aterrizaje de `docs/sonido-7-aterrizaje.md` v3.0 (el golpe medio entre naves). El detalle de todo lo hecho, en `docs/historial.md`.
+- Versión **0.36.0**. Última spec cerrada: `docs/circuito-tunel.md` (túnel de paneles: piezas de Blender dobladas en Godot por el marco de la pista, con la franja del techo que late; en Circuit_Tunnel-Test). La anterior, `docs/sonido-8-choques.md` (golpes y roce de barrera y entre naves, en tu nave y en los rivales). El detalle de todo lo hecho, en `docs/historial.md`.
 - Capas de pantalla en carrera: visión túnel 1, cabina 3D 2, HUD 3, pausa 10, depuración 11.
 - `docs/escenografia.md` y el resto de `docs/efectos-velocidad.md` (FOV +14°, partículas de las toberas) siguen **sin implementar**. No se tocan hasta que el usuario lo diga.
 - Pendiente: un suelo de pista y de túnel que reciba luz (la luz en pista y los focos de `efectos-8-luces` esperan en la capa 2, y su sombra de contacto, aplazada); CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, ajustar el contorno interior de la cabina, reajustar la dificultad de los rivales cuando haya circuitos nuevos; las mejoras del sonido, por el orden de `docs/sonido-1c-motor-5b.md`, 7, y el grupo AUDIO de SETTINGS.

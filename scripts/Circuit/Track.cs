@@ -72,11 +72,10 @@ public partial class Track : Node3D
 	[Export] public float StartLightsFlashDuration = 0.7f;   // destello cian de la salida
 
 	[ExportGroup("Túneles")]
-	[Export] public float TunnelHeight = 11f;
-	[Export] public float TunnelClearance = 2f;
-	[Export] public float TunnelRingSpacing = 8f;
-	[Export] public float TunnelPulseSpeed = 120f;   // m/s
-	[Export] public int TunnelPulseCount = 2;
+	[Export] public float TunnelBeatSpeed = TunnelBeat.DefaultSpeed;           // m/s que avanza el latido
+	[Export] public float TunnelBeatFrequency = TunnelBeat.DefaultFrequency;   // latidos por segundo
+	[Export] public float TunnelGlow = 0.13f;                                  // brillo del tubo (factor de g)
+	[Export] public float TunnelStripMax = 2f;                                 // brillo máximo de la franja (0,4 + 1,6)
 
 	[ExportGroup("Avisos de curva")]
 	[Export] public float ChevronSpacing = 9f;

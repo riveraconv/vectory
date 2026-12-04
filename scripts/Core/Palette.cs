@@ -85,9 +85,18 @@ public static class Palette
 	public static readonly Color StartLamp = Orange;                // luces del semáforo de la meta (apagada al 50 %)
 	public static readonly Color StartLampLit = Orange.Lerp(White, 0.15f);   // luz encendida: naranja con un toque de blanco
 	public static readonly Color StartLampGo = Cyan;                // destello de salida
-	public static readonly Color TunnelRing = Blue;                 // anillos y celosía del túnel
-	public static readonly Color TunnelRail = Cyan;                 // largueros del túnel
-	public static readonly Color TunnelPulse = Cyan.Lerp(White, 0.6f);      // casi blanco cian del pulso
+	// Túnel de paneles (spec docs/circuito-tunel.md, 4.3): los colores de la maqueta. CY y BL son Cyan y Blue; el
+	// naranja del borde es el de la maqueta (1, 0,55, 0,15), más rojo que Orange. Van al shader tal cual, sin pasar
+	// de sRGB a lineal, como los demás colores de los elementos del circuito
+	public static readonly Color TunnelCyan = Cyan;                              // brillo del tubo y franja del techo
+	public static readonly Color TunnelBlue = Blue;                              // juntas y líneas de la piel exterior
+	public static readonly Color TunnelWhite = new Color(0.85f, 1f, 1f);         // franja del techo en el latido
+	public static readonly Color TunnelEdge = new Color(1f, 0.55f, 0.15f);       // borde de las bocas
+	// Tubo y marco, más oscuros que en la maqueta (0,03 / 0,045 / 0,08 y 0,06 / 0,085 / 0,14), que en la carrera se veían
+	// grises y claros: decisión del usuario al validar la etapa 2
+	public static readonly Color TunnelShell = new Color(0.012f, 0.018f, 0.034f);  // tubo por dentro
+	public static readonly Color TunnelFrame = new Color(0.028f, 0.04f, 0.068f);   // marco de las bocas
+	public static readonly Color TunnelOuter = new Color(0.022f, 0.032f, 0.055f); // piel exterior
 	public static readonly Color CurveChevron = Orange;             // chevrons de los avisos de curva
 	public static readonly Color CrestBeacon = Orange;              // balizas ^ de cresta
 	public static readonly Color CrestBarrier = Orange;             // tramo de barrera iluminada de la cresta
