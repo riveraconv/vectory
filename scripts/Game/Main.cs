@@ -508,9 +508,10 @@ public partial class Main : Node3D
 		_player.StepCrashFeel(delta);
 	}
 
-	// Golpes de choque de este paso (spec docs/sonido-8-choques.md): los de todas las naves pasan por la puerta sin metralleta
+	// Golpes de choque y roce de este paso (spec docs/sonido-8-choques.md): los golpes de todas las naves pasan por la puerta sin metralleta
 	// (contra la barrera, y entre naves solo en RACE); por ahora suenan los que caen en tu nave (etapa 1; los rivales, en la
-	// 3). Solo los golpes que cuentan (la espera de 0,3 s); sin contacto entre naves (F9 CONTACT, atravesables) no hay avisos
+	// 3). Solo los golpes que cuentan (la espera de 0,3 s); sin contacto entre naves (F9 CONTACT, atravesables) no hay avisos.
+	// El roce continuo, por ahora solo el de tu nave (etapa 2)
 	private void UpdateCollisionSounds(double delta)
 	{
 		_hitClock += delta;
@@ -526,9 +527,11 @@ public partial class Main : Node3D
 			for (int ri = 0; ri < _rivals.Ships.Count; ri++)
 				ResetHitsOnRespawn(_rivals.Ships[ri].Car.Id, _rivals.Ships[ri].Car.Respawns);
 
+		gate.ScrapeHold = _player.SynthScrapeHold;
 		BarrierTouch touch = _player.LastBarrierTouch;
 		if (touch.Contact && Vectory.Audio.CollisionSoundGate.TryLevel(touch.IsNewImpact, touch.Level, out var level))
 			ApplyHit(gate.Barrier(_player.Id, level, t, 0));
+		UpdatePlayerScrape(gate, touch, t);
 		if (_rivals == null)
 			return;
 		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
@@ -546,6 +549,32 @@ public partial class Main : Node3D
 			int rammer = e.RoleA == ContactRole.Rammer ? e.A : e.RoleB == ContactRole.Rammer ? e.B : -1;
 			ApplyHit(gate.Ships(e.A, e.B, rammer, el, t, DistanceToPlayer(e.A), DistanceToPlayer(e.B)));
 		}
+	}
+
+	// Roce continuo de tu nave (spec docs/sonido-8-choques.md, 4.3 y 5.4): cualquier paso en contacto con la barrera que no
+	// sea un golpe que cuenta, o un roce con otra nave (de lado o por detrás); si roza la barrera y una nave a la vez, manda
+	// la barrera. Un golpe suena encima del roce, que sigue
+	private void UpdatePlayerScrape(Vectory.Audio.CollisionSoundGate gate, in BarrierTouch touch, double t)
+	{
+		var kind = Vectory.Audio.ScrapeSoundKind.None;
+		if (touch.Contact && !touch.IsNewImpact)
+			kind = Vectory.Audio.ScrapeSoundKind.Barrier;
+		else if (_rivals != null)
+		{
+			for (int ci = 0; ci < _rivals.Contacts.Events.Count && kind == Vectory.Audio.ScrapeSoundKind.None; ci++)
+			{
+				ShipContactEvent e = _rivals.Contacts.Events[ci];
+				if (e.IsNewImpact || (e.A != _player.Id && e.B != _player.Id))
+					continue;
+				if (e.Graze == GrazeKind.Side)
+					kind = Vectory.Audio.ScrapeSoundKind.Side;
+				else if (e.Graze == GrazeKind.Rear)
+					kind = Vectory.Audio.ScrapeSoundKind.Rear;
+			}
+		}
+		Vectory.Audio.ScrapeAction action = gate.Scrape(_player.Id, kind, t);
+		if (action != Vectory.Audio.ScrapeAction.None)
+			_player.ScrapeSound(action, action == Vectory.Audio.ScrapeAction.Stop ? gate.ScrapeKind(_player.Id) : kind);
 	}
 
 	private void ResetHitsOnRespawn(int id, int respawns)

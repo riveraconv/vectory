@@ -1237,6 +1237,16 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido: sin golpes, salida de tu nave igual al bit que el commit anterior (las tres naves, en cabina y fuera, con aterrizaje); tocar golpes no reserva memoria. Carrera de 90 s sin ventana con el piloto: un golpe entre naves sonó en tu nave, sin errores.
 - Trampa: corriendo sin ventana con `--fixed-fps` el motor avisa de cortes del búfer (`Engine buffer underrun`) sin parar: el audio falso va a tiempo real y la simulación no; no es un fallo.
 
+## Sonido 8: etapa 2, roce continuo en tu nave
+
+(spec `docs/sonido-8-choques.md` v1.1, sección 4 y regla 4 de la 5): hecha, con tests de la lógica pura y validada por el usuario jugando. Suena el roce contra la barrera, de lado y por detrás en tu nave; los rivales, en la etapa 3.
+
+- `ScrapeVoice` es el `process` de la maqueta traducido casi línea a línea (bloques de 128, grano de clic al arrancar, suelta de 0,119 s). Comprobado con el aleatorio de `SynthRandom`: los tres tipos dan los mismos valores muestra a muestra que la maqueta.
+- Qué roce es: barrera si hay contacto con ella sin golpe nuevo; si no, un aviso de tu nave sin golpe nuevo con roce de lado o por detrás. Lo decide `CollisionSoundGate.Scrape` por nave (ya preparado para las 8).
+- Decisiones (spec 1.1 y propias): el roce se apaga a los 0,15 s del último aviso (`SynthScrapeHold`), así el parpadeo medido en la etapa 0 (huecos de ~33 ms) no lo hace tartamudear; cambiar de tipo sonando no rearranca ni hace clic, solo cambia los parámetros, y su G se suaviza en ~10 ms. Suena en la mezcla de fuera como los golpes (filtro de cabina, sin tanh). Recolocar, reiniciar y F10 lo callan al momento.
+- Medido: sin roces, salida de tu nave igual al bit que el commit anterior; `Mix` no reserva memoria. Carrera de 90 s sin ventana con el piloto: un roce por detrás detectado, sin errores.
+- Trampa: sin ventana, el roce sigue «activo» muchos segundos de juego tras parar; es el audio falso a tiempo real frente a la simulación acelerada (en tiempo real tarda lo que debe), no una voz colgada.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

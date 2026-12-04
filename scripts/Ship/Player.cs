@@ -639,6 +639,12 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthHitStrongK = RecipeDefaults.HitK[1];
 	[Export(PropertyHint.Range, "0,3,0.05")] public float SynthHitSoundCooldown = (float)CollisionSoundGate.DefaultHitCooldown;   // s: un golpe por nave y tipo
 	[Export(PropertyHint.Range, "1,16,1")] public int SynthMaxHitVoices = CollisionSoundGate.DefaultMaxVoices;   // golpes sonando a la vez entre todas
+	// Roce continuo (sonido-8, 4): volumen, G de cada tipo y espera antes de apagarse si el contacto parpadea
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthScrapeVolume = RecipeDefaults.ScrapeVolume;
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthScrapeWallG = RecipeDefaults.ScrapeG[0];   // barrera
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthScrapeSideG = RecipeDefaults.ScrapeG[1];   // naves, de lado
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthScrapeRearG = RecipeDefaults.ScrapeG[2];   // naves, por detrás
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthScrapeHold = (float)CollisionSoundGate.DefaultScrapeHold;   // s
 	// Lo de fuera de la nave oído desde cabina (sonido-7, decisión del usuario): paso bajo y realce de graves
 	[ExportSubgroup("Cabina (exterior)")]
 	[Export(PropertyHint.Range, "500,18000,10")] public float SynthCabinCutoff = RecipeDefaults.CabinCutoff;   // Hz
@@ -743,6 +749,10 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.HitG[1] = SynthHitStrongG;
 		r.HitK[0] = SynthHitMediumK;
 		r.HitK[1] = SynthHitStrongK;
+		r.ScrapeVolume = SynthScrapeVolume;
+		r.ScrapeG[0] = SynthScrapeWallG;
+		r.ScrapeG[1] = SynthScrapeSideG;
+		r.ScrapeG[2] = SynthScrapeRearG;
 		r.CabinCutoff = SynthCabinCutoff;
 		r.CabinShelfDb = SynthCabinShelf;
 	}
@@ -2074,6 +2084,9 @@ public partial class Player : CharacterBody3D, IContactShip
 
 	// Golpe de tu nave sustituido por otro (sonido-8, 5): fundido de 5 ms
 	public void CutHitSound(HitSoundKind kind) => _engineSound?.CutHit(kind);
+
+	// Roce continuo de tu nave (sonido-8, 4): lo decide Main con CollisionSoundGate
+	public void ScrapeSound(ScrapeAction action, ScrapeSoundKind kind) => _engineSound?.Scraping(action, kind);
 
 	// Contactos de este paso para la luz y el temblor de la cabina: los marca Main (barrera y otras naves) y luego
 	// llama a StepCrashFeel

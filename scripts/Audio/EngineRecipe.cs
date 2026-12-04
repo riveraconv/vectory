@@ -83,6 +83,9 @@ public sealed class EngineRecipe
 	public float CollisionVolume = 1f;
 	public readonly float[] HitG = { (float)CollisionGenerator.DefaultMediumG, (float)CollisionGenerator.DefaultStrongG };
 	public readonly float[] HitK = { (float)CollisionGenerator.DefaultMediumK, (float)CollisionGenerator.DefaultStrongK };
+	// Roce continuo (sonido-8, 4 y 9): volumen (por fuera de la voz) y G de cada tipo (barrera, de lado, por detrás)
+	public float ScrapeVolume = 1f;
+	public readonly float[] ScrapeG = { (float)ScrapeVoice.DefaultWallG, (float)ScrapeVoice.DefaultSideG, (float)ScrapeVoice.DefaultRearG };
 
 	// Lo de fuera de la nave oído desde cabina (decisión del usuario en sonido-7: golpes, roces y demás, con filtro; subgrupo
 	// «Cabina (exterior)» del Inspector): paso bajo y realce de graves, como la vista de cabina de la maqueta del aterrizaje

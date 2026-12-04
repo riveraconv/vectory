@@ -21,11 +21,24 @@ public readonly record struct HitSoundDecision(bool Play, int Ship, HitSoundKind
 // 5. como mucho MaxVoices golpes sonando entre todas: el tuyo sustituye al del rival más lejano; el de un rival, al más
 //    lejano si este está más lejos; si no, no suena (ni abre ventana).
 // Un golpe nuevo en una nave cuyo golpe del mismo tipo aún suena va a la misma voz (la voz funde el viejo). Una voz deja
-// de contar al acabar su búfer. Ids de 0 a maxShips − 1 (los demás se ignoran). Sin basura. Lógica pura.
+// de contar al acabar su búfer. Y el roce (4.3 y 5.4, Scrape): no se reinicia con avisos repetidos; si el contacto
+// parpadea, espera ScrapeHold s desde el último aviso antes de apagarse, y si vuelve en ese rato sigue sin clic; si cambia
+// de tipo sonando, se cambia sin apagar. Ids de 0 a maxShips − 1 (los demás se ignoran). Sin basura. Lógica pura.
 public sealed class CollisionSoundGate
 {
 	public const double DefaultHitCooldown = 0.6;
 	public const int DefaultMaxVoices = 4;
+	public const double DefaultScrapeHold = 0.15;
+
+	private struct ScrapeState
+	{
+		public bool On;
+		public ScrapeSoundKind Kind;
+		public double Last;   // tiempo del último aviso de roce
+	}
+
+	private readonly ScrapeState[] _scrapes;
+	public double ScrapeHold = DefaultScrapeHold;
 
 	private struct Window
 	{
@@ -56,8 +69,43 @@ public sealed class CollisionSoundGate
 		_ships = maxShips;
 		_windows = new Window[maxShips * 2];
 		_voices = new Voice[voiceCapacity];
+		_scrapes = new ScrapeState[maxShips];
 		Clear();
 	}
+
+	// El roce de una nave en este paso: kind, el que roza ahora (barrera antes que naves, lo decide quien llama), o None
+	// si no roza. Devuelve qué hacer con su voz de roce
+	public ScrapeAction Scrape(int ship, ScrapeSoundKind kind, double time)
+	{
+		if (!Valid(ship))
+			return ScrapeAction.None;
+		ref ScrapeState s = ref _scrapes[ship];
+		if (kind != ScrapeSoundKind.None)
+		{
+			s.Last = time;
+			if (!s.On)
+			{
+				s.On = true;
+				s.Kind = kind;
+				return ScrapeAction.Start;
+			}
+			if (kind != s.Kind)
+			{
+				s.Kind = kind;
+				return ScrapeAction.SetType;
+			}
+			return ScrapeAction.None;
+		}
+		if (s.On && time - s.Last >= ScrapeHold - 1e-9)
+		{
+			s.On = false;
+			return ScrapeAction.Stop;
+		}
+		return ScrapeAction.None;
+	}
+
+	// El tipo de roce que suena en una nave (None si no suena)
+	public ScrapeSoundKind ScrapeKind(int ship) => Valid(ship) && _scrapes[ship].On ? _scrapes[ship].Kind : ScrapeSoundKind.None;
 
 	// El nivel que suena de un aviso de choque: solo los golpes medios y fuertes que cuentan (5.7: uno dentro de la espera
 	// de 0,3 s llega como roce o sin IsNewImpact, y no suena)
@@ -128,7 +176,7 @@ public sealed class CollisionSoundGate
 		return new HitSoundDecision(true, owner, HitSoundKind.Ships, level, cut, cutKind, cut2 >= 0 ? cut2 : cut3, HitSoundKind.Ships);
 	}
 
-	// Recolocación: su ventana a 0 y sus golpes dejan de sonar (quien lo usa los corta sin sonido)
+	// Recolocación: su ventana a 0 y sus golpes y su roce dejan de sonar (quien lo usa los corta sin sonido)
 	public void ResetShip(int ship)
 	{
 		if (!Valid(ship))
@@ -137,6 +185,7 @@ public sealed class CollisionSoundGate
 		_windows[ship * 2 + 1] = new Window { Until = double.NegativeInfinity, Owner = -1 };
 		Release(ship, HitSoundKind.Barrier);
 		Release(ship, HitSoundKind.Ships);
+		_scrapes[ship] = default;   // y su roce (quien lo usa lo calla sin sonido)
 	}
 
 	// Un golpe de esa nave y tipo se ha cortado por otro motivo (F10, fuera de alcance): deja de contar para el tope
@@ -152,6 +201,7 @@ public sealed class CollisionSoundGate
 		for (int i = 0; i < _windows.Length; i++)
 			_windows[i] = new Window { Until = double.NegativeInfinity, Owner = -1 };
 		Array.Clear(_voices);
+		Array.Clear(_scrapes);
 	}
 
 	private bool Valid(int ship) => ship >= 0 && ship < _ships;
@@ -206,4 +256,13 @@ public sealed class CollisionSoundGate
 		};
 		return true;
 	}
+}
+
+// Qué hacer con la voz de roce de una nave (CollisionSoundGate.Scrape)
+public enum ScrapeAction
+{
+	None,      // nada: sigue como estaba
+	Start,     // empieza (con clic de entrada)
+	SetType,   // cambia de tipo sonando, sin clic
+	Stop       // se apaga sin cortar
 }

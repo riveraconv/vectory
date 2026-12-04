@@ -149,7 +149,17 @@ public partial class EngineSynthView : AudioStreamPlayer
 			_synths[c]?.CutHit(kind);
 	}
 
-	// Recolocación: gas, boost, bajón y frenada a 0 al momento; el aterrizaje y los golpes, sin sonido
+	// Roce continuo (sonido-8, 4): lo que decide CollisionSoundGate, en los dos sintetizadores con la misma semilla (mono)
+	public void Scraping(ScrapeAction action, ScrapeSoundKind kind)
+	{
+		if (action == ScrapeAction.None || _hitSeeds == null)
+			return;
+		int seed = action == ScrapeAction.Start ? (int)(_hitSeeds.Next() * int.MaxValue) + 1 : 0;
+		for (int c = 0; c < 2; c++)
+			_synths[c]?.Scraping(action, kind, seed);
+	}
+
+	// Recolocación: gas, boost, bajón y frenada a 0 al momento; el aterrizaje, los golpes y el roce, sin sonido
 	public void ResetDrive()
 	{
 		_landing?.Cancel();
