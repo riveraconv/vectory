@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTORY · Choques</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: maqueta de sonido VECTORY, directa, sin parámetros
+   IDEA: tramo recto de pista visto desde arriba, con las dos barreras
+   PICTURE: la pista, tu nave y dos rivales, a todo el ancho
+   COLOUR/TYPE: fondo #05070D, cian pista, magenta rivales, naranja golpe; Orbitron + Rajdhani
+   LAYOUT: título, escena grande, controles en filas debajo */
+:root{color-scheme:dark;--bg:#05070D;--cy:#36E7FF;--bl:#245BFF;--mg:#FF43D0;--or:#FF9D32;--mu:#A6B8D8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#e8f6ff;font:16px/1.5 Rajdhani,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:18px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 26px/1.1 Orbitron,sans-serif;color:var(--cy);margin:0;letter-spacing:.04em}
+header p{margin:0;color:var(--mu);font-size:16px}
+.fig{position:relative;height:clamp(260px,46vh,440px);margin:8px max(4vw,16px);border:1px solid #16304a;border-radius:6px;overflow:hidden}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+#start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,7,13,.78);border:0;color:var(--cy);font:700 20px Orbitron,sans-serif;cursor:pointer;width:100%}
+#start span{border:1px solid var(--cy);padding:14px 26px;border-radius:4px}
+#hit{position:absolute;right:14px;top:10px;font:700 18px Orbitron,sans-serif;color:var(--or);opacity:0;transition:opacity .6s}
+</style>
+<header>
+  <h1>VECTORY · Choques</h1>
+  <p>Versión final 1.1: barrera y naves, roce, medio y fuerte, en la línea del aterrizaje · duración ×2 · 300 km/h</p>
+</header>
+<div class="fig"><canvas id="cv"></canvas><div id="hit"></div><button id="start"><span>PULSA PARA EMPEZAR</span></button></div>
+
+<style>
+.ctl{padding:6px max(4vw,16px) 28px;display:grid;gap:14px}
+.grp{display:grid;gap:8px;padding:12px 0;border-top:1px solid #16304a}
+.grp h2{font:700 15px Orbitron,sans-serif;color:var(--cy);margin:0;letter-spacing:.04em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>b{font:500 13px Orbitron,sans-serif;color:var(--mu);width:110px}
+button.b{min-height:44px;padding:8px 16px;background:#0a1220;color:#cfe9ff;border:1px solid #23405f;border-radius:4px;font:600 16px Rajdhani,sans-serif;cursor:pointer;touch-action:none;user-select:none}
+button.b:hover{border-color:var(--cy)}
+button.b:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button.b.on{background:#0b2a38;border-color:var(--cy);color:var(--cy)}
+button.b.j{border-color:#5a3a12;color:#ffd3a0}
+button.b.j:hover,button.b.j.on{border-color:var(--or);background:#2a1a08}
+button.b small{color:var(--mu);font-size:13px;margin-left:6px}
+.desc{color:var(--mu);font-size:16px;margin:0}
+.note{color:#6f7f99;font-size:13px;margin:0}
+@media(max-width:600px){.row>b{width:100%}}
+</style>
+<section class="ctl">
+  <div class="grp">
+    <h2>BARRERA</h2>
+    <div class="row"><b>GOLPE</b>
+      <button class="b j" data-h="wall">Roce (mantener)<small>Q</small></button>
+      <button class="b j" data-i="wall:medio">Medio<small>W</small></button>
+      <button class="b j" data-i="wall:fuerte">Fuerte<small>E</small></button>
+    </div>
+    <p class="desc">Roce A (seco) · medio y fuerte B (pesado).</p>
+  </div>
+  <div class="grp">
+    <h2>NAVES</h2>
+    <div class="row"><b>GOLPE</b>
+      <button class="b j" data-h="side">Roce de lado (mantener)<small>A</small></button>
+      <button class="b j" data-h="rear">Roce por detrás (mantener)<small>S</small></button>
+      <button class="b j" data-i="ship:medio">Medio · alcance<small>D</small></button>
+      <button class="b j" data-i="ship:fuerte">Fuerte · de lado<small>F</small></button>
+    </div>
+    <p class="desc">Roce de lado A · roce por detrás (el sordo) · medio y fuerte A (dos cascos) con chispas de siseo.</p>
+  </div>
+  <div class="grp">
+    <div class="row"><b>ESCENA</b>
+      <button class="b" id="bWho">Quién: tú</button>
+      <button class="b" id="bView">Vista: persecución</button>
+      <button class="b on" id="bEng">Motor: sí</button>
+    </div>
+    <p class="note">Niveles con los umbrales de siempre: roce menos de 30 km/h de cierre, medio de 30 a 90 y fuerte 90 o más. El roce suena mientras dura el contacto y se genera en tiempo real; medio y fuerte se calculan enteros en un búfer, como el aterrizaje. «Quién: rivales» hace que choquen dos rivales unos 30 m por delante, para oírlo desde fuera. Teclas: Q W E barrera · A S D F naves · R quién · V vista.</p>
+  </div>
+</section>
+
+<script>
+{
+/* ================= utilidades (las mismas que el aterrizaje) ================= */
+function mkRng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+/* biquad RBJ (fórmulas de Web Audio), Q lineal. Clase para poder cambiar coeficientes en tiempo real */
+class Biquad{constructor(){this.b0=this.b1=this.b2=this.a1=this.a2=0;this.x1=this.x2=this.y1=this.y2=0}
+ set(type,f,Q,fs){const w=2*Math.PI*Math.min(f,fs*.45)/fs,c=Math.cos(w),a=Math.sin(w)/(2*Q);let b0,b1,b2;
+  if(type==='lp'){b0=(1-c)/2;b1=1-c;b2=(1-c)/2}else if(type==='hp'){b0=(1+c)/2;b1=-(1+c);b2=(1+c)/2}else{b0=a;b1=0;b2=-a}
+  const a0=1+a;this.b0=b0/a0;this.b1=b1/a0;this.b2=b2/a0;this.a1=-2*c/a0;this.a2=(1-a)/a0;return this}
+ reset(){this.x1=this.x2=this.y1=this.y2=0;return this}
+ p(x){const y=this.b0*x+this.b1*this.x1+this.b2*this.x2-this.a1*this.y1-this.a2*this.y2;this.x2=this.x1;this.x1=x;this.y2=this.y1;this.y1=y;return y}}
+function biq(type,f,Q,fs){const b=new Biquad().set(type,f,Q,fs);return x=>b.p(x)}
+const env=(t,a,tau)=>t<a?t/a:Math.exp(-(t-a)/tau);
+/* grano: ruido por un paso banda con caída rápida */
+function grain(out,fs,i0,dur,f,Q,amp,R){const b=biq('bp',f,Q,fs),L=Math.floor(fs*dur*3);
+ for(let q=0;q<L&&i0+q<out.length;q++){const t=q/fs,e=Math.min(1,t/.0005)*Math.exp(-t/(dur*.5));out[i0+q]+=amp*2*b(R()*2-1)*e}}
+const PLATE_R=[1,1.47,1.81,2.33,2.65,3.03,3.62,4.17];
+function plateColor(fs,f0,tau0){const bs=PLATE_R.map((r,i)=>{const f=f0*r,tau=tau0*Math.pow(1/r,.4);return{b:biq('bp',f,Math.PI*f*tau,fs),g:1/Math.sqrt(i+1)}});
+ return x=>{let y=0;for(const m of bs)y+=m.g*m.b(x);return y}}
+
+/* ================= capas del golpe (búfer) ================= */
+/* golpe de chasis: ruido muy grave + seno corto */
+function thud(out,fs,i0,G,p,R){const a=biq('lp',p.lp,.7,fs),b=biq('lp',p.lp,.7,fs),n=Math.floor(fs*(p.tau*12+.05));
+ for(let j=0;j<n&&i0+j<out.length;j++){const t=j/fs,e=env(t,.002,p.tau);
+  const s=Math.sin(2*Math.PI*p.sine*t)*Math.exp(-t/(p.tau*2))*Math.min(1,t/.002);
+  out[i0+j]+=p.amp*G*(b(a(R()*2-1))*e*1.6+.35*s)}}
+/* portazo: golpe de aire, cuerpo, panel amortiguado y doble chasquido de cierre */
+function door(out,fs,i0,G,k,p,R){const pf=p.pf,rr=(x,y)=>x+(y-x)*R(),n=Math.floor(fs*.35);
+ const wl=biq('lp',90*pf,.7,fs),wl2=biq('lp',90*pf,.7,fs),b1=biq('bp',180*pf,1.2,fs),b2=biq('bp',330*pf,1.5,fs),pc=plateColor(fs,220*pf,p.ptau);
+ for(let j=0;j<n&&i0+j<out.length;j++){const t=j/fs,x=R()*2-1;
+  const whump=wl2(wl(x))*env(t,.003,.06)*1.5+Math.sin(2*Math.PI*52*pf*t)*Math.exp(-t/.07)*Math.min(1,t/.003)*.35;
+  const body=(b1(x)*2.4+b2(x)*1.7)*env(t,.001,.045);
+  out[i0+j]+=p.amp*G*(.75+.25*k)*(whump+body+pc(x*env(t,.0005,.004))*p.panel)}
+ const sp=Math.sqrt(pf);
+ grain(out,fs,i0+Math.floor(fs*.004),.003,rr(2000,2400)*sp,6,G*.35*p.amp,R);
+ grain(out,fs,i0+Math.floor(fs*rr(.016,.022)),.0025,rr(3100,3600)*sp,6,G*.25*p.amp,R)}
+/* gonk de casco: pocas resonancias graves con un toque blando */
+function gonk(out,fs,i0,G,k,p,R){const T=[.45,.3,.18,.1].map(t=>t*p.tm),n=Math.floor(fs*(T[0]*6+.05));
+ const ms=[];[1,1.5,2.3,3.1].forEach((r,i)=>{const f=p.f0*r*(1+(R()-.5)*.01),g=[1,.6,.4,.25][i];ms.push({b:biq('bp',f,Math.PI*f*T[i],fs),g});
+  if(i===0){const f2=f+.35;ms.push({b:biq('bp',f2,Math.PI*f2*T[i],fs),g:g*.6})}});
+ const el=biq('lp',900,.7,fs);
+ for(let j=0;j<n&&i0+j<out.length;j++){const t=j/fs,ex=el(R()*2-1)*env(t,.001,.003);
+  let y=0;for(const m of ms)y+=m.g*m.b(ex);out[i0+j]+=G*(.7+.3*k)*p.gn*y}}
+/* crujido: granos cortos de metal al principio */
+function crunch(out,fs,i0,G,k,p,F,R){const rr=(x,y)=>x+(y-x)*R(),c=p.n[F];
+ for(let g=0;g<c;g++)grain(out,fs,i0+Math.floor(fs*rr(0,p.win)),rr(.002,.006),rr(p.f[0],p.f[1]),rr(1.2,2.2),p.amp*G*rr(.25,.5),R)}
+/* crash: ruido por bandas metálicas sin afinar, saturado y recortado por arriba.
+   bend: una banda que baja de tono (chapa que se dobla) */
+function crash(out,fs,i0,G,k,p,amt,tau,R){
+ const bs=p.f.map((f,i)=>({b:biq('bp',f*(1+(R()-.5)*.03),p.q,fs),g:p.g[i]*Math.pow(k,i*.25)}));
+ const bb=p.bend?new Biquad():null,lp=biq('lp',p.lp*(.55+.45*k),.5,fs),hp=biq('hp',150,.7,fs),dr=p.drive*(.6+.6*k);
+ const n=Math.floor(fs*(tau*8+.05));
+ for(let j=0;j<n&&i0+j<out.length;j++){const t=j/fs,x=(R()*2-1)*env(t,.0015,tau);
+  let y=0;for(const m of bs)y+=m.g*m.b(x);
+  if(bb){if(j%32===0){const u=Math.min(1,t/p.bend[2]);bb.set('bp',p.bend[0]*Math.pow(p.bend[1]/p.bend[0],u),5,fs)}y+=p.bend[3]*bb.p(x)}
+  out[i0+j]+=amt*G*hp(lp(Math.tanh(dr*y)))}}
+/* metal: banco denso de resonancias inarmónicas (frecuencias al azar en escala logarítmica),
+   excitado por un toque de ruido. Muchas y desordenadas = chapa; pocas y afinadas = botella */
+function metalBank(out,fs,i0,G,k,p,F,R){
+ const ms=[];let maxT=0;
+ for(let i=0;i<p.n;i++){const f=p.lo*Math.pow(p.hi/p.lo,R()),tau=Math.min(.6,p.t0*Math.pow(1000/f,p.te)*(F?p.tf:1));
+  maxT=Math.max(maxT,tau);ms.push({b:biq('bp',f,Math.PI*f*tau,fs),g:(.4+.6*R())*Math.pow(Math.min(1,1000/f),1-k)})}
+ const hp=biq('hp',180,.7,fs),n=Math.floor(fs*(maxT*6+.02)),amp=p.amp[F]*G;
+ for(let j=0;j<n&&i0+j<out.length;j++){const t=j/fs,x=hp(R()*2-1)*env(t,.0004,p.ex);
+  let y=0;for(const m of ms)y+=m.g*m.b(x);out[i0+j]+=amp*y}}
+/* roce corto tras el golpe: ruido áspero con agarrones + vibración grave */
+function scrapeB(out,fs,i0,G,d,p,R){const rr=(x,y)=>x+(y-x)*R();
+ const hp=biq('hp',p.hp,.7,fs),lp=biq('lp',Math.min(6500,p.lp),.7,fs),rl=biq('lp',384,.7,fs),rl2=biq('lp',384,.7,fs);
+ let m=1,mt=1,next=0;const sm=1-Math.exp(-1/(fs*.004)),n=Math.floor(fs*d);
+ for(let j=0;j<n&&i0+j<out.length;j++){const t=j/fs,u=t/d;
+  const e=Math.min(1,t/.008)*(u<.3?1:Math.exp(-(u-.3)*4))*(u>.97?0:1);
+  if(j>=next){mt=rr(.35,1);next=j+Math.floor(fs/45*rr(.5,1.5))}
+  m+=(mt-m)*sm;
+  out[i0+j]+=e*m*(p.sc*G*.55*lp(hp(R()*2-1))+p.rum*G*.9*rl2(rl(R()*2-1)))}}
+function grainsB(out,fs,G,k,d,p,R){const rr=(x,y)=>x+(y-x)*R(),ng=Math.round(d*p.gr*.8*(.6+.6*k));
+ for(let g=0;g<ng;g++){const u=Math.pow(R(),1.5);
+  grain(out,fs,Math.floor(fs*(.006+u*d*.95)),rr(.003,.014),rr(p.gf[0],p.gf[1]),rr(1.5,3),.8*G*rr(.15,.45)*(1-u*.7),R)}}
+/* chispas de soldadura (las del aterrizaje) */
+function sizzle(out,fs,i0,d,G,k,o,R){
+ const rr=(x,y)=>x+(y-x)*R(),D=d+o.tail,n=Math.floor(fs*D);if(n<=0)return;
+ const buf=new Float32Array(n),shape=t=>Math.min(1,t/.01)*(t<d*.4?1:Math.exp(-(t-d*.4)/(D*.28)));
+ let fl=1,ft=1,next=0;const fsm=1-Math.exp(-1/(fs*.006)),fz=biq('bp',5000,.6,fs);
+ for(let j=0;j<n;j++){const t=j/fs,e=shape(t);
+  if(j>=next){ft=rr(.3,1);next=j+Math.floor(fs/o.flick*rr(.5,1.5))}fl+=(ft-fl)*fsm;
+  if(R()<o.dens*(.5+.5*k)*e/fs){const a=-Math.log(1-R()+1e-9)*.18*o.crack*(R()<.5?-1:1);buf[j]+=a;if(j+1<n)buf[j+1]-=a*.6}
+  buf[j]+=o.fizz*.07*e*fl*fz(R()*2-1)}
+ for(let p=0;p<Math.round(o.pops*(.5+.5*k));p++){const j=Math.floor(fs*rr(0,d*.8)),L=Math.floor(fs*rr(.001,.003)),a=rr(.25,.5);
+  for(let q=0;q<L&&j+q<n;q++)buf[j+q]+=(R()*2-1)*a*Math.exp(-q/(L*.3))}
+ const h1=biq('hp',o.lo,.7,fs),h2=biq('hp',o.lo,.7,fs),l1=biq('lp',o.hi,.7,fs);
+ for(let j=0;j<n&&i0+j<out.length;j++)out[i0+j]+=o.amp*G*l1(h2(h1(buf[j])))}
+
+/* chispas del golpe entre naves, otras texturas:
+   fina   = muchísimos micro-chasquidos muy pequeños y muy agudos (textura, no clics sueltos)
+   siseo  = soplo de chispas: ruido agudo que parpadea, sin chasquidos
+   esmeril= ruido agudo troceado muy rápido (aspereza de amoladora), sin chasquidos */
+function sparkSpray(out,fs,i0,d,G,k,o,mode,R){
+ const rr=(x,y)=>x+(y-x)*R(),D=d+o.tail,n=Math.floor(fs*D);if(n<=0)return;
+ const shape=t=>Math.min(1,t/.008)*(t<d*.3?1:Math.exp(-(t-d*.3)/(D*.3)));
+ const h1=biq('hp',mode==='fina'?4500:3000,.7,fs),h2=biq('hp',mode==='fina'?4500:3000,.7,fs),l1=biq('lp',mode==='esmeril'?7000:9000,.7,fs);
+ const bp=biq('bp',3800,1.2,fs);let fl=1,ft=1,next=0,am=1,at=1,anext=0,carry=0;
+ const fsm=1-Math.exp(-1/(fs*.008)),asm=1-Math.exp(-1/(fs*.0008));
+ for(let j=0;j<n&&i0+j<out.length;j++){const t=j/fs,e=shape(t);let s=carry;carry=0;
+  if(j>=next){ft=rr(.45,1);next=j+Math.floor(fs/30*rr(.5,1.5))}fl+=(ft-fl)*fsm;
+  if(mode==='fina'){if(R()<o.fdens*(.5+.5*k)*e/fs){const a=-Math.log(1-R()+1e-9)*.09*(R()<.5?-1:1);s+=a;carry=-a*.5}
+   s+=.07*e*fl*(R()*2-1)}
+  else if(mode==='siseo'){s+=.15*e*fl*(R()*2-1)}
+  else{if(j>=anext){at=rr(.15,1);anext=j+Math.floor(fs*rr(.002,.004))}am+=(at-am)*asm;
+   const x=R()*2-1;s+=e*am*(.1*x+.16*bp(x))}
+  out[i0+j]+=o.amp*G*l1(h2(h1(s)))}}
+
+/* ================= valores de los golpes ================= */
+const HV={medio:{G:.5,k:.6},fuerte:{G:.72,k:.8}};
+const SZ=o=>Object.assign({dens:900,crack:1.5,fizz:.45,pops:7,tail:.2,flick:45,lo:2600,hi:7000,amp:2.4},o);
+const SPK='siseo'; /* chispas del golpe entre naves (v1.1) */
+const MA1=33,MA2=27,MA3=55;
+const CR=[430,710,1150,1620,2290,3240],CG=[1,.8,.7,.55,.4,.3];
+const HIT={
+ wall:[
+  {name:'A · Seco',desc:'Golpe de chasis seco, crujido marcado y un crash corto de chapa en el fuerte. Gonk breve. Roce áspero con chispas de soldadura, como el aterrizaje.',
+   thud:{amp:1.6,lp:300,sine:80,tau:.022},door:{amp:.7,pf:1.2,panel:4.25,ptau:.025,twin:0},gonk:[{f0:72,tm:.6,gn:170,dt:0}],
+   crunch:{n:[9,14],win:.035,f:[1700,4600],amp:.9},crash:{f:CR,q:3.5,g:CG,drive:2.2,lp:5200,amp:[.35,.8],tau:[.035,.06]},
+   scr:[.18,.32],scrape:{hp:600,lp:3840,sc:.85,rum:1.5,gr:90,gf:[840,3360]},spk:[.22,.4],sz:SZ({})},
+  {name:'B · Pesado',desc:'Más grave y con más cuerpo: golpe largo, portazo, gonk hondo y un crash grave. Roce más bajo, con más vibración de chasis.',
+   thud:{amp:2.1,lp:220,sine:60,tau:.035},door:{amp:1,pf:1,panel:4.25,ptau:.03,twin:0},gonk:[{f0:62,tm:1,gn:185,dt:0}],
+   crunch:{n:[6,9],win:.035,f:[1200,3200],amp:.7},crash:{f:[300,500,820,1150,1630,2300],q:3,g:[1,.85,.7,.5,.35,.25],drive:2.6,lp:4200,amp:[.35,.75],tau:[.05,.09]},
+   scr:[.25,.45],scrape:{hp:380,lp:2600,sc:.7,rum:2.3,gr:60,gf:[600,2400]},spk:[.2,.35],sz:SZ({amp:2})},
+  {name:'C · Chapa',desc:'Chapa que se dobla: crujido más largo, un crash que baja de tono y más chispas. Roce más brillante y granulado.',
+   thud:{amp:1.3,lp:312,sine:82,tau:.022},door:{amp:.6,pf:1.2,panel:7,ptau:.04,twin:0},gonk:[{f0:72,tm:.75,gn:160,dt:0}],
+   crunch:{n:[12,18],win:.05,f:[2000,5000],amp:.9},crash:{f:[470,760,1240,1750,2460,3480],q:4,g:[.9,.8,.7,.6,.45,.3],drive:2.2,lp:5600,amp:[.3,.75],tau:[.04,.07],bend:[1400,620,.12,2.5]},
+   scr:[.22,.4],scrape:{hp:650,lp:4300,sc:.95,rum:1.3,gr:110,gf:[900,3800]},spk:[.3,.55],sz:SZ({dens:1100,pops:10,tail:.3,amp:2.8})}],
+ ship:[
+  {name:'A · Dos cascos',desc:'Dos gonks algo desafinados, uno por nave, y un portazo doble. Poco crash: son dos cascos que se dan, no un muro.',
+   thud:{amp:1.3,lp:300,sine:80,tau:.022},door:{amp:.9,pf:1.2,panel:4.25,ptau:.025,twin:.009},gonk:[{f0:72,tm:.8,gn:150,dt:0},{f0:84.5,tm:.8,gn:120,dt:.005}],
+   crunch:{n:[6,10],win:.03,f:[1500,4000],amp:.7},crash:{f:CR,q:3.5,g:CG,drive:2,lp:5000,amp:[.15,.5],tau:[.03,.05]},
+   scr:[.08,.15],scrape:{hp:600,lp:3600,sc:.7,rum:1.2,gr:60,gf:[840,3360]},spk:[.12,.25],sz:SZ({amp:1.8,tail:.15})},
+  {name:'B · Seco',desc:'Choque corto y seco: golpe y crujido, dos gonks breves y sin portazo. El más contundente y el que menos se alarga.',
+   thud:{amp:1.7,lp:300,sine:78,tau:.02},door:null,gonk:[{f0:72,tm:.45,gn:150,dt:0},{f0:86,tm:.45,gn:110,dt:.003}],
+   crunch:{n:[10,16],win:.03,f:[1600,4400],amp:.9},crash:{f:CR,q:3.5,g:CG,drive:2.3,lp:5200,amp:[.25,.6],tau:[.03,.05]},
+   scr:[.06,.12],scrape:{hp:600,lp:3600,sc:.7,rum:1.2,gr:60,gf:[840,3360]},spk:[.12,.22],sz:SZ({amp:1.8,tail:.15})},
+  {name:'C · Chapa',desc:'Chapa contra chapa: el panel resuena un poco más, el crash baja de tono y queda un rascado corto entre los costados.',
+   thud:{amp:1.2,lp:312,sine:82,tau:.022},door:{amp:.8,pf:1.2,panel:8,ptau:.05,twin:0},gonk:[{f0:72,tm:.7,gn:130,dt:0},{f0:83,tm:.7,gn:100,dt:.006}],
+   crunch:{n:[8,12],win:.04,f:[2000,5000],amp:.8},crash:{f:[470,760,1240,1750,2460,3480],q:4,g:[.9,.8,.7,.6,.45,.3],drive:2,lp:5400,amp:[.2,.55],tau:[.035,.06],bend:[1300,600,.1,2.2]},
+   scr:[.15,.28],scrape:{hp:650,lp:4000,sc:.85,rum:1.2,gr:110,gf:[900,3600]},spk:[.15,.3],sz:SZ({amp:2,tail:.2})},
+  {name:'M1 · Chapa',desc:'Los dos cascos de la A con una chapa que vibra encima: muchas resonancias desordenadas de 400 a 6000 Hz. Metal claro, sin tono de botella.',
+   thud:{amp:1.3,lp:300,sine:80,tau:.022},door:{amp:.7,pf:1.2,panel:4.25,ptau:.025,twin:.009},gonk:[{f0:72,tm:.8,gn:130,dt:0},{f0:84.5,tm:.8,gn:105,dt:.005}],
+   metal:{n:26,lo:400,hi:6000,t0:.11,te:.5,tf:1.3,ex:.004,amp:[MA1,MA1*1.35]},
+   crunch:{n:[8,12],win:.03,f:[1800,4800],amp:.8},crash:{f:CR,q:5,g:CG,drive:2,lp:5600,amp:[.2,.55],tau:[.03,.05]},
+   scr:[.1,.18],scrape:{hp:650,lp:4000,sc:.75,rum:1.1,gr:80,gf:[1000,3800]},spk:[.14,.28],sz:SZ({amp:2,tail:.18})},
+  {name:'M2 · Chapazo',desc:'Más brillante y seco: un «clang-ch» de chapa fina, con resonancias más agudas y cortas, más crujido y más crash. Gonks y portazo más bajos.',
+   thud:{amp:1.2,lp:320,sine:84,tau:.02},door:{amp:.45,pf:1.2,panel:4.25,ptau:.025,twin:0},gonk:[{f0:72,tm:.6,gn:95,dt:0},{f0:86,tm:.6,gn:75,dt:.004}],
+   metal:{n:34,lo:700,hi:8500,t0:.075,te:.45,tf:1.3,ex:.003,amp:[MA2,MA2*1.35]},
+   crunch:{n:[12,18],win:.035,f:[2200,5600],amp:.95},crash:{f:[520,860,1390,1960,2750,3880],q:6,g:[.9,.85,.75,.6,.5,.4],drive:2.4,lp:6200,amp:[.3,.7],tau:[.03,.05]},
+   scr:[.1,.2],scrape:{hp:700,lp:4400,sc:.8,rum:1,gr:110,gf:[1100,4200]},spk:[.16,.32],sz:SZ({amp:2.2,tail:.2})},
+  {name:'M3 · Carrocería',desc:'Chapa grande y gruesa: resonancias más graves y largas (180 a 3000 Hz) con los dos gonks más fuertes. Un golpe de carrocería con peso y metal.',
+   thud:{amp:1.5,lp:280,sine:74,tau:.026},door:{amp:.8,pf:1.1,panel:5,ptau:.035,twin:.009},gonk:[{f0:70,tm:.9,gn:145,dt:0},{f0:82,tm:.9,gn:118,dt:.005}],
+   metal:{n:22,lo:180,hi:3000,t0:.16,te:.4,tf:1.3,ex:.006,amp:[MA3,MA3*1.35]},
+   crunch:{n:[6,10],win:.03,f:[1500,4000],amp:.7},crash:{f:[350,580,940,1320,1870,2650],q:4.5,g:[1,.85,.7,.55,.4,.3],drive:2.2,lp:4600,amp:[.2,.55],tau:[.035,.06]},
+   scr:[.1,.18],scrape:{hp:550,lp:3400,sc:.7,rum:1.4,gr:60,gf:[800,3000]},spk:[.12,.25],sz:SZ({amp:1.8,tail:.18})}]};
+
+/* el golpe entero, en un búfer: kind = wall | ship, lvl = medio | fuerte, v = variante */
+/* len: alargamiento (1 = como antes). Roce y chispas tras el golpe × len; crash, gonk, golpe y portazo, menos */
+function genHit(fs,kind,lvl,v,seed,len=1){
+ const b=HIT[kind][v],x=len-1,L=HV[lvl],G=L.G,k=L.k,F=lvl==='fuerte'?1:0,R=mkRng(seed);
+ const p={...b,thud:{...b.thud,tau:b.thud.tau*(1+.4*x)},door:b.door&&{...b.door,ptau:b.door.ptau*(1+.5*x)},
+  gonk:b.gonk.map(q=>({...q,tm:q.tm*(1+.35*x)})),crash:{...b.crash,tau:b.crash.tau.map(t=>t*(1+.6*x))},sz:{...b.sz,tail:b.sz.tail*len},metal:b.metal&&{...b.metal,t0:b.metal.t0*(1+.3*x)}};
+ const scr=b.scr[F]*len,spk=b.spk[F]*len;
+ const gT=Math.max(...p.gonk.map(q=>.45*q.tm*6+.05+q.dt)),N=Math.floor(fs*Math.max(1,gT,spk+p.sz.tail+.45));
+ const out=new Float32Array(N);
+ thud(out,fs,0,G,p.thud,R);
+ if(p.door){door(out,fs,0,G,k,p.door,R);if(p.door.twin)door(out,fs,Math.floor(fs*p.door.twin),G*.7,k,p.door,R)}
+ for(const q of p.gonk)gonk(out,fs,Math.floor(fs*q.dt),G,k,q,R);
+ crunch(out,fs,0,G,k,p.crunch,F,R);
+ if(p.metal)metalBank(out,fs,Math.floor(fs*(p.metal.dt||0)),G,k,p.metal,F,R);
+ crash(out,fs,0,G,k,p.crash,p.crash.amp[F],p.crash.tau[F],R);
+ scrapeB(out,fs,Math.floor(fs*.006),G,scr,p.scrape,R);grainsB(out,fs,G,k,scr,p.scrape,R);
+ if(kind==='ship'&&SPK!=='actual'){if(SPK!=='nada')sparkSpray(out,fs,Math.floor(fs*.01),spk,G,k,{...p.sz,fdens:4000},SPK,R)}
+ else sizzle(out,fs,Math.floor(fs*.01),spk,G,k,p.sz,R);
+ const fl=biq('lp',7500,.7,fs),K=Math.tanh(1.3);
+ for(let i=0;i<N;i++)out[i]=.87*fl(Math.tanh(1.3*out[i])/K);
+ const fadeN=Math.floor(fs*.06);for(let i=0;i<fadeN;i++)out[N-1-i]*=i/fadeN;
+ return out}
+
+/* ================= roce continuo (tiempo real, bloque a bloque) ================= */
+const RT={
+ wall:[{G:.42,hp:600,lp:3840,sc:.85,rum:1.5,gr:70,gf:[840,3360],gamp:.35,dens:900,fizz:.45,pops:10,spk:2.4,tick:[2400,.35]},
+       {G:.42,hp:380,lp:2600,sc:.7,rum:2.3,gr:45,gf:[600,2400],gamp:.35,dens:800,fizz:.4,pops:8,spk:2,tick:[1600,.4]},
+       {G:.42,hp:650,lp:4300,sc:.95,rum:1.3,gr:100,gf:[900,3800],gamp:.35,dens:1100,fizz:.5,pops:12,spk:2.8,tick:[2800,.35]}],
+ side:[{G:.32,hp:600,lp:3400,sc:.7,rum:1.2,gr:40,gf:[840,3000],gamp:.3,dens:600,fizz:.35,pops:6,spk:1.6,tick:[2000,.3]},
+       {G:.32,hp:600,lp:3800,sc:.7,rum:1.1,gr:55,gf:[900,3400],gamp:.32,dens:550,fizz:.3,pops:5,spk:1.5,tick:[2200,.35]},
+       {G:.32,hp:700,lp:4000,sc:.8,rum:1.1,gr:70,gf:[900,3600],gamp:.3,dens:700,fizz:.4,pops:7,spk:1.8,tick:[2600,.3]}],
+ /* roce por detrás: sordo y leve. Sin rascado agudo ni chispas */
+ rear:{G:.85,rear:true,rum:1.8,rlp:240,body:1.5,bf:150,gr:6,gf:[250,380],gamp:.45,slip:14,slipLo:.55,tick:[400,.3]}};
+class ScrapeVoice{
+ constructor(fs){this.fs=fs;this.R=mkRng(1);this.on=false;this.g=0;this.p=null;this.j=0;this.rel=.035;
+  this.hp=new Biquad();this.lp=new Biquad();this.r1=new Biquad();this.r2=new Biquad();this.body=new Biquad();
+  this.fz=new Biquad();this.h1=new Biquad();this.h2=new Biquad();this.l1=new Biquad();
+  this.pool=[];for(let i=0;i<12;i++)this.pool.push({b:new Biquad(),t:0,L:0,dur:0,amp:0,live:false});
+  this.m=1;this.mt=1;this.next=0;this.fl=1;this.ft=1;this.fnext=0;this.carry=0;this.popI=0;this.popL=0;this.popA=0}
+ start(p,seed,len=1){const fs=this.fs;this.rel=.035*(1+2.4*(len-1));
+  if(this.g<1e-3){[this.hp,this.lp,this.r1,this.r2,this.body,this.fz,this.h1,this.h2,this.l1].forEach(b=>b.reset());
+   this.pool.forEach(q=>q.live=false);this.m=this.mt=1;this.j=this.next=this.fnext=0;this.carry=0;this.popI=this.popL=0}
+  this.p=p;this.R=mkRng(seed);
+  if(p.rear){this.r1.set('lp',p.rlp,.7,fs);this.r2.set('lp',p.rlp,.7,fs);this.body.set('bp',p.bf,1.2,fs)}
+  else{this.hp.set('hp',p.hp,.7,fs);this.lp.set('lp',Math.min(6500,p.lp),.7,fs);this.r1.set('lp',384,.7,fs);this.r2.set('lp',384,.7,fs);
+   this.fz.set('bp',5000,.6,fs);this.h1.set('hp',2600,.7,fs);this.h2.set('hp',2600,.7,fs);this.l1.set('lp',7000,.7,fs)}
+  this.on=true;this.spawn(p.tick[0],4,.004,p.tick[1])}
+ stop(){this.on=false}
+ spawn(f,Q,dur,amp){const q=this.pool.find(q=>!q.live);if(!q)return;q.b.set('bp',f,Q,this.fs).reset();q.t=0;q.L=Math.floor(this.fs*dur*3);q.dur=dur;q.amp=amp;q.live=true}
+ process(o){const fs=this.fs,p=this.p,R=this.R,n=o.length;
+  if(!p||(!this.on&&this.g<1e-5)){o.fill(0);this.g=0;return}
+  const aA=1-Math.exp(-1/(fs*.005)),aR=1-Math.exp(-1/(fs*this.rel)),sm=1-Math.exp(-1/(fs*.004)),fsm=1-Math.exp(-1/(fs*.006)),K=Math.tanh(1.3);
+  const rr=(x,y)=>x+(y-x)*R(),slip=p.slip||45,slipLo=p.slipLo||.35;
+  for(let i=0;i<n;i++){
+   this.g+=((this.on?1:0)-this.g)*(this.on?aA:aR);
+   if(this.j>=this.next){this.mt=rr(slipLo,1);this.next=this.j+Math.floor(fs/slip*rr(.5,1.5))}
+   this.m+=(this.mt-this.m)*sm;
+   let y=p.rear?this.m*(p.rum*.9*this.r2.p(this.r1.p(R()*2-1))+p.body*this.body.p(R()*2-1))
+               :this.m*(p.sc*.55*this.lp.p(this.hp.p(R()*2-1))+p.rum*.9*this.r2.p(this.r1.p(R()*2-1)));
+   if(R()<p.gr/fs)this.spawn(rr(p.gf[0],p.gf[1]),rr(1.5,3),rr(.003,.012),p.gamp*rr(.4,1));
+   for(const q of this.pool)if(q.live){const t=q.t/fs;y+=2*q.amp*q.b.p(R()*2-1)*Math.min(1,t/.0005)*Math.exp(-t/(q.dur*.5));if(++q.t>=q.L)q.live=false}
+   if(!p.rear){
+    if(this.j>=this.fnext){this.ft=rr(.3,1);this.fnext=this.j+Math.floor(fs/45*rr(.5,1.5))}this.fl+=(this.ft-this.fl)*fsm;
+    let s=this.carry;this.carry=0;
+    if(R()<p.dens/fs){const a=-Math.log(1-R()+1e-9)*.27*(R()<.5?-1:1);s+=a;this.carry=-a*.6}
+    if(this.popI>=this.popL&&R()<p.pops/fs){this.popL=Math.floor(fs*rr(.001,.003));this.popA=rr(.25,.5);this.popI=0}
+    if(this.popI<this.popL){s+=(R()*2-1)*this.popA*Math.exp(-this.popI/(this.popL*.3));this.popI++}
+    s+=p.fizz*.07*this.fl*this.fz.p(R()*2-1);
+    y+=p.spk*this.l1.p(this.h2.p(this.h1.p(s)))}
+   const x=p.G*this.g*y;o[i]=.87*Math.tanh(1.3*x)/K;this.j++}}}
+
+/* ================= audio ================= */
+let ctx,noiseBuf,master,pBus,pShelf,pFilt,rBus,rFilt,engP,engR,vP,vR,procs=[];
+let cabin=false,engOn=true,who='tu';
+/* elección: barrera roce A, medio y fuerte B · naves roce de lado A, medio y fuerte A con chispas de siseo (v1.1) */
+const PICK={wall:{medio:1,fuerte:1},ship:{medio:0,fuerte:0}};const LEN=2; /* duración final: ×2 */
+function initAudio(){
+ ctx=new (window.AudioContext||window.webkitAudioContext)();
+ const comp=ctx.createDynamicsCompressor();comp.threshold.value=-8;comp.ratio.value=4;
+ master=ctx.createGain();master.gain.value=.8;master.connect(comp);comp.connect(ctx.destination);
+ noiseBuf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
+ const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ pBus=ctx.createGain();pShelf=ctx.createBiquadFilter();pShelf.type='lowshelf';pShelf.frequency.value=120;
+ pFilt=ctx.createBiquadFilter();pFilt.type='lowpass';pBus.connect(pShelf);pShelf.connect(pFilt);pFilt.connect(master);
+ rBus=ctx.createGain();rFilt=ctx.createBiquadFilter();rFilt.type='lowpass';
+ const pan=ctx.createStereoPanner();pan.pan.value=-.25;const rOut=ctx.createGain();rOut.gain.value=.5;
+ rBus.connect(rFilt);rFilt.connect(pan);pan.connect(rOut);rOut.connect(master);
+ engP=makeEngine(pBus,1);engR=makeEngine(rBus,.8);
+ vP=mkProc(pBus);vR=mkProc(rBus);
+ applyView();applyEng();
+}
+function mkProc(bus){const v=new ScrapeVoice(ctx.sampleRate),sp=ctx.createScriptProcessor(1024,1,1);
+ sp.onaudioprocess=e=>v.process(e.outputBuffer.getChannelData(0));sp.connect(bus);procs.push(sp);return v}
+function makeEngine(bus,lvl){
+ const out=ctx.createGain();out.gain.value=lvl;out.connect(bus);
+ const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=620;lp.Q.value=.7;
+ const og=ctx.createGain();og.gain.value=.05;lp.connect(og);og.connect(out);
+ [82,123.5,82.6].forEach(f=>{const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(lp);o.start()});
+ const lfo=ctx.createOscillator();lfo.frequency.value=4;const lg=ctx.createGain();lg.gain.value=90;lfo.connect(lg);lg.connect(lp.frequency);lfo.start();
+ const s=ctx.createBufferSource();s.buffer=noiseBuf;s.loop=true;
+ const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1100;bp.Q.value=.8;
+ const ng=ctx.createGain();ng.gain.value=.035;s.connect(bp);bp.connect(ng);ng.connect(out);s.start();
+ return out}
+function applyView(){if(!ctx)return;const t=ctx.currentTime;
+ pFilt.frequency.setTargetAtTime(cabin?2200:18000,t,.05);pShelf.gain.setTargetAtTime(cabin?5:0,t,.05);
+ rFilt.frequency.setTargetAtTime(cabin?1400:3200,t,.05)}
+function applyEng(){if(!ctx)return;const t=ctx.currentTime;
+ engP.gain.setTargetAtTime(engOn?1:0,t,.05);engR.gain.setTargetAtTime(engOn?.8:0,t,.05)}
+const seed=()=>(Math.random()*4294967295)>>>0;
+function playHit(kind,lvl,bus){
+ const y=genHit(ctx.sampleRate,kind,lvl,PICK[kind][lvl],seed(),LEN);
+ const b=ctx.createBuffer(1,y.length,ctx.sampleRate);b.copyToChannel(y,0);
+ const s=ctx.createBufferSource();s.buffer=b;s.connect(bus);s.start(ctx.currentTime+.005)}
+
+/* ================= escena ================= */
+const cv=document.getElementById('cv'),cx=cv.getContext('2d'),hitEl=document.getElementById('hit');
+let W=0,Hh=0,dpr=1;
+function size(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;Hh=cv.clientHeight;cv.width=W*dpr;cv.height=Hh*dpr}
+const ro=new ResizeObserver(size);ro.observe(cv);
+const TW=12,V=83.33,HOME={p:{d:0,s:0},a:{d:-5,s:26},b:{d:4.5,s:33}};
+const SH={};for(const id in HOME)SH[id]={id,d:HOME[id].d,s:HOME[id].s,td:HOME[id].d,ts:HOME[id].s,hw:2.63,hl:3.3,rd:5,rs:4,
+ col:id==='p'?'#36E7FF':id==='a'?'#FF43D0':'#C08CFF'};
+const roles=()=>who==='tu'?[SH.p,SH.a]:[SH.a,SH.b];
+const busNow=()=>who==='tu'?pBus:rBus,voiceNow=()=>who==='tu'?vP:vR;
+function goHome(sh){sh.td=HOME[sh.id].d;sh.ts=HOME[sh.id].s;sh.rd=5;sh.rs=4}
+let held=null,pend=[],sparks=[],flashes=[],now=0,scroll=0,hitT;
+function label(t){hitEl.textContent=t;hitEl.style.opacity=1;clearTimeout(hitT);hitT=setTimeout(()=>hitEl.style.opacity=0,1200)}
+function contactOf(kind,A,B){
+ if(kind==='wall')return Math.abs(A.d-(TW-A.hw))<.3;
+ if(kind==='side'||kind==='fuerte')return Math.abs(A.s-B.s)<1.6&&Math.abs((A.d-B.d)-(A.hw+B.hw))<.35;
+ return Math.abs((B.s-A.s)-(A.hl+B.hl))<.35&&Math.abs(A.d-B.d)<1.2}
+function hold(kind){if(held===kind)return;release();held=kind;const[A,B]=roles();
+ if(kind==='wall'){A.td=TW-A.hw;A.rd=6}
+ else if(kind==='side'){B.ts=A.s;B.td=A.d-(A.hw+B.hw)+.02;B.rs=4;B.rd=5}
+ else{B.ts=A.s+A.hl+B.hl-.02;B.td=A.d;B.rs=4;B.rd=5}
+ label(kind==='wall'?'BARRERA · ROCE':kind==='side'?'NAVES · ROCE DE LADO':'NAVES · ROCE POR DETRÁS')}
+function release(){if(!held)return;held=null;for(const id in SH)if(!pend.some(e=>e.A===SH[id]||e.B===SH[id]))goHome(SH[id]);
+ if(vP){vP.stop();vR.stop()}}
+function impact(kind,lvl){if(!ctx)return;release();const[A,B]=roles();
+ if(pend.some(e=>e.A===A||e.B===B))return;
+ const e={kind,lvl,A,B,t:0,bus:busNow()};pend.push(e);
+ if(kind==='wall'){A.td=TW-A.hw;A.rd=lvl==='fuerte'?16:11}
+ else if(lvl==='medio'){B.td=A.d;B.ts=A.s+A.hl+B.hl;B.rs=7;B.rd=8}
+ else{B.td=A.d-(A.hw+B.hw);B.ts=A.s;B.rd=11;B.rs=8}}
+function fire(e){const{A,B,kind,lvl}=e,F=lvl==='fuerte';
+ playHit(kind,lvl,e.bus);
+ label((kind==='wall'?'BARRERA · ':'NAVES · ')+lvl.toUpperCase());
+ if(kind==='wall'){const pt={s:A.s-1.3,d:TW};flash(pt,F,0);burst(pt,F?130:55,'wall');A.d-=F?1.4:.8;goHome(A)}
+ else if(lvl==='medio'){const pt={s:A.s+A.hl,d:A.d};flash(pt,false,1);burst(pt,45,'rear');B.s+=.8;goHome(B);A.s-=.4}
+ else{const pt={s:A.s,d:A.d-A.hw};flash(pt,true,1);burst(pt,110,'side');B.d-=.6;goHome(B);A.td=HOME[A.id].d+2.5;A.rd=6;
+  setTimeout(()=>{if(!pend.length)goHome(A)},450)}}
+const rnd=(a,b)=>a+(b-a)*Math.random();
+function spark(pt,kind){const w=kind==='wall';sparks.push({s:pt.s+rnd(-.3,.3),d:pt.d+rnd(-.15,.15),
+ vs:w?-V*.5*rnd(.6,1)-rnd(0,8):-rnd(4,12),vd:w?-rnd(1,9):(Math.random()<.5?-1:1)*rnd(1,6),age:0,life:rnd(.2,.6)})}
+function burst(pt,n,kind){for(let i=0;i<n;i++)spark(pt,kind)}
+function flash(pt,big,moving){flashes.push({s:pt.s,d:pt.d,age:0,dur:big?.26:.16,size:big?3.8:2.4,ring:big,mv:moving,rays:[0,1,2,3,4,5].map(()=>Math.random()*Math.PI*2)})}
+let lastT=performance.now(),acc=0;
+function frame(T){
+ const dt=Math.min(.05,(T-lastT)/1000);lastT=T;now+=dt;scroll+=V*dt;
+ for(const id in SH){const h=SH[id];h.d+=(h.td-h.d)*(1-Math.exp(-dt*h.rd));h.s+=(h.ts-h.s)*(1-Math.exp(-dt*h.rs))}
+ for(let i=pend.length-1;i>=0;i--){const e=pend[i];e.t+=dt;
+  const k=e.kind==='wall'?'wall':e.lvl==='medio'?'rear':'fuerte';
+  if(contactOf(k,e.A,e.B)||e.t>1.6){pend.splice(i,1);fire(e)}}
+ if(held&&ctx){const[A,B]=roles(),c=contactOf(held,A,B),v=voiceNow();
+  if(c&&!v.on)v.start(held==='wall'?RT.wall[0]:held==='side'?RT.side[0]:RT.rear,seed(),LEN);
+  if(!c&&v.on)v.stop();
+  if(c&&held!=='rear'){acc+=dt*(held==='wall'?140:100);const pt=held==='wall'?{s:A.s-1.3,d:TW}:{s:A.s,d:A.d-A.hw};
+   while(acc>=1){acc--;spark(pt,held==='wall'?'wall':'side')}
+   if(Math.random()<dt*30)flashes.push({s:pt.s,d:pt.d,age:0,dur:.06,size:.9*rnd(.5,1),ring:false,mv:held!=='wall',rays:[0,1,2,3,4,5].map(()=>Math.random()*Math.PI*2)})}}
+ for(const p of sparks){p.age+=dt;p.vs*=Math.exp(-.8*dt);p.vd*=Math.exp(-.8*dt);p.s+=p.vs*dt;p.d+=p.vd*dt;
+  if(p.d>TW){p.d=TW;p.vd=-Math.abs(p.vd)*.3}if(p.d<-TW){p.d=-TW;p.vd=Math.abs(p.vd)*.3}}
+ sparks=sparks.filter(p=>p.age<p.life);if(sparks.length>3000)sparks.splice(0,sparks.length-3000);
+ for(const f of flashes){f.age+=dt;if(!f.mv)f.s-=V*dt}flashes=flashes.filter(f=>f.age<Math.max(f.dur,f.ring?.4:0));if(flashes.length>8)flashes.splice(0,flashes.length-8);
+ draw();requestAnimationFrame(frame)}
+function draw(){
+ const c=cx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,Hh);
+ const SX=Hh/(2*TW+6),ox=W*.28,cy=Hh/2,X=s=>ox+s*SX,Y=d=>cy-d*SX;
+ c.fillStyle='#070a14';c.fillRect(0,0,W,Hh);
+ /* ciudad de fondo fuera de la pista */
+ c.strokeStyle='rgba(36,91,255,.25)';c.lineWidth=1;
+ for(let i=0;i<40;i++){const bx=((i*83-scroll*SX*.15)%(W+120)+W+120)%(W+120)-60,top=i%2?Y(TW)-8-(i*13%24):Y(-TW)+8;
+  c.strokeRect(bx,i%2?top-14:top,26+(i*7%20),14)}
+ /* pista */
+ c.fillStyle='rgba(54,231,255,.04)';c.fillRect(0,Y(TW),W,(2*TW)*SX);
+ c.strokeStyle='#36E7FF';c.lineWidth=2.5;c.shadowColor='#36E7FF';c.shadowBlur=8;
+ c.beginPath();c.moveTo(0,Y(TW));c.lineTo(W,Y(TW));c.moveTo(0,Y(-TW));c.lineTo(W,Y(-TW));c.stroke();c.shadowBlur=0;
+ c.strokeStyle='rgba(54,231,255,.35)';c.lineWidth=1;
+ for(let m=-scroll%8;m<W/SX;m+=8){c.beginPath();c.moveTo(X(m-ox/SX),Y(TW));c.lineTo(X(m-ox/SX),Y(TW)-6);c.moveTo(X(m-ox/SX),Y(-TW));c.lineTo(X(m-ox/SX),Y(-TW)+6);c.stroke()}
+ c.strokeStyle='rgba(166,184,216,.25)';c.setLineDash([18,22]);c.lineDashOffset=scroll*SX;c.beginPath();c.moveTo(0,cy);c.lineTo(W,cy);c.stroke();c.setLineDash([]);
+ for(const id of['b','a','p'])drawShip(SH[id],X,Y,SX);
+ /* chispas: trazo hacia atrás, de blanco cálido a naranja y rojo */
+ c.lineWidth=1.6;c.globalCompositeOperation='lighter';
+ for(const p of sparks){const u=p.age/p.life,br=Math.pow(1-u,1.1);
+  const col=u<.3?[255,242-60*u/.3*1.5|0,209-163*u/.3|0]:[255-38*(u-.3)/.7|0,153-97*(u-.3)/.7|0,46-36*(u-.3)/.7|0];
+  const len=Math.min(2.2,Math.hypot(p.vs,p.vd)*.03);const n=Math.hypot(p.vs,p.vd)||1;
+  c.strokeStyle=`rgba(${col[0]},${col[1]},${col[2]},${br})`;c.beginPath();c.moveTo(X(p.s),Y(p.d));c.lineTo(X(p.s-p.vs/n*len),Y(p.d-p.vd/n*len));c.stroke()}
+ for(const f of flashes){const u=Math.min(1,f.age/f.dur),I=(1-u)**2,x=X(f.s),y=Y(f.d);
+  if(I>0){const r=f.size*(.7+.5*u)*SX*.5,g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(255,226,176,${I})`);g.addColorStop(1,'rgba(255,226,176,0)');
+   c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+   c.strokeStyle=`rgba(255,226,176,${I*.8})`;c.lineWidth=1.2;const L=1.3*f.size*(1-.4*u)*SX*.5;
+   for(const a of f.rays){c.beginPath();c.moveTo(x+Math.cos(a)*2,y+Math.sin(a)*2);c.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L);c.stroke()}}
+  if(f.ring&&f.age<.4){const v=f.age/.4,r=(.5+6.5*(1-(1-v)**2))*SX;c.strokeStyle=`rgba(255,158,51,${.9*(1-v)})`;c.lineWidth=2;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke()}}
+ c.globalCompositeOperation='source-over';
+ c.fillStyle='#A6B8D8';c.font='600 14px Rajdhani,sans-serif';c.fillText('300 KM/H · '+(cabin?'CABINA':'PERSECUCIÓN'),14,22);
+ c.fillStyle='#FF43D0';c.fillText('RIVALES',X(SH.a.s)-20,Y(SH.a.d)+SH.a.hw*SX+16)}
+function drawShip(h,X,Y,SX){const c=cx,x=X(h.s),y=Y(h.d),l=h.hl*SX,w=h.hw*SX;
+ c.strokeStyle=h.col;c.lineWidth=2;c.shadowColor=h.col;c.shadowBlur=10;
+ c.beginPath();c.moveTo(x+l,y);c.lineTo(x-l*.8,y-w);c.lineTo(x-l,y-w*.4);c.lineTo(x-l,y+w*.4);c.lineTo(x-l*.8,y+w);c.closePath();c.stroke();
+ c.beginPath();c.moveTo(x+l*.15,y);c.lineTo(x-l*.35,y-w*.3);c.lineTo(x-l*.35,y+w*.3);c.closePath();c.stroke();
+ c.shadowBlur=0;c.fillStyle='rgba(255,157,50,.85)';c.fillRect(x-l-6,y-w*.25,5,w*.5)}
+requestAnimationFrame(frame);
+
+/* ================= controles ================= */
+document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const[k,l]=b.dataset.i.split(':');impact(k,l)});
+document.querySelectorAll('[data-h]').forEach(b=>{const k=b.dataset.h;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);b.classList.add('on');hold(k)});
+ const up=()=>{b.classList.remove('on');if(held===k)release()};
+ b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up)});
+const bW=document.getElementById('bWho'),bV=document.getElementById('bView'),bE=document.getElementById('bEng');
+function toggleWho(){release();who=who==='tu'?'riv':'tu';bW.textContent='Quién: '+(who==='tu'?'tú':'rivales');bW.classList.toggle('on',who!=='tu')}
+function toggleView(){cabin=!cabin;bV.textContent='Vista: '+(cabin?'cabina':'persecución');bV.classList.toggle('on',cabin);applyView()}
+bW.onclick=toggleWho;bV.onclick=toggleView;
+bE.onclick=()=>{engOn=!engOn;bE.textContent='Motor: '+(engOn?'sí':'no');bE.classList.toggle('on',engOn);applyEng()};
+const st=document.getElementById('start');
+st.onclick=()=>{try{initAudio()}catch(e){}st.remove()};
+const HK={q:'wall',a:'side',s:'rear'},IK={w:['wall','medio'],e:['wall','fuerte'],d:['ship','medio'],f:['ship','fuerte']};
+addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();
+ if(HK[k])hold(HK[k]);else if(IK[k])impact(...IK[k]);else if(k==='v')toggleView();else if(k==='r')toggleWho()});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(HK[k]&&held===HK[k])release()});
+addEventListener('blur',release);
+}
+</script>
+</body>
+</html>

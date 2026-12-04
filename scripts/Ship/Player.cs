@@ -629,6 +629,16 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLandingStrongK = RecipeDefaults.LandingK[2];
 	[Export(PropertyHint.Range, "0.05,0.9,0.01")] public float SynthLandingMediumScrape = RecipeDefaults.LandingScrape[1];   // roce base sc, s (dura sc · 1,4; hasta 0,9: el búfer es de 2 s)
 	[Export(PropertyHint.Range, "0.05,0.9,0.01")] public float SynthLandingStrongScrape = RecipeDefaults.LandingScrape[2];
+	// Golpes de choque (spec docs/sonido-8-choques.md, 9): barrera (B · pesado) y entre naves (A · dos cascos), medio y
+	// fuerte; uno para todas las naves. Para subirlos o bajarlos, el volumen, no los niveles. Ventana y tope: sección 5
+	[ExportSubgroup("Choques")]
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthCollisionVolume = RecipeDefaults.CollisionVolume;
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthHitMediumG = RecipeDefaults.HitG[0];   // volumen G por nivel
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthHitStrongG = RecipeDefaults.HitG[1];
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthHitMediumK = RecipeDefaults.HitK[0];     // brillo k por nivel
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthHitStrongK = RecipeDefaults.HitK[1];
+	[Export(PropertyHint.Range, "0,3,0.05")] public float SynthHitSoundCooldown = (float)CollisionSoundGate.DefaultHitCooldown;   // s: un golpe por nave y tipo
+	[Export(PropertyHint.Range, "1,16,1")] public int SynthMaxHitVoices = CollisionSoundGate.DefaultMaxVoices;   // golpes sonando a la vez entre todas
 	// Lo de fuera de la nave oído desde cabina (sonido-7, decisión del usuario): paso bajo y realce de graves
 	[ExportSubgroup("Cabina (exterior)")]
 	[Export(PropertyHint.Range, "500,18000,10")] public float SynthCabinCutoff = RecipeDefaults.CabinCutoff;   // Hz
@@ -728,6 +738,11 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.LandingK[2] = SynthLandingStrongK;
 		r.LandingScrape[1] = SynthLandingMediumScrape;
 		r.LandingScrape[2] = SynthLandingStrongScrape;
+		r.CollisionVolume = SynthCollisionVolume;
+		r.HitG[0] = SynthHitMediumG;
+		r.HitG[1] = SynthHitStrongG;
+		r.HitK[0] = SynthHitMediumK;
+		r.HitK[1] = SynthHitStrongK;
 		r.CabinCutoff = SynthCabinCutoff;
 		r.CabinShelfDb = SynthCabinShelf;
 	}
@@ -2053,6 +2068,12 @@ public partial class Player : CharacterBody3D, IContactShip
 		RumbleFrequency = CrashRumbleFrequency,
 		RearGrazeRumble = CrashRearGrazeRumble
 	}, new System.Random());
+
+	// Golpe de choque que suena en tu nave (spec docs/sonido-8-choques.md): lo decide Main con CollisionSoundGate
+	public void PlayHitSound(HitSoundKind kind, HitSoundLevel level) => _engineSound?.TriggerHit(kind, level);
+
+	// Golpe de tu nave sustituido por otro (sonido-8, 5): fundido de 5 ms
+	public void CutHitSound(HitSoundKind kind) => _engineSound?.CutHit(kind);
 
 	// Contactos de este paso para la luz y el temblor de la cabina: los marca Main (barrera y otras naves) y luego
 	// llama a StepCrashFeel

@@ -1224,6 +1224,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Las pruebas de tiempos del aterrizaje (25 y 30 ms, en Release según la spec) fallaban a veces con Godot abierto o el editor lanzando pruebas. Van aparte (`LandingTimingTests`, sin correr a la vez que las demás), valen el mejor de 8 intentos y en Debug admiten el doble.
 - Medido: sin aterrizajes, salida de los rivales igual al bit que el commit anterior (las tres naves, en cabina y fuera, con distancia y Doppler cambiando).
 
+## Sonido 8: etapas 0, 1 y 1.1, inventario, golpes de choque en tu nave y siseo entre naves
+
+(spec `docs/sonido-8-choques.md` v1.1, rama `feature/audio-collisions`): hecha, con tests de la lógica pura y validada por el usuario jugando. Los golpes medios y fuertes contra la barrera (B · pesado) y entre naves (A · dos cascos) suenan en tu nave; el roce, en la etapa 2, y los rivales, en la 3.
+
+- **Decisiones del usuario** (revisión con la maqueta, spec 1.1): límites de las pruebas 4, 8 y 10 ajustados a lo que da la maqueta (la barrera fuerte llega a 0,975; el roce de barrera, a 0,67; las chispas del roce ya saltan ~0,7 entre muestras); un golpe entre naves con tu nave en la pareja suena en la tuya, embista quien embista; la mezcla, la del aterrizaje como quedó (sin tanh en tu nave; en los rivales, fuera de su tanh, factor 1 y ley de lejos). Tras probarla: las chispas de soldadura del golpe entre naves sonaban a «caja de caramelos» y pasan a un siseo sin chasquidos (3.5); la barrera no cambia.
+- Inventario: los avisos se escuchan en un solo sitio, `Main.UpdateCollisionEffects`, a 60 Hz. Medido con el piloto en RACE (75 s): el roce entre naves parpadea hasta 18 cortes por segundo en una pareja (huecos de ~33 ms) y el de barrera hasta 5; golpes, como mucho uno por segundo y nave. El aplastado contra la barrera y el roce por detrás no salieron con el piloto.
+- Las capas no se comparten con `LandingGenerator`: allí van con valores fijos y otras subidas, y el aterrizaje no podía cambiar. Se comparten `Biquad`, `SynthRandom` y `LandingVoice` (sirve tal cual de voz de golpe, con su fundido de 5 ms).
+- `CollisionRenderer` va en un hilo propio (con el del aterrizaje, los dos juntos pasarían de 30 ms); tu nave, dos plazas (barrera y naves) con tres búferes de 4 s cada una.
+- `CollisionSoundGate` decide por las 8 naves (ventana de 0,6 s por nave y tipo, fuerte tras medio, una vez por pareja, tope de 4 con sustitución del rival más lejano, recolocación); de momento solo actúa lo que cae en tu nave.
+- Comprobación de la traducción: la maqueta con el aleatorio de `SynthRandom` y la misma semilla da los mismos valores muestra a muestra (prueba fija con los cuatro golpes). En JS un golpe tarda ~43 ms; en C#, menos de 25 ms (prueba de tiempos).
+- Medido: sin golpes, salida de tu nave igual al bit que el commit anterior (las tres naves, en cabina y fuera, con aterrizaje); tocar golpes no reserva memoria. Carrera de 90 s sin ventana con el piloto: un golpe entre naves sonó en tu nave, sin errores.
+- Trampa: corriendo sin ventana con `--fixed-fps` el motor avisa de cortes del búfer (`Engine buffer underrun`) sin parar: el audio falso va a tiempo real y la simulación no; no es un fallo.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

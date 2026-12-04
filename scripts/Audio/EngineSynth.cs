@@ -8,7 +8,8 @@ namespace Vectory.Audio;
 // de encima (5, EngineLayers: rugido, empuje, aire, boost, turbina y propulsor). Al soltar el gas, bajón de vueltas,
 // petardeo «pujj», soplido y válvula de descarga (6); al retomarlo, el golpe (7, KickVoice); al frenar, aerofreno y freno
 // magnético (spec docs/sonido-2-gas-freno.md, 5). Al acabar el boost, su cola (spec docs/sonido-6-cola-boost.md, BoostTail,
-// TriggerBoostTail). Al aterrizar, su búfer (spec docs/sonido-7-aterrizaje.md, LandingVoice, PlayLanding), en la
+// TriggerBoostTail). Al aterrizar, su búfer (spec docs/sonido-7-aterrizaje.md, LandingVoice, PlayLanding), y al chocar, el
+// del golpe (spec docs/sonido-8-choques.md, una voz para la barrera y otra para naves, PlayHit), en la
 // mezcla de fuera de la nave, que en cabina pasa por su filtro (CabinFilter). Encima, el núcleo 2 antigravedad (spec docs/sonido-4-nucleo2-firma.md,
 // 2, AntiGravCore), que oscila y baja de vueltas al soltar y al frenar, y la firma de la nave (4, ShipSignature). Los golpes, el
 // soplido, la válvula, el golpe, el tsik, la fuerza de frenada y el latido no los decide aquí: llegan de GasBrakeEvents y
@@ -39,6 +40,7 @@ public sealed class EngineSynth
 	private readonly ShipSignature _signature;
 	private readonly BoostTail _tail;
 	private readonly LandingVoice _landing;
+	private readonly LandingVoice _hitBarrier, _hitShips;   // golpes de choque (sonido-8): un búfer, como el aterrizaje
 	private readonly CabinFilter _cabin;
 
 	private double _br, _fl;
@@ -97,6 +99,8 @@ public sealed class EngineSynth
 		_signature = new ShipSignature(_core.Core, sampleRate, seed, noise);
 		_tail = new BoostTail(sampleRate, seed, noise);
 		_landing = new LandingVoice(sampleRate);
+		_hitBarrier = new LandingVoice(sampleRate);
+		_hitShips = new LandingVoice(sampleRate);
 		_cabin = new CabinFilter(sampleRate);
 		_abrLP.Set(BiquadType.LowPass, 300, 0.7, 0, sampleRate);
 		// En reposo desde el principio: sin barrido de tono ni de filtro al arrancar
@@ -120,6 +124,8 @@ public sealed class EngineSynth
 	public ShipSignature Signature => _signature;
 	public BoostTail Tail => _tail;
 	public LandingVoice Landing => _landing;
+	public LandingVoice HitBarrier => _hitBarrier;
+	public LandingVoice HitShips => _hitShips;
 	public CabinFilter Cabin => _cabin;
 
 	// Otro núcleo (F10, panel de ajuste): crea su voz una vez, no por bloque; la cola que suene se calla
@@ -134,6 +140,8 @@ public sealed class EngineSynth
 		_signature.SetCore(core);
 		_tail.Stop();
 		_landing.Stop();
+		_hitBarrier.Stop();
+		_hitShips.Stop();
 	}
 
 	// Final del impulso del boost (sonido-6, 4): solo (o en la meta), la cola entera; cancelado frenando, la corta, si
@@ -152,6 +160,19 @@ public sealed class EngineSynth
 	public void PlayLanding(float[] buffer, int length)
 	{
 		_landing.Play(buffer, length, Recipe.LandingVolume);
+	}
+
+	// Golpe de choque (sonido-8, 3 y 6): las primeras length muestras de buffer (CollisionRenderer), × CollisionVolume, en
+	// la voz de su tipo, en la misma mezcla que el aterrizaje; si en esa voz suena otro, se funde en 5 ms y empieza este
+	public void PlayHit(HitSoundKind kind, float[] buffer, int length)
+	{
+		(kind == HitSoundKind.Barrier ? _hitBarrier : _hitShips).Play(buffer, length, Recipe.CollisionVolume);
+	}
+
+	// Golpe sustituido o cortado (sonido-8, 5): fundido de 5 ms
+	public void CutHit(HitSoundKind kind)
+	{
+		(kind == HitSoundKind.Barrier ? _hitBarrier : _hitShips).Cut();
 	}
 
 	// Un golpe del petardeo: «pujj» (sonido-3, 6.1) con amp = a · 0,7 · lv (× volumen y tono del petardeo); suena junto a
@@ -212,11 +233,13 @@ public sealed class EngineSynth
 
 	// Recolocación (10): g, b, unl y brS a 0 al momento; se cortan sin sonido el golpe, la válvula, el soplido, los
 	// petardeos y el soplido del boost; el núcleo 2, sin bajada ni frenada, y sin tsik (sonido-4, 6); y la cola del boost
-	// (sonido-6, 4) y el aterrizaje (sonido-7, 4)
+	// (sonido-6, 4), el aterrizaje (sonido-7, 4) y los golpes de choque (sonido-8, 7)
 	public void ResetDrive()
 	{
 		_tail.Stop();
 		_landing.Stop();
+		_hitBarrier.Stop();
+		_hitShips.Stop();
 		Throttle = 0;
 		Boost = 0;
 		Unload = 0;
@@ -331,7 +354,8 @@ public sealed class EngineSynth
 		// Lo de fuera de la nave (sonido-7, decisión del usuario): en cabina pasa por su filtro el aterrizaje, el petardeo, la
 		// válvula, el golpe al retomar con su eco, la firma con tsik y quejido, la cola del boost, el soplido, el aerofreno y el
 		// freno magnético. Fuera de cabina, ya asentado, el filtro no trabaja y la suma va en el orden de antes (igual al bit)
-		bool outside = _landing.Active;
+		bool hits = _hitBarrier.Active || _hitShips.Active;   // golpes de choque (sonido-8), con el aterrizaje
+		bool outside = _landing.Active || hits;
 		_cabin.Block(n, cab, r.CabinCutoff, r.CabinShelfDb);
 		bool filtered = _cabin.Running;
 		double bw = BlowEnvelope;
@@ -359,6 +383,8 @@ public sealed class EngineSynth
 
 			double pujj = _pujj.Sample(), valves = _valves.Sample(), kick = _kick.Sample(i), ag = _antiGrav.Sample(i);
 			double sig = _signature.Sample(i), tail = _tail.Sample(), land = outside ? _landing.Sample() : 0;
+			if (hits)
+				land += _hitBarrier.Sample() + _hitShips.Sample();
 			double ext = 0;   // lo de fuera que va detrás (soplido, aerofreno y magnético)
 			if (filtered)
 				m += ag;

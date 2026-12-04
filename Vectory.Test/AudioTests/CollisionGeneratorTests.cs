@@ -1,0 +1,178 @@
+using System;
+using Vectory.Audio;
+using Xunit;
+
+namespace Vectory.Test.AudioTests;
+
+// Golpes de choque en un búfer (spec docs/sonido-8-choques.md, 3 y 10, pruebas 1–5 y 7)
+public class CollisionGeneratorTests
+{
+    private const double Sr = 48000;
+
+    private static float[] Render(HitSoundKind kind, HitSoundLevel level, int seed, out int n, CollisionGenerator g = null)
+    {
+        g ??= new CollisionGenerator(Sr);
+        var b = new float[CollisionGenerator.Capacity(Sr)];
+        n = g.Render(kind, level, seed, b);
+        return b;
+    }
+
+    // La maqueta (v1.1, con el siseo entre naves) con el aleatorio de SynthRandom (xorshift32, (x >> 8) / 2^24) y la
+    // semilla 12345 da estos valores: longitud, suma de cuadrados y seis muestras. Comprueba la traducción capa a capa (orden
+    // de los aleatorios incluido). La barrera, igual que en la etapa 1 (7b)
+    [Theory]
+    [InlineData(HitSoundKind.Barrier, HitSoundLevel.Medium, 177360, 422.890950, 0.3844534, 0.2970442, 0.2872656, -0.0044780, -0.0007492, 0.0001013)]
+    [InlineData(HitSoundKind.Barrier, HitSoundLevel.Strong, 177360, 912.065453, 0.5055714, 0.5000176, 0.3785075, 0.0588741, -0.0011524, 0.0001558)]
+    [InlineData(HitSoundKind.Ships, HitSoundLevel.Medium, 142608, 167.463797, 0.2744782, -0.2737591, 0.0038686, -0.0291777, -0.0023277, 0.0000653)]
+    [InlineData(HitSoundKind.Ships, HitSoundLevel.Strong, 142608, 399.035318, 0.3943694, -0.5414143, 0.0528992, -0.0515338, -0.0035805, 0.0001004)]
+    public void It_matches_the_mockup_sample_by_sample(HitSoundKind kind, HitSoundLevel level, int length, double energy,
+        double s100, double s1000, double s5000, double s20000, double s60000, double s120000)
+    {
+        float[] b = Render(kind, level, 12345, out int n);
+        Assert.Equal(length, n);
+        double ss = 0;
+        for (int i = 0; i < n; i++)
+            ss += (double)b[i] * b[i];
+        Assert.Equal(energy, ss, energy * 1e-4);
+        int[] at = { 100, 1000, 5000, 20000, 60000, 120000 };
+        double[] expected = { s100, s1000, s5000, s20000, s60000, s120000 };
+        for (int i = 0; i < at.Length; i++)
+            Assert.Equal(expected[i], b[at[i]], 1e-4);
+    }
+
+    // Prueba 1
+    [Theory]
+    [InlineData(HitSoundKind.Barrier, HitSoundLevel.Medium, 3.69)]
+    [InlineData(HitSoundKind.Barrier, HitSoundLevel.Strong, 3.69)]
+    [InlineData(HitSoundKind.Ships, HitSoundLevel.Medium, 2.97)]
+    [InlineData(HitSoundKind.Ships, HitSoundLevel.Strong, 2.97)]
+    public void The_buffer_lasts_3_69_s_on_the_barrier_and_2_97_s_between_ships_and_fades_to_0(HitSoundKind kind,
+        HitSoundLevel level, double seconds)
+    {
+        float[] b = Render(kind, level, 7, out int n);
+        Assert.InRange(n / Sr, seconds - 128 / Sr, seconds + 0.01);
+        Assert.Equal(n, (int)Math.Floor(Sr * CollisionGenerator.Seconds(kind, level)));
+        Assert.Equal(0f, b[n - 1]);
+        int fade = (int)Math.Floor(Sr * 0.06);
+        // en la bajada, cada muestra (antes, por debajo de 1) va multiplicada por i / fade; después del búfer, nada
+        for (int i = 1; i < fade; i++)
+            Assert.True(Math.Abs(b[n - 1 - i]) <= (float)i / fade);
+        for (int i = n; i < b.Length; i++)
+            Assert.Equal(0f, b[i]);
+    }
+
+    // Prueba 2
+    [Fact]
+    public void Ships_have_two_gonks_and_a_twin_door_and_the_barrier_one_gonk_without_twin()
+    {
+        var g = new CollisionGenerator(Sr);
+        Render(HitSoundKind.Ships, HitSoundLevel.Strong, 3, out _, g);
+        Assert.Equal(2, g.Gonks);
+        Assert.Equal(72, g.GonkFrequencies[0]);
+        Assert.Equal(84.5, g.GonkFrequencies[1]);
+        Assert.Equal(0, g.GonkOffsets[0]);
+        Assert.Equal((int)Math.Floor(Sr * 0.005), g.GonkOffsets[1]);
+        Assert.Equal((int)Math.Floor(Sr * 0.009), g.DoorTwinOffset);
+
+        Render(HitSoundKind.Barrier, HitSoundLevel.Strong, 3, out _, g);
+        Assert.Equal(1, g.Gonks);
+        Assert.Equal(62, g.GonkFrequencies[0]);
+        Assert.Equal(-1, g.DoorTwinOffset);
+    }
+
+    // Prueba 3
+    [Theory]
+    [InlineData(HitSoundKind.Barrier, HitSoundLevel.Medium, 6)]
+    [InlineData(HitSoundKind.Barrier, HitSoundLevel.Strong, 9)]
+    [InlineData(HitSoundKind.Ships, HitSoundLevel.Medium, 6)]
+    [InlineData(HitSoundKind.Ships, HitSoundLevel.Strong, 10)]
+    public void Crunch_has_the_grains_of_the_spec(HitSoundKind kind, HitSoundLevel level, int grains)
+    {
+        var g = new CollisionGenerator(Sr);
+        Render(kind, level, 5, out _, g);
+        Assert.Equal(grains, g.CrunchGrains);
+    }
+
+    // Pruebas 4 y 7 (límite de la barrera fuerte, 0,98: spec 1.1)
+    [Theory]
+    [InlineData(HitSoundKind.Barrier, HitSoundLevel.Strong, 0.98)]
+    [InlineData(HitSoundKind.Barrier, HitSoundLevel.Medium, 0.86)]
+    [InlineData(HitSoundKind.Ships, HitSoundLevel.Strong, 0.93)]
+    [InlineData(HitSoundKind.Ships, HitSoundLevel.Medium, 0.75)]
+    public void In_20_seeds_the_peak_stays_below_the_limit_without_NaN(HitSoundKind kind, HitSoundLevel level, double limit)
+    {
+        var g = new CollisionGenerator(Sr);
+        var b = new float[CollisionGenerator.Capacity(Sr)];
+        for (int seed = 1; seed <= 20; seed++)
+        {
+            int n = g.Render(kind, level, seed * 7919, b);
+            for (int i = 0; i < n; i++)
+            {
+                Assert.False(float.IsNaN(b[i]));
+                Assert.True(Math.Abs(b[i]) < limit, $"seed {seed * 7919}, sample {i}: {b[i]}");
+            }
+        }
+    }
+
+    // Prueba 7b (spec 1.1): entre naves no hay chispas de soldadura; en la barrera, sí
+    [Fact]
+    public void Ships_hiss_instead_of_sizzle_and_the_barrier_keeps_its_sizzle()
+    {
+        var g = new CollisionGenerator(Sr);
+        Render(HitSoundKind.Ships, HitSoundLevel.Strong, 2, out _, g);
+        Assert.False(g.HasSizzle);
+        Render(HitSoundKind.Barrier, HitSoundLevel.Strong, 2, out _, g);
+        Assert.True(g.HasSizzle);
+    }
+
+    // Prueba 7c: el siseo solo, valor eficaz de los primeros 0,4 s ≈ 0,015 / 0,029 (± 25 %) y pico por debajo de 0,2
+    [Theory]
+    [InlineData(HitSoundLevel.Medium, 0.015)]
+    [InlineData(HitSoundLevel.Strong, 0.029)]
+    public void The_hiss_alone_has_the_level_of_the_spec(HitSoundLevel level, double rms)
+    {
+        var g = new CollisionGenerator(Sr);
+        var b = new float[CollisionGenerator.Capacity(Sr)];
+        int window = (int)Math.Floor(Sr * 0.4);
+        double sum = 0, peak = 0;
+        for (int seed = 1; seed <= 20; seed++)
+        {
+            int n = g.RenderHiss(level, seed * 7919, b);
+            double ss = 0;
+            for (int i = 0; i < window; i++)
+                ss += (double)b[i] * b[i];
+            sum += Math.Sqrt(ss / window);
+            for (int i = 0; i < n; i++)
+                peak = Math.Max(peak, Math.Abs(b[i]));
+        }
+        Assert.InRange(sum / 20, rms * 0.75, rms * 1.25);
+        Assert.True(peak < 0.2, $"{peak:F3}");
+    }
+
+    // Prueba 5
+    [Fact]
+    public void The_same_seed_gives_the_same_buffer_and_another_seed_another()
+    {
+        float[] a = Render(HitSoundKind.Barrier, HitSoundLevel.Strong, 11, out int n);
+        float[] b = Render(HitSoundKind.Barrier, HitSoundLevel.Strong, 11, out _);
+        float[] c = Render(HitSoundKind.Barrier, HitSoundLevel.Strong, 12, out _);
+        Assert.Equal(a, b);
+        bool differs = false;
+        for (int i = 0; i < n && !differs; i++)
+            differs = a[i] != c[i];
+        Assert.True(differs);
+    }
+
+    [Fact]
+    public void A_hit_does_not_allocate()
+    {
+        var g = new CollisionGenerator(Sr);
+        var b = new float[CollisionGenerator.Capacity(Sr)];
+        g.Render(HitSoundKind.Barrier, HitSoundLevel.Strong, 1, b);
+        g.Render(HitSoundKind.Ships, HitSoundLevel.Strong, 1, b);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        g.Render(HitSoundKind.Barrier, HitSoundLevel.Strong, 2, b);
+        g.Render(HitSoundKind.Ships, HitSoundLevel.Medium, 3, b);
+        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+    }
+}

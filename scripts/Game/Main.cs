@@ -156,6 +156,12 @@ public partial class Main : Node3D
 	private DamageModel _damage;
 	private int _playerRespawns;   // para borrar su humo de daños al recolocarla
 
+	// Sonido de los golpes de choque (spec docs/sonido-8-choques.md, 5 y 8): la puerta sin metralleta de todas las naves,
+	// con el tiempo de física (no avanza en pausa) y las recolocaciones vistas (por id) para volver su ventana a 0
+	private readonly Vectory.Audio.CollisionSoundGate _hitGate = new();
+	private double _hitClock;
+	private readonly int[] _hitRespawns = new int[16];
+
 	// Las demás naves de la carrera (rivales y naves de prueba; el fantasma no entra) y el radar que las lee
 	private readonly RaceShipList _raceShips = new();
 
@@ -434,6 +440,7 @@ public partial class Main : Node3D
 
 		UpdateBarrierContact((float)delta);
 		UpdateCollisionEffects((float)delta);
+		UpdateCollisionSounds(delta);
 
 		if (_recorder != null && _recorder.IsRecording && _race.State == RaceState.Running)
 			SampleGhost();
@@ -499,6 +506,81 @@ public partial class Main : Node3D
 			}
 		}
 		_player.StepCrashFeel(delta);
+	}
+
+	// Golpes de choque de este paso (spec docs/sonido-8-choques.md): los de todas las naves pasan por la puerta sin metralleta
+	// (contra la barrera, y entre naves solo en RACE); por ahora suenan los que caen en tu nave (etapa 1; los rivales, en la
+	// 3). Solo los golpes que cuentan (la espera de 0,3 s); sin contacto entre naves (F9 CONTACT, atravesables) no hay avisos
+	private void UpdateCollisionSounds(double delta)
+	{
+		_hitClock += delta;
+		Vectory.Audio.CollisionSoundGate gate = _hitGate;
+		gate.HitCooldown = _player.SynthHitSoundCooldown;
+		gate.MaxVoices = _player.SynthMaxHitVoices;
+		gate.PlayerId = _player.Id;
+		double t = _hitClock;
+
+		// Recolocación: su ventana a 0 y sus golpes fuera (tu nave ya los corta en ResetDrive)
+		ResetHitsOnRespawn(_player.Id, _playerRespawns);
+		if (_rivals != null)
+			for (int ri = 0; ri < _rivals.Ships.Count; ri++)
+				ResetHitsOnRespawn(_rivals.Ships[ri].Car.Id, _rivals.Ships[ri].Car.Respawns);
+
+		BarrierTouch touch = _player.LastBarrierTouch;
+		if (touch.Contact && Vectory.Audio.CollisionSoundGate.TryLevel(touch.IsNewImpact, touch.Level, out var level))
+			ApplyHit(gate.Barrier(_player.Id, level, t, 0));
+		if (_rivals == null)
+			return;
+		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
+		{
+			RivalCar car = _rivals.Ships[ri].Car;
+			BarrierTouch rt = car.LastTouch;
+			if (rt.Contact && Vectory.Audio.CollisionSoundGate.TryLevel(rt.IsNewImpact, rt.Level, out var rl))
+				ApplyHit(gate.Barrier(car.Id, rl, t, DistanceToPlayer(car.Id)));
+		}
+		for (int ci = 0; ci < _rivals.Contacts.Events.Count; ci++)
+		{
+			ShipContactEvent e = _rivals.Contacts.Events[ci];
+			if (!Vectory.Audio.CollisionSoundGate.TryLevel(e.IsNewImpact, e.Level, out var el))
+				continue;
+			int rammer = e.RoleA == ContactRole.Rammer ? e.A : e.RoleB == ContactRole.Rammer ? e.B : -1;
+			ApplyHit(gate.Ships(e.A, e.B, rammer, el, t, DistanceToPlayer(e.A), DistanceToPlayer(e.B)));
+		}
+	}
+
+	private void ResetHitsOnRespawn(int id, int respawns)
+	{
+		if (id < 0 || id >= _hitRespawns.Length || _hitRespawns[id] == respawns)
+			return;
+		_hitRespawns[id] = respawns;
+		_hitGate.ResetShip(id);
+	}
+
+	// Lo que decide la puerta: cortes (fundido de 5 ms) y el golpe. Solo en tu nave por ahora
+	private void ApplyHit(in Vectory.Audio.HitSoundDecision d)
+	{
+		if (d.CutShip == _player.Id)
+			_player.CutHitSound(d.CutKind);
+		if (d.CutShip2 == _player.Id)
+			_player.CutHitSound(d.CutKind2);
+		if (d.Play && d.Ship == _player.Id)
+			_player.PlayHitSound(d.Kind, d.Level);
+	}
+
+	// Distancia en planta de una nave a la tuya (para el tope de golpes a la vez)
+	private double DistanceToPlayer(int id)
+	{
+		if (id == _player.Id)
+			return 0;
+		Vector3 g = _player.GlobalPosition;
+		var p = new System.Numerics.Vector2(g.X, g.Z);
+		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
+			if (_rivals.Ships[ri].Car.Id == id)
+			{
+				System.Numerics.Vector3 c = _rivals.Ships[ri].Car.Position;
+				return System.Numerics.Vector2.Distance(p, new System.Numerics.Vector2(c.X, c.Z));
+			}
+		return double.MaxValue;
 	}
 
 	// Las rozaduras de un contacto entre naves, en la nave id

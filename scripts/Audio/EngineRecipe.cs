@@ -78,6 +78,12 @@ public sealed class EngineRecipe
 	public readonly float[] LandingK = { 0.45f, 0.6f, 0.75f };
 	public readonly float[] LandingScrape = { 0f, 0.38f, 0.6f };
 
+	// Golpes de choque (spec docs/sonido-8-choques.md, 2.2 y 9; subgrupo «Choques» del Inspector): volumen de todos (por
+	// fuera del generador) y, por nivel (medio, fuerte), volumen G y brillo k
+	public float CollisionVolume = 1f;
+	public readonly float[] HitG = { (float)CollisionGenerator.DefaultMediumG, (float)CollisionGenerator.DefaultStrongG };
+	public readonly float[] HitK = { (float)CollisionGenerator.DefaultMediumK, (float)CollisionGenerator.DefaultStrongK };
+
 	// Lo de fuera de la nave oído desde cabina (decisión del usuario en sonido-7: golpes, roces y demás, con filtro; subgrupo
 	// «Cabina (exterior)» del Inspector): paso bajo y realce de graves, como la vista de cabina de la maqueta del aterrizaje
 	public float CabinCutoff = 2200f;    // Hz

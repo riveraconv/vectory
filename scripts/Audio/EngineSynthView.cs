@@ -33,6 +33,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 	private int _skips;
 	private LandingRenderer _landing;   // calcula el aterrizaje en su hilo (sonido-7 v2.0, 2.2)
 	private SynthRandom _landingSeeds;
+	private CollisionRenderer _hits;   // calcula los golpes de choque en su hilo (sonido-8, 3.1): plaza 0 barrera, 1 naves
+	private SynthRandom _hitSeeds;
 
 	// Adelanto del sonido sobre el reproductor, s (GeneratorLead): el Player lo pasa del Inspector cada frame
 	public float Lead = GeneratorLead.DefaultSeconds;
@@ -69,6 +71,7 @@ public partial class EngineSynthView : AudioStreamPlayer
 	{
 		_core = core;
 		_landing?.Cancel();
+		_hits?.CancelAll();
 		for (int c = 0; c < 2; c++)
 			_synths[c]?.SetCore(core);
 	}
@@ -127,10 +130,30 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_landing.Request(level, _synths[0].Recipe, (int)(_landingSeeds.Next() * int.MaxValue) + 1);
 	}
 
-	// Recolocación: gas, boost, bajón y frenada a 0 al momento
+	// Golpe de choque (sonido-8): pide el de ese tipo y nivel, con semilla nueva; suena en los dos sintetizadores (el mismo
+	// búfer, mono como la maqueta) en cuanto está calculado (Fill)
+	public void TriggerHit(HitSoundKind kind, HitSoundLevel level)
+	{
+		if (_hits == null)
+			return;
+		EngineRecipe r = _synths[0].Recipe;
+		int li = (int)level;
+		_hits.Request((int)kind, kind, level, r.HitG[li], r.HitK[li], (int)(_hitSeeds.Next() * int.MaxValue) + 1);
+	}
+
+	// Golpe sustituido o cortado (sonido-8, 5): lo pedido no llega y lo que suena se funde en 5 ms
+	public void CutHit(HitSoundKind kind)
+	{
+		_hits?.Cancel((int)kind);
+		for (int c = 0; c < 2; c++)
+			_synths[c]?.CutHit(kind);
+	}
+
+	// Recolocación: gas, boost, bajón y frenada a 0 al momento; el aterrizaje y los golpes, sin sonido
 	public void ResetDrive()
 	{
 		_landing?.Cancel();
+		_hits?.CancelAll();
 		for (int c = 0; c < 2; c++)
 			_synths[c]?.ResetDrive();
 	}
@@ -152,6 +175,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_compressor = new BrowserCompressor(rate);
 		_landing = new LandingRenderer(rate);
 		_landingSeeds = new SynthRandom(_seed ^ 0x5A17);
+		_hits = new CollisionRenderer(rate, 2);
+		_hitSeeds = new SynthRandom(_seed ^ 0x3C41);
 		Stream = new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
 	}
 
@@ -175,6 +200,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_playback = null;
 		_landing?.Dispose();
 		_landing = null;
+		_hits?.Dispose();
+		_hits = null;
 	}
 
 	// Rellena el búfer del generador con trozos enteros, solo hasta el adelanto (GeneratorLead), no entero: si no, todo lo
@@ -195,6 +222,11 @@ public partial class EngineSynthView : AudioStreamPlayer
 		if (_landing != null && _landing.TryTake(out float[] landing, out int length))
 			for (int c = 0; c < 2; c++)
 				_synths[c].PlayLanding(landing, length);
+		if (_hits != null)
+			for (int slot = 0; slot < 2; slot++)
+				if (_hits.TryTake(slot, out float[] hit, out int hitLength))
+					for (int c = 0; c < 2; c++)
+						_synths[c].PlayHit((HitSoundKind)slot, hit, hitLength);
 		int available = _playback.GetFramesAvailable();
 		int chunks = GeneratorLead.Chunks(_capacity, available, GeneratorLead.Frames(Lead, _rate, Chunk), Chunk);
 		for (int k = 0; k < chunks; k++)
