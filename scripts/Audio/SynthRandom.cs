@@ -8,6 +8,12 @@ public sealed class SynthRandom
 
 	public SynthRandom(int seed)
 	{
+		Reseed(seed);
+	}
+
+	// Vuelve a empezar con otra semilla, sin crear otro generador
+	public void Reseed(int seed)
+	{
 		_state = (uint)seed;
 		if (_state == 0)
 			_state = 0x9E3779B9u;

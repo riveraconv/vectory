@@ -72,12 +72,11 @@ public sealed class EngineRecipe
 	// los de pista-3d (grupo «Vuelo» del Player), no van aquí
 	public float LandingVolume = 1f;     // todo el aterrizaje (para subirlo o bajarlo, esto, no los niveles)
 	public float LandingMinSpeed = 1f;   // m/s de caída: por debajo no suena
-	// Por nivel (suave, medio, fuerte): volumen G, brillo k, duración del roce (s) y chasquidos de las chispas; en suave,
-	// sin roce ni chispas
+	// Por nivel (suave, medio, fuerte): volumen G, brillo k y roce base sc (s; el roce dura sc · 1,4); en suave, sin
+	// roce ni chispas
 	public readonly float[] LandingG = { 0.28f, 0.46f, 0.65f };
 	public readonly float[] LandingK = { 0.45f, 0.6f, 0.75f };
 	public readonly float[] LandingScrape = { 0f, 0.38f, 0.6f };
-	public readonly int[] LandingSparks = { 0, 26, 50 };
 
 	// Lo de fuera de la nave oído desde cabina (decisión del usuario en sonido-7: golpes, roces y demás, con filtro; subgrupo
 	// «Cabina (exterior)» del Inspector): paso bajo y realce de graves, como la vista de cabina de la maqueta del aterrizaje

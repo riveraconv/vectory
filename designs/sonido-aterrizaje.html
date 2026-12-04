@@ -31,7 +31,7 @@ header p{margin:0;color:var(--mu);font-size:16px}
 </style>
 <header>
   <h1>VECTORY · Aterrizaje</h1>
-  <p>Crash metal contra metal y roce al tocar pista. Un solo sonido para todas las naves · 300 km/h</p>
+  <p>Toque de bajos a velocidad: portazo, gonk de casco, roce y chispas de soldadura. Un solo sonido para todas las naves · 300 km/h</p>
 </header>
 <div class="fig"><canvas id="cv"></canvas><div id="hit"></div><button id="start"><span>PULSA PARA EMPEZAR</span></button></div>
 
@@ -51,7 +51,7 @@ button.b small{color:var(--mu);font-size:13px;margin-left:6px}
 @media(max-width:600px){.row>b{width:100%}}
 </style>
 <section class="ctl">
-    <p id="desc"></p>
+      <p id="desc"></p>
   <div class="row"><b>SALTO</b>
     <button class="b j" data-j="0">Pequeño<small>1</small></button>
     <button class="b j" data-j="1">Medio<small>2</small></button>
@@ -68,7 +68,7 @@ button.b small{color:var(--mu);font-size:13px;margin-left:6px}
 
 <script>
 {
-const DESC='Crash de metal que se convierte en roce arrastrado a velocidad, con chisporroteo de chispas. Roce y chispas solo en medio y fuerte (cuando saltan chispas).';
+
 const VIS={f:5,tau:.16};
 const LV={suave:{G:.28,k:.45,c:.12,sp:0,sc:0},medio:{G:.46,k:.6,c:.22,sp:26,sc:.38},fuerte:{G:.65,k:.75,c:.32,sp:50,sc:.6}};
 const JUMPS=[{H:.3,v0:0},{H:1.2,v0:2},{H:2.5,v0:6}];
@@ -117,72 +117,171 @@ function curve(fn,dur,n=256){const a=new Float32Array(n);for(let i=0;i<n;i++)a[i
    para que no salga tono, saturado para dar grano. Más chatarra suelta que suena justo detrás.
    Todo recortado por arriba para que no chirríe */
 const SAT=(()=>{const c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(2.5*x)}return c})();
+/* ---- piezas comunes ---- */
+/* masa: el peso de la nave, grave y seco */
+function mass(bus,t,G,f,tau){thump(bus,t,G,f*1.15,f,.04,tau)}
+/* golpe: ruido por bandas metálicas sin afinar, saturado */
 function crash(bus,t,G,o,k){
  const n=noise(t,o.tau*8+.1);
  const env=ctx.createGain();env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(1,t+.0015);env.gain.setTargetAtTime(0,t+.0015,o.tau);
- n.connect(env);
- const sum=ctx.createGain();sum.gain.value=1;
+ n.connect(env);const sum=ctx.createGain();
  o.f.forEach((f,i)=>{const b=ctx.createBiquadFilter();b.type='bandpass';b.frequency.value=f*(1+(Math.random()-.5)*.03);b.Q.value=o.q;
   const g=ctx.createGain();g.gain.value=o.g[i]*Math.pow(k,i*.25);env.connect(b);b.connect(g);g.connect(sum)});
- const ws=ctx.createWaveShaper();ws.curve=SAT;
- const pre=ctx.createGain();pre.gain.value=o.drive*(.6+.6*k);
+ const ws=ctx.createWaveShaper();ws.curve=SAT;const pre=ctx.createGain();pre.gain.value=o.drive*(.6+.6*k);
  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=o.lp*(.55+.45*k);lp.Q.value=.5;
  const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=160;
  const out=ctx.createGain();out.gain.value=G*o.out;
  sum.connect(pre);pre.connect(ws);ws.connect(lp);lp.connect(hp);hp.connect(out);out.connect(bus);
 }
-/* chatarra: chasquidos metálicos sueltos y cortos que se van apagando */
+/* chatarra: chasquidos metálicos sueltos */
 function debris(bus,t,G,o,k){
  const cnt=Math.round(o.n*(.4+.6*k));
- for(let i=0;i<cnt;i++){
-  const u=Math.pow(Math.random(),1.6),tt=t+.015+u*o.win;
+ for(let i=0;i<cnt;i++){const u=Math.pow(Math.random(),1.6),tt=t+.015+u*o.win;
   const s=noise(tt,.05);const b=ctx.createBiquadFilter();b.type='bandpass';
   b.frequency.value=o.f[Math.floor(Math.random()*o.f.length)]*(.9+Math.random()*.2);b.Q.value=4;
   const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4500;
-  s.connect(b);b.connect(lp);lp.connect(envGain(bus,tt,G*o.g*(1-u)*(.5+Math.random()*.5),.0008,.006+Math.random()*.008));
- }
+  s.connect(b);b.connect(lp);lp.connect(envGain(bus,tt,G*o.g*(1-u)*(.5+Math.random()*.5),.0008,.006+Math.random()*.008))}
 }
-/* masa: el peso de la nave, grave y seco */
-function mass(bus,t,G,f,tau){thump(bus,t,G,f*1.15,f,.04,tau)}
-const CR={f:[620,980,1450,2200,3100],g:[.8,1,.9,.75,.55],q:4,tau:.09,drive:4.5,lp:6000,out:.6};
-const DB={n:10,win:.22,f:[900,1500,2300],g:.2};
-function landSound(lvl,bus){
- const t=ctx.currentTime+.005,L=LV[lvl],G=L.G,k=L.k;
- mass(bus,t,.5*G,58,.035+.02*k);
- crash(bus,t,.85*G,CR,k);
- debris(bus,t,.7*G,DB,k);
- if(L.sc){scrape(bus,t+.01,G,L.sc,k);sparks(bus,t+.03,L.sp,L.sc*.9)}
-}
-/* roce: metal arrastrado a velocidad. Ruido por bandas metálicas que bajan un poco de tono,
-   con la intensidad temblando al azar (agarra y suelta), y se apaga en sc segundos */
-function scrape(bus,t,G,dur,k){
- const n=noise(t,dur+.1);
- const a=ctx.createGain();a.gain.value=0;
- const c=new Float32Array(600);
- for(let i=0;i<c.length;i++){const x=i/(c.length-1)*dur,u=x/dur;
-  const e=Math.min(1,x/.012)*(u<.25?1:Math.exp(-(u-.25)*4.2))*(u>.97?0:1);
-  c[i]=e*(.45+.55*Math.random())}
- a.gain.setValueCurveAtTime(c,t,dur);n.connect(a);
+/* temblor del roce: curva de intensidad con 'rate' agarrones por segundo */
+function grainCurve(dur,rate,hold,decay,lo){
+ const n=Math.max(8,Math.round(dur*rate)),c=new Float32Array(n);
+ for(let i=0;i<n;i++){const x=i/(n-1)*dur,u=x/dur;
+  const e=Math.min(1,x/.012)*(u<hold?1:Math.exp(-(u-hold)*decay))*(u>.97?0:1);c[i]=e*(lo+(1-lo)*Math.random())}
+ return c}
+/* roce: ruido por bandas que bajan de tono, con temblor */
+function scrape(bus,t,G,dur,k,o){
+ const n=noise(t,dur+.1);const a=ctx.createGain();a.gain.value=0;
+ a.gain.setValueCurveAtTime(grainCurve(dur,o.rate,o.hold,o.decay,o.lo),t,dur);n.connect(a);
  const sum=ctx.createGain();
- [[1250,.8],[2050,1],[3000,.85],[4200,.55]].forEach(([f,g])=>{const b=ctx.createBiquadFilter();b.type='bandpass';b.Q.value=6;
-  b.frequency.setValueAtTime(f,t);b.frequency.exponentialRampToValueAtTime(f*.82,t+dur);
+ o.b.forEach(([f,g])=>{const b=ctx.createBiquadFilter();b.type='bandpass';b.Q.value=o.q;
+  b.frequency.setValueAtTime(f,t);b.frequency.exponentialRampToValueAtTime(f*o.sweep,t+dur);
   const gg=ctx.createGain();gg.gain.value=g;a.connect(b);b.connect(gg);gg.connect(sum)});
- const ws=ctx.createWaveShaper();ws.curve=SAT;const pre=ctx.createGain();pre.gain.value=2.2;
- const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=700;
- const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=6500+1500*k;lp.Q.value=.5;
- const out=ctx.createGain();out.gain.value=G*.7;
+ const ws=ctx.createWaveShaper();ws.curve=SAT;const pre=ctx.createGain();pre.gain.value=o.drive;
+ const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=o.hp;
+ const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=o.lp*(.8+.2*k);lp.Q.value=.5;
+ const out=ctx.createGain();out.gain.value=G*o.out;
  sum.connect(pre);pre.connect(ws);ws.connect(hp);hp.connect(lp);lp.connect(out);out.connect(bus);
 }
-/* chisporroteo de las chispas al acabar: chasquidos finos y un siseo corto, en agudos pero recortado arriba */
-function sparks(bus,t,n,win){
+/* chispas: chasquidos finos y siseo */
+function sparks(bus,t,n,win,o){
  const out=ctx.createBiquadFilter();out.type='lowpass';out.frequency.value=7000;out.Q.value=.5;
- const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=2400;hp.connect(out);
- const lvl=ctx.createGain();lvl.gain.value=1.1;out.connect(lvl);lvl.connect(bus);
+ const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=o.hp;hp.connect(out);
+ const lvl=ctx.createGain();lvl.gain.value=o.gain;out.connect(lvl);lvl.connect(bus);
  for(let i=0;i<n;i++){const u=Math.pow(Math.random(),1.3),tt=t+u*win;const s=noise(tt,.02);
   s.connect(envGain(hp,tt,(.25+Math.random()*.35)*(1-u*.8),.0005,.0012+Math.random()*.002))}
  const f=noise(t,win+.3);const fz=ctx.createBiquadFilter();fz.type='bandpass';fz.frequency.value=5200;fz.Q.value=.8;
- const fg=ctx.createGain();fg.gain.setValueAtTime(0,t);fg.gain.linearRampToValueAtTime(.09,t+.03);fg.gain.setTargetAtTime(0,t+.03,win/3);
+ const fg=ctx.createGain();fg.gain.setValueAtTime(0,t);fg.gain.linearRampToValueAtTime(.09*o.fizz,t+.03);fg.gain.setTargetAtTime(0,t+.03,win/3);
  f.connect(fz);fz.connect(fg);fg.connect(hp);
+}
+/* zumbido del campo antigravedad que roza: dientes de sierra graves troceados por el temblor */
+function buzz(bus,t,G,dur,k){
+ const a=ctx.createGain();a.gain.value=0;a.gain.setValueCurveAtTime(grainCurve(dur,55,.2,3.5,.15),t,dur);
+ [98,147.5,99.2].forEach(f=>{const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(a);o.start(t);o.stop(t+dur+.05)});
+ const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1100;bp.Q.value=1.4;
+ const ws=ctx.createWaveShaper();ws.curve=SAT;const pre=ctx.createGain();pre.gain.value=2;
+ const out=ctx.createGain();out.gain.value=G*.32*(.7+.3*k);
+ a.connect(bp);bp.connect(pre);pre.connect(ws);ws.connect(out);out.connect(bus);
+}
+/* ===== VECTORY · Aterrizaje · generador final =====
+   Se calcula muestra a muestra en un búfer, como en el juego (C#).
+   Capas: golpe de chasis, portazo, gonk de casco, crujido, roce, granos de rascado y chispas de soldadura */
+function mkRng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+/* biquad RBJ (las mismas fórmulas que Web Audio). Q lineal */
+function biq(type,f,Q,fs){const w=2*Math.PI*f/fs,c=Math.cos(w),a=Math.sin(w)/(2*Q);let b0,b1,b2;
+ if(type==='lp'){b0=(1-c)/2;b1=1-c;b2=(1-c)/2}else if(type==='hp'){b0=(1+c)/2;b1=-(1+c);b2=(1+c)/2}else{b0=a;b1=0;b2=-a}
+ const a0=1+a,A1=-2*c/a0,A2=(1-a)/a0;b0/=a0;b1/=a0;b2/=a0;let x1=0,x2=0,y1=0,y2=0;
+ return x=>{const y=b0*x+b1*x1+b2*x2-A1*y1-A2*y2;x2=x1;x1=x;y2=y1;y1=y;return y}}
+const LAND={
+ pf:1.2,            /* tono: todo lo grave y medio, × 1,2 (las chispas no) */
+ durMul:1.4,        /* duración del roce = sc × 1,4 */
+ out:.87,
+ thud:1.35, crunch:.8, scrape:.85, grains:.8, rumble:1.7,
+ band:[500,3200], gband:[700,2800], gq:[1.5,3],
+ slip:45, slipLo:.35, slipMs:4,
+ gonk:{f0:72,r:[1,1.5,2.3,3.1],t:[.45,.3,.18,.1],g:[1,.6,.4,.25],gn:240},
+ sz:{dens:900,crack:1.5,fizz:.45,pops:7,tail:.25,flick:45,lo:2600,hi:7000,amp:2.6}};
+/* un grano: ráfaga corta de ruido por un paso banda, con caída rápida */
+function grain(out,fs,i0,dur,f,Q,amp,R){const b=biq('bp',f,Q,fs),L=Math.floor(fs*dur*3);
+ for(let q=0;q<L&&i0+q<out.length;q++){const t=q/fs,e=Math.min(1,t/.0005)*Math.exp(-t/(dur*.5));out[i0+q]+=amp*2*b(R()*2-1)*e}}
+/* resonancias de panel, muy amortiguadas (para el portazo) */
+const PLATE_R=[1,1.47,1.81,2.33,2.65,3.03,3.62,4.17];
+function plateColor(fs,f0,tau0){const bs=PLATE_R.map((r,i)=>{const f=f0*r,tau=tau0*Math.pow(1/r,.4);return{b:biq('bp',f,Math.PI*f*tau,fs),g:1/Math.sqrt(i+1)}});
+ return x=>{let y=0;for(const m of bs)y+=m.g*m.b(x);return y}}
+/* 1 · golpe de chasis: ruido muy grave + seno corto */
+function thudLayer(out,fs,G,o,R){const pf=o.pf,a=biq('lp',260*pf,.7,fs),b=biq('lp',260*pf,.7,fs),n=Math.min(out.length,Math.floor(fs*.3));
+ for(let i=0;i<n;i++){const t=i/fs,e=t<.002?t/.002:Math.exp(-(t-.002)/.025);
+  const s=Math.sin(2*Math.PI*68*pf*t)*Math.exp(-t/.05)*Math.min(1,t/.002);
+  out[i]+=o.thud*G*(b(a(R()*2-1))*e*1.6+.35*s)}}
+/* 2 · portazo de coche: golpe de aire, cuerpo de puerta, panel amortiguado y el doble chasquido del cierre */
+function doorLayer(out,fs,G,k,o,R){const pf=o.pf,rr=(x,y)=>x+(y-x)*R(),n=Math.min(out.length,Math.floor(fs*.35));
+ const wl=biq('lp',90*pf,.7,fs),wl2=biq('lp',90*pf,.7,fs),b1=biq('bp',180*pf,1.2,fs),b2=biq('bp',330*pf,1.5,fs),pc=plateColor(fs,220*pf,.025);
+ for(let i=0;i<n;i++){const t=i/fs,x=R()*2-1;
+  const ew=t<.003?t/.003:Math.exp(-(t-.003)/.06),eb=t<.001?t/.001:Math.exp(-(t-.001)/.045),ex=t<.0005?t/.0005:Math.exp(-(t-.0005)/.004);
+  const whump=wl2(wl(x))*ew*1.5+Math.sin(2*Math.PI*52*pf*t)*Math.exp(-t/.07)*Math.min(1,t/.003)*.35;
+  const body=(b1(x)*2.4+b2(x)*1.7)*eb;
+  const panel=pc(x*ex)*8.5*.5;
+  out[i]+=G*(.75+.25*k)*(whump+body+panel)}
+ const sp=Math.sqrt(pf);
+ grain(out,fs,Math.floor(fs*.004),.003,rr(2000,2400)*sp,6,G*.35,R);
+ grain(out,fs,Math.floor(fs*rr(.016,.022)),.0025,rr(3100,3600)*sp,6,G*.25,R)}
+/* 3 · gonk de casco: pocas resonancias graves, excitadas con un toque blando. No le afecta el tono */
+function gonkLayer(out,fs,G,k,o,R){const n=Math.min(out.length,Math.floor(fs*(o.t[0]*6+.05)));
+ const ms=[];o.r.forEach((r,i)=>{const f=o.f0*r*(1+(R()-.5)*.01);ms.push({b:biq('bp',f,Math.PI*f*o.t[i],fs),g:o.g[i]});
+  if(i===0){const f2=f+.35;ms.push({b:biq('bp',f2,Math.PI*f2*o.t[i],fs),g:o.g[i]*.6})}});
+ const el=biq('lp',900,.7,fs);
+ for(let i=0;i<n;i++){const t=i/fs,ex=el(R()*2-1)*(t<.001?t/.001:Math.exp(-(t-.001)/.003));
+  let y=0;for(const m of ms)y+=m.g*m.b(ex);out[i]+=G*(.7+.3*k)*o.gn*y}}
+/* 4 · crujido: granos cortos de metal en los primeros 40 ms */
+function crunchLayer(out,fs,G,k,o,R){const rr=(x,y)=>x+(y-x)*R(),sp=Math.sqrt(o.pf),c=Math.round((5+5*k)*o.crunch);
+ for(let g=0;g<c;g++)grain(out,fs,Math.floor(fs*rr(0,.04)),rr(.002,.006),rr(1500,4000)*sp,rr(1.2,2.2),o.crunch*G*rr(.25,.5),R)}
+/* 5 · roce: ruido áspero con agarrones + vibración grave del chasis */
+function scrapeLayer(out,fs,G,d,o,R){const pf=o.pf,rr=(x,y)=>x+(y-x)*R();
+ const hp=biq('hp',o.band[0]*pf,.7,fs),lp=biq('lp',Math.min(6500,o.band[1]*pf),.7,fs),rl=biq('lp',320*pf,.7,fs),rl2=biq('lp',320*pf,.7,fs);
+ let m=1,mt=1,next=0;const sm=1-Math.exp(-1/(fs*o.slipMs/1000));
+ const i0=Math.floor(fs*.008),n=Math.floor(fs*d);
+ for(let j=0;j<n&&i0+j<out.length;j++){const t=j/fs,u=t/d;
+  const e=Math.min(1,t/.015)*(u<.3?1:Math.exp(-(u-.3)*4))*(u>.97?0:1);
+  if(j>=next){mt=rr(o.slipLo,1);next=j+Math.floor(fs/o.slip*rr(.5,1.5))}
+  m+=(mt-m)*sm;
+  out[i0+j]+=e*m*(o.scrape*G*.55*lp(hp(R()*2-1))+o.rumble*G*.9*rl2(rl(R()*2-1)))}}
+/* 6 · granos de rascado, más densos al principio */
+function scrapeGrains(out,fs,G,k,d,o,R){const rr=(x,y)=>x+(y-x)*R(),ng=Math.round(d*90*o.grains*(.6+.6*k));
+ for(let g=0;g<ng;g++){const u=Math.pow(R(),1.5),t=.008+u*d*.95;
+  grain(out,fs,Math.floor(fs*t),rr(.003,.014),rr(o.gband[0],o.gband[1])*o.pf,rr(o.gq[0],o.gq[1]),o.grains*G*rr(.15,.45)*(1-u*.7),R)}}
+/* 7 · chispas de soldadura: micro-chasquidos (muchos pequeños, pocos grandes) sobre un siseo que parpadea,
+   y unos chispazos gordos. Duran el roce y un poco más */
+function sizzle(out,fs,i0,d,G,k,o,R){
+ const rr=(x,y)=>x+(y-x)*R(),D=d+o.tail,n=Math.floor(fs*D);if(n<=0)return;
+ const buf=new Float32Array(n);
+ const shape=t=>Math.min(1,t/.02)*(t<d*.4?1:Math.exp(-(t-d*.4)/(D*.28)));
+ let fl=1,ft=1,next=0;const fsm=1-Math.exp(-1/(fs*.006));const fz=biq('bp',5000,.6,fs);
+ for(let j=0;j<n;j++){const t=j/fs,e=shape(t);
+  if(j>=next){ft=rr(.3,1);next=j+Math.floor(fs/o.flick*rr(.5,1.5))}fl+=(ft-fl)*fsm;
+  if(R()<o.dens*(.5+.5*k)*e/fs){const a=-Math.log(1-R()+1e-9)*.18*o.crack*(R()<.5?-1:1);buf[j]+=a;if(j+1<n)buf[j+1]-=a*.6}
+  buf[j]+=o.fizz*.07*e*fl*fz(R()*2-1)}
+ for(let p=0;p<Math.round(o.pops*(.5+.5*k));p++){const j=Math.floor(fs*rr(0,d*.8)),L=Math.floor(fs*rr(.001,.003)),a=rr(.25,.5);
+  for(let q=0;q<L&&j+q<n;q++)buf[j+q]+=(R()*2-1)*a*Math.exp(-q/(L*.3))}
+ const h1=biq('hp',o.lo,.7,fs),h2=biq('hp',o.lo,.7,fs),l1=biq('lp',o.hi,.7,fs);
+ for(let j=0;j<n&&i0+j<out.length;j++)out[i0+j]+=o.amp*G*l1(h2(h1(buf[j])))}
+/* el aterrizaje entero. lvl = {G, k, sc} del nivel (suave / medio / fuerte) */
+function genLanding(fs,lvl,seed,o=LAND){
+ const R=mkRng(seed),{G,k,sc}=lvl,d=(sc||0)*o.durMul,N=Math.floor(fs*Math.max(1.2,(sc?d+o.sz.tail:0)+.45));
+ const out=new Float32Array(N);
+ thudLayer(out,fs,G,o,R);
+ doorLayer(out,fs,G,k,o,R);
+ gonkLayer(out,fs,G,k,o.gonk,R);
+ crunchLayer(out,fs,G,k,o,R);
+ if(sc){scrapeLayer(out,fs,G,d,o,R);scrapeGrains(out,fs,G,k,d,o,R);sizzle(out,fs,Math.floor(fs*.015),d,G,k,o.sz,R)}
+ /* salida: recorte suave y paso bajo final. Dura al menos 1,2 s para que la cola del gonk no se corte;
+    los últimos 60 ms bajan a 0 en línea recta */
+ const fl=biq('lp',7500,.7,fs),K=Math.tanh(1.3);
+ for(let i=0;i<N;i++)out[i]=o.out*fl(Math.tanh(1.3*out[i])/K);
+ const fadeN=Math.floor(fs*.06);for(let i=0;i<fadeN;i++)out[N-1-i]*=i/fadeN;
+ return out}
+function landSound(lvl,bus){
+ const y=genLanding(ctx.sampleRate,LV[lvl],(Math.random()*4294967295)>>>0);
+ const b=ctx.createBuffer(1,y.length,ctx.sampleRate);b.copyToChannel(y,0);
+ const s=ctx.createBufferSource();s.buffer=b;s.connect(bus);s.start(ctx.currentTime+.005);
 }
 
 /* ---------- escena ---------- */
@@ -260,7 +359,7 @@ function drawShip(s,sx,sy,SX){
 requestAnimationFrame(frame);
 
 /* ---------- controles ---------- */
-document.getElementById('desc').textContent=DESC;
+document.getElementById('desc').textContent='Golpe de chasis, portazo de coche, gonk de casco, crujido, roce áspero con agarrones y chispas de soldadura (tono +20 %). Roce y chispas solo en medio y fuerte.';
 
 document.querySelectorAll('.j').forEach(b=>b.onclick=()=>queue(+b.dataset.j));
 const bA=document.getElementById('bAuto'),bR=document.getElementById('bRiv'),bV=document.getElementById('bView'),bE=document.getElementById('bEng');

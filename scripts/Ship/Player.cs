@@ -615,8 +615,9 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelVector = RecipeDefaults.TailLevel[(int)BoostTailVoice.AirWake];
 	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelBlade = RecipeDefaults.TailLevel[(int)BoostTailVoice.Afterburner];
 	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelHammer = RecipeDefaults.TailLevel[(int)BoostTailVoice.HeavyTurbine];
-	// Aterrizaje (spec docs/sonido-7-aterrizaje.md, 7): crash, roce y chispas, uno para todas las naves. Los umbrales suave →
-	// medio → fuerte son los del grupo Vuelo. Para subirlo o bajarlo, el volumen, no los niveles
+	// Aterrizaje (spec docs/sonido-7-aterrizaje.md v2.0, 7): golpe, portazo, gonk, crujido y, en medio y fuerte, roce y
+	// chispas; uno para todas las naves. Los umbrales suave → medio → fuerte son los del grupo Vuelo. Para subirlo o
+	// bajarlo, el volumen, no los niveles
 	[ExportSubgroup("Aterrizaje")]
 	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthLandingVolume = RecipeDefaults.LandingVolume;
 	[Export(PropertyHint.Range, "0,5,0.1")] public float SynthLandingMinSpeed = RecipeDefaults.LandingMinSpeed;   // m/s de caída: por debajo, nada
@@ -626,10 +627,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLandingSoftK = RecipeDefaults.LandingK[0];         // brillo k por nivel
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLandingMediumK = RecipeDefaults.LandingK[1];
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLandingStrongK = RecipeDefaults.LandingK[2];
-	[Export(PropertyHint.Range, "0.05,2,0.01")] public float SynthLandingMediumScrape = RecipeDefaults.LandingScrape[1];   // s de roce
-	[Export(PropertyHint.Range, "0.05,2,0.01")] public float SynthLandingStrongScrape = RecipeDefaults.LandingScrape[2];
-	[Export(PropertyHint.Range, "0,128,1")] public int SynthLandingMediumSparks = RecipeDefaults.LandingSparks[1];        // chasquidos de las chispas
-	[Export(PropertyHint.Range, "0,128,1")] public int SynthLandingStrongSparks = RecipeDefaults.LandingSparks[2];
+	[Export(PropertyHint.Range, "0.05,0.9,0.01")] public float SynthLandingMediumScrape = RecipeDefaults.LandingScrape[1];   // roce base sc, s (dura sc · 1,4; hasta 0,9: el búfer es de 2 s)
+	[Export(PropertyHint.Range, "0.05,0.9,0.01")] public float SynthLandingStrongScrape = RecipeDefaults.LandingScrape[2];
 	// Lo de fuera de la nave oído desde cabina (sonido-7, decisión del usuario): paso bajo y realce de graves
 	[ExportSubgroup("Cabina (exterior)")]
 	[Export(PropertyHint.Range, "500,18000,10")] public float SynthCabinCutoff = RecipeDefaults.CabinCutoff;   // Hz
@@ -727,8 +726,6 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.LandingK[2] = SynthLandingStrongK;
 		r.LandingScrape[1] = SynthLandingMediumScrape;
 		r.LandingScrape[2] = SynthLandingStrongScrape;
-		r.LandingSparks[1] = SynthLandingMediumSparks;
-		r.LandingSparks[2] = SynthLandingStrongSparks;
 		r.CabinCutoff = SynthCabinCutoff;
 		r.CabinShelfDb = SynthCabinShelf;
 	}

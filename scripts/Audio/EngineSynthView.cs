@@ -31,6 +31,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 	private int _capacity;   // muestras que caben en el búfer del generador
 	private float _rate;
 	private int _skips;
+	private LandingRenderer _landing;   // calcula el aterrizaje en su hilo (sonido-7 v2.0, 2.2)
+	private SynthRandom _landingSeeds;
 
 	// Adelanto del sonido sobre el reproductor, s (GeneratorLead): el Player lo pasa del Inspector cada frame
 	public float Lead = GeneratorLead.DefaultSeconds;
@@ -66,6 +68,7 @@ public partial class EngineSynthView : AudioStreamPlayer
 	public void SetCore(ShipCore core)
 	{
 		_core = core;
+		_landing?.Cancel();
 		for (int c = 0; c < 2; c++)
 			_synths[c]?.SetCore(core);
 	}
@@ -115,18 +118,19 @@ public partial class EngineSynthView : AudioStreamPlayer
 			_synths[c]?.TriggerBoostTail(full);
 	}
 
-	// Aterrizaje (sonido-7): el del nivel de su caída, en los dos sintetizadores
+	// Aterrizaje (sonido-7 v2.0): pide el del nivel de su caída, con semilla nueva; suena en los dos sintetizadores (el
+	// mismo búfer, mono como la maqueta) en cuanto está calculado (Fill)
 	public void TriggerLanding(LandingSoundLevel level)
 	{
-		if (level == LandingSoundLevel.None)
+		if (level == LandingSoundLevel.None || _landing == null)
 			return;
-		for (int c = 0; c < 2; c++)
-			_synths[c]?.TriggerLanding(level);
+		_landing.Request(level, _synths[0].Recipe, (int)(_landingSeeds.Next() * int.MaxValue) + 1);
 	}
 
 	// Recolocación: gas, boost, bajón y frenada a 0 al momento
 	public void ResetDrive()
 	{
+		_landing?.Cancel();
 		for (int c = 0; c < 2; c++)
 			_synths[c]?.ResetDrive();
 	}
@@ -146,6 +150,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 			_synths[c] = s;
 		}
 		_compressor = new BrowserCompressor(rate);
+		_landing = new LandingRenderer(rate);
+		_landingSeeds = new SynthRandom(_seed ^ 0x5A17);
 		Stream = new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
 	}
 
@@ -167,6 +173,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 		Stop();
 		_playback?.Dispose();
 		_playback = null;
+		_landing?.Dispose();
+		_landing = null;
 	}
 
 	// Rellena el búfer del generador con trozos enteros, solo hasta el adelanto (GeneratorLead), no entero: si no, todo lo
@@ -184,6 +192,9 @@ public partial class EngineSynthView : AudioStreamPlayer
 				GD.Print("[Audio] Engine buffer underrun (", skips, "): raise SynthAudioLead");
 			}
 		}
+		if (_landing != null && _landing.TryTake(out float[] landing, out int length))
+			for (int c = 0; c < 2; c++)
+				_synths[c].PlayLanding(landing, length);
 		int available = _playback.GetFramesAvailable();
 		int chunks = GeneratorLead.Chunks(_capacity, available, GeneratorLead.Frames(Lead, _rate, Chunk), Chunk);
 		for (int k = 0; k < chunks; k++)

@@ -8,7 +8,7 @@ namespace Vectory.Audio;
 // de encima (5, EngineLayers: rugido, empuje, aire, boost, turbina y propulsor). Al soltar el gas, bajón de vueltas,
 // petardeo «pujj», soplido y válvula de descarga (6); al retomarlo, el golpe (7, KickVoice); al frenar, aerofreno y freno
 // magnético (spec docs/sonido-2-gas-freno.md, 5). Al acabar el boost, su cola (spec docs/sonido-6-cola-boost.md, BoostTail,
-// TriggerBoostTail). Al aterrizar, crash, roce y chispas (spec docs/sonido-7-aterrizaje.md, LandingVoice, TriggerLanding), en la
+// TriggerBoostTail). Al aterrizar, su búfer (spec docs/sonido-7-aterrizaje.md, LandingVoice, PlayLanding), en la
 // mezcla de fuera de la nave, que en cabina pasa por su filtro (CabinFilter). Encima, el núcleo 2 antigravedad (spec docs/sonido-4-nucleo2-firma.md,
 // 2, AntiGravCore), que oscila y baja de vueltas al soltar y al frenar, y la firma de la nave (4, ShipSignature). Los golpes, el
 // soplido, la válvula, el golpe, el tsik, la fuerza de frenada y el latido no los decide aquí: llegan de GasBrakeEvents y
@@ -95,8 +95,7 @@ public sealed class EngineSynth
 		_antiGrav = new AntiGravCore(_core.Core, sampleRate, noise);
 		_signature = new ShipSignature(_core.Core, sampleRate, seed, noise);
 		_tail = new BoostTail(sampleRate, seed, noise);
-		LandingVoice.Warm();
-		_landing = new LandingVoice(sampleRate, seed, noise);
+		_landing = new LandingVoice(sampleRate);
 		_cabin = new CabinFilter(sampleRate);
 		_abrLP.Set(BiquadType.LowPass, 300, 0.7, 0, sampleRate);
 		// En reposo desde el principio: sin barrido de tono ni de filtro al arrancar
@@ -147,10 +146,11 @@ public sealed class EngineSynth
 		_tail.Start(_core.Core, _rateTarget, 1, full, r);
 	}
 
-	// Aterrizaje (sonido-7, 4) del nivel que dé su velocidad de caída (LandingSound.Level); si suena otro, empieza de nuevo
-	public void TriggerLanding(LandingSoundLevel level)
+	// Aterrizaje (sonido-7 v2.0, 3.5 y 4): las primeras length muestras de buffer (LandingRenderer), × LandingVolume; si
+	// suena otro, se funde en 5 ms y empieza este
+	public void PlayLanding(float[] buffer, int length)
 	{
-		_landing.Start(level, Recipe);
+		_landing.Play(buffer, length, Recipe.LandingVolume);
 	}
 
 	// Un golpe del petardeo: «pujj» (sonido-3, 6.1) con amp = a · 0,7 · lv (× volumen y tono del petardeo); suena junto a
@@ -328,7 +328,6 @@ public sealed class EngineSynth
 		_valves.Block(n);
 		_tail.Block(n);   // cola del boost (sonido-6), en la misma mezcla que las voces de un golpe
 		// Lo de fuera de la nave (sonido-7): el aterrizaje, por el filtro de cabina; sin nada sonando, el filtro no trabaja
-		_landing.Block(n);
 		bool outside = _landing.Active;
 		_cabin.Block(n, cab, r.CabinCutoff, r.CabinShelfDb);
 		if (!outside)

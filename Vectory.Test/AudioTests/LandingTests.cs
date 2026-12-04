@@ -1,46 +1,27 @@
 using System;
+using System.Diagnostics;
 using Vectory.Audio;
 using Vectory.Ship;
 using Xunit;
 
 namespace Vectory.Test.AudioTests;
 
-// Aterrizaje de tu nave y filtro de cabina de lo de fuera (spec docs/sonido-7-aterrizaje.md, 3, 4 y 8)
+// Aterrizaje de tu nave y filtro de cabina de lo de fuera (spec docs/sonido-7-aterrizaje.md v2.0, 3, 4 y 8)
 public class LandingTests
 {
     private const double Sr = 48000;
 
     private static readonly LandingSettings Thresholds = new() { MediumSpeed = 3f, StrongSpeed = 8f };
 
-    private static LandingVoice Started(LandingSoundLevel level, EngineRecipe? recipe = null, int seed = 5)
-    {
-        var voice = new LandingVoice(Sr, seed, seed);
-        voice.Start(level, recipe ?? new EngineRecipe());
-        return voice;
-    }
+    private static float[] NewBuffer() => new float[LandingGenerator.Capacity(Sr)];
 
-    // La voz sola, en bloques de 128 como el sintetizador; parts recoge el pico de cada parte
-    private static float[] Render(LandingVoice voice, double seconds, double[]? parts = null)
+    // Un aterrizaje calculado con los valores de la spec: su búfer, con Length muestras
+    private static float[] Rendered(LandingSoundLevel level, int seed, out LandingGenerator generator)
     {
-        var output = new float[(int)(seconds * Sr)];
-        for (int offset = 0; offset < output.Length; offset += EngineSynth.BlockSize)
-        {
-            int n = Math.Min(EngineSynth.BlockSize, output.Length - offset);
-            voice.Block(n);
-            for (int i = 0; i < n; i++)
-            {
-                output[offset + i] = (float)voice.Sample();
-                if (parts != null)
-                {
-                    parts[0] = Math.Max(parts[0], Math.Abs(voice.LastMass));
-                    parts[1] = Math.Max(parts[1], Math.Abs(voice.LastCrash));
-                    parts[2] = Math.Max(parts[2], Math.Abs(voice.LastDebris));
-                    parts[3] = Math.Max(parts[3], Math.Abs(voice.LastScrape));
-                    parts[4] = Math.Max(parts[4], Math.Abs(voice.LastSparks));
-                }
-            }
-        }
-        return output;
+        generator = new LandingGenerator(Sr);
+        var buffer = NewBuffer();
+        generator.Render(level, new EngineRecipe(), seed, buffer);
+        return buffer;
     }
 
     private static double Peak(float[] x, int from, int to)
@@ -81,7 +62,6 @@ public class LandingTests
         Assert.Equal(new[] { 0.28f, 0.46f, 0.65f }, r.LandingG);
         Assert.Equal(new[] { 0.45f, 0.6f, 0.75f }, r.LandingK);
         Assert.Equal(new[] { 0f, 0.38f, 0.6f }, r.LandingScrape);
-        Assert.Equal(new[] { 0, 26, 50 }, r.LandingSparks);
         Assert.Equal(2200f, r.CabinCutoff);
         Assert.Equal(5f, r.CabinShelfDb);
     }
@@ -98,147 +78,183 @@ public class LandingTests
         Assert.Equal(LandingSoundLevel.None, LandingSound.Level(0.99f, 1f, Thresholds));
         Assert.Equal(LandingSoundLevel.None, LandingSound.Level(float.NaN, 1f, Thresholds));
 
-        var voice = new LandingVoice(Sr, 1, 1);
-        voice.Start(LandingSoundLevel.None, new EngineRecipe());
-        Assert.False(voice.Active);
+        var renderer = new LandingRenderer(Sr, threaded: false);
+        renderer.Request(LandingSoundLevel.None, new EngineRecipe(), 1);
+        Assert.False(renderer.TryTake(out _, out _));
     }
 
     // 2
-    [Fact]
-    public void Soft_plays_mass_crash_and_debris_only_and_medium_and_strong_play_all_five()
+    [Theory]
+    [InlineData(LandingSoundLevel.Soft, 1.2)]
+    [InlineData(LandingSoundLevel.Medium, 1.232)]
+    [InlineData(LandingSoundLevel.Strong, 1.54)]
+    public void The_buffer_lasts_1_2_1_232_and_1_54_s(LandingSoundLevel level, double seconds)
     {
-        var soft = new double[5];
-        Render(Started(LandingSoundLevel.Soft), 1, soft);
-        Assert.True(soft[0] > 0.01 && soft[1] > 0.01 && soft[2] > 0.001);
-        Assert.Equal(0, soft[3]);
-        Assert.Equal(0, soft[4]);
-
-        foreach (var level in new[] { LandingSoundLevel.Medium, LandingSoundLevel.Strong })
-        {
-            var parts = new double[5];
-            Render(Started(level), 1.2, parts);
-            for (int p = 0; p < 5; p++)
-                Assert.True(parts[p] > 0.001, $"{level}: part {p}");
-        }
+        Rendered(level, 3, out var generator);
+        Assert.InRange(generator.Length, seconds * Sr - EngineSynth.BlockSize, seconds * Sr + EngineSynth.BlockSize);
     }
 
     // 3
     [Fact]
-    public void Strong_is_below_minus_60_dB_and_free_before_1_2_s_and_soft_before_0_8_s()
+    public void Soft_has_no_scrape_grains_or_sparks_and_medium_and_strong_have_them()
     {
-        var strong = Started(LandingSoundLevel.Strong);
-        float[] s = Render(strong, 1.2);
-        Assert.False(strong.Active);
-        Assert.True(Peak(s, (int)(1.1 * Sr), s.Length) < 0.001);
-
-        var soft = Started(LandingSoundLevel.Soft);
-        float[] x = Render(soft, 0.9);
-        Assert.True(Peak(x, (int)(0.8 * Sr), x.Length) < 0.001);
-        Assert.False(soft.Active);
-        Assert.True(soft.Lifetime < 0.9);
+        Rendered(LandingSoundLevel.Soft, 3, out var soft);
+        Assert.False(soft.HasScrape);
+        Assert.Equal(0, soft.ScrapeGrains);
+        Assert.Equal(0, soft.Pops);
+        foreach (var level in new[] { LandingSoundLevel.Medium, LandingSoundLevel.Strong })
+        {
+            Rendered(level, 3, out var g);
+            Assert.True(g.HasScrape);
+            Assert.True(g.ScrapeGrains > 0 && g.Pops > 0);
+        }
     }
 
     // 4
     [Fact]
-    public void Debris_has_7_8_and_9_clicks()
+    public void Crunch_has_6_6_and_7_grains_scrape_37_and_64_and_sparks_6_and_6_pops()
     {
-        Assert.Equal(7, Started(LandingSoundLevel.Soft).DebrisCount);
-        Assert.Equal(8, Started(LandingSoundLevel.Medium).DebrisCount);
-        Assert.Equal(9, Started(LandingSoundLevel.Strong).DebrisCount);
+        Rendered(LandingSoundLevel.Soft, 3, out var soft);
+        Rendered(LandingSoundLevel.Medium, 3, out var medium);
+        Rendered(LandingSoundLevel.Strong, 3, out var strong);
+        Assert.Equal(6, soft.CrunchGrains);
+        Assert.Equal(6, medium.CrunchGrains);
+        Assert.Equal(7, strong.CrunchGrains);
+        Assert.Equal(37, medium.ScrapeGrains);
+        Assert.Equal(64, strong.ScrapeGrains);
+        Assert.Equal(6, medium.Pops);
+        Assert.Equal(6, strong.Pops);
     }
 
     // 5
     [Theory]
-    [InlineData(LandingSoundLevel.Medium, 0.38)]
-    [InlineData(LandingSoundLevel.Strong, 0.6)]
-    public void The_scrape_band_glides_from_2050_to_1681_Hz_and_is_silent_from_0_97_sc(LandingSoundLevel level, double sc)
+    [InlineData(LandingSoundLevel.Soft)]
+    [InlineData(LandingSoundLevel.Medium)]
+    [InlineData(LandingSoundLevel.Strong)]
+    public void The_last_60_ms_fade_to_0_and_before_them_it_is_below_minus_45_dB(LandingSoundLevel level)
     {
-        var voice = Started(level);
-        Assert.Equal(sc, voice.ScrapeDuration, 6);
-        voice.Block(EngineSynth.BlockSize);
-        Assert.Equal(2050, voice.ScrapeFrequency(1), 6);
-        Render(voice, 0.01 + sc + 0.01);
-        Assert.Equal(2050 * 0.82, voice.ScrapeFrequency(1), 6);
-        Assert.Equal(1681, voice.ScrapeFrequency(1), 0);
-
-        // La curva tiene 600 puntos: el primero por encima de 0,97 ya vale 0 (y lo que sigue), y entre ellos va en línea recta
-        int first = (int)Math.Ceiling(0.97 * (LandingVoice.CurvePoints - 1));
-        double x0 = (double)first / (LandingVoice.CurvePoints - 1) * voice.ScrapeDuration + 1e-9;
-        for (double x = x0; x < sc + 0.1; x += 0.001)
-            Assert.Equal(0, voice.ScrapeCurve(x));
-        Assert.True(voice.ScrapeCurve(0.5 * sc) > 0);
-        Assert.Equal(0, voice.ScrapeCurve(0));
+        float[] x = Rendered(level, 3, out var g);
+        int n = g.Length, fade = (int)Math.Floor(Sr * 0.06);
+        Assert.Equal(0, x[n - 1]);
+        Assert.True(Peak(x, n - fade - EngineSynth.BlockSize, n - fade) < Math.Pow(10, -45 / 20.0));
+        // Dentro del fundido, la envolvente baja en línea recta: nunca más que lo que había justo antes
+        Assert.True(Peak(x, n - fade, n) <= Peak(x, n - fade - (int)(0.06 * Sr), n - fade));
     }
 
     // 6
     [Fact]
-    public void Sparks_have_26_and_50_clicks_and_their_volume_does_not_follow_G()
+    public void In_20_seeds_strong_stays_below_0_95_and_soft_below_0_6()
     {
-        Assert.Equal(0, Started(LandingSoundLevel.Soft).SparkCount);
-        Assert.Equal(26, Started(LandingSoundLevel.Medium).SparkCount);
-        Assert.Equal(50, Started(LandingSoundLevel.Strong).SparkCount);
-
-        var louder = new EngineRecipe();
-        louder.LandingG[1] = 1.2f;
-        var a = Started(LandingSoundLevel.Medium);
-        var b = Started(LandingSoundLevel.Medium, louder);
-        bool heard = false;
-        for (int block = 0; block < 300; block++)
+        var g = new LandingGenerator(Sr);
+        var b = NewBuffer();
+        for (int seed = 1; seed <= 20; seed++)
         {
-            a.Block(EngineSynth.BlockSize);
-            b.Block(EngineSynth.BlockSize);
-            for (int i = 0; i < EngineSynth.BlockSize; i++)
-            {
-                a.Sample();
-                b.Sample();
-                Assert.Equal(a.LastSparks, b.LastSparks);
-                heard |= a.LastSparks != 0;
-            }
+            int n = g.Render(LandingSoundLevel.Strong, new EngineRecipe(), seed, b);
+            Assert.True(Peak(b, 0, n) <= 0.95, $"strong {seed}: {Peak(b, 0, n):F3}");
+            n = g.Render(LandingSoundLevel.Soft, new EngineRecipe(), seed, b);
+            Assert.True(Peak(b, 0, n) <= 0.6, $"soft {seed}: {Peak(b, 0, n):F3}");
         }
-        Assert.True(heard);
     }
 
     // 7
     [Fact]
-    public void The_saturation_clips_its_input_to_minus_1_to_1()
+    public void Scrape_high_pass_is_600_Hz_thud_low_pass_312_Hz_and_gonk_72_Hz()
     {
-        Assert.Equal(Math.Tanh(2.5), LandingSound.Saturate(3));
-        Assert.Equal(Math.Tanh(2.5), LandingSound.Saturate(1));
-        Assert.Equal(-Math.Tanh(2.5), LandingSound.Saturate(-7));
-        Assert.Equal(Math.Tanh(1.25), LandingSound.Saturate(0.5), 12);
+        Rendered(LandingSoundLevel.Strong, 3, out var g);
+        Assert.Equal(600, g.ScrapeHighPass, 9);
+        Assert.Equal(312, g.ThudLowPass, 9);
+        Assert.Equal(72, g.GonkFrequency, 9);
     }
 
     // 8
     [Fact]
-    public void The_same_seed_gives_the_same_output_and_the_noise_seed_only_changes_the_noises()
+    public void The_same_seed_gives_the_same_buffer_and_another_seed_another()
     {
-        float[] a = Render(Started(LandingSoundLevel.Strong, seed: 9), 1);
-        float[] b = Render(Started(LandingSoundLevel.Strong, seed: 9), 1);
+        float[] a = Rendered(LandingSoundLevel.Strong, 9, out _);
+        float[] b = Rendered(LandingSoundLevel.Strong, 9, out _);
+        float[] c = Rendered(LandingSoundLevel.Strong, 10, out _);
         Assert.Equal(a, b);
-
-        // Otro canal: mismos sorteos (chasquidos y temblor del roce), otros ruidos
-        var left = new LandingVoice(Sr, 9, 9);
-        var right = new LandingVoice(Sr, 9, EngineSynth.NoiseSeed(9, 1));
-        left.Start(LandingSoundLevel.Strong, new EngineRecipe());
-        right.Start(LandingSoundLevel.Strong, new EngineRecipe());
-        for (int i = 0; i < LandingVoice.CurvePoints; i++)
-            Assert.Equal(left.CurvePoint(i), right.CurvePoint(i));
-        Assert.NotEqual(Render(left, 0.5), Render(right, 0.5));
+        Assert.NotEqual(a, c);
     }
 
     // 9
     [Fact]
+    public void Landing_does_not_allocate()
+    {
+        var renderer = new LandingRenderer(Sr, threaded: false);
+        var recipe = new EngineRecipe();
+        var synth = new EngineSynth(Sr, 3, CoreCatalog.Vector) { SpeedRatio = 0.7f, Accelerate = true, Cockpit = true };
+        var buf = new float[512];
+        int w = 0;
+        JitWarmup.Run(() =>
+        {
+            if (w++ % 200 == 0)
+            {
+                renderer.Request(LandingSoundLevel.Strong, recipe, w);
+                renderer.TryTake(out float[] l, out int length);
+                synth.PlayLanding(l, length);
+            }
+            synth.Mix(buf, buf.Length);
+        });
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        renderer.Request(LandingSoundLevel.Strong, recipe, 77);
+        Assert.True(renderer.TryTake(out float[] landing, out int n));
+        synth.PlayLanding(landing, n);
+        for (int i = 0; i < 60; i++)
+            synth.Mix(buf, buf.Length);
+        Assert.True(synth.Landing.Active);
+        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+    }
+
+    // 10
+    [Fact]
+    public void Strong_takes_less_than_25_ms_and_on_its_thread_is_ready_in_less_than_30_ms()
+    {
+        var g = new LandingGenerator(Sr);
+        var b = NewBuffer();
+        g.Render(LandingSoundLevel.Strong, new EngineRecipe(), 1, b);
+        double worst = 0;
+        for (int seed = 2; seed < 8; seed++)
+        {
+            var sw = Stopwatch.StartNew();
+            g.Render(LandingSoundLevel.Strong, new EngineRecipe(), seed, b);
+            worst = Math.Max(worst, sw.Elapsed.TotalMilliseconds);
+        }
+        Assert.True(worst < 25, $"{worst:F1} ms");
+
+        using var renderer = new LandingRenderer(Sr);
+        System.Threading.Thread.Sleep(300);   // el cálculo en vacío del arranque (JIT)
+        for (int i = 0; i < 3; i++)
+        {
+            var clock = Stopwatch.StartNew();
+            renderer.Request(LandingSoundLevel.Strong, new EngineRecipe(), 5 + i);
+            float[] landing;
+            int n;
+            while (!renderer.TryTake(out landing, out n))
+                System.Threading.Thread.Yield();
+            double ms = clock.Elapsed.TotalMilliseconds;
+            Assert.True(ms < 30, $"{ms:F1} ms");
+            Assert.Equal(Rendered(LandingSoundLevel.Strong, 5 + i, out _), landing);
+        }
+    }
+
+    // 11
+    [Fact]
     public void Cut_and_respawn_silence_it_in_less_than_20_ms_and_it_does_not_come_back()
     {
-        var voice = Started(LandingSoundLevel.Strong);
-        Render(voice, 0.1);
+        float[] strong = Rendered(LandingSoundLevel.Strong, 3, out var g);
+        var voice = new LandingVoice(Sr);
+        voice.Play(strong, g.Length, 1);
+        for (int i = 0; i < 4800; i++)
+            voice.Sample();
         voice.Cut();
-        float[] x = Render(voice, 0.5);
+        for (int i = 0; i < (int)(0.005 * Sr); i++)
+            voice.Sample();
         Assert.False(voice.Active);
-        Assert.Equal(0, Peak(x, (int)(0.02 * Sr), x.Length));
+        Assert.Equal(0, voice.Sample());
 
         var synth = QuietSynth(false);
-        synth.TriggerLanding(LandingSoundLevel.Strong);
+        synth.PlayLanding(strong, g.Length);
         var buf = new float[4800];
         synth.Mix(buf, buf.Length);
         Assert.True(synth.Landing.Active);
@@ -247,49 +263,62 @@ public class LandingTests
         synth.Mix(buf, buf.Length);
         Assert.Equal(0, Peak(buf, 0, buf.Length));
 
-        synth.TriggerLanding(LandingSoundLevel.Medium);
+        synth.PlayLanding(strong, g.Length);
         synth.SetCore(CoreCatalog.Blade);   // F10
         Assert.False(synth.Landing.Active);
+
+        // Lo pedido antes de recolocar ya no se entrega, aunque se estuviera calculando
+        using var renderer = new LandingRenderer(Sr);
+        System.Threading.Thread.Sleep(300);
+        renderer.Request(LandingSoundLevel.Strong, new EngineRecipe(), 4);
+        renderer.Cancel();
+        while (renderer.Busy)
+            System.Threading.Thread.Yield();
+        Assert.False(renderer.TryTake(out _, out _));
     }
 
     [Fact]
-    public void A_new_landing_while_one_sounds_starts_again()
+    public void A_new_landing_while_one_sounds_fades_the_old_in_5_ms_and_starts_the_new()
     {
-        var voice = Started(LandingSoundLevel.Strong);
-        Render(voice, 0.3);
-        voice.Start(LandingSoundLevel.Soft, new EngineRecipe());
-        Assert.True(voice.Active);
-        Assert.Equal(LandingSoundLevel.Soft, voice.Level);
-        Assert.Equal(0, voice.Time);
-        Assert.Equal(0, voice.ScrapeDuration);
+        float[] strong = Rendered(LandingSoundLevel.Strong, 3, out var gs);
+        float[] soft = Rendered(LandingSoundLevel.Soft, 4, out var gf);
+        var voice = new LandingVoice(Sr);
+        voice.Play(strong, gs.Length, 1);
+        for (int i = 0; i < 4800; i++)
+            voice.Sample();
+        voice.Play(soft, gf.Length, 1);
+        Assert.Equal(0, voice.Position);
+        int fade = (int)Math.Round(0.005 * Sr);
+        for (int i = 0; i < fade; i++)
+        {
+            double old = strong[4800 + i] * (double)(fade - i) / fade;
+            Assert.Equal(soft[i] + old, voice.Sample(), 6);
+        }
+        Assert.Equal(soft[fade], voice.Sample(), 6);
+
+        // El renderer no reescribe el búfer que suena ni el que se funde
+        var renderer = new LandingRenderer(Sr, threaded: false);
+        renderer.Request(LandingSoundLevel.Strong, new EngineRecipe(), 1);
+        renderer.TryTake(out float[] first, out _);
+        renderer.Request(LandingSoundLevel.Strong, new EngineRecipe(), 2);
+        renderer.TryTake(out float[] second, out _);
+        renderer.Request(LandingSoundLevel.Strong, new EngineRecipe(), 3);
+        renderer.TryTake(out float[] third, out _);
+        Assert.NotSame(first, second);
+        Assert.NotSame(second, third);
+        Assert.NotSame(first, third);
     }
 
-    // 10
-    [Fact]
-    public void Mixing_with_a_landing_sounding_does_not_allocate()
-    {
-        var synth = new EngineSynth(Sr, 3, CoreCatalog.Vector) { SpeedRatio = 0.7f, Accelerate = true, Cockpit = true };
-        var buf = new float[512];
-        int w = 0;
-        JitWarmup.Run(() => { if (w++ % 200 == 0) synth.TriggerLanding(LandingSoundLevel.Strong); synth.Mix(buf, buf.Length); });
-        synth.TriggerLanding(LandingSoundLevel.Strong);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 60; i++)
-            synth.Mix(buf, buf.Length);
-        Assert.True(synth.Landing.Active);
-        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
-    }
-
-    // 11
+    // 12
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Without_landings_the_synth_output_does_not_change(bool cockpit)
     {
-        // Un aterrizaje por debajo del mínimo no empieza nada: misma salida muestra a muestra (y en cabina, el filtro no trabaja)
+        // Un aterrizaje vacío no empieza nada: misma salida muestra a muestra (y en cabina, el filtro no trabaja)
         var a = new EngineSynth(Sr, 3, CoreCatalog.Hammer) { SpeedRatio = 0.8f, Accelerate = true, Cockpit = cockpit };
         var b = new EngineSynth(Sr, 3, CoreCatalog.Hammer) { SpeedRatio = 0.8f, Accelerate = true, Cockpit = cockpit };
-        b.TriggerLanding(LandingSoundLevel.None);
+        b.PlayLanding(NewBuffer(), 0);
         var x = new float[(int)Sr];
         var y = new float[(int)Sr];
         a.Mix(x, x.Length);
@@ -298,52 +327,52 @@ public class LandingTests
         Assert.Equal(cockpit ? 1 : 0, b.Cabin.Amount, 3);
     }
 
-    // 12. Tu nave sale sin tanh (sonido-4): lo que pase de 1 lo recoge el limitador de Master. Como en la maqueta (antes de
-    // su master 0,8 y su compresor), en medio y fuerte el roce, las chispas y el crash juntos pasan de 1: hasta unos +3 dB
+    // 13. Fuera de cabina, dentro de −1…1. En cabina, el realce de graves (+5 dB a 120 Hz, como la vista de cabina de la
+    // maqueta) sube el golpe de chasis hasta unos 1,2: tu nave sale sin tanh (sonido-4) y lo recoge el limitador de Master
     [Theory]
-    [InlineData(LandingSoundLevel.Soft, 0.5)]
-    [InlineData(LandingSoundLevel.Medium, 1.5)]
-    [InlineData(LandingSoundLevel.Strong, 1.5)]
-    public void Each_level_has_no_NaN_and_its_peak_stays_as_in_the_mockup(LandingSoundLevel level, double peak)
+    [InlineData(LandingSoundLevel.Soft)]
+    [InlineData(LandingSoundLevel.Medium)]
+    [InlineData(LandingSoundLevel.Strong)]
+    public void Each_level_has_no_NaN_and_stays_within_minus_1_to_1_after_the_mix(LandingSoundLevel level)
     {
-        for (int seed = 1; seed <= 20; seed++)
+        var g = new LandingGenerator(Sr);
+        var landing = NewBuffer();
+        for (int seed = 1; seed <= 5; seed++)
         {
-            float[] alone = Render(Started(level, seed: seed), 1.2);
-            foreach (float v in alone)
-                Assert.True(float.IsFinite(v) && Math.Abs(v) <= peak);
-        }
-
-        foreach (bool cockpit in new[] { false, true })
-        {
-            var synth = QuietSynth(cockpit);
-            var buf = new float[(int)(1.2 * Sr)];
-            synth.Mix(buf, 4800);   // ya en su vista
-            synth.TriggerLanding(level);
-            synth.Mix(buf, buf.Length);
-            foreach (float v in buf)
-                Assert.True(float.IsFinite(v) && Math.Abs(v) <= peak);
+            int n = g.Render(level, new EngineRecipe(), seed, landing);
+            foreach (bool cockpit in new[] { false, true })
+            {
+                var synth = QuietSynth(cockpit);
+                var buf = new float[(int)(1.6 * Sr)];
+                synth.Mix(buf, 4800);   // ya en su vista
+                synth.PlayLanding(landing, n);
+                synth.Mix(buf, buf.Length);
+                double peak = Peak(buf, 0, buf.Length);
+                Assert.True(float.IsFinite((float)peak) && peak <= (cockpit ? 1.3 : 1), $"seed {seed} cockpit {cockpit}: {peak:F3}");
+            }
         }
     }
 
     [Fact]
-    public void Out_of_the_cockpit_the_landing_is_the_voice_as_is_and_in_the_cockpit_it_is_darker()
+    public void Out_of_the_cockpit_the_landing_is_the_buffer_as_is_and_in_the_cockpit_it_is_darker()
     {
-        var voice = Started(LandingSoundLevel.Strong, seed: 7);
-        float[] alone = Render(voice, 1);
+        float[] alone = Rendered(LandingSoundLevel.Strong, 7, out var g);
+        int n = g.Length;
 
         var chase = QuietSynth(false);
-        chase.TriggerLanding(LandingSoundLevel.Strong);
-        var outside = new float[alone.Length];
-        chase.Mix(outside, outside.Length);
-        Assert.Equal(alone, outside);
+        chase.PlayLanding(alone, n);
+        var outside = new float[n];
+        chase.Mix(outside, n);
+        for (int i = 0; i < n; i++)
+            Assert.Equal(alone[i], outside[i]);
 
         var cabin = QuietSynth(true);
         var settle = new float[(int)Sr];
         cabin.Mix(settle, settle.Length);
         Assert.Equal(1, cabin.Cabin.Amount, 6);
-        cabin.TriggerLanding(LandingSoundLevel.Strong);
-        var inside = new float[alone.Length];
-        cabin.Mix(inside, inside.Length);
+        cabin.PlayLanding(alone, n);
+        var inside = new float[n];
+        cabin.Mix(inside, n);
         double drop = 20 * Math.Log10(EdgeRms(inside) / EdgeRms(outside));
         Assert.True(drop < -6, $"{drop:F1} dB");
     }

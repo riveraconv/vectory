@@ -1191,6 +1191,18 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (simulación, 20 pilotos × 3 naves, solos, 3 vueltas en TEST HILLS): antes, saltitos de 0,2–0,6 s con caída de 0,1 m/s; ahora despegan hacia el metro 930 a 357–392 km/h, 2,3–2,9 s en el aire, aterrizan a 8–25 m/s más de 130 m antes de la curva; 0 roces y 0 recolocaciones; carrera 1,6–1,8 s más rápida (−2,5 a −2,9 %). En TEST HILLS la protección no llega a actuar; con la cresta 300 m más adelante (aterrizaje en la curva), sin ella el rival toca el muro y con ella no. Pista llana: perfil idéntico (equilibrio de `circuit_01` intacto).
 - Sin medir: carrera con tráfico (contactos en el aire, rebufo).
 
+## Sonido 7: etapa 1, aterrizaje de tu nave (spec 2.0)
+
+(spec `docs/sonido-7-aterrizaje.md` v2.0, la reescrita por el usuario tras probar la 1.0, que «sonaba a tirón de goma»): hecha, con tests de la lógica pura y validada por el usuario jugando. Sustituye a la voz de la 1.0 (masa, crash, chatarra, roce y chispas), que se quita; se quedan el disparo, los niveles con el mínimo de 1 m/s, los cortes y el filtro de cabina.
+
+- **Decisión del usuario** (en la 1.0): todo lo de fuera de la nave oído desde cabina pasa por `CabinFilter`. Por ahora solo el aterrizaje; los golpes que ya había, en la etapa 1b.
+- `LandingGenerator` es el `genLanding` de la maqueta casi línea a línea, con `SynthRandom` (`Reseed`, para no crear otro) y `Math.round` como `floor(x + 0,5)`.
+- **Dónde se calcula** (punto dudoso de la spec): el fuerte tarda unos 7 ms (Release), demasiado para el frame del aterrizaje. Lo calcula `LandingRenderer` en un hilo propio de cada nave, creado una vez. `EngineSynthView.Fill` lo recoge cuando está, en menos de 30 ms; si llegan dos antes de recogerlo, vale el último. Al arrancar calcula uno en vacío para que el JIT no retrase el primero.
+- Tres búferes de 2 s reservados por nave (el que suena, el que se funde y el que se calcula). El mismo búfer en los dos canales: la maqueta es mono.
+- El roce base sc va hasta 0,9 s en el Inspector (antes 2), para que quepa en el búfer. Sin los ajustes de chispas de la 1.0.
+- **Se aparta de la prueba 13**: en cabina, el realce de graves (+5 dB, el de la maqueta) sube el golpe de chasis hasta 1,2. La spec da por hecho un `tanh` a la salida que tu nave no tiene desde la sonido-4: lo recoge el limitador de Master. Fuera de cabina el fuerte llega como mucho a 0,95.
+- Medido: sin aterrizajes, salida igual al bit que el commit anterior (las tres naves, en cabina y fuera); aterrizar no reserva memoria; la mezcla solo lee el búfer.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
