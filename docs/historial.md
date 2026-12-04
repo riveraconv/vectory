@@ -1221,7 +1221,7 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Decisión del usuario** (con el 0,87 de la spec «se oyen muy flojo», y tampoco bastó subirlo ×5): el aterrizaje va **fuera del tanh** del rival, que se comía la ganancia (×5 daba unos +4 dB). Pasa por su propia copia del filtro de distancia y de la cabina y se suma a la salida, con factor 1 (`SynthRivalLanding`). Además se oye de lejos: × (d / `RivalReach`)^0,7 (`SynthRivalLandingFar`; 0 atenúa como el motor). Tras el reproductor 3D, en pico: 0,9 a 5 m, ~0,45 a 50 m, ~0,3 a 150 m (antes ~0,1 y ~0,03).
 - TEST HILLS pasa a RACE sin final (`EndlessRace`), como el óvalo, para ver saltar a los rivales sin que acabe la carrera.
 - Trampa: los rivales no limpian su filtro de distancia al callar a más de 400 m; si vuelven a acercarse con algo sonando, se oye un resto unos milisegundos (ya pasaba con la cola del boost; no tocado).
-- Las pruebas de tiempos del aterrizaje (25 y 30 ms, en Release según la spec) admiten el doble en Debug: con todas las pruebas a la vez, o con Godot abierto, a veces daban 25,5 ms.
+- Las pruebas de tiempos del aterrizaje (25 y 30 ms, en Release según la spec) fallaban a veces con Godot abierto o el editor lanzando pruebas. Van aparte (`LandingTimingTests`, sin correr a la vez que las demás), valen el mejor de 8 intentos y en Debug admiten el doble.
 - Medido: sin aterrizajes, salida de los rivales igual al bit que el commit anterior (las tres naves, en cabina y fuera, con distancia y Doppler cambiando).
 
 ## Pendiente

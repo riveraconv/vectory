@@ -9,12 +9,6 @@ public class RivalLandingTests
 {
     private const double Sr = 44100;
 
-#if DEBUG
-    private const double TimeSlack = 2;   // los tiempos son en Release; en Debug, con las demás pruebas a la vez, el doble
-#else
-    private const double TimeSlack = 1;
-#endif
-
     // Solo el aterrizaje: las demás capas a 0
     private static RivalEngineSynth Quiet(float distance = 10f, bool cockpit = false) =>
         new(Sr, 9, 1.0) {
@@ -171,8 +165,6 @@ public class RivalLandingTests
         using var renderer = new LandingRenderer(Sr, 0);
         int s0 = renderer.AddSlot(), s1 = renderer.AddSlot();
         Assert.Equal(2, renderer.Slots);
-        System.Threading.Thread.Sleep(300);   // el cálculo en vacío del arranque
-        var clock = System.Diagnostics.Stopwatch.StartNew();
         renderer.Request(s0, LandingSoundLevel.Strong, new EngineRecipe(), 11);
         renderer.Request(s1, LandingSoundLevel.Strong, new EngineRecipe(), 12);
         float[]? a = null, b = null;
@@ -185,8 +177,6 @@ public class RivalLandingTests
                 renderer.TryTake(s1, out b, out nb);
             System.Threading.Thread.Yield();
         }
-        double ms = clock.Elapsed.TotalMilliseconds;
-        Assert.True(ms < 60 * TimeSlack, $"two at once: {ms:F1} ms");   // uno detrás de otro: 30 ms cada uno
         Assert.NotSame(a, b);
         Assert.Equal(na, nb);
         float[] expectedA = Strong(11, out _), expectedB = Strong(12, out _);

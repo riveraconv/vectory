@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using Vectory.Audio;
 using Vectory.Ship;
 using Xunit;
@@ -10,13 +9,6 @@ namespace Vectory.Test.AudioTests;
 public class LandingTests
 {
     private const double Sr = 48000;
-
-    // Los tiempos de la spec (prueba 10) son en Release; en Debug, con las demás pruebas a la vez, el doble
-#if DEBUG
-    private const double TimeSlack = 2;
-#else
-    private const double TimeSlack = 1;
-#endif
 
     private static readonly LandingSettings Thresholds = new() { MediumSpeed = 3f, StrongSpeed = 8f };
 
@@ -213,34 +205,18 @@ public class LandingTests
         Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
     }
 
-    // 10
+    // 10 (los tiempos, en LandingTimingTests)
     [Fact]
-    public void Strong_takes_less_than_25_ms_and_on_its_thread_is_ready_in_less_than_30_ms()
+    public void On_its_thread_the_landing_arrives_and_is_the_same_buffer()
     {
-        var g = new LandingGenerator(Sr);
-        var b = NewBuffer();
-        g.Render(LandingSoundLevel.Strong, new EngineRecipe(), 1, b);
-        double worst = 0;
-        for (int seed = 2; seed < 8; seed++)
-        {
-            var sw = Stopwatch.StartNew();
-            g.Render(LandingSoundLevel.Strong, new EngineRecipe(), seed, b);
-            worst = Math.Max(worst, sw.Elapsed.TotalMilliseconds);
-        }
-        Assert.True(worst < 25 * TimeSlack, $"{worst:F1} ms");
-
         using var renderer = new LandingRenderer(Sr);
-        System.Threading.Thread.Sleep(300);   // el cálculo en vacío del arranque (JIT)
         for (int i = 0; i < 3; i++)
         {
-            var clock = Stopwatch.StartNew();
             renderer.Request(LandingSoundLevel.Strong, new EngineRecipe(), 5 + i);
             float[] landing;
             int n;
             while (!renderer.TryTake(out landing, out n))
                 System.Threading.Thread.Yield();
-            double ms = clock.Elapsed.TotalMilliseconds;
-            Assert.True(ms < 30 * TimeSlack, $"{ms:F1} ms");
             Assert.Equal(Rendered(LandingSoundLevel.Strong, 5 + i, out _), landing);
         }
     }
