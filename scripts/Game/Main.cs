@@ -135,6 +135,7 @@ public partial class Main : Node3D
 
 	private Player _player;
 	private Track _track;
+	private Vectory.Audio.TunnelHearing _tunnelHearing;   // túneles del sonido (sonido-9): u y cruces de las bocas; null sin túneles
 	private RaceSession _race;
 	private Hud _hud;
 	private PauseMenu _pause;
@@ -242,6 +243,11 @@ public partial class Main : Node3D
 		}
 
 		_player.SetTrack(_track);
+		if (_track.Tunnels.Count > 0)
+		{
+			_tunnelHearing = new Vectory.Audio.TunnelHearing(_track.Tunnels, 1);
+			_player.SetupTunnelSound(_track.TrackWidth * 0.5f);
+		}
 		_mode = GameSession.Mode;
 
 		_records = new RecordStore(new FileRecordStorage());
@@ -442,6 +448,7 @@ public partial class Main : Node3D
 		UpdateBarrierContact((float)delta);
 		UpdateCollisionEffects((float)delta);
 		UpdateCollisionSounds(delta);
+		UpdateTunnelSounds();
 
 		if (_recorder != null && _recorder.IsRecording && _race.State == RaceState.Running)
 			SampleGhost();
@@ -507,6 +514,17 @@ public partial class Main : Node3D
 			}
 		}
 		_player.StepCrashFeel(delta);
+	}
+
+	// Túneles (spec docs/sonido-9-tuneles.md, 3 y 5): u de dentro y cruces de las bocas de tu nave, cada paso (los rivales,
+	// en la etapa 2)
+	private void UpdateTunnelSounds()
+	{
+		if (_tunnelHearing == null)
+			return;
+		Vectory.Audio.TunnelCrossing crossing = _tunnelHearing.Update(0, _player.TrackDistance, _player.HasTrackDistance,
+			out float inside);
+		_player.TunnelSound(inside, crossing);
 	}
 
 	// Golpes de choque y roce de este paso (spec docs/sonido-8-choques.md): los golpes de todas las naves pasan por la puerta
@@ -756,6 +774,7 @@ public partial class Main : Node3D
 		{
 			_track.GetRespawn(_player.GlobalPosition, out Vector3 position, out float yaw);
 			_player.Respawn(position, yaw);
+			_tunnelHearing?.Respawned(0);
 			_collisionFx?.CutDrift(_player.Id);
 			_playerRespawns++;
 			GD.Print("[Race] Ship repositioned on the track");

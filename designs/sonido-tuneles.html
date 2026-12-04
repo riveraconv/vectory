@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTORY · Túneles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: maqueta de sonido VECTORY, directa, sin parámetros
+   IDEA: recta de pista vista desde arriba que entra y sale de un túnel octogonal en celosía
+   PICTURE: la pista, el túnel con su pulso, tu nave y un rival delante
+   COLOUR/TYPE: fondo #05070D, cian pista, azul anillos, magenta rival; Orbitron + Rajdhani
+   LAYOUT: título, escena grande, controles en filas debajo */
+:root{color-scheme:dark;--bg:#05070D;--cy:#36E7FF;--bl:#245BFF;--mg:#FF43D0;--or:#FF9D32;--mu:#A6B8D8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#e8f6ff;font:16px/1.5 Rajdhani,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:18px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 26px/1.1 Orbitron,sans-serif;color:var(--cy);margin:0;letter-spacing:.04em}
+header p{margin:0;color:var(--mu);font-size:16px}
+.fig{position:relative;height:clamp(260px,46vh,440px);margin:8px max(4vw,16px);border:1px solid #16304a;border-radius:6px;overflow:hidden}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+#start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,7,13,.78);border:0;color:var(--cy);font:700 20px Orbitron,sans-serif;cursor:pointer;width:100%}
+#start span{border:1px solid var(--cy);padding:14px 26px;border-radius:4px}
+</style>
+<header>
+  <h1>VECTORY · Túneles</h1>
+  <p>Versión final: B · Catedral · eco y graves reforzados dentro del túnel · un solo efecto para todas las naves</p>
+</header>
+<div class="fig"><canvas id="cv"></canvas><button id="start"><span>PULSA PARA EMPEZAR</span></button></div>
+
+<style>
+.ctl{padding:6px max(4vw,16px) 28px;display:grid;gap:14px}
+.grp{display:grid;gap:8px;padding:12px 0;border-top:1px solid #16304a}
+.grp h2{font:700 15px Orbitron,sans-serif;color:var(--cy);margin:0;letter-spacing:.04em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>b{font:500 13px Orbitron,sans-serif;color:var(--mu);width:110px}
+button.b{min-height:44px;padding:8px 16px;background:#0a1220;color:#cfe9ff;border:1px solid #23405f;border-radius:4px;font:600 16px Rajdhani,sans-serif;cursor:pointer;user-select:none}
+button.b:hover{border-color:var(--cy)}
+button.b:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button.b.on{background:#0b2a38;border-color:var(--cy);color:var(--cy)}
+button.b small{color:var(--mu);font-size:13px;margin-left:6px}
+.desc{color:var(--mu);font-size:16px;margin:0;min-height:3em}
+.note{color:#6f7f99;font-size:13px;margin:0}
+@media(max-width:600px){.row>b{width:100%}}
+</style>
+<section class="ctl">
+  <div class="grp">
+    <h2>TÚNEL</h2>
+    <div class="row"><b>VARIANTE</b>
+      <button class="b on" data-v="1">B · Catedral<small>1</small></button>
+      <button class="b" data-v="-1">Sin efecto<small>0</small></button>
+    </div>
+    <p class="desc" id="desc"></p>
+  </div>
+  <div class="grp">
+    <div class="row"><b>ESCENA</b>
+      <button class="b" data-s="150">150 km/h</button>
+      <button class="b on" data-s="300">300 km/h</button>
+      <button class="b" data-s="396">396 km/h</button>
+    </div>
+    <div class="row"><b></b>
+      <button class="b" id="bView">Vista: persecución</button>
+      <button class="b on" id="bRiv">Rival: sí</button>
+    </div>
+    <p class="note">La recta da vueltas: 300 m de pista abierta y 300 m de túnel (anillos cada 8 m). El efecto entra en los primeros 10 m de la boca y sale en los últimos metros; la cola del eco se apaga sola al salir. El rival va 30 m por delante: lo oyes entrar y salir antes que tú, desde fuera. El motor es una aproximación del soplo de Vector (VE2) y el del rival, de Blade (BL2); no es el motor del juego. Las variantes A y C siguen en el código, pero no son parte de la elección. Teclas: 1 Catedral · 0 sin efecto · V vista · R rival.</p>
+  </div>
+</section>
+
+<script>
+{
+/* ================= utilidades ================= */
+function mkRng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+/* biquad RBJ (fórmulas de Web Audio), Q lineal */
+class Biquad{constructor(){this.b0=this.b1=this.b2=this.a1=this.a2=0;this.x1=this.x2=this.y1=this.y2=0}
+ set(type,f,Q,fs){const w=2*Math.PI*Math.min(f,fs*.45)/fs,c=Math.cos(w),a=Math.sin(w)/(2*Q);let b0,b1,b2;
+  if(type==='lp'){b0=(1-c)/2;b1=1-c;b2=(1-c)/2}else if(type==='hp'){b0=(1+c)/2;b1=-(1+c);b2=(1+c)/2}else{b0=a;b1=0;b2=-a}
+  const a0=1+a;this.b0=b0/a0;this.b1=b1/a0;this.b2=b2/a0;this.a1=-2*c/a0;this.a2=(1-a)/a0;return this}
+ reset(){this.x1=this.x2=this.y1=this.y2=0;return this}
+ p(x){const y=this.b0*x+this.b1*this.x1+this.b2*this.x2-this.a1*this.y1-this.a2*this.y2;this.x2=this.x1;this.x1=x;this.y2=this.y1;this.y1=y;return y}}
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const sstep=(x,a,b)=>{const u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u)};
+
+/* ================= geometría ================= */
+const TW=20,WT=TW+2,TH=16,C=343;      /* medio ancho de pista (40 m), medio ancho del túnel (+2 m), alto (16 m), velocidad del sonido */
+const LOOP=600,T0=280,T1=580;         /* tramo: 300 m abiertos y 300 m de túnel (280–580) */
+const RING=8,DP=-1.5,DR=7,GAP=30;   /* anillos cada 8 m; carril de tu nave y del rival; rival 30 m delante */
+/* cuánto se está dentro: entra en los primeros 10 m de la boca, sale en los últimos 6 */
+function inside(s){const m=((s%LOOP)+LOOP)%LOOP;return sstep(m,T0-2,T0+10)*(1-sstep(m,T1-6,T1+2))}
+
+/* ================= variantes ================= */
+/* shelf: graves dentro (Hz, dB) · er: eco de paredes (ganancia, realimentación, amortiguación, techo)
+   late: cola tipo Freeverb (tamaño, amortiguación, pre-retardo s, nivel) · metal: resonancias en el eco · mouth: soplo en las bocas */
+const TV=[
+ {name:'A · Cerrado',desc:'Túnel compacto de chapa: eco corto de las paredes, cola media y graves +5 dB. El más natural.',
+  shelf:{f:140,db:5},er:{g:.32,fb:.28,damp:.45,ceil:.22},late:{room:.55,damp:.5,pre:.012,wet:.22},metal:null,mouth:1},
+ {name:'B · Catedral',desc:'Más grande y hondo: la cola dura bastante más, el eco llega algo más suave y los graves suben más (+7 dB). El más espectacular.',
+  shelf:{f:110,db:7},er:{g:.22,fb:.35,damp:.55,ceil:.15},late:{room:.84,damp:.35,pre:.03,wet:.34},metal:null,mouth:1.2},
+ {name:'C · Metálico',desc:'La celosía resuena: el eco rebota más veces y lleva un brillo de metal; cola media y graves +4 dB. El más ciencia ficción.',
+  shelf:{f:150,db:4},er:{g:.38,fb:.5,damp:.15,ceil:.25},late:{room:.62,damp:.12,pre:.015,wet:.24},metal:{f:[950,1480],q:9,g:.5},mouth:.9}];
+
+/* ================= efecto de túnel (puro, bloque a bloque) =================
+   Entrada: dos señales (tu nave y rival, ya multiplicadas por su envío). Salida estéreo, solo lo «mojado».
+   Eco de paredes: un peine por lado con retardo = ida y vuelta a esa pared. Techo: un eco simple.
+   Cola: Freeverb clásico (8 peines + 4 pasa todo por canal, separación 23 muestras). */
+const CT=[1116,1188,1277,1356,1422,1491,1557,1617],AT=[556,441,341,225],SPREAD=23;
+class TunnelFx{
+ constructor(fs,dl,dr,dc){this.fs=fs;const N=s=>Math.max(1,Math.round(s*fs)),sc=fs/44100;
+  this.wl={b:new Float32Array(N(dl)),i:0,f:0};this.wr={b:new Float32Array(N(dr)),i:0,f:0};
+  this.ce={b:new Float32Array(N(dc)),i:0};
+  this.pre=new Float32Array(N(.06));this.pw=0;this.preN=1;
+  const mk=(t,o)=>({b:new Float32Array(Math.round((t+o)*sc)),i:0,f:0});
+  this.cL=CT.map(t=>mk(t,0));this.cR=CT.map(t=>mk(t,SPREAD));this.aL=AT.map(t=>mk(t,0));this.aR=AT.map(t=>mk(t,SPREAD));
+  this.hp=new Biquad().set('hp',100,.7,fs);this.m=[new Biquad(),new Biquad(),new Biquad(),new Biquad()];this.p=null}
+ setVariant(p){this.p=p;if(!p)return;const fs=this.fs;
+  this.fb=p.late.room*.28+.7;this.d1=p.late.damp*.4;this.d2=1-this.d1;
+  this.preN=clamp(Math.round(p.late.pre*fs),1,this.pre.length-1);
+  if(p.metal){this.m[0].set('bp',p.metal.f[0],p.metal.q,fs);this.m[1].set('bp',p.metal.f[1],p.metal.q,fs);
+   this.m[2].set('bp',p.metal.f[0]*1.03,p.metal.q,fs);this.m[3].set('bp',p.metal.f[1]*1.03,p.metal.q,fs)}}
+ process(a,b,oL,oR){const p=this.p||TV[0],n=oL.length,er=p.er,ed=er.damp,mg=p.metal?p.metal.g:0,wet=p.late.wet*3,
+  fb=this.fb||.85,d1=this.d1||.2,d2=this.d2||.8,L=this.pre.length;
+  for(let j=0;j<n;j++){const x=a[j]+b[j];
+   /* eco de paredes */
+   const wl=this.wl,wr=this.wr;let eL=wl.b[wl.i],eR=wr.b[wr.i];
+   wl.f=eL*(1-ed)+wl.f*ed;wl.b[wl.i]=x+wl.f*er.fb;if(++wl.i>=wl.b.length)wl.i=0;
+   wr.f=eR*(1-ed)+wr.f*ed;wr.b[wr.i]=x+wr.f*er.fb;if(++wr.i>=wr.b.length)wr.i=0;
+   if(mg){eL+=mg*(this.m[0].p(eL)+this.m[1].p(eL));eR+=mg*(this.m[2].p(eR)+this.m[3].p(eR))}
+   /* techo */
+   const ce=this.ce,cO=ce.b[ce.i];ce.b[ce.i]=x;if(++ce.i>=ce.b.length)ce.i=0;
+   /* cola: pre-retardo, paso alto 100 Hz, Freeverb */
+   this.pre[this.pw]=x;const xp=this.pre[(this.pw-this.preN+L)%L];if(++this.pw>=L)this.pw=0;
+   const xi=this.hp.p(xp)*.015;let rl=0,rr=0;
+   for(const c of this.cL){const o=c.b[c.i];c.f=o*d2+c.f*d1;c.b[c.i]=xi+c.f*fb;if(++c.i>=c.b.length)c.i=0;rl+=o}
+   for(const c of this.cR){const o=c.b[c.i];c.f=o*d2+c.f*d1;c.b[c.i]=xi+c.f*fb;if(++c.i>=c.b.length)c.i=0;rr+=o}
+   for(const q of this.aL){const bo=q.b[q.i],o=-rl+bo;q.b[q.i]=rl+bo*.5;if(++q.i>=q.b.length)q.i=0;rl=o}
+   for(const q of this.aR){const bo=q.b[q.i],o=-rr+bo;q.b[q.i]=rr+bo*.5;if(++q.i>=q.b.length)q.i=0;rr=o}
+   oL[j]=er.g*eL+er.ceil*cO+wet*rl;oR[j]=er.g*eR+er.ceil*cO+wet*rr}}}
+
+/* ================= sonidos de las bocas y de los anillos (búfer) ================= */
+/* boca: golpe de aire grave + soplo que sube al entrar y baja al salir. k = velocidad / punta */
+function genMouth(fs,enter,k,amp,R){const D=enter?.55:.7,n=Math.floor(fs*D),out=new Float32Array(n);
+ const l1=new Biquad().set('lp',170,.7,fs),l2=new Biquad().set('lp',170,.7,fs),bp=new Biquad();
+ const A=amp*(.35+.65*k)*(enter?1:.7),tau=enter?.13:.2;
+ for(let j=0;j<n;j++){const t=j/fs;
+  if(j%32===0){const u=Math.min(1,t/.35);bp.set('bp',enter?220*Math.pow(4,u):900*Math.pow(.28,u),1.4,fs)}
+  const e=t<.035?t/.035:Math.exp(-(t-.035)/tau),w=R()*2-1;
+  out[j]=A*e*(3*l2.p(l1.p(w))+.8*bp.p(w))}
+ const f=Math.floor(fs*.03);for(let i=0;i<f;i++)out[n-1-i]*=i/f;return out}
+/* ================= audio ================= */
+const ENG={vector:{f0:270,b:[[1,1,10],[2,.5,8],[.5,.35,6]],body:.6,lpb:1800},
+           blade:{f0:392,b:[[1,1,14],[1.5,.4,12],[2,.35,10]],body:.3,lpb:2800}};
+let ctx,fs,white,brown,master,fx,pEng,rEng,pShelf,pVS,pView,pSend,rShelf,rFilt,rOut,rSend,tFilt;
+let vi=1,cabin=false,rivOn=true;
+const VMAX=110;let V=300/3.6,Vt=V,S=180,now=0;
+function noiseBufs(){white=ctx.createBuffer(1,fs*2,fs);brown=ctx.createBuffer(1,fs*2,fs);
+ const w=white.getChannelData(0),b=brown.getChannelData(0);let z=0;
+ for(let i=0;i<w.length;i++){w[i]=Math.random()*2-1;z=(z+.02*(Math.random()*2-1))/1.02;b[i]=z*3.5}}
+function makeEngine(e,lvl,dest){
+ const out=ctx.createGain();out.gain.value=lvl;out.connect(dest);
+ const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=e.lpb;lp.Q.value=.7;lp.connect(out);
+ const src=ctx.createBufferSource();src.buffer=white;src.loop=true;
+ const lfo=ctx.createOscillator();lfo.frequency.value=4.5;const lg=ctx.createGain();lg.gain.value=18;lfo.connect(lg);lfo.start();
+ const bands=e.b.map(([r,a,Q])=>{const f=e.f0*r,bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=f;bp.Q.value=Q;
+  const g=ctx.createGain();g.gain.value=a*.13/(.29*Math.sqrt((f/Q)/(fs/2)));src.connect(bp);bp.connect(g);g.connect(lp);lg.connect(bp.detune);return{bp,f}});
+ const bs=ctx.createBufferSource();bs.buffer=brown;bs.loop=true;const bl=ctx.createBiquadFilter();bl.type='lowpass';bl.frequency.value=.6*e.f0;
+ const bg=ctx.createGain();bg.gain.value=e.body;bs.connect(bl);bl.connect(bg);bg.connect(lp);src.start();bs.start();
+ return{setSpeed(v){const t=ctx.currentTime,k=v/VMAX,pf=.9+.25*k;
+  for(const q of bands)q.bp.frequency.setTargetAtTime(q.f*pf,t,.15);
+  lp.frequency.setTargetAtTime(e.lpb*(1+1.2*k),t,.15);out.gain.setTargetAtTime(lvl*(.6+.4*k),t,.15)}}}
+function initAudio(){
+ ctx=new (window.AudioContext||window.webkitAudioContext)();fs=ctx.sampleRate;noiseBufs();
+ const comp=ctx.createDynamicsCompressor();comp.threshold.value=-8;comp.ratio.value=4;
+ master=ctx.createGain();master.gain.value=.8;master.connect(comp);comp.connect(ctx.destination);
+ const merger=ctx.createChannelMerger(2);
+ /* tu nave: motor → graves del túnel → filtro de vista → mezcla; y envío al túnel */
+ pShelf=ctx.createBiquadFilter();pShelf.type='lowshelf';pShelf.frequency.value=TV[0].shelf.f;pShelf.gain.value=0;
+ pVS=ctx.createBiquadFilter();pVS.type='lowshelf';pVS.frequency.value=120;
+ pView=ctx.createBiquadFilter();pView.type='lowpass';
+ pShelf.connect(pVS);pVS.connect(pView);pView.connect(master);
+ pSend=ctx.createGain();pSend.gain.value=0;pShelf.connect(pSend);pSend.connect(merger,0,0);
+ /* rival: igual, con su filtro de distancia y su lado */
+ rShelf=ctx.createBiquadFilter();rShelf.type='lowshelf';rShelf.frequency.value=TV[0].shelf.f;rShelf.gain.value=0;
+ rFilt=ctx.createBiquadFilter();rFilt.type='lowpass';const pan=ctx.createStereoPanner();pan.pan.value=-.3;
+ rOut=ctx.createGain();rOut.gain.value=.5;rShelf.connect(rFilt);rFilt.connect(pan);pan.connect(rOut);rOut.connect(master);
+ rSend=ctx.createGain();rSend.gain.value=0;rShelf.connect(rSend);rSend.connect(merger,0,1);
+ /* túnel */
+ fx=new TunnelFx(fs,2*(WT-DP)/C,2*(WT+DP)/C,2*TH/C);fx.setVariant(TV[vi]);
+ const sp=ctx.createScriptProcessor(1024,2,2);sp.channelCountMode='explicit';sp.channelCount=2;sp.channelInterpretation='discrete';
+ sp.onaudioprocess=e=>fx.process(e.inputBuffer.getChannelData(0),e.inputBuffer.getChannelData(1),e.outputBuffer.getChannelData(0),e.outputBuffer.getChannelData(1));
+ tFilt=ctx.createBiquadFilter();tFilt.type='lowpass';merger.connect(sp);sp.connect(tFilt);tFilt.connect(master);window._sp=sp;
+ pEng=makeEngine(ENG.vector,.6,pShelf);rEng=makeEngine(ENG.blade,.6,rShelf);pEng.setSpeed(V);rEng.setSpeed(V);
+ applyView();applyVar();
+}
+function play(arr,dest){const b=ctx.createBuffer(1,arr.length,fs);b.copyToChannel(arr,0);const s=ctx.createBufferSource();s.buffer=b;s.connect(dest);s.start()}
+function applyView(){if(!ctx)return;const t=ctx.currentTime;
+ pView.frequency.setTargetAtTime(cabin?2200:18000,t,.05);pVS.gain.setTargetAtTime(cabin?5:0,t,.05);
+ rFilt.frequency.setTargetAtTime(cabin?1400:3200,t,.05);tFilt.frequency.setTargetAtTime(cabin?2200:18000,t,.05)}
+function applyVar(){if(!ctx)return;const p=TV[vi];if(p){fx.setVariant(p);pShelf.frequency.value=p.shelf.f;rShelf.frequency.value=p.shelf.f}}
+
+/* ================= escena ================= */
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');let W=0,Hh=0,dpr=1;
+function size(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;Hh=cv.clientHeight;cv.width=W*dpr;cv.height=Hh*dpr}
+const ro=new ResizeObserver(size);ro.observe(cv);
+let prevP=null,prevR=null,lastSet=V,lastT=performance.now();
+const rnd=s=>((s%LOOP)+LOOP)%LOOP;
+const crossed=(s,prev,x,step)=>Math.floor((s-x)/step)!==Math.floor((prev-x)/step);
+function events(s,prev,who){if(prev===null)return;
+ const p=TV[vi];if(!p||!ctx)return;const k=V/VMAX,dest=who==='p'?pShelf:rShelf,R=mkRng((Math.random()*4294967295)>>>0);
+ if(crossed(s,prev,T0,LOOP))play(genMouth(fs,true,k,p.mouth,R),dest);
+ if(crossed(s,prev,T1,LOOP))play(genMouth(fs,false,k,p.mouth,R),dest);
+}
+function frame(T){const dt=Math.min(.05,(T-lastT)/1000);lastT=T;now+=dt;
+ V+=(Vt-V)*(1-Math.exp(-dt*1.2));S+=V*dt;
+ if(ctx){const t=ctx.currentTime,p=TV[vi],up=p?inside(S):0,ur=p&&rivOn?inside(S+GAP):0,cf=cabin?.55:1;
+  pSend.gain.setTargetAtTime(up*cf,t,.04);rSend.gain.setTargetAtTime(ur*.5*cf,t,.04);
+  pShelf.gain.setTargetAtTime(p?p.shelf.db*up:0,t,.04);rShelf.gain.setTargetAtTime(p?p.shelf.db*ur:0,t,.04);
+  rOut.gain.setTargetAtTime(rivOn?.5:0,t,.05);
+  if(Math.abs(V-lastSet)>.5){lastSet=V;pEng.setSpeed(V);rEng.setSpeed(V)}
+  events(S,prevP,'p');if(rivOn)events(S+GAP,prevR,'r')}
+ prevP=S;prevR=S+GAP;draw();requestAnimationFrame(frame)}
+function draw(){const c=cx;c.setTransform(dpr,0,0,dpr,0,0);
+ const SX=Hh/(2*TW+8),ox=W*.28,cy=Hh/2,X=s=>ox+(s-S)*SX,Y=d=>cy-d*SX,s0=S-ox/SX,s1=S+(W-ox)/SX;
+ c.fillStyle='#070a14';c.fillRect(0,0,W,Hh);
+ /* ciudad de fondo */
+ c.strokeStyle='rgba(36,91,255,.22)';c.lineWidth=1;
+ for(let i=0;i<40;i++){const bx=((i*83-S*SX*.15)%(W+120)+W+120)%(W+120)-60,top=i%2?Y(WT)-6-(i*13%24):Y(-WT)+6;c.strokeRect(bx,i%2?top-14:top,26+(i*7%20),14)}
+ /* pista */
+ c.fillStyle='rgba(54,231,255,.04)';c.fillRect(0,Y(TW),W,2*TW*SX);
+ c.strokeStyle='#36E7FF';c.lineWidth=2.5;c.shadowColor='#36E7FF';c.shadowBlur=8;
+ c.beginPath();c.moveTo(0,Y(TW));c.lineTo(W,Y(TW));c.moveTo(0,Y(-TW));c.lineTo(W,Y(-TW));c.stroke();c.shadowBlur=0;
+ c.strokeStyle='rgba(166,184,216,.25)';c.setLineDash([18,22]);c.lineDashOffset=S*SX;c.beginPath();c.moveTo(0,cy);c.lineTo(W,cy);c.stroke();c.setLineDash([]);
+ /* naves */
+ if(rivOn)drawShip(X(S+GAP),Y(DR),SX,'#FF43D0');drawShip(X(S),Y(DP),SX,'#36E7FF');
+ /* túneles visibles */
+ const LD=[WT,.72*WT,.32*WT,-.32*WT,-.72*WT,-WT];
+ for(let k=Math.floor((s0-T1)/LOOP);k*LOOP+T0<s1;k++){const a=k*LOOP+T0,b=k*LOOP+T1;if(b<s0)continue;
+  c.fillStyle='rgba(36,91,255,.07)';c.fillRect(X(a),Y(WT),(b-a)*SX,2*WT*SX);
+  c.strokeStyle='rgba(54,231,255,.45)';c.lineWidth=1;c.beginPath();for(const d of LD){c.moveTo(X(a),Y(d));c.lineTo(X(b),Y(d))}c.stroke();
+  const pul=[0,1].map(i=>a+((now*120+i*150)%300));
+  for(let r=a;r<=b+.01;r+=RING){const rs=Math.min(r,b);if(rs<s0-RING||rs>s1+RING)continue;
+   const g=Math.max(...pul.map(q=>Math.exp(-(((rs-q)/7)**2))));
+   const i=Math.floor((rs-a)/RING);c.strokeStyle='rgba(36,91,255,.28)';c.lineWidth=1;c.beginPath();
+   for(let f=0;f<5;f++){if(rs+RING>b)break;const flip=(i+f)%2;c.moveTo(X(rs),Y(flip?LD[f]:LD[f+1]));c.lineTo(X(rs+RING),Y(flip?LD[f+1]:LD[f]))}c.stroke();
+   c.strokeStyle=`rgba(${36+150*g|0},${91+140*g|0},255,${.75+.25*g})`;c.lineWidth=1.6+1.6*g;c.shadowColor='#36E7FF';c.shadowBlur=6+14*g;
+   c.beginPath();c.moveTo(X(rs),Y(WT));c.lineTo(X(rs),Y(-WT));c.stroke();c.shadowBlur=0}
+  c.strokeStyle='#245BFF';c.lineWidth=3.2;c.beginPath();
+  for(const m of[a,a-1.2,b,b+1.2]){c.moveTo(X(m),Y(WT));c.lineTo(X(m),Y(-WT))}c.stroke()}
+ c.fillStyle='#A6B8D8';c.font='600 14px Rajdhani,sans-serif';
+ c.fillText(Math.round(V*3.6)+' KM/H · '+(cabin?'CABINA':'PERSECUCIÓN')+' · '+(TV[vi]?TV[vi].name:'SIN EFECTO'),14,22);
+ const u=inside(S);if(u>.02){c.fillStyle=`rgba(54,231,255,${u})`;c.font='700 16px Orbitron,sans-serif';c.textAlign='right';c.fillText('DENTRO DEL TÚNEL',W-14,24);c.textAlign='left'}}
+function drawShip(x,y,SX,col){const c=cx,l=3.3*SX,w=2.63*SX;
+ c.strokeStyle=col;c.lineWidth=2;c.shadowColor=col;c.shadowBlur=10;
+ c.beginPath();c.moveTo(x+l,y);c.lineTo(x-l*.8,y-w);c.lineTo(x-l,y-w*.4);c.lineTo(x-l,y+w*.4);c.lineTo(x-l*.8,y+w);c.closePath();c.stroke();
+ c.beginPath();c.moveTo(x+l*.15,y);c.lineTo(x-l*.35,y-w*.3);c.lineTo(x-l*.35,y+w*.3);c.closePath();c.stroke();
+ c.shadowBlur=0;c.fillStyle='rgba(255,157,50,.85)';c.fillRect(x-l-6,y-w*.25,5,w*.5)}
+requestAnimationFrame(frame);
+
+/* ================= controles ================= */
+const desc=document.getElementById('desc');
+function setVar(v){vi=v;document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',+b.dataset.v===v));
+ desc.textContent=TV[v]?TV[v].desc:'Sin efecto de túnel, para comparar.';applyVar()}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setVar(+b.dataset.v));
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{Vt=+b.dataset.s/3.6;document.querySelectorAll('[data-s]').forEach(q=>q.classList.toggle('on',q===b))});
+const bV=document.getElementById('bView'),bR=document.getElementById('bRiv');
+function tView(){cabin=!cabin;bV.textContent='Vista: '+(cabin?'cabina':'persecución');bV.classList.toggle('on',cabin);applyView()}
+function tRiv(){rivOn=!rivOn;bR.textContent='Rival: '+(rivOn?'sí':'no');bR.classList.toggle('on',rivOn)}
+bV.onclick=tView;bR.onclick=tRiv;setVar(1);
+const st=document.getElementById('start');st.onclick=()=>{try{initAudio()}catch(e){console.error(e)}st.remove()};
+addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();
+ if(k==='1')setVar(1);else if(k==='0')setVar(-1);
+ else if(k==='v')tView();else if(k==='r')tRiv()});
+}
+</script>
+</body>
+</html>

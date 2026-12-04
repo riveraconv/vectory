@@ -647,6 +647,14 @@ public partial class Player : CharacterBody3D, IContactShip
 	[ExportSubgroup("Cabina (exterior)")]
 	[Export(PropertyHint.Range, "500,18000,10")] public float SynthCabinCutoff = RecipeDefaults.CabinCutoff;   // Hz
 	[Export(PropertyHint.Range, "0,12,0.1")] public float SynthCabinShelf = RecipeDefaults.CabinShelfDb;        // dB a 120 Hz
+	// Túneles (spec docs/sonido-9-tuneles.md, 8): eco y graves dentro y golpe de aire en las bocas. Si queda fuerte o flojo,
+	// esto, no los valores del efecto
+	[ExportSubgroup("Túneles")]
+	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTunnelWet = RecipeDefaults.TunnelWet;
+	[Export(PropertyHint.Range, "0,20,0.1")] public float SynthTunnelBass = RecipeDefaults.TunnelBass;            // dB
+	[Export(PropertyHint.Range, "40,400,1")] public float SynthTunnelBassFreq = RecipeDefaults.TunnelBassFreq;    // Hz
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthTunnelCabin = RecipeDefaults.TunnelCabin;          // envío en cabina
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthMouthVolume = RecipeDefaults.MouthVolume;
 	// Rivales (spec docs/sonido-5-rivales-completos.md, 11; bloque «Rivales» de la maqueta): volumen de cada capa (1 = 100 %;
 	// a 0 no se calcula), Doppler (1 = el real) y gas y freno retenidos para su sonido (la IA los pisa a pulsos)
 	[ExportSubgroup("Rivales")]
@@ -752,6 +760,11 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.ScrapeG[2] = SynthScrapeRearG;
 		r.CabinCutoff = SynthCabinCutoff;
 		r.CabinShelfDb = SynthCabinShelf;
+		r.TunnelWet = SynthTunnelWet;
+		r.TunnelBass = SynthTunnelBass;
+		r.TunnelBassFreq = SynthTunnelBassFreq;
+		r.TunnelCabin = SynthTunnelCabin;
+		r.MouthVolume = SynthMouthVolume;
 	}
 
 	private static readonly SynthMix MixDefaults = new();
@@ -2089,6 +2102,20 @@ public partial class Player : CharacterBody3D, IContactShip
 
 	// Roce continuo de tu nave (sonido-8, 4): lo decide Main con CollisionSoundGate
 	public void ScrapeSound(ScrapeAction action, ScrapeSoundKind kind) => _engineSound?.Scraping(action, kind);
+
+	// Túneles (spec docs/sonido-9-tuneles.md): el circuito los tiene, con este medio ancho de pista (crea el efecto, una vez)
+	public void SetupTunnelSound(float halfTrackWidth) => _engineSound?.SetupTunnels(halfTrackWidth);
+
+	// Si TrackDistance vale (con suelo debajo; en el aire, no)
+	public bool HasTrackDistance => _physics.HasSurface;
+
+	// Lo de este frame de la escucha (TunnelHearing): u de dentro y, al cruzar una boca, su golpe de aire con la velocidad de ahora
+	public void TunnelSound(float inside, TunnelCrossing crossing)
+	{
+		_engineSound?.SetTunnelInside(inside);
+		if (crossing != TunnelCrossing.None)
+			_engineSound?.TriggerMouth(crossing == TunnelCrossing.Entered, Speed);
+	}
 
 	// Contactos de este paso para la luz y el temblor de la cabina: los marca Main (barrera y otras naves) y luego
 	// llama a StepCrashFeel

@@ -1306,6 +1306,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido con cámara libre por el túnel, sin vsync: peor frame de 3,7 a 10,4 ms según la vista.
 - Trampas: la x de las piezas se estira con `(medio ancho + 2) / 14` y las normales con la inversa de esa escala. Si cambia el `.glb`, Godot hay que reimportarlo (`--import`) antes de una sonda con `-s`. Mirando al fondo del túnel, las juntas lejanas hacen algo de moaré.
 
+## Sonido 9 v1.2: etapa 1, tu nave
+
+(spec `docs/sonido-9-tuneles.md` v1.2, secciones 3 a 6 para tu nave): hecha, con tests y validada por el usuario jugando.
+
+- `TunnelHearing` dice cuánto está dentro tu nave (u, rampas de la spec) y cuándo cruza una boca (solo hacia delante, nunca en el primer paso ni en un salto de más de 50 m, ni tras reaparecer). `Main` lo crea solo si el circuito tiene túneles; si no, no se crea nada y el sonido sale idéntico, bit a bit.
+- `TunnelFx` es la B Catedral de la maqueta (peines de pared, eco del techo, cola Freeverb); `LowShelf` sube los graves con u. El golpe de boca (`MouthGenerator`) se calcula en su hilo (`MouthRenderer`, como el aterrizaje) y suena como sonido de fuera, con su filtro de cabina.
+- Decisiones del usuario:
+  - **Techo a 11 m** (el alto real del túnel de paneles), no 16 como la maqueta.
+  - Tras probarlo, **graves +12 dB** (no +7) y **eco 2×** (no 1×): no se notaba la diferencia. Rangos del Inspector ampliados (graves 0–20 dB, eco 0–5).
+- Fuera de la maqueta: el envío al efecto es la media de los dos canales y el eco vuelve un trozo después (~5 ms). En cabina el envío va al 55 % (sigue a la cabina) y la vuelta pasa por su propio `CabinFilter`.
+- Medido con una sonda por el túnel a fondo, sin vsync: peor frame dentro de 4,5 a 8,4 ms, sin frames lentos. El pico de 15–30 ms que sale después, en la curva 2, sale igual sin túnel: es la nave de la sonda, que no gira y se estrella.
+- Trampa: un `GD.Print` en `_PhysicsProcess` al cruzar una boca daba picos; la sonda no imprime nada mientras mide.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

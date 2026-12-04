@@ -90,6 +90,14 @@ public sealed class EngineRecipe
 	// «Cabina (exterior)» del Inspector): paso bajo y realce de graves, como la vista de cabina de la maqueta del aterrizaje
 	public float CabinCutoff = 2200f;    // Hz
 	public float CabinShelfDb = 5f;      // dB de realce a 120 Hz
+
+	// Túneles (spec docs/sonido-9-tuneles.md, 8; subgrupo «Túneles» del Inspector). Si queda fuerte o flojo, esto, no los
+	// valores del efecto
+	public float TunnelWet = 2f;         // × la salida del efecto
+	public float TunnelBass = 12f;       // dB de graves dentro (× u)
+	public float TunnelBassFreq = 110f;  // Hz
+	public float TunnelCabin = 0.55f;    // factor del envío en cabina (fuera, 1)
+	public float MouthVolume = 1f;       // golpe de aire en las bocas
 }
 
 // Las cuentas del núcleo (4.1, 4.4 y 4.5), por bloque. v y top en km/h; k = top / 396 escala los umbrales. Lógica pura.

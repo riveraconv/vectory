@@ -17,6 +17,7 @@ public partial class EngineSynthView : AudioStreamPlayer
 	private static readonly StringName SnBus = "EnginePlayer";
 	private const int Chunk = EngineSynth.BlockSize * 2;
 	private const float BufferLength = 0.1f;   // s: el de serie (0,5 s) da demasiado retraso
+	private const float TunnelHeight = 11f;     // m: alto del túnel de paneles (sonido-9, 4.2; decisión del usuario: 11, no los 16 de la maqueta)
 
 	private readonly float[] _left = new float[Chunk], _right = new float[Chunk];
 	private readonly Vector2[] _frames = new Vector2[Chunk];
@@ -35,6 +36,14 @@ public partial class EngineSynthView : AudioStreamPlayer
 	private SynthRandom _landingSeeds;
 	private CollisionRenderer _hits;   // calcula los golpes de choque en su hilo (sonido-8, 3.1): plaza 0 barrera, 1 naves
 	private SynthRandom _hitSeeds;
+	// Túneles (sonido-9): el efecto (uno por carrera, solo si el circuito tiene túneles), los envíos de los dos canales, su
+	// suma mono, el eco que vuelve (de un trozo al siguiente: un trozo de retraso, ~5 ms) y el golpe de boca en su hilo
+	private TunnelFx _tunnelFx;
+	private float _tunnelHalfWidth = -1;
+	private readonly float[] _sendL = new float[Chunk], _sendR = new float[Chunk], _fxIn = new float[Chunk];
+	private readonly float[] _wetL = new float[Chunk], _wetR = new float[Chunk];
+	private MouthRenderer _mouths;
+	private SynthRandom _mouthSeeds;
 
 	// Adelanto del sonido sobre el reproductor, s (GeneratorLead): el Player lo pasa del Inspector cada frame
 	public float Lead = GeneratorLead.DefaultSeconds;
@@ -72,6 +81,7 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_core = core;
 		_landing?.Cancel();
 		_hits?.CancelAll();
+		ResetTunnel();
 		for (int c = 0; c < 2; c++)
 			_synths[c]?.SetCore(core);
 	}
@@ -161,9 +171,57 @@ public partial class EngineSynthView : AudioStreamPlayer
 			_synths[c]?.Scraping(action, kind, seed);
 	}
 
+	// Túneles (sonido-9): el circuito los tiene, con este medio ancho de pista; el efecto se crea una vez (aquí o en _Ready)
+	public void SetupTunnels(float halfTrackWidth)
+	{
+		_tunnelHalfWidth = halfTrackWidth;
+		CreateTunnel();
+	}
+
+	private void CreateTunnel()
+	{
+		if (_tunnelFx != null || _tunnelHalfWidth < 0 || _rate <= 0)
+			return;
+		_tunnelFx = TunnelFx.ForTrack(_rate, _tunnelHalfWidth, TunnelHeight);
+		_mouths = new MouthRenderer(_rate);
+		for (int c = 0; c < 2; c++)
+		{
+			_synths[c].TunnelSend = c == 0 ? _sendL : _sendR;
+			_synths[c].TunnelReturn = c == 0 ? _wetL : _wetR;
+		}
+	}
+
+	// u de tu nave este frame (TunnelHearing)
+	public void SetTunnelInside(float inside)
+	{
+		for (int c = 0; c < 2; c++)
+			if (_synths[c] != null)
+				_synths[c].TunnelInside = inside;
+	}
+
+	// Golpe de aire al cruzar la boca de entrada (enter) o de salida, a speed m/s; semilla nueva cada vez
+	public void TriggerMouth(bool enter, float speed)
+	{
+		_mouths?.Request(0, enter, MouthGenerator.K(speed), MouthGenerator.MouthAmp, (int)(_mouthSeeds.Next() * int.MaxValue) + 1);
+	}
+
+	// F10 (sonido-9, 6): el eco se vacía y el golpe de boca se corta, sin sonido
+	public void ResetTunnel()
+	{
+		if (_tunnelFx == null)
+			return;
+		_tunnelFx.Reset();
+		System.Array.Clear(_wetL);
+		System.Array.Clear(_wetR);
+		_mouths.Cancel();
+		for (int c = 0; c < 2; c++)
+			_synths[c]?.StopMouth();
+	}
+
 	// Recolocación: gas, boost, bajón y frenada a 0 al momento; el aterrizaje, los golpes y el roce, sin sonido
 	public void ResetDrive()
 	{
+		_mouths?.Cancel();
 		_landing?.Cancel();
 		_hits?.CancelAll();
 		for (int c = 0; c < 2; c++)
@@ -189,6 +247,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_landingSeeds = new SynthRandom(_seed ^ 0x5A17);
 		_hits = new CollisionRenderer(rate, 2);
 		_hitSeeds = new SynthRandom(_seed ^ 0x3C41);
+		_mouthSeeds = new SynthRandom(_seed ^ 0x7B23);
+		CreateTunnel();
 		Stream = new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
 	}
 
@@ -214,6 +274,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_landing = null;
 		_hits?.Dispose();
 		_hits = null;
+		_mouths?.Dispose();
+		_mouths = null;
 	}
 
 	// Rellena el búfer del generador con trozos enteros, solo hasta el adelanto (GeneratorLead), no entero: si no, todo lo
@@ -239,12 +301,22 @@ public partial class EngineSynthView : AudioStreamPlayer
 				if (_hits.TryTake(slot, out float[] hit, out int hitLength))
 					for (int c = 0; c < 2; c++)
 						_synths[c].PlayHit((HitSoundKind)slot, hit, hitLength);
+		if (_mouths != null && _mouths.TryTake(0, out float[] mouth, out int mouthLength))
+			for (int c = 0; c < 2; c++)
+				_synths[c].PlayMouth(mouth, mouthLength);
 		int available = _playback.GetFramesAvailable();
 		int chunks = GeneratorLead.Chunks(_capacity, available, GeneratorLead.Frames(Lead, _rate, Chunk), Chunk);
 		for (int k = 0; k < chunks; k++)
 		{
 			_synths[0].Mix(_left, Chunk);
 			_synths[1].Mix(_right, Chunk);
+			if (_tunnelFx != null)
+			{
+				// Envío mono (la media de los dos canales) al efecto; su eco vuelve en el trozo siguiente
+				for (int i = 0; i < Chunk; i++)
+					_fxIn[i] = 0.5f * (_sendL[i] + _sendR[i]);
+				_tunnelFx.Mix(_fxIn, _wetL, _wetR, Chunk, _synths[0].Recipe.TunnelWet);
+			}
 			_compressor.Process(_left, _right, Chunk);
 			for (int i = 0; i < Chunk; i++)
 				_frames[i] = new Vector2(_left[i], _right[i]);

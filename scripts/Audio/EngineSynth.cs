@@ -23,6 +23,8 @@ namespace Vectory.Audio;
 public sealed class EngineSynth
 {
 	public const int BlockSize = 128;
+	private const double TunnelTau = 0.04;     // s: suavizado de u (sonido-9, 3.2)
+	private const double TunnelSnap = 1e-4;
 	private const double CoreFilterQ = 1.07;   // 0,6 dB de Web Audio
 
 	private readonly double _sr;
@@ -45,6 +47,10 @@ public sealed class EngineSynth
 	private readonly ScrapeVoice _scrape;                   // roce continuo (sonido-8, 4), bloque a bloque
 	private readonly float[] _scrapeBlock = new float[BlockSize];
 	private readonly CabinFilter _cabin;
+	private readonly LandingVoice _mouth;                   // golpe de aire en la boca de un túnel (sonido-9, 5)
+	private readonly LowShelf _tunnelShelf;                 // graves del túnel (sonido-9, 4.1)
+	private readonly CabinFilter _tunnelCabin;              // el eco del túnel oído desde cabina (sonido-9, 4.3)
+	private double _tunnelU;
 
 	private double _br, _fl;
 	private double _amPh, _pmPh;
@@ -59,6 +65,11 @@ public sealed class EngineSynth
 	public bool Cockpit;
 	public float BrakeStrength;   // brS, de GasBrakeEvents (sonido-2, 3.3): aquí no se calcula
 	public bool Brake;            // freno pisado, sin suavizar (sonido-4, 1.3)
+	// Túnel (sonido-9): u de dentro (0…1, sin suavizar: aquí se suaviza con τ 0,04), el envío al efecto que escribe la
+	// mezcla (lo de los graves × u × factor de cabina) y el eco que vuelve, en las mismas posiciones que la salida; null, nada
+	public float TunnelInside;
+	public float[] TunnelSend;
+	public float[] TunnelReturn;
 
 	// Receta (capas y núcleo) y soltar gas y frenar (los del Inspector; el Player pasa siempre los mismos objetos)
 	public EngineRecipe Recipe = new();
@@ -106,6 +117,9 @@ public sealed class EngineSynth
 		_hitShips = new LandingVoice(sampleRate);
 		_scrape = new ScrapeVoice(sampleRate);
 		_cabin = new CabinFilter(sampleRate);
+		_mouth = new LandingVoice(sampleRate);
+		_tunnelShelf = new LowShelf(sampleRate);
+		_tunnelCabin = new CabinFilter(sampleRate);
 		_abrLP.Set(BiquadType.LowPass, 300, 0.7, 0, sampleRate);
 		// En reposo desde el principio: sin barrido de tono ni de filtro al arrancar
 		Rate = CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
@@ -132,6 +146,9 @@ public sealed class EngineSynth
 	public LandingVoice HitShips => _hitShips;
 	public ScrapeVoice Scrape => _scrape;
 	public CabinFilter Cabin => _cabin;
+	public LandingVoice Mouth => _mouth;
+	public double TunnelU => _tunnelU;              // u suavizado
+	public double TunnelBassDb => _tunnelShelf.GainDb;
 
 	// Otro núcleo (F10, panel de ajuste): crea su voz una vez, no por bloque; la cola que suene se calla
 	public void SetCore(ShipCore core)
@@ -148,6 +165,7 @@ public sealed class EngineSynth
 		_hitBarrier.Stop();
 		_hitShips.Stop();
 		_scrape.Silence();
+		_mouth.Stop();
 	}
 
 	// Final del impulso del boost (sonido-6, 4): solo (o en la meta), la cola entera; cancelado frenando, la corta, si
@@ -173,6 +191,19 @@ public sealed class EngineSynth
 	public void PlayHit(HitSoundKind kind, float[] buffer, int length)
 	{
 		(kind == HitSoundKind.Barrier ? _hitBarrier : _hitShips).Play(buffer, length, Recipe.CollisionVolume);
+	}
+
+	// Golpe de aire en la boca de un túnel (sonido-9, 5): las primeras length muestras de buffer (MouthRenderer), ×
+	// MouthVolume, con lo de fuera de la nave (por la cabina), antes de los graves y del envío; otro funde el anterior en 5 ms
+	public void PlayMouth(float[] buffer, int length)
+	{
+		_mouth.Play(buffer, length, Recipe.MouthVolume);
+	}
+
+	// F10, RESTART, salir (sonido-9, 6): el golpe de boca se calla al momento
+	public void StopMouth()
+	{
+		_mouth.Stop();
 	}
 
 	// Golpe sustituido o cortado (sonido-8, 5): fundido de 5 ms
@@ -265,6 +296,7 @@ public sealed class EngineSynth
 		_hitBarrier.Stop();
 		_hitShips.Stop();
 		_scrape.Silence();
+		_mouth.Stop();
 		Throttle = 0;
 		Boost = 0;
 		Unload = 0;
@@ -390,9 +422,22 @@ public sealed class EngineSynth
 		}
 		double scrapeVolume = r.ScrapeVolume;
 		bool hits = _hitBarrier.Active || _hitShips.Active || scraping;
-		bool outside = _landing.Active || hits;
+		bool mouth = _mouth.Active;
+		bool outside = _landing.Active || hits || mouth;
 		_cabin.Block(n, cab, r.CabinCutoff, r.CabinShelfDb);
 		bool filtered = _cabin.Running;
+
+		// Túnel (sonido-9, 3.2 y 4.1): u suavizado, graves de 7 dB · u sobre todo lo de la nave (a 0 dB, tal cual) y envío ×
+		// u × factor de cabina (1 fuera, TunnelCabin dentro, siguiendo la vista como el filtro); el eco vuelve por su filtro
+		// de cabina, después de los graves
+		_tunnelU = Follow(_tunnelU, TunnelInside, TunnelTau, dt);
+		if (TunnelInside <= 0 && _tunnelU < TunnelSnap)
+			_tunnelU = 0;
+		_tunnelShelf.Set(r.TunnelBassFreq, r.TunnelBass * _tunnelU);
+		double sendGain = _tunnelU * (1 + (r.TunnelCabin - 1) * _cabin.Amount);
+		float[] send = TunnelSend, ret = TunnelReturn;
+		_tunnelCabin.Block(n, cab, r.CabinCutoff, r.CabinShelfDb);
+		bool wetFiltered = _tunnelCabin.Running;
 		double bw = BlowEnvelope;
 		double bwG = 0.45 * (0.3 + 0.7 * _bwU) * gb.LiftVolume * gb.BlowGain;
 		BlowGain = bwG;
@@ -418,6 +463,8 @@ public sealed class EngineSynth
 
 			double pujj = _pujj.Sample(), valves = _valves.Sample(), kick = _kick.Sample(i), ag = _antiGrav.Sample(i);
 			double sig = _signature.Sample(i), tail = _tail.Sample(), land = outside ? _landing.Sample() : 0;
+			if (mouth)
+				land += _mouth.Sample();
 			if (hits)
 				land += _hitBarrier.Sample() + _hitShips.Sample() + (scraping ? _scrapeBlock[i] * scrapeVolume : 0);
 			double ext = 0;   // lo de fuera que va detrás (soplido, aerofreno y magnético)
@@ -462,6 +509,16 @@ public sealed class EngineSynth
 			}
 			if (filtered)
 				m += _cabin.Process(pujj + valves + kick + sig + tail + land + ext, i);
+
+			// Túnel (sonido-9): graves, envío y el eco que vuelve (por su cabina); sin túnel, todo igual al bit
+			m = _tunnelShelf.Process(m);
+			if (send != null)
+				send[offset + i] = (float)(m * sendGain);
+			if (ret != null)
+			{
+				double wet = ret[offset + i];
+				m += wetFiltered ? _tunnelCabin.Process(wet, i) : wet;
+			}
 
 			// Sin saturación, como la maqueta (sonido-4, decisión del usuario: el tanh se comía los picos del núcleo 2); lo que
 			// pase de 1 lo recogen el compresor y el limitador del bus Master
