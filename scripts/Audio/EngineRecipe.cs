@@ -67,6 +67,22 @@ public sealed class EngineRecipe
 	// Por cola, con BoostTailVoice de índice (V3, B1, H3): duración D (s) y nivel, que iguala las tres entre sí
 	public readonly float[] TailDur = { 1.6f, 1.5f, 2.1f };
 	public readonly float[] TailLevel = { 2.3f, 0.95f, 1.53f };
+
+	// Aterrizaje (spec docs/sonido-7-aterrizaje.md, 3.1 y 7; subgrupo «Aterrizaje» del Inspector). Los umbrales de nivel son
+	// los de pista-3d (grupo «Vuelo» del Player), no van aquí
+	public float LandingVolume = 1f;     // todo el aterrizaje (para subirlo o bajarlo, esto, no los niveles)
+	public float LandingMinSpeed = 1f;   // m/s de caída: por debajo no suena
+	// Por nivel (suave, medio, fuerte): volumen G, brillo k, duración del roce (s) y chasquidos de las chispas; en suave,
+	// sin roce ni chispas
+	public readonly float[] LandingG = { 0.28f, 0.46f, 0.65f };
+	public readonly float[] LandingK = { 0.45f, 0.6f, 0.75f };
+	public readonly float[] LandingScrape = { 0f, 0.38f, 0.6f };
+	public readonly int[] LandingSparks = { 0, 26, 50 };
+
+	// Lo de fuera de la nave oído desde cabina (decisión del usuario en sonido-7: golpes, roces y demás, con filtro; subgrupo
+	// «Cabina (exterior)» del Inspector): paso bajo y realce de graves, como la vista de cabina de la maqueta del aterrizaje
+	public float CabinCutoff = 2200f;    // Hz
+	public float CabinShelfDb = 5f;      // dB de realce a 120 Hz
 }
 
 // Las cuentas del núcleo (4.1, 4.4 y 4.5), por bloque. v y top en km/h; k = top / 396 escala los umbrales. Lógica pura.

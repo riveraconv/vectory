@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTORY · Aterrizaje</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: maqueta de sonido VECTORY, directa, sin parámetros
+   IDEA: tramo de pista wireframe visto de lado con crestas
+   PICTURE: la pista y las dos naves, a todo el ancho
+   COLOUR/TYPE: fondo #05070D, cian pista, magenta rival, naranja golpe; Orbitron + Rajdhani
+   LAYOUT: título, escena grande, controles en filas debajo */
+:root{color-scheme:dark;--bg:#05070D;--cy:#36E7FF;--bl:#245BFF;--mg:#FF43D0;--or:#FF9D32;--mu:#A6B8D8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#e8f6ff;font:16px/1.5 Rajdhani,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:18px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 26px/1.1 Orbitron,sans-serif;color:var(--cy);margin:0;letter-spacing:.04em}
+header p{margin:0;color:var(--mu);font-size:16px}
+.fig{position:relative;height:clamp(260px,46vh,440px);margin:8px max(4vw,16px);border:1px solid #16304a;border-radius:6px;overflow:hidden}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+#start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,7,13,.78);border:0;color:var(--cy);font:700 20px Orbitron,sans-serif;cursor:pointer;width:100%}
+#start span{border:1px solid var(--cy);padding:14px 26px;border-radius:4px}
+#hit{position:absolute;right:14px;top:10px;font:700 18px Orbitron,sans-serif;color:var(--or);opacity:0;transition:opacity .6s}
+</style>
+<header>
+  <h1>VECTORY · Aterrizaje</h1>
+  <p>Crash metal contra metal y roce al tocar pista. Un solo sonido para todas las naves · 300 km/h</p>
+</header>
+<div class="fig"><canvas id="cv"></canvas><div id="hit"></div><button id="start"><span>PULSA PARA EMPEZAR</span></button></div>
+
+<style>
+.ctl{padding:6px max(4vw,16px) 28px;display:grid;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>b{font:500 13px Orbitron,sans-serif;color:var(--mu);width:110px}
+button.b{min-height:44px;padding:8px 16px;background:#0a1220;color:#cfe9ff;border:1px solid #23405f;border-radius:4px;font:600 16px Rajdhani,sans-serif;cursor:pointer}
+button.b:hover{border-color:var(--cy)}
+button.b:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button.b.on{background:#0b2a38;border-color:var(--cy);color:var(--cy)}
+button.b.j{border-color:#5a3a12;color:#ffd3a0}
+button.b.j:hover{border-color:var(--or)}
+button.b small{color:var(--mu);font-size:13px;margin-left:6px}
+#desc{color:var(--mu);font-size:16px;margin:0}
+.note{color:#6f7f99;font-size:13px;margin:0}
+@media(max-width:600px){.row>b{width:100%}}
+</style>
+<section class="ctl">
+    <p id="desc"></p>
+  <div class="row"><b>SALTO</b>
+    <button class="b j" data-j="0">Pequeño<small>1</small></button>
+    <button class="b j" data-j="1">Medio<small>2</small></button>
+    <button class="b j" data-j="2">Grande<small>3</small></button>
+  </div>
+  <div class="row"><b>ESCENA</b>
+    <button class="b" id="bAuto">Auto: no</button>
+    <button class="b on" id="bRiv">Rival: sí</button>
+    <button class="b" id="bView">Vista: persecución</button>
+    <button class="b on" id="bEng">Motor: sí</button>
+  </div>
+  <p class="note">Salto pequeño = aterrizaje suave (menos de 3 m/s), medio = 3–8 m/s, grande = fuerte (8 m/s o más), con los umbrales de pista-3d. El rival va 35 m detrás y pasa la misma cresta: se oye desde fuera, a la izquierda. Teclas: 1 2 3 saltos · V vista.</p>
+</section>
+
+<script>
+{
+const DESC='Crash de metal que se convierte en roce arrastrado a velocidad, con chisporroteo de chispas. Roce y chispas solo en medio y fuerte (cuando saltan chispas).';
+const VIS={f:5,tau:.16};
+const LV={suave:{G:.28,k:.45,c:.12,sp:0,sc:0},medio:{G:.46,k:.6,c:.22,sp:26,sc:.38},fuerte:{G:.65,k:.75,c:.32,sp:50,sc:.6}};
+const JUMPS=[{H:.3,v0:0},{H:1.2,v0:2},{H:2.5,v0:6}];
+const V=83.33, g=9.8, HOVER=.6, RIV_GAP=35;
+let auto=false, rivOn=true, cabin=false, engOn=true;
+
+/* ---------- audio ---------- */
+let ctx,noiseBuf,master,pBus,pShelf,pFilt,rBus,rFilt,engP,engR;
+function initAudio(){
+ ctx=new (window.AudioContext||window.webkitAudioContext)();
+ const comp=ctx.createDynamicsCompressor();comp.threshold.value=-8;comp.ratio.value=4;
+ master=ctx.createGain();master.gain.value=.8;master.connect(comp);comp.connect(ctx.destination);
+ noiseBuf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
+ const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ pBus=ctx.createGain();pShelf=ctx.createBiquadFilter();pShelf.type='lowshelf';pShelf.frequency.value=120;
+ pFilt=ctx.createBiquadFilter();pFilt.type='lowpass';
+ pBus.connect(pShelf);pShelf.connect(pFilt);pFilt.connect(master);
+ rBus=ctx.createGain();rFilt=ctx.createBiquadFilter();rFilt.type='lowpass';
+ const pan=ctx.createStereoPanner();pan.pan.value=-.35;const rOut=ctx.createGain();rOut.gain.value=.5;
+ rBus.connect(rFilt);rFilt.connect(pan);pan.connect(rOut);rOut.connect(master);
+ engP=makeEngine(pBus,1);engR=makeEngine(rBus,.8);
+ applyView();applyEng();
+}
+function noise(t,dur){const s=ctx.createBufferSource();s.buffer=noiseBuf;s.loop=true;s.start(t,Math.random()*1.5);s.stop(t+dur);return s}
+function makeEngine(bus,lvl){
+ const out=ctx.createGain();out.gain.value=lvl;out.connect(bus);
+ const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=620;lp.Q.value=.7;
+ const og=ctx.createGain();og.gain.value=.05;lp.connect(og);og.connect(out);
+ [82,123.5,82.6].forEach(f=>{const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(lp);o.start()});
+ const lfo=ctx.createOscillator();lfo.frequency.value=4;const lg=ctx.createGain();lg.gain.value=90;lfo.connect(lg);lg.connect(lp.frequency);lfo.start();
+ const s=ctx.createBufferSource();s.buffer=noiseBuf;s.loop=true;
+ const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1100;bp.Q.value=.8;
+ const ng=ctx.createGain();ng.gain.value=.035;s.connect(bp);bp.connect(ng);ng.connect(out);s.start();
+ return out;
+}
+function applyView(){if(!ctx)return;const t=ctx.currentTime;
+ pFilt.frequency.setTargetAtTime(cabin?2200:18000,t,.05);pShelf.gain.setTargetAtTime(cabin?5:0,t,.05);
+ rFilt.frequency.setTargetAtTime(cabin?1400:3200,t,.05)}
+function applyEng(){if(!ctx)return;const t=ctx.currentTime;
+ engP.gain.setTargetAtTime(engOn?1:0,t,.05);engR.gain.setTargetAtTime(engOn?.8:0,t,.05)}
+function envGain(bus,t,peak,att,tau){const n=ctx.createGain();n.gain.setValueAtTime(0,t);n.gain.linearRampToValueAtTime(peak,t+att);n.gain.setTargetAtTime(0,t+att,tau);n.connect(bus);return n}
+function thump(bus,t,G,f1,f2,drop,tau){const o=ctx.createOscillator();o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+drop);
+ o.connect(envGain(bus,t,G,.004,tau));o.start(t);o.stop(t+tau*8+.05)}
+function curve(fn,dur,n=256){const a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=fn(i/(n-1)*dur);return a}
+/* CRASH: ruido que pasa por un banco de resonancias inarmónicas (metal) con poca Q
+   para que no salga tono, saturado para dar grano. Más chatarra suelta que suena justo detrás.
+   Todo recortado por arriba para que no chirríe */
+const SAT=(()=>{const c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(2.5*x)}return c})();
+function crash(bus,t,G,o,k){
+ const n=noise(t,o.tau*8+.1);
+ const env=ctx.createGain();env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(1,t+.0015);env.gain.setTargetAtTime(0,t+.0015,o.tau);
+ n.connect(env);
+ const sum=ctx.createGain();sum.gain.value=1;
+ o.f.forEach((f,i)=>{const b=ctx.createBiquadFilter();b.type='bandpass';b.frequency.value=f*(1+(Math.random()-.5)*.03);b.Q.value=o.q;
+  const g=ctx.createGain();g.gain.value=o.g[i]*Math.pow(k,i*.25);env.connect(b);b.connect(g);g.connect(sum)});
+ const ws=ctx.createWaveShaper();ws.curve=SAT;
+ const pre=ctx.createGain();pre.gain.value=o.drive*(.6+.6*k);
+ const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=o.lp*(.55+.45*k);lp.Q.value=.5;
+ const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=160;
+ const out=ctx.createGain();out.gain.value=G*o.out;
+ sum.connect(pre);pre.connect(ws);ws.connect(lp);lp.connect(hp);hp.connect(out);out.connect(bus);
+}
+/* chatarra: chasquidos metálicos sueltos y cortos que se van apagando */
+function debris(bus,t,G,o,k){
+ const cnt=Math.round(o.n*(.4+.6*k));
+ for(let i=0;i<cnt;i++){
+  const u=Math.pow(Math.random(),1.6),tt=t+.015+u*o.win;
+  const s=noise(tt,.05);const b=ctx.createBiquadFilter();b.type='bandpass';
+  b.frequency.value=o.f[Math.floor(Math.random()*o.f.length)]*(.9+Math.random()*.2);b.Q.value=4;
+  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4500;
+  s.connect(b);b.connect(lp);lp.connect(envGain(bus,tt,G*o.g*(1-u)*(.5+Math.random()*.5),.0008,.006+Math.random()*.008));
+ }
+}
+/* masa: el peso de la nave, grave y seco */
+function mass(bus,t,G,f,tau){thump(bus,t,G,f*1.15,f,.04,tau)}
+const CR={f:[620,980,1450,2200,3100],g:[.8,1,.9,.75,.55],q:4,tau:.09,drive:4.5,lp:6000,out:.6};
+const DB={n:10,win:.22,f:[900,1500,2300],g:.2};
+function landSound(lvl,bus){
+ const t=ctx.currentTime+.005,L=LV[lvl],G=L.G,k=L.k;
+ mass(bus,t,.5*G,58,.035+.02*k);
+ crash(bus,t,.85*G,CR,k);
+ debris(bus,t,.7*G,DB,k);
+ if(L.sc){scrape(bus,t+.01,G,L.sc,k);sparks(bus,t+.03,L.sp,L.sc*.9)}
+}
+/* roce: metal arrastrado a velocidad. Ruido por bandas metálicas que bajan un poco de tono,
+   con la intensidad temblando al azar (agarra y suelta), y se apaga en sc segundos */
+function scrape(bus,t,G,dur,k){
+ const n=noise(t,dur+.1);
+ const a=ctx.createGain();a.gain.value=0;
+ const c=new Float32Array(600);
+ for(let i=0;i<c.length;i++){const x=i/(c.length-1)*dur,u=x/dur;
+  const e=Math.min(1,x/.012)*(u<.25?1:Math.exp(-(u-.25)*4.2))*(u>.97?0:1);
+  c[i]=e*(.45+.55*Math.random())}
+ a.gain.setValueCurveAtTime(c,t,dur);n.connect(a);
+ const sum=ctx.createGain();
+ [[1250,.8],[2050,1],[3000,.85],[4200,.55]].forEach(([f,g])=>{const b=ctx.createBiquadFilter();b.type='bandpass';b.Q.value=6;
+  b.frequency.setValueAtTime(f,t);b.frequency.exponentialRampToValueAtTime(f*.82,t+dur);
+  const gg=ctx.createGain();gg.gain.value=g;a.connect(b);b.connect(gg);gg.connect(sum)});
+ const ws=ctx.createWaveShaper();ws.curve=SAT;const pre=ctx.createGain();pre.gain.value=2.2;
+ const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=700;
+ const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=6500+1500*k;lp.Q.value=.5;
+ const out=ctx.createGain();out.gain.value=G*.7;
+ sum.connect(pre);pre.connect(ws);ws.connect(hp);hp.connect(lp);lp.connect(out);out.connect(bus);
+}
+/* chisporroteo de las chispas al acabar: chasquidos finos y un siseo corto, en agudos pero recortado arriba */
+function sparks(bus,t,n,win){
+ const out=ctx.createBiquadFilter();out.type='lowpass';out.frequency.value=7000;out.Q.value=.5;
+ const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=2400;hp.connect(out);
+ const lvl=ctx.createGain();lvl.gain.value=1.1;out.connect(lvl);lvl.connect(bus);
+ for(let i=0;i<n;i++){const u=Math.pow(Math.random(),1.3),tt=t+u*win;const s=noise(tt,.02);
+  s.connect(envGain(hp,tt,(.25+Math.random()*.35)*(1-u*.8),.0005,.0012+Math.random()*.002))}
+ const f=noise(t,win+.3);const fz=ctx.createBiquadFilter();fz.type='bandpass';fz.frequency.value=5200;fz.Q.value=.8;
+ const fg=ctx.createGain();fg.gain.setValueAtTime(0,t);fg.gain.linearRampToValueAtTime(.09,t+.03);fg.gain.setTargetAtTime(0,t+.03,win/3);
+ f.connect(fz);fz.connect(fg);fg.connect(hp);
+}
+
+/* ---------- escena ---------- */
+const cv=document.getElementById('cv'),cx=cv.getContext('2d'),hit=document.getElementById('hit');
+let W=0,Hh=0,dpr=1;
+function size(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;Hh=cv.clientHeight;cv.width=W*dpr;cv.height=Hh*dpr}
+const ro=new ResizeObserver(size);ro.observe(cv);
+let crests=[];
+const sm=s=>s*s*(3-2*s);
+function ground(x){let y=0;for(const c of crests){const d=x-c.x;let h=0;
+ if(d>=-20&&d<=0)h=c.H*sm((d+20)/20);else if(d>0&&d<=6)h=c.H*(1-sm(d/6));if(h>y)y=h}return y}
+function mkShip(x,bus,col){return{x,y:HOVER,vy:0,air:false,land:-9,lvl:'',bus,col}}
+const ship=mkShip(0,'p','#36E7FF'),riv=mkShip(-RIV_GAP,'r','#FF43D0');
+function queue(j){const last=crests.length?crests[crests.length-1].x:-1e9;
+ const x=Math.max(ship.x+70,last+60);crests.push({x,...JUMPS[j]})}
+let hitTimer;
+function step(s,prevX,dt,isRiv){
+ for(const c of crests)if(prevX<c.x&&s.x>=c.x&&!s.air){s.air=true;s.vy=c.v0}
+ if(s.air){s.vy-=g*dt;s.y+=s.vy*dt;const gy=ground(s.x)+HOVER;
+  if(s.y<=gy&&s.vy<0){const slope=(ground(s.x+.1)-ground(s.x))/.1;const rel=Math.max(0,-(s.vy-slope*V));
+   s.y=gy;s.air=false;s.vy=0;s.lvl=rel<3?'suave':rel<8?'medio':'fuerte';s.land=now;
+   if(ctx&&(!isRiv||rivOn))landSound(s.lvl,isRiv?rBus:pBus);
+   if(!isRiv){hit.textContent=s.lvl.toUpperCase()+' · '+rel.toFixed(1).replace('.',',')+' m/s';hit.style.opacity=1;clearTimeout(hitTimer);hitTimer=setTimeout(()=>hit.style.opacity=0,1200)}}
+ }else s.y=ground(s.x)+HOVER;
+}
+function comp(s){const t=now-s.land;if(t<0||t>3)return 0;const v=VIS,a=LV[s.lvl].c;
+ let y=-a*Math.exp(-t/v.tau)*Math.cos(2*Math.PI*v.f*t);
+ return y}
+let now=0,lastT=performance.now(),nextAuto=1.5;
+function frame(T){
+ const dt=Math.min(.05,(T-lastT)/1000);lastT=T;now+=dt;
+ const px=ship.x,rx=riv.x;ship.x+=V*dt;riv.x=ship.x-RIV_GAP;
+ step(ship,px,dt,false);step(riv,rx,dt,true);
+ crests=crests.filter(c=>c.x>riv.x-40);
+ if(auto&&now>nextAuto){queue(Math.floor(Math.random()*3));nextAuto=now+2.2+Math.random()*1.2}
+ draw();requestAnimationFrame(frame);
+}
+function draw(){
+ const c=cx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,Hh);
+ const SX=Math.max(4,W/150),SY=SX*1.9,ox=W*.6,base=Hh*.72;
+ const sx=x=>ox+(x-ship.x)*SX,sy=y=>base-y*SY;
+ /* horizonte y ciudad lejana */
+ const gr=c.createLinearGradient(0,0,0,Hh);gr.addColorStop(0,'#05070D');gr.addColorStop(.7,'#0b0f1c');gr.addColorStop(1,'#05070D');c.fillStyle=gr;c.fillRect(0,0,W,Hh);
+ c.strokeStyle='rgba(36,91,255,.35)';c.lineWidth=1;
+ for(let i=0;i<24;i++){const bx=((i*97-ship.x*SX*.08)%(W+120)+W+120)%(W+120)-60,bh=30+((i*53)%70);c.strokeRect(bx,base-60-bh,34,bh)}
+ /* pista */
+ const x0=ship.x-ox/SX-5,x1=ship.x+(W-ox)/SX+5;
+ c.beginPath();for(let x=x0;x<=x1;x+=.5){const X=sx(x),Y=sy(ground(x));x===x0?c.moveTo(X,Y):c.lineTo(X,Y)}
+ c.strokeStyle='#36E7FF';c.lineWidth=2;c.shadowColor='#36E7FF';c.shadowBlur=8;c.stroke();c.shadowBlur=0;
+ c.lineTo(sx(x1),Hh);c.lineTo(sx(x0),Hh);c.fillStyle='rgba(54,231,255,.05)';c.fill();
+ c.strokeStyle='rgba(54,231,255,.35)';c.lineWidth=1;
+ for(let m=Math.ceil(x0/8)*8;m<x1;m+=8){const X=sx(m),Y=sy(ground(m));c.beginPath();c.moveTo(X,Y);c.lineTo(X,Y+14);c.stroke()}
+ /* líneas de velocidad */
+ c.strokeStyle='rgba(166,184,216,.18)';for(let i=0;i<14;i++){const yy=(i*37)%(base-40)+10,xx=((i*211-ship.x*SX*1.4)%(W+200)+W+200)%(W+200)-100;c.beginPath();c.moveTo(xx,yy);c.lineTo(xx+60,yy);c.stroke()}
+ if(rivOn)drawShip(riv,sx,sy,SX);drawShip(ship,sx,sy,SX);
+ c.fillStyle='#A6B8D8';c.font='600 14px Rajdhani,sans-serif';c.fillText('300 KM/H',14,22);
+ if(rivOn)c.fillStyle='#FF43D0',c.fillText('RIVAL',sx(riv.x)-14,sy(riv.y)-26);
+}
+function drawShip(s,sx,sy,SX){
+ const c=cx,L=6,y=s.y+comp(s),gy=ground(s.x),x=sx(s.x),Y=sy(y),l=L*SX;
+ const ang=s.air?Math.atan2(-s.vy*.35,V*.35)*.25:Math.atan2(-(ground(s.x+1)-ground(s.x-1))/2*1.9,1);
+ c.save();c.translate(x,Y);c.rotate(ang);
+ c.strokeStyle=s.col;c.lineWidth=2;c.shadowColor=s.col;c.shadowBlur=10;
+ c.beginPath();c.moveTo(l*.55,0);c.lineTo(-l*.45,-l*.18);c.lineTo(-l*.5,-l*.05);c.lineTo(-l*.45,l*.06);c.closePath();c.stroke();
+ c.beginPath();c.moveTo(l*.05,-l*.07);c.lineTo(-l*.2,-l*.14);c.stroke();
+ c.shadowBlur=0;c.fillStyle='rgba(255,157,50,.8)';c.fillRect(-l*.62,-l*.06,l*.1,l*.06);
+ c.restore();
+ /* antigravedad bajo la panza */
+ const hgt=Math.max(.1,y-gy),a=Math.max(.15,1-hgt/4);
+ c.strokeStyle=`rgba(54,231,255,${.5*a})`;c.lineWidth=1;
+ for(let i=-2;i<=2;i++){c.beginPath();c.moveTo(x+i*l*.12,sy(gy)-2);c.lineTo(x+i*l*.12,Y+4);c.stroke()}
+ const t=now-s.land;
+ if(t>=0&&t<.35&&s.lvl!=='suave'){c.strokeStyle=`rgba(255,157,50,${1-t/.35})`;c.lineWidth=2;c.beginPath();c.ellipse(x,sy(gy),l*(.4+t*2),6+t*20,0,0,Math.PI*2);c.stroke()}
+}
+requestAnimationFrame(frame);
+
+/* ---------- controles ---------- */
+document.getElementById('desc').textContent=DESC;
+
+document.querySelectorAll('.j').forEach(b=>b.onclick=()=>queue(+b.dataset.j));
+const bA=document.getElementById('bAuto'),bR=document.getElementById('bRiv'),bV=document.getElementById('bView'),bE=document.getElementById('bEng');
+bA.onclick=()=>{auto=!auto;bA.textContent='Auto: '+(auto?'sí':'no');bA.classList.toggle('on',auto);nextAuto=now+.3};
+bR.onclick=()=>{rivOn=!rivOn;bR.textContent='Rival: '+(rivOn?'sí':'no');bR.classList.toggle('on',rivOn);if(ctx)rBus.gain.setTargetAtTime(rivOn?1:0,ctx.currentTime,.05)};
+function toggleView(){cabin=!cabin;bV.textContent='Vista: '+(cabin?'cabina':'persecución');bV.classList.toggle('on',cabin);applyView()}
+bV.onclick=toggleView;
+bE.onclick=()=>{engOn=!engOn;bE.textContent='Motor: '+(engOn?'sí':'no');bE.classList.toggle('on',engOn);applyEng()};
+const st=document.getElementById('start');
+st.onclick=()=>{try{initAudio()}catch(e){}st.remove()};
+addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();
+ if('123'.includes(k)&&k)queue(+k-1);else if(k==='v')toggleView()});
+}
+</script>
+</body>
+</html>

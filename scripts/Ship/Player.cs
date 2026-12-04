@@ -491,6 +491,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	// núcleo de su nave y la receta de la tuya (subgrupo Núcleo); tu nave, con las capas y el núcleo de los subgrupos
 	[ExportGroup("Sintetizador")]
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthMaster = MixDefaults.Master;                     // rivales
+	[Export(PropertyHint.Range, "0.015,0.15,0.005")] public float SynthAudioLead = MixDefaults.AudioLead;   // s de sonido adelantado: lo que tarda en oírse un golpe (poco: cortes)
 	[Export(PropertyHint.Range, "0,8,0.01")] public float SynthRivalVolume = MixDefaults.RivalVolume;   // bus EngineRivals, el mismo para todos
 	[Export(PropertyHint.Range, "1,50,0.5")] public float SynthRivalReach = MixDefaults.RivalReach;     // m hasta los que un rival suena entero
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalIdleLevel = MixDefaults.RivalIdleLevel;   // rival parado (1 = como en marcha)
@@ -614,6 +615,25 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelVector = RecipeDefaults.TailLevel[(int)BoostTailVoice.AirWake];
 	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelBlade = RecipeDefaults.TailLevel[(int)BoostTailVoice.Afterburner];
 	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelHammer = RecipeDefaults.TailLevel[(int)BoostTailVoice.HeavyTurbine];
+	// Aterrizaje (spec docs/sonido-7-aterrizaje.md, 7): crash, roce y chispas, uno para todas las naves. Los umbrales suave →
+	// medio → fuerte son los del grupo Vuelo. Para subirlo o bajarlo, el volumen, no los niveles
+	[ExportSubgroup("Aterrizaje")]
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthLandingVolume = RecipeDefaults.LandingVolume;
+	[Export(PropertyHint.Range, "0,5,0.1")] public float SynthLandingMinSpeed = RecipeDefaults.LandingMinSpeed;   // m/s de caída: por debajo, nada
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthLandingSoftG = RecipeDefaults.LandingG[0];       // volumen G por nivel
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthLandingMediumG = RecipeDefaults.LandingG[1];
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthLandingStrongG = RecipeDefaults.LandingG[2];
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLandingSoftK = RecipeDefaults.LandingK[0];         // brillo k por nivel
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLandingMediumK = RecipeDefaults.LandingK[1];
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLandingStrongK = RecipeDefaults.LandingK[2];
+	[Export(PropertyHint.Range, "0.05,2,0.01")] public float SynthLandingMediumScrape = RecipeDefaults.LandingScrape[1];   // s de roce
+	[Export(PropertyHint.Range, "0.05,2,0.01")] public float SynthLandingStrongScrape = RecipeDefaults.LandingScrape[2];
+	[Export(PropertyHint.Range, "0,128,1")] public int SynthLandingMediumSparks = RecipeDefaults.LandingSparks[1];        // chasquidos de las chispas
+	[Export(PropertyHint.Range, "0,128,1")] public int SynthLandingStrongSparks = RecipeDefaults.LandingSparks[2];
+	// Lo de fuera de la nave oído desde cabina (sonido-7, decisión del usuario): paso bajo y realce de graves
+	[ExportSubgroup("Cabina (exterior)")]
+	[Export(PropertyHint.Range, "500,18000,10")] public float SynthCabinCutoff = RecipeDefaults.CabinCutoff;   // Hz
+	[Export(PropertyHint.Range, "0,12,0.1")] public float SynthCabinShelf = RecipeDefaults.CabinShelfDb;        // dB a 120 Hz
 	// Rivales (spec docs/sonido-5-rivales-completos.md, 11; bloque «Rivales» de la maqueta): volumen de cada capa (1 = 100 %;
 	// a 0 no se calcula), Doppler (1 = el real) y gas y freno retenidos para su sonido (la IA los pisa a pulsos)
 	[ExportSubgroup("Rivales")]
@@ -697,6 +717,20 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.TailLevel[(int)BoostTailVoice.AirWake] = SynthTailLevelVector;
 		r.TailLevel[(int)BoostTailVoice.Afterburner] = SynthTailLevelBlade;
 		r.TailLevel[(int)BoostTailVoice.HeavyTurbine] = SynthTailLevelHammer;
+		r.LandingVolume = SynthLandingVolume;
+		r.LandingMinSpeed = SynthLandingMinSpeed;
+		r.LandingG[0] = SynthLandingSoftG;
+		r.LandingG[1] = SynthLandingMediumG;
+		r.LandingG[2] = SynthLandingStrongG;
+		r.LandingK[0] = SynthLandingSoftK;
+		r.LandingK[1] = SynthLandingMediumK;
+		r.LandingK[2] = SynthLandingStrongK;
+		r.LandingScrape[1] = SynthLandingMediumScrape;
+		r.LandingScrape[2] = SynthLandingStrongScrape;
+		r.LandingSparks[1] = SynthLandingMediumSparks;
+		r.LandingSparks[2] = SynthLandingStrongSparks;
+		r.CabinCutoff = SynthCabinCutoff;
+		r.CabinShelfDb = SynthCabinShelf;
 	}
 
 	private static readonly SynthMix MixDefaults = new();
@@ -853,6 +887,9 @@ public partial class Player : CharacterBody3D, IContactShip
 	{
 		SynthMix m = _synthMix;
 		m.Master = SynthMaster;
+		m.AudioLead = SynthAudioLead;
+		if (_engineSound != null)
+			_engineSound.Lead = SynthAudioLead;
 		m.RivalVolume = SynthRivalVolume;
 		m.RivalReach = SynthRivalReach;
 		m.RivalIdleLevel = SynthRivalIdleLevel;
@@ -1511,6 +1548,8 @@ public partial class Player : CharacterBody3D, IContactShip
 			if (level != LandingLevel.None)
 				ShakeCamera(level == LandingLevel.Strong ? ImpactLevel.Strong : ImpactLevel.Medium);
 			_compression.Trigger(LandingImpact.Intensity(Vertical.LandingSpeed, landing));
+			// …y su sonido (spec docs/sonido-7-aterrizaje.md, 4), con los mismos umbrales y el mínimo de su subgrupo
+			_engineSound?.TriggerLanding(LandingSound.Level(Vertical.LandingSpeed, SynthLandingMinSpeed, landing));
 		}
 
 		// 5. Orientación con la pista e inclinación visual de la nave al girar (solo la geometría exterior)

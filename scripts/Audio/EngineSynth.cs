@@ -8,7 +8,8 @@ namespace Vectory.Audio;
 // de encima (5, EngineLayers: rugido, empuje, aire, boost, turbina y propulsor). Al soltar el gas, bajón de vueltas,
 // petardeo «pujj», soplido y válvula de descarga (6); al retomarlo, el golpe (7, KickVoice); al frenar, aerofreno y freno
 // magnético (spec docs/sonido-2-gas-freno.md, 5). Al acabar el boost, su cola (spec docs/sonido-6-cola-boost.md, BoostTail,
-// TriggerBoostTail). Encima, el núcleo 2 antigravedad (spec docs/sonido-4-nucleo2-firma.md,
+// TriggerBoostTail). Al aterrizar, crash, roce y chispas (spec docs/sonido-7-aterrizaje.md, LandingVoice, TriggerLanding), en la
+// mezcla de fuera de la nave, que en cabina pasa por su filtro (CabinFilter). Encima, el núcleo 2 antigravedad (spec docs/sonido-4-nucleo2-firma.md,
 // 2, AntiGravCore), que oscila y baja de vueltas al soltar y al frenar, y la firma de la nave (4, ShipSignature). Los golpes, el
 // soplido, la válvula, el golpe, el tsik, la fuerza de frenada y el latido no los decide aquí: llegan de GasBrakeEvents y
 // GasKick cada frame (TriggerPop, TriggerBlow, TriggerValve, StartKick, CutKick, TriggerKickPop, TriggerTsik,
@@ -36,6 +37,8 @@ public sealed class EngineSynth
 	private readonly AntiGravCore _antiGrav;
 	private readonly ShipSignature _signature;
 	private readonly BoostTail _tail;
+	private readonly LandingVoice _landing;
+	private readonly CabinFilter _cabin;
 
 	private double _br, _fl;
 	private double _amPh, _pmPh;
@@ -92,6 +95,9 @@ public sealed class EngineSynth
 		_antiGrav = new AntiGravCore(_core.Core, sampleRate, noise);
 		_signature = new ShipSignature(_core.Core, sampleRate, seed, noise);
 		_tail = new BoostTail(sampleRate, seed, noise);
+		LandingVoice.Warm();
+		_landing = new LandingVoice(sampleRate, seed, noise);
+		_cabin = new CabinFilter(sampleRate);
 		_abrLP.Set(BiquadType.LowPass, 300, 0.7, 0, sampleRate);
 		// En reposo desde el principio: sin barrido de tono ni de filtro al arrancar
 		Rate = CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
@@ -113,6 +119,8 @@ public sealed class EngineSynth
 	public AntiGravCore AntiGrav => _antiGrav;
 	public ShipSignature Signature => _signature;
 	public BoostTail Tail => _tail;
+	public LandingVoice Landing => _landing;
+	public CabinFilter Cabin => _cabin;
 
 	// Otro núcleo (F10, panel de ajuste): crea su voz una vez, no por bloque; la cola que suene se calla
 	public void SetCore(ShipCore core)
@@ -125,6 +133,7 @@ public sealed class EngineSynth
 		_antiGrav.SetCore(core);
 		_signature.SetCore(core);
 		_tail.Stop();
+		_landing.Stop();
 	}
 
 	// Final del impulso del boost (sonido-6, 4): solo (o en la meta), la cola entera; cancelado frenando, la corta, si
@@ -136,6 +145,12 @@ public sealed class EngineSynth
 		if (!full && !r.TailShortOnCancel)
 			return;
 		_tail.Start(_core.Core, _rateTarget, 1, full, r);
+	}
+
+	// Aterrizaje (sonido-7, 4) del nivel que dé su velocidad de caída (LandingSound.Level); si suena otro, empieza de nuevo
+	public void TriggerLanding(LandingSoundLevel level)
+	{
+		_landing.Start(level, Recipe);
 	}
 
 	// Un golpe del petardeo: «pujj» (sonido-3, 6.1) con amp = a · 0,7 · lv (× volumen y tono del petardeo); suena junto a
@@ -196,10 +211,11 @@ public sealed class EngineSynth
 
 	// Recolocación (10): g, b, unl y brS a 0 al momento; se cortan sin sonido el golpe, la válvula, el soplido, los
 	// petardeos y el soplido del boost; el núcleo 2, sin bajada ni frenada, y sin tsik (sonido-4, 6); y la cola del boost
-	// (sonido-6, 4)
+	// (sonido-6, 4) y el aterrizaje (sonido-7, 4)
 	public void ResetDrive()
 	{
 		_tail.Stop();
+		_landing.Stop();
 		Throttle = 0;
 		Boost = 0;
 		Unload = 0;
@@ -311,6 +327,12 @@ public sealed class EngineSynth
 		_pujj.Block(n);
 		_valves.Block(n);
 		_tail.Block(n);   // cola del boost (sonido-6), en la misma mezcla que las voces de un golpe
+		// Lo de fuera de la nave (sonido-7): el aterrizaje, por el filtro de cabina; sin nada sonando, el filtro no trabaja
+		_landing.Block(n);
+		bool outside = _landing.Active;
+		_cabin.Block(n, cab, r.CabinCutoff, r.CabinShelfDb);
+		if (!outside)
+			_cabin.Idle();
 		double bw = BlowEnvelope;
 		double bwG = 0.45 * (0.3 + 0.7 * _bwU) * gb.LiftVolume * gb.BlowGain;
 		BlowGain = bwG;
@@ -336,6 +358,8 @@ public sealed class EngineSynth
 
 			m += _pujj.Sample() + _valves.Sample() + _kick.Sample(i) + _antiGrav.Sample(i) + _signature.Sample(i)
 				+ _tail.Sample();
+			if (outside)
+				m += _cabin.Process(_landing.Sample(), i);
 			if (bw >= 0.001)
 				m += _bwBP.Process(w) * bw * bwG;
 			if (abrG > 0.0005)

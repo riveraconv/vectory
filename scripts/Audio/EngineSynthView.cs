@@ -28,6 +28,12 @@ public partial class EngineSynthView : AudioStreamPlayer
 	private GasBrakeSettings _gasBrake;
 	private int _seed;
 	private AudioStreamGeneratorPlayback _playback;
+	private int _capacity;   // muestras que caben en el búfer del generador
+	private float _rate;
+	private int _skips;
+
+	// Adelanto del sonido sobre el reproductor, s (GeneratorLead): el Player lo pasa del Inspector cada frame
+	public float Lead = GeneratorLead.DefaultSeconds;
 
 	// El sintetizador del canal izquierdo, para las pruebas (null hasta _Ready)
 	public EngineSynth Synth => _synths[0];
@@ -109,6 +115,15 @@ public partial class EngineSynthView : AudioStreamPlayer
 			_synths[c]?.TriggerBoostTail(full);
 	}
 
+	// Aterrizaje (sonido-7): el del nivel de su caída, en los dos sintetizadores
+	public void TriggerLanding(LandingSoundLevel level)
+	{
+		if (level == LandingSoundLevel.None)
+			return;
+		for (int c = 0; c < 2; c++)
+			_synths[c]?.TriggerLanding(level);
+	}
+
 	// Recolocación: gas, boost, bajón y frenada a 0 al momento
 	public void ResetDrive()
 	{
@@ -120,6 +135,7 @@ public partial class EngineSynthView : AudioStreamPlayer
 	{
 		Bus = SnBus;
 		float rate = AudioServer.GetMixRate();
+		_rate = rate;
 		for (int c = 0; c < 2; c++)
 		{
 			var s = new EngineSynth(rate, _seed, _core, c);
@@ -140,6 +156,7 @@ public partial class EngineSynthView : AudioStreamPlayer
 		{
 			Play();
 			_playback = GetStreamPlayback() as AudioStreamGeneratorPlayback;
+			_capacity = _playback?.GetFramesAvailable() ?? 0;   // vacío: todo el búfer libre
 		}
 		Fill();
 	}
@@ -152,13 +169,24 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_playback = null;
 	}
 
-	// Rellena el búfer del generador con trozos enteros: lo que sobre (menos de un trozo) entra en el frame siguiente
+	// Rellena el búfer del generador con trozos enteros, solo hasta el adelanto (GeneratorLead), no entero: si no, todo lo
+	// que se disparaba sonaba unos 190 ms tarde. En depuración avisa si al reproductor le faltó sonido (un corte)
 	private void Fill()
 	{
 		if (_playback == null)
 			return;
+		if (OS.IsDebugBuild())
+		{
+			int skips = _playback.GetSkips();
+			if (skips != _skips)
+			{
+				_skips = skips;
+				GD.Print("[Audio] Engine buffer underrun (", skips, "): raise SynthAudioLead");
+			}
+		}
 		int available = _playback.GetFramesAvailable();
-		while (available >= Chunk)
+		int chunks = GeneratorLead.Chunks(_capacity, available, GeneratorLead.Frames(Lead, _rate, Chunk), Chunk);
+		for (int k = 0; k < chunks; k++)
 		{
 			_synths[0].Mix(_left, Chunk);
 			_synths[1].Mix(_right, Chunk);
@@ -166,7 +194,6 @@ public partial class EngineSynthView : AudioStreamPlayer
 			for (int i = 0; i < Chunk; i++)
 				_frames[i] = new Vector2(_left[i], _right[i]);
 			_playback.PushBuffer(_frames);
-			available -= Chunk;
 		}
 	}
 }

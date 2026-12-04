@@ -36,6 +36,8 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	private int _seed;
 	private double _detune;
 	private AudioStreamGeneratorPlayback _playback;
+	private int _capacity;   // muestras que caben en el búfer del generador
+	private float _rate;
 	private Camera3D _camera;
 	private Vector3 _cameraPosition;
 	private NVec3 _sourceVelocity;
@@ -93,6 +95,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		AttenuationFilterCutoffHz = 20500f;
 		DopplerTracking = DopplerTrackingEnum.Disabled;
 		float rate = AudioServer.GetMixRate();
+		_rate = rate;
 		_synth = new RivalEngineSynth(rate, _seed, _detune, _core);
 		_mix ??= SynthMix.Default;
 		if (_recipe != null)
@@ -110,6 +113,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		{
 			Play();
 			_playback = GetStreamPlayback() as AudioStreamGeneratorPlayback;
+			_capacity = _playback?.GetFramesAvailable() ?? 0;   // vacío: todo el búfer libre
 		}
 		ApplyMix();
 		ApplyLevel();
@@ -211,14 +215,15 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	{
 		if (_playback == null)
 			return;
+		// Solo hasta el adelanto (GeneratorLead), no el búfer entero: si no, todo sonaba unos 190 ms tarde
 		int available = _playback.GetFramesAvailable();
-		while (available >= Chunk)
+		int chunks = GeneratorLead.Chunks(_capacity, available, GeneratorLead.Frames(_mix.AudioLead, _rate, Chunk), Chunk);
+		for (int c = 0; c < chunks; c++)
 		{
 			_synth.Mix(_mono, Chunk);
 			for (int i = 0; i < Chunk; i++)
 				_frames[i] = new Vector2(_mono[i], _mono[i]);
 			_playback.PushBuffer(_frames);
-			available -= Chunk;
 		}
 	}
 }

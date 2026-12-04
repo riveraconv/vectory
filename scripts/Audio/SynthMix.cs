@@ -8,6 +8,10 @@ public sealed class SynthMix
 	// El de tu nave (EngineRecipe.Master)
 	public float Master = 1f;
 
+	// Adelanto del sonido sobre el reproductor, s (GeneratorLead), para tu nave y los rivales: lo que tarda en oírse lo que
+	// se dispara. Menos, antes se oye; demasiado poco, cortes si un frame tarda más que esto
+	public float AudioLead = GeneratorLead.DefaultSeconds;
+
 	// Rivales: volumen (1 = 100 %, el de la maqueta) y distancia (m) hasta la que suenan enteros; más lejos caen como
 	// alcance / d. El volumen va al bus EngineRivals. Con el 5-B eran ×4,8 y 10 m (decisión del usuario: todo ruido grave,
 	// casi no se oía) y en parrilla iban unos 17 dB por encima de tu motor; el núcleo, casi tonal, destaca mucho más con la
