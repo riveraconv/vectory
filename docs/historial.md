@@ -1182,6 +1182,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Cada rival con su `BoostTail`, disparada desde `RivalShip` con el mismo contador de finales que tu nave: entera o corta según cómo acabe su impulso (los rivales sí tienen la cancelación por frenada; en la maqueta, siempre entera). × `RivalTail` (0,87, en el subgrupo Rivales; a 0 no se calcula), fuera del ralentí; pasa por la distancia y la cabina. El disparo se apunta y la cola empieza en el bloque siguiente, con el objetivo de tono × desafinado y el Doppler de ese bloque, fijos durante la cola. A más de 400 m ni empieza ni queda pendiente, y la que suena se corta al alejarse.
 - Medido (Release, sin Godot): sin cola, salida igual muestra a muestra que la etapa 1, rivales y tu nave. Coste de 7 rivales con las 7 colas a la vez: **0,65 → 0,76 ms** de media por frame, sin basura.
 
+## Rivales: saltos en las crestas
+
+(sin spec, a petición del usuario; rama `feature/rival-crests`): hecha, con tests de la lógica pura y validada por el usuario jugando.
+
+- Los rivales casi no saltaban porque el perfil de velocidad bajaba la punta en las subidas (× 0,76 a 8°) y la frenada lo convertía en frenar antes de cada subida. Ahora la subida no baja el límite (la física ya quita el exceso, como al jugador); la bajada sí lo sube. Cambia también el piloto de F7.
+- **Decisión del usuario**: protección para no irse al muro (`CrestGuard`). En cada cresta donde despegaría, simula el vuelo (gravedad, velocidad en planta fija); si en el aire el perfil pide frenar (más de 1 m/s) o la trazada gira más de lo que da `AirTurn`, baja la velocidad de la cresta lo justo (bisección, nunca por debajo de la de despegue) y recalcula la frenada.
+- Medido (simulación, 20 pilotos × 3 naves, solos, 3 vueltas en TEST HILLS): antes, saltitos de 0,2–0,6 s con caída de 0,1 m/s; ahora despegan hacia el metro 930 a 357–392 km/h, 2,3–2,9 s en el aire, aterrizan a 8–25 m/s más de 130 m antes de la curva; 0 roces y 0 recolocaciones; carrera 1,6–1,8 s más rápida (−2,5 a −2,9 %). En TEST HILLS la protección no llega a actuar; con la cresta 300 m más adelante (aterrizaje en la curva), sin ella el rival toca el muro y con ella no. Pista llana: perfil idéntico (equilibrio de `circuit_01` intacto).
+- Sin medir: carrera con tráfico (contactos en el aire, rebufo).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

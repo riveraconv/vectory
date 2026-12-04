@@ -55,8 +55,11 @@ public sealed class SpeedProfile
 			FramePoint f = frame.At(ds * i);
 			float curvature = line.Curvature[i];
 			slopeFactor[i] = SlopeEffect.Factor(MathF.Atan(f.Slope), physics.Slope);
-			float top = tuning.MaxSpeed * slopeFactor[i];
-			float straightTop = top * straightMargin + extraTop * slopeFactor[i];
+			// La subida no baja el límite: la física ya quita el exceso, y frenar antes de cada subida dejaba a los rivales
+			// lentos en las crestas, sin saltar (decisión del usuario). La bajada sí lo sube, para no frenar cuesta abajo
+			float climb = MathF.Max(1f, slopeFactor[i]);
+			float top = tuning.MaxSpeed * climb;
+			float straightTop = top * straightMargin + extraTop * climb;
 
 			float radius = 1f / MathF.Max(MathF.Abs(curvature), MinRadiusCurvature);
 			// Con el giro que da el peralte a favor (o quita en contra); el agarre apenas cambia el radio que se aguanta
@@ -92,6 +95,9 @@ public sealed class SpeedProfile
 			float v = target[i];
 			target[previous] = MathF.Min(target[previous], MathF.Sqrt(v * v + 2f * braking * ds));
 		}
+
+		// Saltos: en el aire no se frena ni se gira entero; donde el vuelo no sería seguro, la cresta se pasa más despacio
+		CrestGuard.Apply(line, frame, target, table, physics, curveMargin, braking);
 
 		return new SpeedProfile(target, limit, braking);
 	}
