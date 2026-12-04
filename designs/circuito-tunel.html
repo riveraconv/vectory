@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTORY · Túnel 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: maqueta VECTORY, directa
+   IDEA: recorrer el túnel nuevo a velocidad de carrera, como en el juego
+   PICTURE: la vista 3D a todo el ancho, con la nave dentro del tubo
+   COLOUR/TYPE: fondo #05070D, cian, azul y naranja de la paleta; Orbitron + Rajdhani
+   LAYOUT: título, vista grande, controles en filas debajo */
+:root{color-scheme:dark;--bg:#05070D;--cy:#36E7FF;--bl:#245BFF;--or:#FF9D32;--mu:#A6B8D8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#e8f6ff;font:16px/1.5 Rajdhani,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:18px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 26px/1.1 Orbitron,sans-serif;color:var(--cy);margin:0;letter-spacing:.04em}
+header p{margin:0;color:var(--mu)}
+.fig{position:relative;height:clamp(300px,58vh,620px);margin:8px max(4vw,16px);border:1px solid #16304a;border-radius:6px;overflow:hidden;background:#04060c}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:14px;top:10px;font:600 15px Rajdhani,sans-serif;color:var(--mu);pointer-events:none}
+.in{position:absolute;right:14px;top:10px;font:700 15px Orbitron,sans-serif;color:var(--cy);opacity:0;transition:opacity .3s;pointer-events:none}
+.err{position:absolute;inset:0;display:none;place-items:center;color:var(--or);padding:20px;text-align:center}
+</style>
+<header>
+  <h1>VECTORY · Túnel 3D</h1>
+  <p>Versión final: C · Paneles · tubo cerrado y opaco · módulos de 8 m que siguen la curva</p>
+</header>
+<div class="fig" id="fig"><div class="hud" id="hud"></div><div class="in" id="in">DENTRO DEL TÚNEL</div><div class="err" id="err">No se ha podido cargar la vista 3D (WebGL).</div></div>
+
+<style>
+.ctl{padding:6px max(4vw,16px) 28px;display:grid;gap:14px}
+.grp{display:grid;gap:8px;padding:12px 0;border-top:1px solid #16304a}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>b{font:500 13px Orbitron,sans-serif;color:var(--mu);width:110px}
+button.b{min-height:44px;padding:8px 16px;background:#0a1220;color:#cfe9ff;border:1px solid #23405f;border-radius:4px;font:600 16px Rajdhani,sans-serif;cursor:pointer}
+button.b:hover{border-color:var(--cy)}
+button.b:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button.b.on{background:#0b2a38;border-color:var(--cy);color:var(--cy)}
+button.b small{color:var(--mu);font-size:13px;margin-left:6px}
+.desc{color:var(--mu);margin:0;min-height:3em;max-width:900px}
+.note{color:#6f7f99;font-size:13px;margin:0;max-width:900px}
+@media(max-width:600px){.row>b{width:100%}}
+</style>
+<section class="ctl">
+  <div class="grp">
+    <div class="row"><b>VARIANTE</b>
+      <button class="b on" data-v="2">C · Paneles</button>
+    </div>
+    <p class="desc" id="desc"></p>
+  </div>
+  <div class="grp">
+    <div class="row"><b>VISTA</b>
+      <button class="b on" data-c="0">Persecución<small>V</small></button>
+      <button class="b" data-c="1">Cabina</button>
+      <button class="b" data-c="2">Exterior</button>
+    </div>
+    <div class="row"><b>VELOCIDAD</b>
+      <button class="b" data-s="150">150 km/h</button>
+      <button class="b on" data-s="300">300 km/h</button>
+      <button class="b" data-s="396">396 km/h</button>
+      <button class="b" data-s="496">496 km/h · boost</button>
+      <button class="b" id="bP">Pausa<small>espacio</small></button>
+    </div>
+    <p class="note">Circuito de la maqueta: óvalo con rectas de 400 m y curvas de 150 m de radio. El túnel mide 480 m: empieza en la recta y entra 130 m en la curva, para ver cómo sigue a la pista. Sección: 28 m de ancho (pista de 24 m + 2 m por lado) y 11 m de alto, achatada. Cada módulo mide 8 m y se dobla con el marco de la pista, así que en curva no quedan huecos. Bocas de 1,6 m con el borde naranja. La nave, la pista y la ciudad son de relleno. Las variantes A y B siguen en el código, pero no son parte de la elección.</p>
+  </div>
+</section>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+{
+/* ================= circuito (planta) ================= */
+const L=400,R=150,TOT=2*L+2*Math.PI*R,TW=12;
+function P(s){s=((s%TOT)+TOT)%TOT;
+ if(s<L)return new THREE.Vector3(R,0,-s);s-=L;
+ if(s<Math.PI*R){const t=s/R;return new THREE.Vector3(R*Math.cos(t),0,-L-R*Math.sin(t))}s-=Math.PI*R;
+ if(s<L)return new THREE.Vector3(-R,0,-L+s);s-=L;
+ const t=Math.PI+s/R;return new THREE.Vector3(R*Math.cos(t),0,-R*Math.sin(t))}
+const UP=new THREE.Vector3(0,1,0);
+function T(s){return P(s+.25).sub(P(s-.25)).normalize()}
+function RT(s){return new THREE.Vector3().crossVectors(T(s),UP).normalize()}
+/* túnel: desde 50 m dentro de la recta B, 480 m (entra 130 m en la curva 2) */
+const TA=L+Math.PI*R+50,TL=480,TB=TA+TL;
+
+/* ================= sección del túnel ================= */
+/* superelipse achatada: |x/W|^3 + |y/H|^3 = 1, de suelo derecho (u=0) a suelo izquierdo (u=1) */
+const W=TW+2,H=11,NP=41,MOD=8;
+const PR=[],NR=[],UU=[];
+{let acc=0;for(let i=0;i<NP;i++){const a=Math.PI*i/(NP-1),c=Math.cos(a),s=Math.sin(a);
+  PR.push(new THREE.Vector2(W*Math.sign(c)*Math.pow(Math.abs(c),2/3),H*Math.pow(s,2/3)));
+  if(i)acc+=PR[i].distanceTo(PR[i-1]);UU.push(acc)}
+ for(let i=0;i<NP;i++)UU[i]/=acc;
+ for(let i=0;i<NP;i++){const a=PR[Math.max(0,i-1)],b=PR[Math.min(NP-1,i+1)],t=b.clone().sub(a).normalize();
+  let n=new THREE.Vector2(-t.y,t.x);if(n.dot(new THREE.Vector2(0,H*.45).sub(PR[i]))<0)n.negate();NR.push(n)}}
+const PERIM=(()=>{let a=0;for(let i=1;i<NP;i++)a+=PR[i].distanceTo(PR[i-1]);return a})();
+/* punto y normal en una u cualquiera (interpolado) */
+function atU(u){let i=1;while(i<NP-1&&UU[i]<u)i++;const k=(u-UU[i-1])/(UU[i]-UU[i-1]);
+ return{p:PR[i-1].clone().lerp(PR[i],k),n:NR[i-1].clone().lerp(NR[i],k).normalize(),t:PR[i].clone().sub(PR[i-1]).normalize()}}
+
+/* ================= constructor de piezas (espacio local: x lateral, y arriba, z a lo largo de s) ================= */
+class Piece{constructor(){this.p=[];this.u=[];this.i=[]}
+ v(x,y,z,u){this.p.push(x,y,z);this.u.push(u);return this.p.length/3-1}
+ /* rejilla: filas = funciones (z) → lista de [x,y,u]; une fila con fila */
+ grid(cols,zs){const base=this.p.length/3,nc=cols.length;
+  for(const z of zs)for(const c of cols){const q=c(z);this.v(q[0],q[1],z,q[2])}
+  for(let r=0;r<zs.length-1;r++)for(let c=0;c<nc-1;c++){const a=base+r*nc+c,b=a+1,d=a+nc,e=d+1;this.i.push(a,d,b,b,d,e)}}
+ quad(a,b,c,d,u){const o=this.p.length/3;this.v(...a,u);this.v(...b,u);this.v(...c,u);this.v(...d,u);this.i.push(o,o+1,o+2,o,o+2,o+3)}}
+const ZS=[0,2,4,6,8];
+/* banda en anillo a lo largo del perfil, metida hacia dentro `off` m, de z0 a z1 */
+function ring(pc,z0,z1,off,from=0,to=NP-1){const cols=[];for(let i=from;i<=to;i++)cols.push(z=>[PR[i].x+NR[i].x*off,PR[i].y+NR[i].y*off,UU[i]]);pc.grid(cols,[z0,z1])}
+/* carril longitudinal centrado en u, ancho w, metido `off` */
+function rail(pc,u,w,off,zs=ZS){const q=atU(u),a=q.p.clone().addScaledVector(q.t,-w/2).addScaledVector(q.n,off),b=q.p.clone().addScaledVector(q.t,w/2).addScaledVector(q.n,off);
+ pc.grid([()=>[a.x,a.y,u],()=>[b.x,b.y,u]],zs)}
+function shell(pc){const cols=[];for(let i=0;i<NP;i++)cols.push(()=>[PR[i].x,PR[i].y,UU[i]]);pc.grid(cols,ZS);
+ /* repisa de suelo entre la barrera (12 m) y la pared (14 m) */
+ pc.grid([()=>[TW,.01,0],()=>[W,.01,0]],ZS);pc.grid([()=>[-W,.01,1],()=>[-TW,.01,1]],ZS)}
+
+const RAILS=[.17,.36,.47,.53,.64,.83];
+/* módulo de 8 m de cada variante: piezas por clase de material */
+function buildModule(v){const k={shell:new Piece(),rib:new Piece(),lite:new Piece(),seam:new Piece(),outer:new Piece()};
+ shell(k.shell);ring(k.outer,0,2,-.35);ring(k.outer,2,4,-.35);ring(k.outer,4,6,-.35);ring(k.outer,6,8,-.35);
+ if(v===0){ring(k.rib,0,.7,.28);ring(k.lite,3.7,4.3,.08,1,NP-2)}
+ if(v===1){ring(k.rib,0,.7,.28);for(const u of RAILS)rail(k.lite,u,.32,.1)}
+ if(v===2){ring(k.seam,0,.1,.03);ring(k.seam,4,4.1,.03);
+  for(const u of[1/6,2/6,4/6,5/6])rail(k.seam,u,.1,.03);rail(k.lite,.5,1.4,.06)}
+ return k}
+/* boca: marco de 1,6 m (de z=0 a 1,6), sale 1,2 m por fuera y 0,6 m hacia dentro; borde naranja en la cara frontal */
+function buildMouth(front){const fr=new Piece(),ed=new Piece(),D=1.6,zF=front,zB=front?0:D;
+ const O=i=>PR[i].clone().addScaledVector(NR[i],-1.2),I=i=>PR[i].clone().addScaledVector(NR[i],.6);
+ const col=f=>{const c=[];for(let i=0;i<NP;i++)c.push(()=>{const q=f(i);return[q.x,q.y,UU[i]]});return c};
+ const face=z=>{const c=[];for(let i=0;i<NP;i++){c.push(i)}const base=fr.p.length/3;
+  for(let i=0;i<NP;i++){const o=O(i),n=I(i);fr.v(o.x,o.y,z,UU[i]);fr.v(n.x,n.y,z,UU[i])}
+  for(let i=0;i<NP-1;i++){const a=base+2*i;fr.i.push(a,a+1,a+2,a+1,a+3,a+2)}};
+ face(zF);face(zB);fr.grid(col(O),[0,D]);fr.grid(col(I),[0,D]);
+ const zz=zF+(front?.02:-.02);
+ for(const [o0,o1] of[[.65,.35],[-1.1,-.8]]){const base=ed.p.length/3;
+  for(let i=0;i<NP;i++){const a=PR[i].clone().addScaledVector(NR[i],o0),b=PR[i].clone().addScaledVector(NR[i],o1);ed.v(a.x,a.y,zz,UU[i]);ed.v(b.x,b.y,zz,UU[i])}
+  for(let i=0;i<NP-1;i++){const a=base+2*i;ed.i.push(a,a+1,a+2,a+1,a+3,a+2)}}
+ return{rib:fr,mouth:ed}}
+
+/* doblar una pieza por el marco de la pista: mundo = P(s) + derecha·x + arriba·y, con s = s0 + z */
+function bend(pcs,s0,out){for(const key in pcs){const pc=pcs[key],o=out[key]||(out[key]={p:[],s:[],u:[],i:[]}),base=o.p.length/3;
+ for(let j=0;j<pc.p.length;j+=3){const x=pc.p[j],y=pc.p[j+1],z=pc.p[j+2],s=s0+z,c=P(s),r=RT(s);
+  o.p.push(c.x+r.x*x,y,c.z+r.z*x);o.s.push(s-TA);o.u.push(pc.u[j/3])}
+ for(const k of pc.i)o.i.push(k+base)}}
+
+/* ================= material (luces animadas, mismas funciones para franjas y para el brillo del tubo) ================= */
+const U={uT:{value:0},uMode:{value:0},uLt:{value:TL},uP:{value:PERIM}};
+const GL=`uniform float uT,uLt,uP;uniform int uMode;
+float sq(float x){return x*x;}
+float pulsesA(float s){float w=0.;for(int i=0;i<2;i++){float p=mod(uT*160.+float(i)*(uLt+80.)*.5,uLt+80.)-40.;w+=exp(-sq((s-p)/10.));}return w;}
+float bandI(float s){return .55+1.6*pulsesA(s);}
+float railI(float s,float ph){float q=mod(uT*200.+ph-s,60.);return .35+1.5*(q<14.?sq(1.-q/14.):0.);}
+float beatC(float s){float f=fract((uT-s/250.)*1.1);return exp(-sq(f/.05))+.6*exp(-sq((f-.2)/.05))+exp(-sq((f-1.)/.05));}
+const vec3 CY=vec3(.21,.9,1.),BL=vec3(.14,.36,1.),OR=vec3(1.,.55,.15),WH=vec3(.85,1.,1.);
+float glow(float s,float u){float g=0.;
+ if(uMode==0){float d=abs(mod(s,8.)-4.);g=bandI(floor(s/8.)*8.+4.)*exp(-d*d/4.)*.13;}
+ else if(uMode==1){float R[6]=float[6](.17,.36,.47,.53,.64,.83);for(int i=0;i<6;i++){float du=abs(u-R[i])*uP;g+=railI(s,R[i]*97.)*exp(-du*du/1.2)*.09;}}
+ else{float du=abs(u-.5)*uP;g=(.4+1.6*beatC(s))*exp(-du*du/3.)*.13;}
+ return g;}`;
+function mat(kind){return new THREE.ShaderMaterial({uniforms:U,side:THREE.DoubleSide,
+ vertexShader:`attribute float aS;attribute float aU;varying float vS,vU,vD;varying float vY;
+  void main(){vS=aS;vU=aU;vY=position.y;vec4 mv=modelViewMatrix*vec4(position,1.);vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:GL+`varying float vS,vU,vD,vY;
+  void main(){vec3 c;
+   if(${kind}==0||${kind}==5){float g=glow(vS,vU);vec3 base=${kind}==0?vec3(.03,.045,.08):vec3(.06,.085,.14);
+    c=base*(.55+.45*clamp(vY/11.,0.,1.))+(uMode==2?CY:CY*.85+BL*.15)*g;}
+   else if(${kind}==1){if(uMode==0){float w=clamp(pulsesA(vS),0.,1.);c=mix(CY,WH,w)*bandI(vS)*1.1;}
+    else if(uMode==1){float I=railI(vS,vU*97.);c=mix(BL*1.3,WH,clamp((I-.35)/1.5,0.,1.))*I*1.4;}
+    else{float b=beatC(vS);c=mix(CY,WH,clamp(b,0.,1.))*(.4+1.6*b);}}
+   else if(${kind}==2){c=BL*.75;}
+   else if(${kind}==4){float d=abs(mod(vS+4.,8.)-4.);c=vec3(.022,.032,.055)*(.6+.4*clamp(vY/11.,0.,1.))+BL*.55*exp(-sq(d/.12));}
+   else{c=OR*(1.5+.2*sin(uT*3.));}
+   float f=1.-exp(-pow(.0011*vD,2.));c=mix(c,vec3(.016,.024,.047),f);
+   gl_FragColor=vec4(c,1.);}`})}
+const MAT={shell:mat(0),rib:mat(5),lite:mat(1),seam:mat(2),mouth:mat(3),outer:mat(4)};
+
+/* ================= escena ================= */
+const fig=document.getElementById('fig');let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){document.getElementById('err').style.display='grid';throw e}
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.toneMapping=THREE.ACESFilmicToneMapping;fig.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x04060c);scene.fog=new THREE.FogExp2(0x04060c,.0011);
+const cam=new THREE.PerspectiveCamera(70,1,.1,4000);
+const comp=new EffectComposer(renderer);comp.addPass(new RenderPass(scene,cam));
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.85,.45,.22);comp.addPass(bloom);comp.addPass(new OutputPass());
+function size(){const w=fig.clientWidth,h=fig.clientHeight;renderer.setSize(w,h,false);comp.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(fig);
+
+/* pista: superficie, bordes, carriles y barreras */
+{const n=Math.ceil(TOT/4),pos=[],idx=[];for(let k=0;k<=n;k++){const s=k*TOT/n,c=P(s),r=RT(s);pos.push(c.x-r.x*TW,0,c.z-r.z*TW,c.x+r.x*TW,0,c.z+r.z*TW);if(k<n)idx.push(2*k,2*k+1,2*k+2,2*k+1,2*k+3,2*k+2)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);
+ scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x070b14,side:THREE.DoubleSide})));
+ const line=(d,y,col,dash)=>{const pts=[];const n2=Math.ceil(TOT/(dash?6:4));for(let k=0;k<=n2;k++){const s=k*TOT/n2;if(dash&&Math.floor(s/6)%2)continue;const c=P(s),r=RT(s),q=new THREE.Vector3(c.x+r.x*d,y,c.z+r.z*d);
+   if(dash){const c2=P(s+6),r2=RT(s+6);pts.push(q,new THREE.Vector3(c2.x+r2.x*d,y,c2.z+r2.z*d))}else{pts.push(q);if(k&&k<n2)pts.push(q.clone())}}
+  scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:col})))};
+ line(TW,.03,0x36e7ff);line(-TW,.03,0x36e7ff);line(TW+.3,1,0x1aa6c4);line(-TW-.3,1,0x1aa6c4);line(4,.03,0x245bff,1);line(-4,.03,0x245bff,1);
+ const tg=[];for(let s=0;s<TOT;s+=10){if(s>TA-2&&s<TB+2)continue;const c=P(s),r=RT(s);tg.push(new THREE.Vector3(c.x-r.x*TW,.02,c.z-r.z*TW),new THREE.Vector3(c.x+r.x*TW,.02,c.z+r.z*TW))}
+ scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(tg),new THREE.LineBasicMaterial({color:0x10204a})))}
+/* ciudad de relleno */
+{const rnd=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647})(),pts=[];
+ for(let k=0;k<170;k++){const a=rnd()*Math.PI*2,d=450+rnd()*900,w=20+rnd()*50,h=60+rnd()*320,x=Math.cos(a)*d,z=-L/2+Math.sin(a)*d,y0=-120;
+  const b=new THREE.BoxGeometry(w,h,w),e=new THREE.EdgesGeometry(b),m=new THREE.LineSegments(e,new THREE.LineBasicMaterial({color:k%7?0x1b3a8a:0x8a4a1b}));m.position.set(x,y0+h/2,z);scene.add(m)}}
+
+/* túnel: se rehace al cambiar de variante */
+let tunnel=null;
+function buildTunnel(v){if(tunnel){scene.remove(tunnel);tunnel.traverse(o=>o.geometry&&o.geometry.dispose())}
+ tunnel=new THREE.Group();const out={},mod=buildModule(v);
+ for(let m=0;m*MOD<TL;m++)bend(mod,TA+m*MOD,out);
+ bend(buildMouth(0),TA-1.6,out);bend(buildMouth(1.6),TB,out);
+ for(const key in out){const o=out[key];if(!o.p.length)continue;const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(o.p,3));g.setAttribute('aS',new THREE.Float32BufferAttribute(o.s,1));g.setAttribute('aU',new THREE.Float32BufferAttribute(o.u,1));
+  g.setIndex(o.i);tunnel.add(new THREE.Mesh(g,MAT[key]))}
+ scene.add(tunnel);U.uMode.value=v}
+
+/* nave de relleno */
+const ship=new THREE.Group();
+{const v=[[0,.35,-4.2],[1.9,.15,1.8],[-1.9,.15,1.8],[0,.95,.8],[1.1,0,1.8],[-1.1,0,1.8],[0,.05,-3.6]],f=[[0,3,1],[0,2,3],[3,2,5],[3,4,1],[3,5,4],[0,1,6],[0,6,2],[6,1,4],[6,5,2],[6,4,5]];
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(f.flat().flatMap(i=>v[i]),3));g.computeVertexNormals();
+ ship.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x0a1426})));
+ ship.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0x36e7ff})));
+ for(const x of[-.55,.55]){const t=new THREE.Mesh(new THREE.CircleGeometry(.28,6),new THREE.MeshBasicMaterial({color:0xff9d32}));t.position.set(x,.35,1.85);ship.add(t)}}
+scene.add(ship);
+
+/* ================= bucle ================= */
+const VS=['A · Franjas que corren: anillos de luz cada 8 m en un tubo oscuro, con dos olas brillantes que corren en el sentido de la marcha. Entre anillos, una costilla oscura. Es la que más velocidad transmite: los anillos pasan como un estroboscopio.',
+ 'B · Carriles de luz: seis líneas continuas a lo largo del tubo (dos en el techo, dos en cada pared), con cometas de luz que viajan hacia delante más rápido que tú. Costillas oscuras cada 8 m. Más limpia y «de autopista».',
+ 'C · Paneles: el tubo está hecho de paneles de 4 m con las juntas en azul tenue y una franja ancha en el centro del techo que late como un corazón, con el latido avanzando por el túnel. La más sobria y arquitectónica.'];
+let vi=0,view=0,vT=300/3.6,v=vT,s=TA-420,paused=false,t=0,last=performance.now();
+const hud=document.getElementById('hud'),inEl=document.getElementById('in'),desc=document.getElementById('desc');
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(!paused){t+=dt;v+=(vT-v)*(1-Math.exp(-dt*1.5));s=(s+v*dt)%TOT;U.uT.value=t}
+ const c=P(s),f=T(s),r=RT(s),pos=c.clone().addScaledVector(UP,.6);
+ ship.position.copy(pos);ship.lookAt(pos.clone().add(f));ship.rotateY(Math.PI);ship.visible=view!==1;
+ if(view===0){cam.position.copy(pos).addScaledVector(T(s-2),-9).addScaledVector(UP,3.2);cam.lookAt(pos.clone().addScaledVector(f,12).addScaledVector(UP,1))}
+ else if(view===1){cam.position.copy(pos).addScaledVector(UP,.9).addScaledVector(f,-.5);cam.lookAt(pos.clone().addScaledVector(T(s+25),60).addScaledVector(UP,.6))}
+ else{cam.position.copy(pos).addScaledVector(f,-45).addScaledVector(r,-40).addScaledVector(UP,28);cam.lookAt(pos)}
+ cam.fov=70+(view===2?0:14*Math.min(1.2,v/110));cam.updateProjectionMatrix();
+ const d=((s-TA)%TOT+TOT)%TOT;inEl.style.opacity=d<TL?1:0;
+ hud.textContent=Math.round(v*3.6)+' KM/H · '+['PERSECUCIÓN','CABINA','EXTERIOR'][view]+' · '+['A','B','C'][vi];
+ comp.render();requestAnimationFrame(frame)}
+
+/* ================= controles ================= */
+function setVar(k){vi=k;buildTunnel(k);desc.textContent=VS[k];document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',+b.dataset.v===k))}
+function setView(k){view=k;document.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c===k))}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setVar(+b.dataset.v));
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>setView(+b.dataset.c));
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{vT=+b.dataset.s/3.6;document.querySelectorAll('[data-s]').forEach(q=>q.classList.toggle('on',q===b))});
+const bP=document.getElementById('bP');const tp=()=>{paused=!paused;bP.classList.toggle('on',paused)};bP.onclick=tp;
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='v')setView((view+1)%3);else if(k===' '){e.preventDefault();tp()}});
+setVar(2);size();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

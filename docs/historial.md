@@ -1284,6 +1284,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - `EndlessRace = true`, como los otros circuitos de pruebas: RACE con vueltas libres.
 - Las firmas de `test_oval` y `test_hills` quedan fijadas en un test, junto a la de `circuit_01`.
 
+## Túnel de paneles: etapa 1, Blender
+
+(spec `docs/circuito-tunel.md` v1.0, sección 3): hecha y validada por el usuario con las capturas y el `.blend`.
+
+- `art/blender/tunnel_panels.py` pasa `buildModule(2)` y `buildMouth` de la maqueta; deja `assets/tunnels/tunnel_panels.glb` (módulo 856 triángulos, cada boca 480) y su manifiesto. Determinista: mismo `.glb` (sha256) en ejecuciones seguidas.
+- Decisiones del usuario en el inventario: todo en `feature/audio-tunnels` (no en `feature/tunnel-panels`), Circuit_Tunnel-Test ya hecho en la sonido-9, la celosía de `elementos-circuito` (que sí estaba hecha) se quita entera en la etapa 2, el tubo se estira de ancho a la pista de 40 m (×1,57, 44 × 11 m) y sin niebla (la carrera no tiene).
+- Las capturas montan, solo para ellas, una boca, 10 módulos y la otra boca seguidos, con colores provisionales; no se exportan.
+- Trampas: el exportador de glTF da la vuelta a la v, así que en Blender se guarda 1 − y / 11; el script relee el `.glb` y comprueba UV, piezas, materiales y dos caras. Godot importa la raíz con su giro: hay que aplicar la transformación del nodo para tener las (x, y, z) de la maqueta.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
