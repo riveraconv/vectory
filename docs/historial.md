@@ -1275,6 +1275,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Los rivales siguen con su mezcla del aterrizaje (fuera de su tanh, factor 1 y ley de lejos; decisión de la sonido-7 v2.0), no con el × 0,87 de la spec.
 - Comprobado muestra a muestra contra `genLandingV3` (semilla 12345); con G 0,5 y k 0,6, igual al golpe medio entre naves; los choques, sin cambios. Pico en 20 semillas: 0,416 / 0,637 / 0,803 (límites 0,45 / 0,66 / 0,82).
 
+## Sonido 9: etapa 1, circuito Circuit_Tunnel-Test
+
+(spec `docs/sonido-9-tuneles.md` v1.1, sección 2, rama `feature/audio-tunnels`): hecho, con tests y validado por el usuario jugando.
+
+- `circuit_tunnel_test.tres`: los mismos puntos de `test_hills`, plano, sin avisos de curva ni cresta; vuelta de 2.142,4 m; túnel de 821 a 1221 m en la recta 2, sin avisos de validación. En el catálogo, detrás de `test_hills`.
+- Checkpoints repartidos solos a ¼, ½ y ¾, como en `test_oval` (decisión del usuario), no a la salida de las curvas como dice la spec: ≈ 535, 1071 —dentro del túnel— y 1606 m.
+- `EndlessRace = true`, como los otros circuitos de pruebas: RACE con vueltas libres.
+- Las firmas de `test_oval` y `test_hills` quedan fijadas en un test, junto a la de `circuit_01`.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

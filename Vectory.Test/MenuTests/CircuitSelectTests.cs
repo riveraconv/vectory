@@ -11,6 +11,7 @@ public class CircuitSelectLogicTests
     private const string Circuit01 = "res://circuits/circuit_01.tres";
     private const string TestOval = "res://circuits/test_oval.tres";
     private const string TestHills = "res://circuits/test_hills.tres";
+    private const string TunnelTest = "res://circuits/circuit_tunnel_test.tres";
     private static readonly string[] TwoCircuits = { Circuit01, TestOval };
 
     // ---- 9. Lógica de la pantalla ----
@@ -125,15 +126,15 @@ public class CircuitSelectLogicTests
     // ---- 11. Catálogo ----
 
     [Fact]
-    public void Catalog_OrderCircuit01ThenTestOvalThenTestHills()
+    public void Catalog_OrderCircuit01ThenTestOvalThenTestHillsThenTunnelTest()
     {
-        Assert.Equal(new[] { Circuit01, TestOval, TestHills }, CircuitCatalog.AllPaths);
+        Assert.Equal(new[] { Circuit01, TestOval, TestHills, TunnelTest }, CircuitCatalog.AllPaths);
     }
 
     [Fact]
     public void Catalog_WithoutTestCircuits_HidesTestCircuits()
     {
-        var paths = CircuitCatalog.Filter(CircuitCatalog.AllPaths, false, p => p == TestOval || p == TestHills);
+        var paths = CircuitCatalog.Filter(CircuitCatalog.AllPaths, false, p => p == TestOval || p == TestHills || p == TunnelTest);
 
         Assert.Equal(new[] { Circuit01 }, paths);
     }
@@ -141,9 +142,9 @@ public class CircuitSelectLogicTests
     [Fact]
     public void Catalog_WithTestCircuits_TestCircuitsAfterCircuit01()
     {
-        var paths = CircuitCatalog.Filter(CircuitCatalog.AllPaths, true, p => p == TestOval || p == TestHills);
+        var paths = CircuitCatalog.Filter(CircuitCatalog.AllPaths, true, p => p == TestOval || p == TestHills || p == TunnelTest);
 
-        Assert.Equal(new[] { Circuit01, TestOval, TestHills }, paths);
+        Assert.Equal(new[] { Circuit01, TestOval, TestHills, TunnelTest }, paths);
     }
 }
 

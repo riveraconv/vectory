@@ -19,6 +19,7 @@ public sealed class TrackFile
     public string Id = "";
     public Vector2[] ElevationKeys = Array.Empty<Vector2>();
     public Vector2[] BankKeys = Array.Empty<Vector2>();
+    public Vector2[] Tunnels = Array.Empty<Vector2>();
 
     // Altura de la pista en la carrera (Track.DefaultTrackY): la de la firma de los fantasmas
     public const float TrackY = -2f;
@@ -31,6 +32,7 @@ public sealed class TrackFile
         file.ControlPoints = Vector2Array(text, "ControlPoints");
         file.ElevationKeys = Vector2Array(text, "ElevationKeys");
         file.BankKeys = Vector2Array(text, "BankKeys");
+        file.Tunnels = Vector2Array(text, "Tunnels");
 
         Match center = Regex.Match(text, @"ImageCenter = Vector2\(([^,]+),([^)]+)\)");
         if (center.Success)
