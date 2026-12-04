@@ -377,6 +377,35 @@ public class LandingTests
         Assert.True(drop < -6, $"{drop:F1} dB");
     }
 
+    // Etapa 1b: lo de fuera que ya había (petardeo, válvula, golpe al retomar, cola del boost, soplido, aerofreno y
+    // magnético) pasa en cabina por el mismo filtro. Fuera de cabina no cambia: comprobado al bit contra el commit anterior
+    [Fact]
+    public void In_the_cockpit_the_existing_outside_sounds_are_darker()
+    {
+        float[] Play(bool cockpit)
+        {
+            var synth = QuietSynth(cockpit);
+            synth.SpeedRatio = 0.6f;
+            var settle = new float[(int)Sr];
+            synth.Mix(settle, settle.Length);
+            synth.Brake = true;
+            synth.BrakeStrength = 0.8f;
+            synth.TriggerPop(0.9);
+            synth.TriggerValve(200);
+            synth.TriggerBlow(200);
+            synth.StartKick(false);
+            synth.TriggerKickPop();
+            synth.TriggerBoostTail(true);
+            var x = new float[(int)Sr];
+            synth.Mix(x, x.Length);
+            return x;
+        }
+        float[] outside = Play(false), inside = Play(true);
+        Assert.True(Peak(outside, 0, outside.Length) > 0.01);
+        double drop = 20 * Math.Log10(EdgeRms(inside) / EdgeRms(outside));
+        Assert.True(drop < -3, $"{drop:F1} dB");
+    }
+
     [Fact]
     public void The_cabin_filter_fades_in_and_out_with_the_view_and_then_lets_the_signal_through()
     {

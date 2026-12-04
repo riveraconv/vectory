@@ -59,14 +59,8 @@ public sealed class CabinFilter
 		}
 	}
 
-	// Sin señal de fuera en este bloque: los filtros se vacían (no se quedan arrastrando restos) y empiezan de cero
-	public void Idle()
-	{
-		if (!_running)
-			return;
-		_shelf.Clear();
-		_lp.Clear();
-	}
+	// Si filtra en este bloque (en cabina o entrando y saliendo); si no, Process deja pasar la señal tal cual
+	public bool Running => _running;
 
 	// La muestra i del bloque
 	[MethodImpl(MethodImplOptions.AggressiveOptimization)]

@@ -13,8 +13,9 @@ namespace Vectory.Audio;
 // 2, AntiGravCore), que oscila y baja de vueltas al soltar y al frenar, y la firma de la nave (4, ShipSignature). Los golpes, el
 // soplido, la válvula, el golpe, el tsik, la fuerza de frenada y el latido no los decide aquí: llegan de GasBrakeEvents y
 // GasKick cada frame (TriggerPop, TriggerBlow, TriggerValve, StartKick, CutKick, TriggerKickPop, TriggerTsik,
-// BrakeStrength, SetBeat). Sin filtros de cabina generales (8): la cabina solo cambia lo
-// que dice cada capa (núcleo, empuje, aire y propulsor). Trabaja en bloques de 128 muestras: al empezar cada uno calcula suavizados, tono,
+// BrakeStrength, SetBeat). Sin filtros de cabina generales (8): en las capas, la cabina solo cambia lo
+// que dice cada una (núcleo, empuje, aire y propulsor); lo de fuera de la nave (sonido-7: aterrizaje, petardeo, válvula, golpe,
+// firma, cola, soplido, aerofreno y magnético) pasa en cabina por CabinFilter; el núcleo, las capas y el núcleo 2, no. Trabaja en bloques de 128 muestras: al empezar cada uno calcula suavizados, tono,
 // filtros y ganancias, y dentro va muestra a muestra. Un canal (EngineSynthView usa dos), salida m·master sin saturar. No sabe nada de Godot: se
 // prueba con un array. Sin basura por bloque.
 public sealed class EngineSynth
@@ -327,11 +328,12 @@ public sealed class EngineSynth
 		_pujj.Block(n);
 		_valves.Block(n);
 		_tail.Block(n);   // cola del boost (sonido-6), en la misma mezcla que las voces de un golpe
-		// Lo de fuera de la nave (sonido-7): el aterrizaje, por el filtro de cabina; sin nada sonando, el filtro no trabaja
+		// Lo de fuera de la nave (sonido-7, decisión del usuario): en cabina pasa por su filtro el aterrizaje, el petardeo, la
+		// válvula, el golpe al retomar con su eco, la firma con tsik y quejido, la cola del boost, el soplido, el aerofreno y el
+		// freno magnético. Fuera de cabina, ya asentado, el filtro no trabaja y la suma va en el orden de antes (igual al bit)
 		bool outside = _landing.Active;
 		_cabin.Block(n, cab, r.CabinCutoff, r.CabinShelfDb);
-		if (!outside)
-			_cabin.Idle();
+		bool filtered = _cabin.Running;
 		double bw = BlowEnvelope;
 		double bwG = 0.45 * (0.3 + 0.7 * _bwU) * gb.LiftVolume * gb.BlowGain;
 		BlowGain = bwG;
@@ -355,16 +357,32 @@ public sealed class EngineSynth
 				m += _coreLP.Process(_core.Sample()) * am * (g0 + coreStep * (i + 1));
 			}
 
-			m += _pujj.Sample() + _valves.Sample() + _kick.Sample(i) + _antiGrav.Sample(i) + _signature.Sample(i)
-				+ _tail.Sample();
-			if (outside)
-				m += _cabin.Process(_landing.Sample(), i);
+			double pujj = _pujj.Sample(), valves = _valves.Sample(), kick = _kick.Sample(i), ag = _antiGrav.Sample(i);
+			double sig = _signature.Sample(i), tail = _tail.Sample(), land = outside ? _landing.Sample() : 0;
+			double ext = 0;   // lo de fuera que va detrás (soplido, aerofreno y magnético)
+			if (filtered)
+				m += ag;
+			else
+			{
+				m += pujj + valves + kick + ag + sig + tail;
+				if (outside)
+					m += land;
+			}
 			if (bw >= 0.001)
-				m += _bwBP.Process(w) * bw * bwG;
+				ext = _bwBP.Process(w) * bw * bwG;
+			if (!filtered)
+			{
+				m += ext;
+				ext = 0;
+			}
 			if (abrG > 0.0005)
 			{
 				double x = _abrBP.Process(w) * 0.8 + _abrLP.Process(bn) * 0.6;
-				m += Math.Tanh(x * 1.5) * abrG * (0.8 + 6 * _fl);
+				double air = Math.Tanh(x * 1.5) * abrG * (0.8 + 6 * _fl);
+				if (filtered)
+					ext += air;
+				else
+					m += air;
 			}
 			mgT += mgW / sr;
 			if (mgT >= 1)
@@ -375,8 +393,14 @@ public sealed class EngineSynth
 				if (_mgPh >= 1)
 					_mgPh -= 1;
 				double x = Math.Sin(SynthMath.Tau * _mgPh) + 0.5 * Math.Sin(2 * SynthMath.Tau * _mgPh);
-				m += Math.Tanh(x * 3) * (1 - 0.5 * (0.5 + 0.5 * Math.Sin(SynthMath.Tau * mgT))) * mgG;
+				double magnetic = Math.Tanh(x * 3) * (1 - 0.5 * (0.5 + 0.5 * Math.Sin(SynthMath.Tau * mgT))) * mgG;
+				if (filtered)
+					ext += magnetic;
+				else
+					m += magnetic;
 			}
+			if (filtered)
+				m += _cabin.Process(pujj + valves + kick + sig + tail + land + ext, i);
 
 			// Sin saturación, como la maqueta (sonido-4, decisión del usuario: el tanh se comía los picos del núcleo 2); lo que
 			// pase de 1 lo recogen el compresor y el limitador del bus Master

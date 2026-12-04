@@ -1203,6 +1203,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Se aparta de la prueba 13**: en cabina, el realce de graves (+5 dB, el de la maqueta) sube el golpe de chasis hasta 1,2. La spec da por hecho un `tanh` a la salida que tu nave no tiene desde la sonido-4: lo recoge el limitador de Master. Fuera de cabina el fuerte llega como mucho a 0,95.
 - Medido: sin aterrizajes, salida igual al bit que el commit anterior (las tres naves, en cabina y fuera); aterrizar no reserva memoria; la mezcla solo lee el búfer.
 
+## Sonido 7: etapa 1b, lo de fuera de la nave por el filtro de cabina
+
+(decisión del usuario en la spec 7: todo lo de fuera de la nave, oído desde cabina, con filtro): hecha, con tests de la lógica pura y validada por el usuario jugando. Solo tu nave: los rivales ya tenían su filtro de cabina.
+
+- En cabina pasan por `CabinFilter`, junto con el aterrizaje, el petardeo, el soplido al soltar, la válvula, el golpe al retomar con su eco y su pop, la firma con tsik y quejido, la cola del boost, el aerofreno y el freno magnético. El núcleo, las capas y el núcleo 2 no, porque ya cambian con la cabina por su cuenta.
+- Con el filtro sin trabajar (fuera de cabina, ya asentado), la suma va en el orden de antes: salida igual al bit que el commit anterior (las tres naves, con todos los golpes). En cabina, unos 5 dB menos de agudos en esos golpes.
+- `CabinFilter.Idle` desaparece: con la firma y el magnético el filtro trabaja casi siempre en cabina.
+- Medido (Release): +0,01 ms por frame en cabina, sin basura.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
