@@ -18,7 +18,8 @@ namespace Vectory.Audio;
 // al final); y el golpe al retomar el gas (4, GasKick + KickVoice), con su eco, su pop y la espera del núcleo 2, con el
 // tono por el desafinado y el Doppler de cada bloque. Y la firma de su nave (5, ShipSignature), con el tsik de BLADE al soltar y al
 // empezar a frenar y el quejido de HAMMER al frenar (su fuerza de frenada, brS), este con el Doppler. Y la cola del boost de
-// su nave (docs/sonido-6-cola-boost.md, 5, BoostTail), × 0,87, con el tono y el Doppler de cuando acaba el impulso. Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
+// su nave (docs/sonido-6-cola-boost.md, 5, BoostTail), × 0,87, con el tono y el Doppler de cuando acaba el impulso. Y el
+// aterrizaje (docs/sonido-7-aterrizaje.md, 5, LandingVoice), × 1 sin pasar por el tanh y más fuerte de lejos (LandingFar; decisión del usuario: con el 0,87 de la spec apenas se oía), sin Doppler. Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
 // calcula. A más de 400 m los suavizados de la conducción siguen avanzando, sin calcular voces.
 public sealed class RivalEngineSynth
 {
@@ -40,6 +41,9 @@ public sealed class RivalEngineSynth
 	private readonly ShipSignature _signature;
 	private readonly BoostTail _tail;
 	private bool _tailPending, _tailFull;
+	private readonly LandingVoice _landing;
+	private readonly Biquad _landDistLP = new(), _landCabLP = new();   // los de distancia y cabina, solo para el aterrizaje
+	private bool _landingWas;
 	private bool _previousGas, _previousBrake;
 	private readonly Biquad _coreLP = new(), _thrBP = new(), _distLP = new(), _cabLP = new(), _whooshBP = new();
 	private double _coreGain;
@@ -72,6 +76,11 @@ public sealed class RivalEngineSynth
 	public float SignatureLayer = 1f;   // rsig: la firma
 	public float EventsLayer = 1f;      // revt: tsik de BLADE y quejido de HAMMER
 	public float TailFactor = 0.87f;    // cola del boost (sonido-6, 5): × sobre la de tu nave; a 0 no se calcula
+	public float LandingFactor = 1f;    // aterrizaje (sonido-7, 5): × sobre el de tu nave (SynthMix), sin tanh; a 0 no suena
+	// Aterrizaje de lejos (decisión del usuario: que se oiga de bastante lejos): compensa en parte la atenuación del
+	// reproductor 3D (entero hasta Reach m, luego Reach / d): × (d / Reach)^LandingFar; 0, sin compensar; 1, igual a cualquier distancia
+	public float LandingFar = 0.7f;
+	public float Reach = SynthMix.Default.RivalReach;
 	public float DopplerAmount = 1f;
 	public float GasHold = RivalDriveHold.DefaultGasHold, BrakeHold = RivalDriveHold.DefaultBrakeHold;
 
@@ -83,6 +92,7 @@ public sealed class RivalEngineSynth
 	public PujjVoices Pops => _pujj;
 	public ShipSignature Signature => _signature;
 	public BoostTail Tail => _tail;
+	public LandingVoice Landing => _landing;
 	// Lo que multiplica el golpe, su eco y su pop (sonido-5, 4.2 y 4.3): × 0,87 y su capa
 	public double KickGain => CoreFactor * KickLayer;
 	public bool HeldGas => _hold.Gas;
@@ -118,6 +128,7 @@ public sealed class RivalEngineSynth
 		_pujj = new PujjVoices(sampleRate, seed, seed);
 		_signature = new ShipSignature(_core.Core, sampleRate, seed, seed);
 		_tail = new BoostTail(sampleRate, seed, seed);
+		_landing = new LandingVoice(sampleRate);
 		Rate =CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
 		RateTarget = Rate;
 		_antiGrav.Settle(Rate * detune, Recipe);
@@ -128,6 +139,10 @@ public sealed class RivalEngineSynth
 	// Volumen por ralentí: IdleLevel parado, 1 desde IdleSpeed (fracción de la punta), smoothstep entre medias
 	public static double IdleGain(double speedRatio, double idleLevel, double idleSpeed) =>
 		idleLevel + (1 - idleLevel) * (idleSpeed > 0 ? SynthMath.Smooth(speedRatio / idleSpeed) : 1);
+
+	// Lo que sube el aterrizaje a esta distancia: (d / reach)^far, nunca por debajo de 1
+	public static double LandingDistanceGain(double distance, double reach, double far) =>
+		far <= 0 ? 1 : Math.Pow(Math.Max(1, distance / Math.Max(0.1, reach)), far);
 
 	// Desafinado al azar entre 0,95 y 1,07
 	public static double RandomDetune(Random rng) => 0.95 + 0.12 * rng.NextDouble();
@@ -146,11 +161,22 @@ public sealed class RivalEngineSynth
 		_tailFull = full;
 	}
 
+	// Aterrizaje del rival (sonido-7 v2.0, 5): las primeras length muestras de buffer (calculado con su semilla por el
+	// LandingRenderer de los rivales), × LandingFactor y LandingVolume, sin Doppler; pasa por la distancia y la cabina como
+	// lo demás. Lejos (a más de 400 m) o con el factor a 0, no empieza; si suena otro, se funde en 5 ms
+	public void PlayLanding(float[] buffer, int length)
+	{
+		if (Distance > SilenceDistance || LandingFactor <= 0)
+			return;
+		_landing.Play(buffer, length, LandingFactor * Recipe.LandingVolume);
+	}
+
 	// Recolocación (sonido-5, 9): gas, boost y unl a 0 al momento, sin retenidos; el núcleo 2, sin bajada ni frenada; se
 	// cortan sin sonido el golpe, su eco, su pop, el tsik y la cola del boost, y no salta otro al seguir pisando; brS a 0
 	public void ResetDrive()
 	{
 		_tail.Stop();
+		_landing.Stop();
 		_tailPending = false;
 		Gas = 0;
 		Boost = 0;
@@ -249,6 +275,7 @@ public sealed class RivalEngineSynth
 			_tailPending = false;
 			if (_tail.Active)
 				_tail.Stop();
+			_landing.Stop();   // ni el aterrizaje (sonido-7, 5)
 			// Sin voces: el núcleo 2 y la firma solo avanzan sus suavizados (con volumen 0 no calculan la voz)
 			double farFac = ScaledDoppler(Doppler, DopplerAmount);
 			_antiGrav.Block(n, v2, top, g, gon, brake, RateTarget * Detune * farFac, false, 0, r);
@@ -311,12 +338,29 @@ public sealed class RivalEngineSynth
 			_tail.Stop();
 		_tail.Block(n);
 		bool tailing = _tail.Active;
+		if (LandingFactor <= 0)
+			_landing.Stop();
+		bool landing = _landing.Active;
+		// El aterrizaje va aparte del tanh (decisión del usuario: con él, subirlo apenas se oía, el tanh se comía la ganancia):
+		// por su propia copia del filtro de distancia y de la cabina, × la ganancia de lejos, y se suma a la salida
+		double landingGain = landing ? LandingDistanceGain(Distance, Reach, LandingFar) * Master : 0;
+		if (landing && !_landingWas)
+		{
+			_landDistLP.Clear();
+			_landCabLP.Clear();
+		}
+		_landingWas = landing;
 
 		_coreLP.Set(BiquadType.LowPass, CoreCutoff, 1.07, 0, sr);
 		_thrBP.Set(BiquadType.BandPass, ThrustFrequency, 0.8, 0, sr);
 		_distLP.Set(BiquadType.LowPass, Cutoff, 0.707, 0, sr);
 		_whooshBP.Set(BiquadType.BandPass, WhooshFrequency, 0.7, 0, sr);
 		_cabLP.Set(BiquadType.LowPass, 18000 * Math.Pow(CabinCutoff / 18000, Cabin), 0.707, 0, sr);
+		if (landing)
+		{
+			_landDistLP.Set(BiquadType.LowPass, Cutoff, 0.707, 0, sr);
+			_landCabLP.Set(BiquadType.LowPass, 18000 * Math.Pow(CabinCutoff / 18000, Cabin), 0.707, 0, sr);
+		}
 		double cabinGain = 1 - (1 - CabinVolume) * Cabin;
 		double thG = ThrustGain * ThrustLayer * g * TopFade, whoosh = Whoosh * PassLayer, master = Master, idle = Idle;
 
@@ -339,7 +383,10 @@ public sealed class RivalEngineSynth
 			if (whoosh > 0.0005)
 				m += _whooshBP.Process(_rng.NextSigned()) * whoosh;
 			m = _cabLP.Process(m) * cabinGain * (gr0 + grStep * (i + 1));
-			buf[offset + i] = (float)Math.Tanh(m * master);
+			double y = Math.Tanh(m * master);
+			if (landing)
+				y += _landCabLP.Process(_landDistLP.Process(_landing.Sample() * landingGain)) * cabinGain;
+			buf[offset + i] = (float)y;
 		}
 	}
 }

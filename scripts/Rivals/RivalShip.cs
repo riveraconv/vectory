@@ -134,7 +134,7 @@ public partial class RivalShip : Node3D
 		var soundRandom = new System.Random(System.Random.Shared.Next() ^ (_car.Entry.Number * 7919));
 		_sound = new RivalSynthView { Name = "EngineSound" };
 		_sound.Setup(Listener?.SoundMix, Listener?.SoundRecipe, Listener?.SoundGasBrake, Listener?.RivalVoices, CoreCatalog.For(definition.Id),
-			soundRandom.Next(), RivalEngineSynth.RandomDetune(soundRandom));
+			soundRandom.Next(), RivalEngineSynth.RandomDetune(soundRandom), Listener?.RivalLandings);
 		AddChild(_sound);
 
 		_car.Damage.LevelChanged += OnDamageLevelChanged;
@@ -201,6 +201,10 @@ public partial class RivalShip : Node3D
 				_boostEndsHeard = _car.Boost.ImpulseEnds;
 				_sound.TriggerBoostTail(_car.Boost.LastImpulseEnd != BoostEnd.Braked);
 			}
+			// Aterrizaje (spec docs/sonido-7-aterrizaje.md, 5): con el nivel de su caída y los umbrales y el mínimo de tu nave
+			if (physics.Vertical.Landed && Listener != null)
+				_sound.TriggerLanding(LandingSound.Level(physics.Vertical.LandingSpeed, Listener.SoundRecipe.LandingMinSpeed,
+					Listener.LandingThresholds));
 		}
 		Publish();
 	}

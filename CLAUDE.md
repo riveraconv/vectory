@@ -59,11 +59,12 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 - **La firma de `circuit_01` no se puede cambiar** (se perderían los fantasmas): su trazado, su ancho y sus checkpoints son fijos.
 - **Equilibrio**: VECTOR gana S4 por 0,033 s; un cambio pequeño en cualquier nave se lo puede quitar. Lo vigila el test `The_definitions_pass_the_mandatory_rules_in_circuit_01`.
 - **Cambio sin efecto visible**: si un cambio no debe tocar lo que se ve, compruébalo al píxel contra el commit anterior (cómo, en `docs/arquitectura.md`).
+- **Lo de fuera de la nave, oído desde cabina, va con filtro** (`CabinFilter` en tu nave, su cabina en los rivales): golpes, roces, aterrizajes y lo que venga. El núcleo, las capas y el núcleo 2 llevan su propio tratamiento de cabina.
 - **Teclas de depuración** (solo con `OS.IsDebugBuild()`): F4 cámara orbital, F5 / Mayúsculas + F5 pintura, F6 naves de prueba, F7 piloto, F9 panel de ajuste, F10 cambiar de nave, F11 volcar valores, F12 restablecer. F8 no se usa (Godot detiene el juego con ella).
 
 ## Estado
 
-- Versión **0.34.0**. Última spec cerrada: `docs/sonido-6-cola-boost.md` (al acabar el boost, una cola propia de cada nave que cae de tono y se apaga, entera o corta si se frena; también en los rivales). El detalle de todo lo hecho, en `docs/historial.md`.
+- Versión **0.34.1**. Última spec cerrada: `docs/sonido-7-aterrizaje.md` (al aterrizar, un sonido calculado entero en un búfer en otro hilo: golpe, portazo, gonk, crujido y, en medio y fuerte, roce y chispas; también en los rivales, que se oyen de lejos). El detalle de todo lo hecho, en `docs/historial.md`.
 - Capas de pantalla en carrera: visión túnel 1, cabina 3D 2, HUD 3, pausa 10, depuración 11.
 - `docs/escenografia.md` y el resto de `docs/efectos-velocidad.md` (FOV +14°, partículas de las toberas) siguen **sin implementar**. No se tocan hasta que el usuario lo diga.
 - Pendiente: un suelo de pista y de túnel que reciba luz (la luz en pista y los focos de `efectos-8-luces` esperan en la capa 2, y su sombra de contacto, aplazada); CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, ajustar el contorno interior de la cabina, reajustar la dificultad de los rivales cuando haya circuitos nuevos; las mejoras del sonido, por el orden de `docs/sonido-1c-motor-5b.md`, 7, y el grupo AUDIO de SETTINGS.

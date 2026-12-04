@@ -644,6 +644,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalSignatureLayer = MixDefaults.RivalSignatureLayer; // firma de la nave
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalEventsLayer = MixDefaults.RivalEventsLayer;   // tsik de BLADE y quejido de HAMMER
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalTail = MixDefaults.RivalTail;                   // cola del boost: × sobre la de tu nave
+	[Export(PropertyHint.Range, "0,10,0.01")] public float SynthRivalLanding = MixDefaults.RivalLanding;             // aterrizaje: × sobre el de tu nave
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalLandingFar = MixDefaults.RivalLandingFar;       // aterrizaje de lejos: 0 atenúa como el motor, 1 igual a cualquier distancia
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalDoppler = MixDefaults.RivalDoppler;             // Doppler
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalGasHold = MixDefaults.RivalGasHold;             // s sin pisar para contar como suelto
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalBrakeHold = MixDefaults.RivalBrakeHold;         // s que sigue frenando tras un pulso
@@ -879,6 +881,9 @@ public partial class Player : CharacterBody3D, IContactShip
 	public SynthMix SoundMix => _synthMix;
 	public EngineRecipe SoundRecipe => _engineRecipe;
 	public RivalVoiceGroup RivalVoices { get; } = new();   // volumen de conjunto de los rivales, uno por carrera
+	// Cálculo del aterrizaje de los rivales (sonido-7, 5): un hilo para todos, una plaza por rival (RivalSynthView), uno por carrera
+	public LandingRenderer RivalLandings => _rivalLandings ??= new LandingRenderer(AudioServer.GetMixRate(), 0);
+	private LandingRenderer _rivalLandings;
 
 	private void BuildSynthMix()
 	{
@@ -900,6 +905,8 @@ public partial class Player : CharacterBody3D, IContactShip
 		m.RivalSignatureLayer = SynthRivalSignatureLayer;
 		m.RivalEventsLayer = SynthRivalEventsLayer;
 		m.RivalTail = SynthRivalTail;
+		m.RivalLanding = SynthRivalLanding;
+		m.RivalLandingFar = SynthRivalLandingFar;
 		m.RivalDoppler = SynthRivalDoppler;
 		m.RivalGasHold = SynthRivalGasHold;
 		m.RivalBrakeHold = SynthRivalBrakeHold;
@@ -1137,6 +1144,12 @@ public partial class Player : CharacterBody3D, IContactShip
 	{
 		_cockpitLapText = text;
 		_cockpitLapFraction = fraction;
+	}
+
+	// El hilo del aterrizaje de los rivales se para con la carrera
+	public override void _ExitTree()
+	{
+		_rivalLandings?.Dispose();
 	}
 
 	public override void _Ready()

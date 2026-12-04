@@ -11,6 +11,13 @@ public class LandingTests
 {
     private const double Sr = 48000;
 
+    // Los tiempos de la spec (prueba 10) son en Release; en Debug, con las demás pruebas a la vez, el doble
+#if DEBUG
+    private const double TimeSlack = 2;
+#else
+    private const double TimeSlack = 1;
+#endif
+
     private static readonly LandingSettings Thresholds = new() { MediumSpeed = 3f, StrongSpeed = 8f };
 
     private static float[] NewBuffer() => new float[LandingGenerator.Capacity(Sr)];
@@ -220,7 +227,7 @@ public class LandingTests
             g.Render(LandingSoundLevel.Strong, new EngineRecipe(), seed, b);
             worst = Math.Max(worst, sw.Elapsed.TotalMilliseconds);
         }
-        Assert.True(worst < 25, $"{worst:F1} ms");
+        Assert.True(worst < 25 * TimeSlack, $"{worst:F1} ms");
 
         using var renderer = new LandingRenderer(Sr);
         System.Threading.Thread.Sleep(300);   // el cálculo en vacío del arranque (JIT)
@@ -233,7 +240,7 @@ public class LandingTests
             while (!renderer.TryTake(out landing, out n))
                 System.Threading.Thread.Yield();
             double ms = clock.Elapsed.TotalMilliseconds;
-            Assert.True(ms < 30, $"{ms:F1} ms");
+            Assert.True(ms < 30 * TimeSlack, $"{ms:F1} ms");
             Assert.Equal(Rendered(LandingSoundLevel.Strong, 5 + i, out _), landing);
         }
     }

@@ -32,6 +32,9 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	private GasBrakeSettings _gasBrake;
 	private ShipCore _core;
 	private RivalVoiceGroup _group;
+	private LandingRenderer _landings;   // el de todos los rivales (Player.RivalLandings), con una plaza para este
+	private int _landingSlot = -1;
+	private SynthRandom _landingSeeds;
 	private int _groupSlot = -1;
 	private int _seed;
 	private double _detune;
@@ -50,8 +53,9 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	// Player) y el
 	// núcleo de su nave
 	public void Setup(SynthMix mix, EngineRecipe recipe, GasBrakeSettings gasBrake, RivalVoiceGroup group, ShipCore core, int seed,
-		double detune)
+		double detune, LandingRenderer landings = null)
 	{
+		_landings = landings;
 		_group = group;
 		_mix = mix;
 		_recipe = recipe;
@@ -76,7 +80,19 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 
 	public void ResetDrive()
 	{
+		if (_landingSlot >= 0)
+			_landings.Cancel(_landingSlot);
 		_synth?.ResetDrive();
+	}
+
+	// Aterrizaje del rival (sonido-7, 5): lo pide con semilla nueva; suena en cuanto está calculado (Fill). Lejos (a más de
+	// 400 m), ni se pide
+	public void TriggerLanding(LandingSoundLevel level)
+	{
+		if (level == LandingSoundLevel.None || _synth == null || _landingSlot < 0 || _synth.LandingFactor <= 0
+			|| _synth.Distance > RivalEngineSynth.SilenceDistance)
+			return;
+		_landings.Request(_landingSlot, level, _synth.Recipe, (int)(_landingSeeds.Next() * int.MaxValue) + 1);
 	}
 
 	// Final del impulso del boost del rival (sonido-6, 5): su cola, entera (full) o corta
@@ -104,6 +120,8 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 			_synth.GasBrake = _gasBrake;
 		ApplyMix();
 		_groupSlot = _group?.Register() ?? -1;
+		_landingSlot = _landings?.AddSlot() ?? -1;
+		_landingSeeds = new SynthRandom(_seed ^ 0x5A17);
 		Stream = new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
 	}
 
@@ -141,6 +159,9 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.SignatureLayer = _mix.RivalSignatureLayer;
 		_synth.EventsLayer = _mix.RivalEventsLayer;
 		_synth.TailFactor = _mix.RivalTail;
+		_synth.LandingFactor = _mix.RivalLanding;
+		_synth.LandingFar = _mix.RivalLandingFar;
+		_synth.Reach = _mix.RivalReach;
 		_synth.DopplerAmount = _mix.RivalDoppler;
 		_synth.GasHold = _mix.RivalGasHold;
 		_synth.BrakeHold = _mix.RivalBrakeHold;
@@ -216,6 +237,8 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		if (_playback == null)
 			return;
 		// Solo hasta el adelanto (GeneratorLead), no el búfer entero: si no, todo sonaba unos 190 ms tarde
+		if (_landingSlot >= 0 && _landings.TryTake(_landingSlot, out float[] landing, out int length))
+			_synth.PlayLanding(landing, length);
 		int available = _playback.GetFramesAvailable();
 		int chunks = GeneratorLead.Chunks(_capacity, available, GeneratorLead.Frames(_mix.AudioLead, _rate, Chunk), Chunk);
 		for (int c = 0; c < chunks; c++)
