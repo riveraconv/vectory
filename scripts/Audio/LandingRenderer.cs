@@ -4,11 +4,11 @@ using System.Threading;
 
 namespace Vectory.Audio;
 
-// Cálculo del aterrizaje fuera de la mezcla (spec docs/sonido-7-aterrizaje.md v2.0, 2.2): el fuerte tarda unos 7 ms en
-// C#, demasiado para el frame en el que se aterriza, así que un hilo propio (en segundo plano, creado una vez) lo calcula
-// con LandingGenerator y la mezcla lo recoge cuando está (TryTake), unos milisegundos después; la spec admite hasta 30 ms.
+// Cálculo del aterrizaje fuera de la mezcla (spec docs/sonido-7-aterrizaje.md v3.0, 2.2): tarda varios ms, demasiado
+// para el frame en el que se aterriza, así que un hilo propio (en segundo plano, creado una vez) lo calcula con
+// CollisionGenerator.RenderLanding (el golpe medio entre naves, v3.0) y la mezcla lo recoge cuando está (TryTake), unos milisegundos después; la spec admite hasta 30 ms.
 // Una plaza por nave (tu nave tiene su renderer con una; los rivales comparten uno, una plaza cada uno, AddSlot), cada
-// una con tres búferes reservados al crearla: el que suena, el que se funde (5 ms) y el que se calcula; nunca se reescribe
+// una con tres búferes de 3 s reservados al crearla (el aterrizaje dura 2,97 s): el que suena, el que se funde (5 ms) y el que se calcula; nunca se reescribe
 // uno de los dos primeros. Si una plaza pide dos aterrizajes antes de recoger el primero, vale el último. Sin hilo
 // (threaded false, para las pruebas) se calcula en Request. Al arrancar el hilo calcula uno en vacío para que el JIT no
 // retrase el primer aterrizaje. Sin basura al aterrizar. Lógica pura.
@@ -20,7 +20,8 @@ public sealed class LandingRenderer : IDisposable
 	{
 		public readonly float[][] Buffers = new float[LandingRenderer.Buffers][];
 		public bool Pending;
-		public double G, K, Sc;
+		public LandingSoundLevel Level;
+		public double G, K;
 		public int Seed;
 		public int Ready = -1, ReadyLength;           // calculado y sin recoger; −1 sin nada
 		public int Playing = -1, Fading = -1;          // los que no se pueden reescribir
@@ -29,7 +30,8 @@ public sealed class LandingRenderer : IDisposable
 	}
 
 	private readonly double _sr;
-	private readonly LandingGenerator _generator;
+	public const double BufferSeconds = 3;
+	private readonly CollisionGenerator _generator;
 	private readonly List<Slot> _slots = new();
 	private readonly object _lock = new();
 	private readonly AutoResetEvent _wake;
@@ -39,7 +41,7 @@ public sealed class LandingRenderer : IDisposable
 	public LandingRenderer(double sampleRate, int slots = 1, bool threaded = true)
 	{
 		_sr = sampleRate;
-		_generator = new LandingGenerator(sampleRate);
+		_generator = new CollisionGenerator(sampleRate);
 		for (int i = 0; i < slots; i++)
 			AddSlot();
 		if (!threaded)
@@ -49,7 +51,8 @@ public sealed class LandingRenderer : IDisposable
 		_thread.Start();
 	}
 
-	public LandingGenerator Generator => _generator;
+	public CollisionGenerator Generator => _generator;
+	public static int Capacity(double sampleRate) => (int)Math.Ceiling(sampleRate * BufferSeconds);
 	public int Slots { get { lock (_lock) return _slots.Count; } }
 	public bool Busy
 	{
@@ -69,7 +72,7 @@ public sealed class LandingRenderer : IDisposable
 	public int AddSlot()
 	{
 		var slot = new Slot();
-		int capacity = LandingGenerator.Capacity(_sr);
+		int capacity = Capacity(_sr);
 		for (int i = 0; i < Buffers; i++)
 			slot.Buffers[i] = new float[capacity];
 		lock (_lock)
@@ -79,17 +82,17 @@ public sealed class LandingRenderer : IDisposable
 		}
 	}
 
-	// Pide para la plaza un aterrizaje de volumen g, brillo k y roce sc con su semilla (sin roce en suave: sc 0)
-	public void Request(int slot, double g, double k, double sc, int seed)
+	// Pide para la plaza un aterrizaje de ese nivel con volumen g y brillo k y su semilla (el suave, sin roce ni siseo)
+	public void Request(int slot, LandingSoundLevel level, double g, double k, int seed)
 	{
-		if (_disposed)
+		if (_disposed || level == LandingSoundLevel.None)
 			return;
 		lock (_lock)
 		{
 			Slot s = _slots[slot];
+			s.Level = level;
 			s.G = g;
 			s.K = k;
-			s.Sc = sc;
 			s.Seed = seed;
 			s.Pending = true;
 		}
@@ -105,8 +108,7 @@ public sealed class LandingRenderer : IDisposable
 		if (level == LandingSoundLevel.None)
 			return;
 		int li = (int)level - 1;
-		double sc = level == LandingSoundLevel.Soft ? 0 : Math.Max(0, (double)r.LandingScrape[li]);
-		Request(slot, r.LandingG[li], r.LandingK[li], sc, seed);
+		Request(slot, level, r.LandingG[li], r.LandingK[li], seed);
 	}
 
 	public void Request(LandingSoundLevel level, EngineRecipe r, int seed) => Request(0, level, r, seed);
@@ -159,8 +161,8 @@ public sealed class LandingRenderer : IDisposable
 		// Uno en vacío (el fuerte) para el JIT, en un búfer que aún no suena: sin entregarlo
 		float[] warm;
 		lock (_lock)
-			warm = _slots.Count > 0 ? _slots[0].Buffers[Buffers - 1] : new float[LandingGenerator.Capacity(_sr)];
-		_generator.Render(0.65, 0.75, 0.6, 1, warm);
+			warm = _slots.Count > 0 ? _slots[0].Buffers[Buffers - 1] : new float[Capacity(_sr)];
+		_generator.RenderLanding(LandingSoundLevel.Strong, 0.65, 0.75, 1, warm);
 		while (!_disposed)
 		{
 			_wake.WaitOne();
@@ -174,7 +176,8 @@ public sealed class LandingRenderer : IDisposable
 	private bool RenderPending()
 	{
 		Slot s = null;
-		double g, k, sc;
+		LandingSoundLevel level;
+		double g, k;
 		int seed, index = -1, cancel;
 		lock (_lock)
 		{
@@ -184,9 +187,9 @@ public sealed class LandingRenderer : IDisposable
 			if (s == null)
 				return false;
 			s.Pending = false;
+			level = s.Level;
 			g = s.G;
 			k = s.K;
-			sc = s.Sc;
 			seed = s.Seed;
 			cancel = s.Cancel;
 			for (int i = 0; i < Buffers; i++)
@@ -196,7 +199,7 @@ public sealed class LandingRenderer : IDisposable
 			if (s.Ready == index)
 				s.Ready = -1;
 		}
-		int length = _generator.Render(g, k, sc, seed, s.Buffers[index]);
+		int length = _generator.RenderLanding(level, g, k, seed, s.Buffers[index]);
 		lock (_lock)
 		{
 			s.Rendering = false;

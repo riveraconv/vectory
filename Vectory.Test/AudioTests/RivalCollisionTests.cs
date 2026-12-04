@@ -176,9 +176,9 @@ public class RivalCollisionTests
     public void Landing_and_hit_sound_together()
     {
         float[] hit = Hit(HitSoundKind.Barrier, 4, out int n);
-        var lg = new LandingGenerator(Sr);
-        var land = new float[LandingGenerator.Capacity(Sr)];
-        int ln = lg.Render(LandingSoundLevel.Strong, new EngineRecipe(), 3, land);
+        var lg = new CollisionGenerator(Sr);
+        var land = new float[LandingRenderer.Capacity(Sr)];
+        int ln = lg.RenderLanding(LandingSoundLevel.Strong, new EngineRecipe(), 3, land);
         RivalEngineSynth both = Quiet(), onlyHit = Quiet();
         both.PlayLanding(land, ln);
         both.PlayHit(HitSoundKind.Barrier, hit, n);
@@ -210,9 +210,9 @@ public class RivalCollisionTests
     [InlineData(true)]
     public void Without_collisions_the_rival_output_does_not_change(bool cockpit)
     {
-        var lg = new LandingGenerator(Sr);
-        var land = new float[LandingGenerator.Capacity(Sr)];
-        int ln = lg.Render(LandingSoundLevel.Medium, new EngineRecipe(), 3, land);
+        var lg = new CollisionGenerator(Sr);
+        var land = new float[LandingRenderer.Capacity(Sr)];
+        int ln = lg.RenderLanding(LandingSoundLevel.Medium, new EngineRecipe(), 3, land);
         var a = new RivalEngineSynth(Sr, 9, 1.0) { SpeedRatio = 0.7f, Accelerate = true, Distance = 30f, Cockpit = cockpit };
         var b = new RivalEngineSynth(Sr, 9, 1.0) { SpeedRatio = 0.7f, Accelerate = true, Distance = 30f, Cockpit = cockpit };
         b.Scraping(ScrapeAction.Stop, ScrapeSoundKind.Barrier, 0);

@@ -1266,6 +1266,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Comprobado muestra a muestra contra la maqueta (semilla 12345); el medio entre naves y la barrera, sin cambios. Pico en 20 semillas: F3 0,977 y F2 0,955 (límites 0,98 y 0,96, los de la maqueta).
 - Medido: calcularlo tarda en Release 20,5 ms (F2) y 18,2 ms (F3), por 11,6 ms la barrera; en Debug (el editor), unos 60 ms. La prueba de tiempos admite el triple en Debug. Probado por el usuario en el juego sin pegas.
 
+## Sonido 7 v3.0: el aterrizaje, con el golpe medio entre naves
+
+(spec `docs/sonido-7-aterrizaje.md` v3.0): hecha, con tests de la lógica pura y validada por el usuario jugando. Sin subir versión (entra en la 0.35.0, sin mezclar aún).
+
+- El aterrizaje deja su generador de siete capas: `CollisionGenerator.RenderLanding` da el golpe medio entre naves (A · dos cascos con siseo, la forma del medio en los tres niveles) con G y k de su nivel; el suave, con la variante sin roce corto, granos ni siseo (`HIT.ship[9]` de la maqueta; con duración 0 no gastan aleatorios). Dura 2,97 s.
+- Se quitan `LandingGenerator`, `LandingScrape` y los parámetros `SynthLandingMediumScrape` y `SynthLandingStrongScrape`. `LandingRenderer` usa el generador de choques, con búferes de 3 s (los rivales, ~1,7 MB cada uno en vez de ~1,15).
+- Los rivales siguen con su mezcla del aterrizaje (fuera de su tanh, factor 1 y ley de lejos; decisión de la sonido-7 v2.0), no con el × 0,87 de la spec.
+- Comprobado muestra a muestra contra `genLandingV3` (semilla 12345); con G 0,5 y k 0,6, igual al golpe medio entre naves; los choques, sin cambios. Pico en 20 semillas: 0,416 / 0,637 / 0,803 (límites 0,45 / 0,66 / 0,82).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -64,7 +64,7 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 
 ## Estado
 
-- Versión **0.35.0**. Última spec cerrada: `docs/sonido-8-choques.md` (golpes medio y fuerte contra la barrera y entre naves, calculados en un búfer en otro hilo, y roce continuo de barrera, de lado y por detrás; sin metralleta, con `CollisionSoundGate`; en tu nave y en los rivales). El detalle de todo lo hecho, en `docs/historial.md`.
+- Versión **0.35.0**. Última spec cerrada: `docs/sonido-8-choques.md` (golpes medio y fuerte contra la barrera y entre naves, calculados en un búfer en otro hilo, y roce continuo de barrera, de lado y por detrás; sin metralleta, con `CollisionSoundGate`; en tu nave y en los rivales), con el aterrizaje de `docs/sonido-7-aterrizaje.md` v3.0 (el golpe medio entre naves). El detalle de todo lo hecho, en `docs/historial.md`.
 - Capas de pantalla en carrera: visión túnel 1, cabina 3D 2, HUD 3, pausa 10, depuración 11.
 - `docs/escenografia.md` y el resto de `docs/efectos-velocidad.md` (FOV +14°, partículas de las toberas) siguen **sin implementar**. No se tocan hasta que el usuario lo diga.
 - Pendiente: un suelo de pista y de túnel que reciba luz (la luz en pista y los focos de `efectos-8-luces` esperan en la capa 2, y su sombra de contacto, aplazada); CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, ajustar el contorno interior de la cabina, reajustar la dificultad de los rivales cuando haya circuitos nuevos; las mejoras del sonido, por el orden de `docs/sonido-1c-motor-5b.md`, 7, y el grupo AUDIO de SETTINGS.

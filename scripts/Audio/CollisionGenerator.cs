@@ -22,8 +22,8 @@ public enum HitSoundLevel
 // maqueta, que es el orden en que gastan aleatorios: golpe de chasis, portazo (y su gemelo), gonk (uno por casco),
 // crujido, crash, roce corto, granos de rascado y chispas (de soldadura en la barrera; entre naves, un siseo sin chasquidos,
 // spec 1.1, 3.5); luego tanh(1,3·x)/tanh(1,3), paso bajo 7500 Hz, × 0,87 y los
-// últimos 60 ms a 0. Las capas son las del aterrizaje con parámetros y desplazamiento, no las de LandingGenerator: allí
-// van con valores fijos y otras subidas, y el aterrizaje no puede cambiar. Comparte Biquad y SynthRandom. Calcula en un
+// últimos 60 ms a 0. Desde la sonido-7 v3.0 también calcula el aterrizaje
+// (RenderLanding): la forma del medio entre naves con G y k de su nivel. Comparte Biquad y SynthRandom. Calcula en un
 // búfer que no es suyo (CollisionRenderer, en su hilo); sin basura. Lógica pura.
 public sealed class CollisionGenerator
 {
@@ -78,6 +78,21 @@ public sealed class CollisionGenerator
 		ScHp = 600, ScLp = 3600, ScSc = 0.7, ScRum = 1.2, ScGr = 60, ScGrLo = 840, ScGrHi = 3360,
 		Spk = new[] { 0.12 * 2, 0.25 * 2 },
 		SzTail = 0.15 * 2, SzAmp = 1.8
+	};
+
+	// HIT.ship[9] · el aterrizaje suave (sonido-7 v3.0): A sin roce corto, granos ni siseo (scr, spk y cola a 0)
+	private static readonly Hit LandingSoft = new()
+	{
+		ThudAmp = 1.3, ThudLp = 300, ThudSine = 80, ThudTau = 0.022 * 1.4,
+		DoorAmp = 0.9, DoorPf = 1.2, DoorPanel = 4.25, DoorPtau = 0.025 * 1.5, DoorTwin = 0.009,
+		GonkF0 = new[] { 72.0, 84.5 }, GonkTm = new[] { 0.8 * 1.35, 0.8 * 1.35 }, GonkGn = new[] { 150.0, 120 }, GonkDt = new[] { 0.0, 0.005 },
+		CrunchN = new[] { 6, 10 }, CrunchWin = 0.03, CrunchLo = 1500, CrunchHi = 4000, CrunchAmp = 0.7,
+		CrashF = new[] { 430.0, 710, 1150, 1620, 2290, 3240 }, CrashG = new[] { 1, 0.8, 0.7, 0.55, 0.4, 0.3 },
+		CrashQ = 3.5, CrashDrive = 2, CrashLp = 5000, CrashAmp = new[] { 0.15, 0.5 }, CrashTau = new[] { 0.03 * 1.6, 0.05 * 1.6 },
+		Scr = new[] { 0.0, 0 },
+		ScHp = 600, ScLp = 3600, ScSc = 0.7, ScRum = 1.2, ScGr = 60, ScGrLo = 840, ScGrHi = 3360,
+		Spk = new[] { 0.0, 0 },
+		SzTail = 0, SzAmp = 1.8
 	};
 
 	// HIT.ship[8] · F3 · Chapa hundida (fuerte entre naves con la vista en persecución, 1.2): la barrera B con dos cascos, un
@@ -158,8 +173,11 @@ public sealed class CollisionGenerator
 	// (fuerte entre naves, 1.2: 3,70 s)
 	public static double Seconds(HitSoundKind kind, HitSoundLevel level, bool cockpit = false)
 	{
-		Hit h = Pick(kind, level, cockpit);
-		int f = level == HitSoundLevel.Strong ? 1 : 0;
+		return Duration(Pick(kind, level, cockpit), level == HitSoundLevel.Strong ? 1 : 0);
+	}
+
+	private static double Duration(Hit h, int f)
+	{
 		double gonk = 0;
 		for (int i = 0; i < h.GonkTm.Length; i++)
 			gonk = Math.Max(gonk, 0.45 * h.GonkTm[i] * 6 + 0.05 + h.GonkDt[i]);
@@ -178,6 +196,7 @@ public sealed class CollisionGenerator
 	public int[] GonkOffsets { get; } = new int[MaxGonks];             // muestra en la que empieza cada gonk
 	public int DoorTwinOffset { get; private set; }                    // −1 sin gemelo
 	public bool HasSizzle { get; private set; }                        // chispas de soldadura (barrera); si no, siseo (naves)
+	public bool HasScrape { get; private set; }                        // roce corto, granos y chispas (el aterrizaje suave no)
 	public int Crashes { get; private set; }                           // crash principal y los de más
 	public bool HasBend { get; private set; }                          // crash con la banda que baja (F3)
 
@@ -200,16 +219,34 @@ public sealed class CollisionGenerator
 		Render(kind, level, level == HitSoundLevel.Strong ? DefaultStrongG : DefaultMediumG,
 			level == HitSoundLevel.Strong ? DefaultStrongK : DefaultMediumK, seed, buffer, cockpit);
 
-	public int Render(HitSoundKind kind, HitSoundLevel level, double g, double k, int seed, float[] buffer, bool cockpit = false)
+	public int Render(HitSoundKind kind, HitSoundLevel level, double g, double k, int seed, float[] buffer, bool cockpit = false) =>
+		RenderHit(Pick(kind, level, cockpit), level == HitSoundLevel.Strong ? 1 : 0, kind == HitSoundKind.Barrier, g, k, seed, buffer);
+
+	// Aterrizaje (spec docs/sonido-7-aterrizaje.md v3.0, 2.1): el golpe medio entre naves (A · dos cascos con siseo, la forma del
+	// medio en los tres niveles) con G y k del nivel; el suave, sin roce corto, granos ni siseo (HIT.ship[9] de la maqueta:
+	// con duración 0 no gastan aleatorios). Dura 2,97 s; None no calcula nada
+	public int RenderLanding(LandingSoundLevel level, double g, double k, int seed, float[] buffer) =>
+		level == LandingSoundLevel.None ? 0 : RenderHit(level == LandingSoundLevel.Soft ? LandingSoft : Ship, 0, false, g, k, seed, buffer);
+
+	// Lo mismo con G y k del nivel en la receta (LandingG, LandingK)
+	public int RenderLanding(LandingSoundLevel level, EngineRecipe r, int seed, float[] buffer)
+	{
+		if (level == LandingSoundLevel.None)
+			return 0;
+		int li = (int)level - 1;
+		return RenderLanding(level, r.LandingG[li], r.LandingK[li], seed, buffer);
+	}
+
+	public static double LandingSeconds(LandingSoundLevel level) => Duration(level == LandingSoundLevel.Soft ? LandingSoft : Ship, 0);
+
+	private int RenderHit(Hit h, int f, bool sizzle, double g, double k, int seed, float[] buffer)
 	{
 		if (buffer == null)
 			return 0;
 		_out = buffer;
 		_rng.Reseed(seed);
-		Hit h = Pick(kind, level, cockpit);
-		int f = level == HitSoundLevel.Strong ? 1 : 0;
 		double fs = _fs;
-		int n = Math.Min(buffer.Length, (int)Math.Floor(fs * Seconds(kind, level, cockpit)));
+		int n = Math.Min(buffer.Length, (int)Math.Floor(fs * Duration(h, f)));
 		_n = n;
 		Array.Clear(buffer, 0, n);
 		Length = n;
@@ -240,7 +277,8 @@ public sealed class CollisionGenerator
 		ScrapeLayer((int)Math.Floor(fs * 0.006), g, scr, h);
 		ScrapeGrainsLayer(g, k, scr, h);
 		// Chispas: entre naves, el siseo (v1.1: las de soldadura sonaban a «caja de caramelos»); en la barrera, las de soldadura
-		HasSizzle = kind == HitSoundKind.Barrier;
+		HasSizzle = sizzle;
+		HasScrape = scr > 0;
 		if (HasSizzle)
 			Sizzle((int)Math.Floor(fs * 0.01), spk, g, k, h);
 		else

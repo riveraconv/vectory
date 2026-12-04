@@ -30,8 +30,8 @@ public static class LandingSound
 	}
 }
 
-// Voz del aterrizaje (spec docs/sonido-7-aterrizaje.md v2.0, 3.5 y 4): reproduce el búfer que calcula LandingGenerator
-// (LandingRenderer, fuera de la mezcla), × LandingVolume, como una voz de un golpe. Una sola voz por nave: si llega otro
+// Voz del aterrizaje (spec docs/sonido-7-aterrizaje.md v3.0, 2.3 y 3): reproduce el búfer que calcula
+// CollisionGenerator.RenderLanding (LandingRenderer, fuera de la mezcla), × LandingVolume, como una voz de un golpe. Una sola voz por nave: si llega otro
 // aterrizaje con el anterior sonando, el viejo se funde en 5 ms mientras empieza el nuevo. Cut la funde en 5 ms; Stop la
 // calla al momento (recolocación, F10). El búfer no es suyo: lo reserva LandingRenderer, que no lo reescribe mientras
 // suena o se funde. Sin basura. Lógica pura.

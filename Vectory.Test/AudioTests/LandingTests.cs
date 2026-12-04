@@ -5,21 +5,21 @@ using Xunit;
 
 namespace Vectory.Test.AudioTests;
 
-// Aterrizaje de tu nave y filtro de cabina de lo de fuera (spec docs/sonido-7-aterrizaje.md v2.0, 3, 4 y 8)
+// Aterrizaje de tu nave y filtro de cabina de lo de fuera (spec docs/sonido-7-aterrizaje.md v3.0, 2, 3 y 7)
 public class LandingTests
 {
     private const double Sr = 48000;
 
     private static readonly LandingSettings Thresholds = new() { MediumSpeed = 3f, StrongSpeed = 8f };
 
-    private static float[] NewBuffer() => new float[LandingGenerator.Capacity(Sr)];
+    private static float[] NewBuffer() => new float[LandingRenderer.Capacity(Sr)];
 
     // Un aterrizaje calculado con los valores de la spec: su búfer, con Length muestras
-    private static float[] Rendered(LandingSoundLevel level, int seed, out LandingGenerator generator)
+    private static float[] Rendered(LandingSoundLevel level, int seed, out CollisionGenerator generator)
     {
-        generator = new LandingGenerator(Sr);
+        generator = new CollisionGenerator(Sr);
         var buffer = NewBuffer();
-        generator.Render(level, new EngineRecipe(), seed, buffer);
+        generator.RenderLanding(level, new EngineRecipe(), seed, buffer);
         return buffer;
     }
 
@@ -60,7 +60,6 @@ public class LandingTests
         Assert.Equal(1f, r.LandingMinSpeed);
         Assert.Equal(new[] { 0.28f, 0.46f, 0.65f }, r.LandingG);
         Assert.Equal(new[] { 0.45f, 0.6f, 0.75f }, r.LandingK);
-        Assert.Equal(new[] { 0f, 0.38f, 0.6f }, r.LandingScrape);
         Assert.Equal(2200f, r.CabinCutoff);
         Assert.Equal(5f, r.CabinShelfDb);
     }
@@ -82,90 +81,89 @@ public class LandingTests
         Assert.False(renderer.TryTake(out _, out _));
     }
 
-    // 2
-    [Theory]
-    [InlineData(LandingSoundLevel.Soft, 1.2)]
-    [InlineData(LandingSoundLevel.Medium, 1.232)]
-    [InlineData(LandingSoundLevel.Strong, 1.54)]
-    public void The_buffer_lasts_1_2_1_232_and_1_54_s(LandingSoundLevel level, double seconds)
-    {
-        Rendered(level, 3, out var generator);
-        Assert.InRange(generator.Length, seconds * Sr - EngineSynth.BlockSize, seconds * Sr + EngineSynth.BlockSize);
-    }
-
-    // 3
-    [Fact]
-    public void Soft_has_no_scrape_grains_or_sparks_and_medium_and_strong_have_them()
-    {
-        Rendered(LandingSoundLevel.Soft, 3, out var soft);
-        Assert.False(soft.HasScrape);
-        Assert.Equal(0, soft.ScrapeGrains);
-        Assert.Equal(0, soft.Pops);
-        foreach (var level in new[] { LandingSoundLevel.Medium, LandingSoundLevel.Strong })
-        {
-            Rendered(level, 3, out var g);
-            Assert.True(g.HasScrape);
-            Assert.True(g.ScrapeGrains > 0 && g.Pops > 0);
-        }
-    }
-
-    // 4
-    [Fact]
-    public void Crunch_has_6_6_and_7_grains_scrape_37_and_64_and_sparks_6_and_6_pops()
-    {
-        Rendered(LandingSoundLevel.Soft, 3, out var soft);
-        Rendered(LandingSoundLevel.Medium, 3, out var medium);
-        Rendered(LandingSoundLevel.Strong, 3, out var strong);
-        Assert.Equal(6, soft.CrunchGrains);
-        Assert.Equal(6, medium.CrunchGrains);
-        Assert.Equal(7, strong.CrunchGrains);
-        Assert.Equal(37, medium.ScrapeGrains);
-        Assert.Equal(64, strong.ScrapeGrains);
-        Assert.Equal(6, medium.Pops);
-        Assert.Equal(6, strong.Pops);
-    }
-
-    // 5
+    // 2: 2,97 s en los tres niveles (la cola de los gonks); los últimos 60 ms bajan a 0 y la última muestra es 0
     [Theory]
     [InlineData(LandingSoundLevel.Soft)]
     [InlineData(LandingSoundLevel.Medium)]
     [InlineData(LandingSoundLevel.Strong)]
-    public void The_last_60_ms_fade_to_0_and_before_them_it_is_below_minus_45_dB(LandingSoundLevel level)
+    public void The_buffer_lasts_2_97_s_and_fades_to_0(LandingSoundLevel level)
     {
         float[] x = Rendered(level, 3, out var g);
-        int n = g.Length, fade = (int)Math.Floor(Sr * 0.06);
+        int n = g.Length;
+        Assert.InRange(n, 2.97 * Sr - EngineSynth.BlockSize, 2.97 * Sr + EngineSynth.BlockSize);
+        Assert.Equal(n, (int)Math.Floor(Sr * CollisionGenerator.LandingSeconds(level)));
+        Assert.True(n <= LandingRenderer.Capacity(Sr));
         Assert.Equal(0, x[n - 1]);
-        Assert.True(Peak(x, n - fade - EngineSynth.BlockSize, n - fade) < Math.Pow(10, -45 / 20.0));
-        // Dentro del fundido, la envolvente baja en línea recta: nunca más que lo que había justo antes
-        Assert.True(Peak(x, n - fade, n) <= Peak(x, n - fade - (int)(0.06 * Sr), n - fade));
+        int fade = (int)Math.Floor(Sr * 0.06);
+        for (int i = 1; i < fade; i++)
+            Assert.True(Math.Abs(x[n - 1 - i]) <= (float)i / fade);
     }
 
-    // 6
-    [Fact]
-    public void In_20_seeds_strong_stays_below_0_95_and_soft_below_0_6()
+    // La maqueta (genLandingV3) con el aleatorio de SynthRandom y la semilla 12345: longitud, suma de cuadrados y seis muestras
+    [Theory]
+    [InlineData(LandingSoundLevel.Soft, 142608, 49.890112, 0.1518995, -0.1740856, -0.0029843, -0.0144729, -0.0012369, 0.0000347)]
+    [InlineData(LandingSoundLevel.Medium, 142608, 143.189054, 0.2535375, -0.2528731, 0.0035594, -0.0268446, -0.0021415, 0.0000601)]
+    [InlineData(LandingSoundLevel.Strong, 142608, 283.760849, 0.3610812, -0.3446338, 0.0112149, -0.0389266, -0.0031808, 0.0000892)]
+    public void It_matches_the_mockup_sample_by_sample(LandingSoundLevel level, int length, double energy,
+        double s100, double s1000, double s5000, double s20000, double s60000, double s120000)
     {
-        var g = new LandingGenerator(Sr);
-        var b = NewBuffer();
-        for (int seed = 1; seed <= 20; seed++)
+        float[] b = Rendered(level, 12345, out var g);
+        Assert.Equal(length, g.Length);
+        double ss = 0;
+        for (int i = 0; i < g.Length; i++)
+            ss += (double)b[i] * b[i];
+        Assert.Equal(energy, ss, energy * 1e-4);
+        int[] at = { 100, 1000, 5000, 20000, 60000, 120000 };
+        double[] expected = { s100, s1000, s5000, s20000, s60000, s120000 };
+        for (int i = 0; i < at.Length; i++)
+            Assert.Equal(expected[i], b[at[i]], 1e-4);
+    }
+
+    // 3: con G 0,5 y k 0,6 es el golpe medio entre naves, muestra a muestra
+    [Fact]
+    public void With_the_medium_hit_values_it_is_the_medium_hit_between_ships()
+    {
+        var g = new CollisionGenerator(Sr);
+        var landing = NewBuffer();
+        var hit = new float[CollisionGenerator.Capacity(Sr)];
+        int n = g.RenderLanding(LandingSoundLevel.Medium, 0.5, 0.6, 21, landing);
+        int m = g.Render(HitSoundKind.Ships, HitSoundLevel.Medium, 21, hit);
+        Assert.Equal(m, n);
+        for (int i = 0; i < n; i++)
+            Assert.Equal(hit[i], landing[i]);
+    }
+
+    // 4
+    [Fact]
+    public void Soft_has_no_scrape_grains_or_hiss_and_medium_and_strong_have_them()
+    {
+        Rendered(LandingSoundLevel.Soft, 3, out var soft);
+        Assert.False(soft.HasScrape);
+        foreach (var level in new[] { LandingSoundLevel.Medium, LandingSoundLevel.Strong })
         {
-            int n = g.Render(LandingSoundLevel.Strong, new EngineRecipe(), seed, b);
-            Assert.True(Peak(b, 0, n) <= 0.95, $"strong {seed}: {Peak(b, 0, n):F3}");
-            n = g.Render(LandingSoundLevel.Soft, new EngineRecipe(), seed, b);
-            Assert.True(Peak(b, 0, n) <= 0.6, $"soft {seed}: {Peak(b, 0, n):F3}");
+            Rendered(level, 3, out var g);
+            Assert.True(g.HasScrape);
+            Assert.False(g.HasSizzle);
         }
     }
 
-    // 7
-    [Fact]
-    public void Scrape_high_pass_is_600_Hz_thud_low_pass_312_Hz_and_gonk_72_Hz()
+    // 5: en 20 semillas, suave ≤ 0,45, medio ≤ 0,66 y fuerte ≤ 0,82 (la maqueta da 0,416, 0,637 y 0,803)
+    [Theory]
+    [InlineData(LandingSoundLevel.Soft, 0.45)]
+    [InlineData(LandingSoundLevel.Medium, 0.66)]
+    [InlineData(LandingSoundLevel.Strong, 0.82)]
+    public void In_20_seeds_the_peak_stays_below_the_limit(LandingSoundLevel level, double limit)
     {
-        Rendered(LandingSoundLevel.Strong, 3, out var g);
-        Assert.Equal(600, g.ScrapeHighPass, 9);
-        Assert.Equal(312, g.ThudLowPass, 9);
-        Assert.Equal(72, g.GonkFrequency, 9);
+        var g = new CollisionGenerator(Sr);
+        var b = NewBuffer();
+        for (int seed = 1; seed <= 20; seed++)
+        {
+            int n = g.RenderLanding(level, new EngineRecipe(), seed * 7919, b);
+            Assert.True(Peak(b, 0, n) <= limit, $"{level} {seed * 7919}: {Peak(b, 0, n):F3}");
+        }
     }
 
-    // 8
+    // 6
     [Fact]
     public void The_same_seed_gives_the_same_buffer_and_another_seed_another()
     {
@@ -176,7 +174,7 @@ public class LandingTests
         Assert.NotEqual(a, c);
     }
 
-    // 9
+    // 7
     [Fact]
     public void Landing_does_not_allocate()
     {
@@ -205,7 +203,7 @@ public class LandingTests
         Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
     }
 
-    // 10 (los tiempos, en LandingTimingTests)
+    // 8 (los tiempos, en LandingTimingTests)
     [Fact]
     public void On_its_thread_the_landing_arrives_and_is_the_same_buffer()
     {
@@ -221,7 +219,7 @@ public class LandingTests
         }
     }
 
-    // 11
+    // 9
     [Fact]
     public void Cut_and_respawn_silence_it_in_less_than_20_ms_and_it_does_not_come_back()
     {
@@ -292,7 +290,7 @@ public class LandingTests
         Assert.NotSame(first, third);
     }
 
-    // 12
+    // Sin aterrizajes, la salida no cambia
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -310,7 +308,7 @@ public class LandingTests
         Assert.Equal(cockpit ? 1 : 0, b.Cabin.Amount, 3);
     }
 
-    // 13. Fuera de cabina, dentro de −1…1. En cabina, el realce de graves (+5 dB a 120 Hz, como la vista de cabina de la
+    // 11. Fuera de cabina, dentro de −1…1. En cabina, el realce de graves (+5 dB a 120 Hz, como la vista de cabina de la
     // maqueta) sube el golpe de chasis hasta unos 1,2: tu nave sale sin tanh (sonido-4) y lo recoge el limitador de Master
     [Theory]
     [InlineData(LandingSoundLevel.Soft)]
@@ -318,15 +316,15 @@ public class LandingTests
     [InlineData(LandingSoundLevel.Strong)]
     public void Each_level_has_no_NaN_and_stays_within_minus_1_to_1_after_the_mix(LandingSoundLevel level)
     {
-        var g = new LandingGenerator(Sr);
+        var g = new CollisionGenerator(Sr);
         var landing = NewBuffer();
         for (int seed = 1; seed <= 5; seed++)
         {
-            int n = g.Render(level, new EngineRecipe(), seed, landing);
+            int n = g.RenderLanding(level, new EngineRecipe(), seed, landing);
             foreach (bool cockpit in new[] { false, true })
             {
                 var synth = QuietSynth(cockpit);
-                var buf = new float[(int)(1.6 * Sr)];
+                var buf = new float[(int)(3.1 * Sr)];
                 synth.Mix(buf, 4800);   // ya en su vista
                 synth.PlayLanding(landing, n);
                 synth.Mix(buf, buf.Length);

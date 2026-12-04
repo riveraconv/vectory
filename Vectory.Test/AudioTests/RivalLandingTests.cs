@@ -18,9 +18,9 @@ public class RivalLandingTests
 
     private static float[] Strong(int seed, out int length)
     {
-        var g = new LandingGenerator(Sr);
-        var b = new float[LandingGenerator.Capacity(Sr)];
-        length = g.Render(LandingSoundLevel.Strong, new EngineRecipe(), seed, b);
+        var g = new CollisionGenerator(Sr);
+        var b = new float[LandingRenderer.Capacity(Sr)];
+        length = g.RenderLanding(LandingSoundLevel.Strong, new EngineRecipe(), seed, b);
         return b;
     }
 
@@ -51,7 +51,7 @@ public class RivalLandingTests
             Run(rival, 0.3);
             rival.PlayLanding(landing, n);
             Assert.True(rival.Landing.Active);
-            float[] x = Run(rival, 1.6);
+            float[] x = Run(rival, 3.1);
             Assert.False(rival.Landing.Active);
             Assert.True(Peak(x) > 0.05);
             // Sin el tanh, la voz puede pasar de 1; tras la atenuación del reproductor (entero hasta 5 m, luego 5 / d), no

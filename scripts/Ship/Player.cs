@@ -615,8 +615,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelVector = RecipeDefaults.TailLevel[(int)BoostTailVoice.AirWake];
 	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelBlade = RecipeDefaults.TailLevel[(int)BoostTailVoice.Afterburner];
 	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthTailLevelHammer = RecipeDefaults.TailLevel[(int)BoostTailVoice.HeavyTurbine];
-	// Aterrizaje (spec docs/sonido-7-aterrizaje.md v2.0, 7): golpe, portazo, gonk, crujido y, en medio y fuerte, roce y
-	// chispas; uno para todas las naves. Los umbrales suave → medio → fuerte son los del grupo Vuelo. Para subirlo o
+	// Aterrizaje (spec docs/sonido-7-aterrizaje.md v3.0, 6): el golpe medio entre naves de la sonido-8 con G y k de cada nivel
+	// (el suave, sin roce ni chispas); uno para todas las naves. Los umbrales suave → medio → fuerte son los del grupo Vuelo. Para subirlo o
 	// bajarlo, el volumen, no los niveles
 	[ExportSubgroup("Aterrizaje")]
 	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthLandingVolume = RecipeDefaults.LandingVolume;
@@ -627,8 +627,6 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLandingSoftK = RecipeDefaults.LandingK[0];         // brillo k por nivel
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLandingMediumK = RecipeDefaults.LandingK[1];
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthLandingStrongK = RecipeDefaults.LandingK[2];
-	[Export(PropertyHint.Range, "0.05,0.9,0.01")] public float SynthLandingMediumScrape = RecipeDefaults.LandingScrape[1];   // roce base sc, s (dura sc · 1,4; hasta 0,9: el búfer es de 2 s)
-	[Export(PropertyHint.Range, "0.05,0.9,0.01")] public float SynthLandingStrongScrape = RecipeDefaults.LandingScrape[2];
 	// Golpes de choque (spec docs/sonido-8-choques.md, 9): barrera (B · pesado) y entre naves (A · dos cascos), medio y
 	// fuerte; uno para todas las naves. Para subirlos o bajarlos, el volumen, no los niveles. Ventana y tope: sección 5
 	[ExportSubgroup("Choques")]
@@ -743,8 +741,6 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.LandingK[0] = SynthLandingSoftK;
 		r.LandingK[1] = SynthLandingMediumK;
 		r.LandingK[2] = SynthLandingStrongK;
-		r.LandingScrape[1] = SynthLandingMediumScrape;
-		r.LandingScrape[2] = SynthLandingStrongScrape;
 		r.CollisionVolume = SynthCollisionVolume;
 		r.HitG[0] = SynthHitMediumG;
 		r.HitG[1] = SynthHitStrongG;

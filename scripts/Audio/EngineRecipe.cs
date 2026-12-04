@@ -68,15 +68,14 @@ public sealed class EngineRecipe
 	public readonly float[] TailDur = { 1.6f, 1.5f, 2.1f };
 	public readonly float[] TailLevel = { 2.3f, 0.95f, 1.53f };
 
-	// Aterrizaje (spec docs/sonido-7-aterrizaje.md, 3.1 y 7; subgrupo «Aterrizaje» del Inspector). Los umbrales de nivel son
+	// Aterrizaje (spec docs/sonido-7-aterrizaje.md v3.0, 6; subgrupo «Aterrizaje» del Inspector). Los umbrales de nivel son
 	// los de pista-3d (grupo «Vuelo» del Player), no van aquí
 	public float LandingVolume = 1f;     // todo el aterrizaje (para subirlo o bajarlo, esto, no los niveles)
 	public float LandingMinSpeed = 1f;   // m/s de caída: por debajo no suena
-	// Por nivel (suave, medio, fuerte): volumen G, brillo k y roce base sc (s; el roce dura sc · 1,4); en suave, sin
+	// Por nivel (suave, medio, fuerte): volumen G y brillo k del golpe medio entre naves (sonido-8) que suena; en suave, sin
 	// roce ni chispas
 	public readonly float[] LandingG = { 0.28f, 0.46f, 0.65f };
 	public readonly float[] LandingK = { 0.45f, 0.6f, 0.75f };
-	public readonly float[] LandingScrape = { 0f, 0.38f, 0.6f };
 
 	// Golpes de choque (spec docs/sonido-8-choques.md, 2.2 y 9; subgrupo «Choques» del Inspector): volumen de todos (por
 	// fuera del generador) y, por nivel (medio, fuerte), volumen G y brillo k

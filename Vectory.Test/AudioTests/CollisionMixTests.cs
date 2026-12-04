@@ -138,8 +138,8 @@ public class CollisionMixTests
     [InlineData(true)]
     public void Without_hits_the_synth_output_and_the_landing_do_not_change(bool cockpit)
     {
-        var landing = new float[LandingGenerator.Capacity(Sr)];
-        int ln = new LandingGenerator(Sr).Render(LandingSoundLevel.Strong, new EngineRecipe(), 5, landing);
+        var landing = new float[LandingRenderer.Capacity(Sr)];
+        int ln = new CollisionGenerator(Sr).RenderLanding(LandingSoundLevel.Strong, new EngineRecipe(), 5, landing);
         var a = new EngineSynth(Sr, 3, CoreCatalog.Hammer) { SpeedRatio = 0.8f, Accelerate = true, Cockpit = cockpit };
         var b = new EngineSynth(Sr, 3, CoreCatalog.Hammer) { SpeedRatio = 0.8f, Accelerate = true, Cockpit = cockpit };
         b.PlayHit(HitSoundKind.Barrier, new float[16], 0);

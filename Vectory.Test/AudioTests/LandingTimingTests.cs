@@ -12,7 +12,7 @@ public class TimingCollection
 {
 }
 
-// Tiempos del aterrizaje (spec docs/sonido-7-aterrizaje.md v2.0, 8, prueba 10). Se mide lo que el código puede hacer, no lo
+// Tiempos del aterrizaje (spec docs/sonido-7-aterrizaje.md v3.0, 7, prueba 8). Se mide lo que el código puede hacer, no lo
 // cargado que esté el equipo: vale el mejor de varios intentos (con Godot abierto o el editor lanzando pruebas, uno suelto
 // puede tardar el doble). Los límites de la spec son en Release; en Debug, el doble
 [Collection("Timing")]
@@ -50,14 +50,14 @@ public class LandingTimingTests
     [Fact]
     public void Strong_takes_less_than_25_ms()
     {
-        var g = new LandingGenerator(Sr);
-        var b = new float[LandingGenerator.Capacity(Sr)];
-        g.Render(LandingSoundLevel.Strong, new EngineRecipe(), 1, b);
+        var g = new CollisionGenerator(Sr);
+        var b = new float[LandingRenderer.Capacity(Sr)];
+        g.RenderLanding(LandingSoundLevel.Strong, new EngineRecipe(), 1, b);
         double best = double.MaxValue;
         for (int seed = 2; seed < 2 + Attempts; seed++)
         {
             var sw = Stopwatch.StartNew();
-            g.Render(LandingSoundLevel.Strong, new EngineRecipe(), seed, b);
+            g.RenderLanding(LandingSoundLevel.Strong, new EngineRecipe(), seed, b);
             best = Math.Min(best, sw.Elapsed.TotalMilliseconds);
         }
         Assert.True(best < 25 * Slack, $"{best:F1} ms");
