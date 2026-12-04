@@ -17,7 +17,7 @@ public enum HitSoundLevel
 }
 
 // Golpe de choque entero en un búfer (spec docs/sonido-8-choques.md, 3): el genHit de la maqueta designs/sonido-choques.html
-// casi línea a línea, con las dos variantes elegidas (barrera B · pesado y naves A · dos cascos) y la duración × 2 ya
+// casi línea a línea, con las variantes elegidas (barrera B · pesado; naves A · dos cascos, y en el fuerte, desde la 1.2, F3 · chapa hundida con la vista fuera y F2 · choque de coches en cabina) y la duración × 2 ya
 // aplicada en las constantes (2.3; las multiplicaciones se dejan escritas como en la maqueta). Capas en el orden de la
 // maqueta, que es el orden en que gastan aleatorios: golpe de chasis, portazo (y su gemelo), gonk (uno por casco),
 // crujido, crash, roce corto, granos de rascado y chispas (de soldadura en la barrera; entre naves, un siseo sin chasquidos,
@@ -43,6 +43,8 @@ public sealed class CollisionGenerator
 		public double CrunchWin, CrunchLo, CrunchHi, CrunchAmp;
 		public double[] CrashF, CrashG, CrashAmp, CrashTau;
 		public double CrashQ, CrashDrive, CrashLp;
+		public double[] CrashBend;                     // banda que baja de tono: desde, hasta, s, ganancia (null sin ella)
+		public double[] CrashXDt, CrashXM, CrashXT;   // crash de más (crashX): a dt s, × m de amp y × t de τ (null sin ellos)
 		public double[] Scr, Spk;
 		public double ScHp, ScLp, ScSc, ScRum, ScGr, ScGrLo, ScGrHi;
 		public double SzDens = 900, SzCrack = 1.5, SzFizz = 0.45, SzPops = 7, SzTail, SzFlick = 45, SzLo = 2600, SzHi = 7000, SzAmp;
@@ -78,6 +80,41 @@ public sealed class CollisionGenerator
 		SzTail = 0.15 * 2, SzAmp = 1.8
 	};
 
+	// HIT.ship[8] · F3 · Chapa hundida (fuerte entre naves con la vista en persecución, 1.2): la barrera B con dos cascos, un
+	// crash con una banda que baja de 900 a 240 Hz y otro crash a los 30 ms
+	private static readonly Hit ShipF3 = new()
+	{
+		ThudAmp = 2.1, ThudLp = 220, ThudSine = 60, ThudTau = 0.035 * 1.4,
+		DoorAmp = 1, DoorPf = 1, DoorPanel = 4.25, DoorPtau = 0.03 * 1.5, DoorTwin = 0.009,
+		GonkF0 = new[] { 62.0, 73 }, GonkTm = new[] { 1 * 1.35, 1 * 1.35 }, GonkGn = new[] { 132.0, 106 }, GonkDt = new[] { 0.0, 0.006 },
+		CrunchN = new[] { 6, 9 }, CrunchWin = 0.04, CrunchLo = 1000, CrunchHi = 2800, CrunchAmp = 0.7,
+		CrashF = new[] { 300.0, 500, 820, 1150, 1630, 2300 }, CrashG = new[] { 1, 0.85, 0.7, 0.5, 0.35, 0.25 },
+		CrashQ = 3, CrashDrive = 2.6, CrashLp = 3600, CrashAmp = new[] { 0.35, 0.7 }, CrashTau = new[] { 0.05 * 1.6, 0.09 * 1.6 },
+		CrashBend = new[] { 900.0, 240, 0.18, 3 },
+		CrashXDt = new[] { 0.03 }, CrashXM = new[] { 0.5 }, CrashXT = new[] { 1.4 },
+		Scr = new[] { 0.25 * 2, 0.45 * 2 },
+		ScHp = 380, ScLp = 2600, ScSc = 0.7, ScRum = 2.3, ScGr = 60, ScGrLo = 600, ScGrHi = 2400,
+		Spk = new[] { 0.12 * 2, 0.25 * 2 },
+		SzTail = 0.15 * 2, SzAmp = 1.4
+	};
+
+	// HIT.ship[7] · F2 · Choque de coches (fuerte entre naves en cabina, 1.2): como F3 sin la banda que baja, con la chapa que
+	// se va aplastando: dos crash más a los 22 y 55 ms
+	private static readonly Hit ShipF2 = new()
+	{
+		ThudAmp = 2.1, ThudLp = 220, ThudSine = 60, ThudTau = 0.035 * 1.4,
+		DoorAmp = 1, DoorPf = 1, DoorPanel = 4.25, DoorPtau = 0.03 * 1.5, DoorTwin = 0.009,
+		GonkF0 = new[] { 62.0, 73 }, GonkTm = new[] { 1 * 1.35, 1 * 1.35 }, GonkGn = new[] { 132.0, 106 }, GonkDt = new[] { 0.0, 0.006 },
+		CrunchN = new[] { 8, 12 }, CrunchWin = 0.06, CrunchLo = 900, CrunchHi = 2600, CrunchAmp = 0.75,
+		CrashF = new[] { 260.0, 430, 700, 1000, 1420, 2000 }, CrashG = new[] { 1, 0.9, 0.75, 0.55, 0.4, 0.25 },
+		CrashQ = 3, CrashDrive = 2.8, CrashLp = 3200, CrashAmp = new[] { 0.35, 0.7 }, CrashTau = new[] { 0.05 * 1.6, 0.085 * 1.6 },
+		CrashXDt = new[] { 0.022, 0.055 }, CrashXM = new[] { 0.7, 0.5 }, CrashXT = new[] { 1.3, 1.6 },
+		Scr = new[] { 0.3 * 2, 0.55 * 2 },
+		ScHp = 350, ScLp = 2400, ScSc = 0.7, ScRum = 2.4, ScGr = 50, ScGrLo = 500, ScGrHi = 2000,
+		Spk = new[] { 0.12 * 2, 0.25 * 2 },
+		SzTail = 0.15 * 2, SzAmp = 1.4
+	};
+
 	private static readonly double[] PlateR = { 1, 1.47, 1.81, 2.33, 2.65, 3.03, 3.62, 4.17 };
 	private static readonly double[] GonkR = { 1, 1.5, 2.3, 3.1 }, GonkT = { 0.45, 0.3, 0.18, 0.1 }, GonkG = { 1, 0.6, 0.4, 0.25 };
 
@@ -96,7 +133,7 @@ public sealed class CollisionGenerator
 	private readonly Biquad _gonkExcite = new(), _grain = new();
 	private readonly Biquad[] _crash = new Biquad[6];
 	private readonly double[] _crashG = new double[6];
-	private readonly Biquad _crashLp = new(), _crashHp = new();
+	private readonly Biquad _crashLp = new(), _crashHp = new(), _crashBend = new();
 	private readonly Biquad _scHp = new(), _scLp = new(), _scR1 = new(), _scR2 = new();
 	private readonly Biquad _szFz = new(), _szH1 = new(), _szH2 = new(), _szL1 = new(), _final = new();
 
@@ -118,15 +155,20 @@ public sealed class CollisionGenerator
 	public static int Capacity(double sampleRate) => (int)Math.Ceiling(sampleRate * MaxSeconds);
 
 	// Duración del golpe (3.1): max(1 s, cola del gonk más larga, spk + sz.tail + 0,45 s); barrera 3,69 s, naves 2,97 s
-	public static double Seconds(HitSoundKind kind, HitSoundLevel level)
+	// (fuerte entre naves, 1.2: 3,70 s)
+	public static double Seconds(HitSoundKind kind, HitSoundLevel level, bool cockpit = false)
 	{
-		Hit h = kind == HitSoundKind.Barrier ? Wall : Ship;
+		Hit h = Pick(kind, level, cockpit);
 		int f = level == HitSoundLevel.Strong ? 1 : 0;
 		double gonk = 0;
 		for (int i = 0; i < h.GonkTm.Length; i++)
 			gonk = Math.Max(gonk, 0.45 * h.GonkTm[i] * 6 + 0.05 + h.GonkDt[i]);
 		return Math.Max(MinSeconds, Math.Max(gonk, h.Spk[f] + h.SzTail + TailSeconds));
 	}
+
+	// La variante que suena (3.6, 1.2): el fuerte entre naves, F2 en cabina y F3 fuera; lo demás, B en la barrera y A entre naves
+	private static Hit Pick(HitSoundKind kind, HitSoundLevel level, bool cockpit) =>
+		kind == HitSoundKind.Barrier ? Wall : level == HitSoundLevel.Medium ? Ship : cockpit ? ShipF2 : ShipF3;
 
 	// Lo del último golpe, para las pruebas
 	public int Length { get; private set; }
@@ -136,6 +178,8 @@ public sealed class CollisionGenerator
 	public int[] GonkOffsets { get; } = new int[MaxGonks];             // muestra en la que empieza cada gonk
 	public int DoorTwinOffset { get; private set; }                    // −1 sin gemelo
 	public bool HasSizzle { get; private set; }                        // chispas de soldadura (barrera); si no, siseo (naves)
+	public int Crashes { get; private set; }                           // crash principal y los de más
+	public bool HasBend { get; private set; }                          // crash con la banda que baja (F3)
 
 	// Solo el siseo del golpe entre naves (3.5), sin el resto ni la salida, para las pruebas: con G del nivel, desde 10 ms
 	public int RenderHiss(HitSoundLevel level, int seed, float[] buffer)
@@ -151,21 +195,21 @@ public sealed class CollisionGenerator
 	}
 
 	// Calcula en buffer (al menos Capacity muestras) el golpe con G y k del nivel (HV, 2.2) y su semilla; devuelve cuántas
-	// muestras ocupa
-	public int Render(HitSoundKind kind, HitSoundLevel level, int seed, float[] buffer) =>
+	// muestras ocupa. cockpit: tu vista al pedirlo (el fuerte entre naves, F2 en cabina y F3 fuera; 3.6)
+	public int Render(HitSoundKind kind, HitSoundLevel level, int seed, float[] buffer, bool cockpit = false) =>
 		Render(kind, level, level == HitSoundLevel.Strong ? DefaultStrongG : DefaultMediumG,
-			level == HitSoundLevel.Strong ? DefaultStrongK : DefaultMediumK, seed, buffer);
+			level == HitSoundLevel.Strong ? DefaultStrongK : DefaultMediumK, seed, buffer, cockpit);
 
-	public int Render(HitSoundKind kind, HitSoundLevel level, double g, double k, int seed, float[] buffer)
+	public int Render(HitSoundKind kind, HitSoundLevel level, double g, double k, int seed, float[] buffer, bool cockpit = false)
 	{
 		if (buffer == null)
 			return 0;
 		_out = buffer;
 		_rng.Reseed(seed);
-		Hit h = kind == HitSoundKind.Barrier ? Wall : Ship;
+		Hit h = Pick(kind, level, cockpit);
 		int f = level == HitSoundLevel.Strong ? 1 : 0;
 		double fs = _fs;
-		int n = Math.Min(buffer.Length, (int)Math.Floor(fs * Seconds(kind, level)));
+		int n = Math.Min(buffer.Length, (int)Math.Floor(fs * Seconds(kind, level, cockpit)));
 		_n = n;
 		Array.Clear(buffer, 0, n);
 		Length = n;
@@ -188,6 +232,11 @@ public sealed class CollisionGenerator
 		}
 		CrunchLayer(0, g, h, f);
 		CrashLayer(0, g, k, h, h.CrashAmp[f], h.CrashTau[f]);
+		Crashes = 1;
+		HasBend = h.CrashBend != null;
+		if (h.CrashXDt != null)
+			for (int i = 0; i < h.CrashXDt.Length; i++, Crashes++)
+				CrashLayer((int)Math.Floor(fs * h.CrashXDt[i]), g, k, h, h.CrashAmp[f] * h.CrashXM[i], h.CrashTau[f] * h.CrashXT[i]);
 		ScrapeLayer((int)Math.Floor(fs * 0.006), g, scr, h);
 		ScrapeGrainsLayer(g, k, scr, h);
 		// Chispas: entre naves, el siseo (v1.1: las de soldadura sonaban a «caja de caramelos»); en la barrera, las de soldadura
@@ -341,12 +390,25 @@ public sealed class CollisionGenerator
 		Set(_crashHp, BiquadType.HighPass, 150, 0.7);
 		double drive = h.CrashDrive * (0.6 + 0.6 * k);
 		int n = (int)Math.Floor(fs * (tau * 8 + 0.05));
+		// Banda que baja de tono (bend, 3.6): su frecuencia cada 32 muestras, sin vaciar el filtro
+		double[] bend = h.CrashBend;
+		if (bend != null)
+			_crashBend.Clear();
 		for (int j = 0; j < n && i0 + j < _n; j++)
 		{
 			double t = j / fs, x = Noise() * Env(t, 0.0015, tau);
 			double y = 0;
 			for (int b = 0; b < 6; b++)
 				y += _crashG[b] * _crash[b].Process(x);
+			if (bend != null)
+			{
+				if (j % 32 == 0)
+				{
+					double u = Math.Min(1, t / bend[2]);
+					_crashBend.Set(BiquadType.BandPass, bend[0] * Math.Pow(bend[1] / bend[0], u), 5, 0, fs);
+				}
+				y += bend[3] * _crashBend.Process(x);
+			}
 			_out[i0 + j] += (float)(amount * g * _crashHp.Process(_crashLp.Process(Math.Tanh(drive * y))));
 		}
 	}

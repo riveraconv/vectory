@@ -130,7 +130,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_landing.Request(level, _synths[0].Recipe, (int)(_landingSeeds.Next() * int.MaxValue) + 1);
 	}
 
-	// Golpe de choque (sonido-8): pide el de ese tipo y nivel, con semilla nueva; suena en los dos sintetizadores (el mismo
+	// Golpe de choque (sonido-8): pide el de ese tipo y nivel, con semilla nueva y tu vista (el fuerte entre naves, F2 en
+	// cabina y F3 fuera; 1.2); suena en los dos sintetizadores (el mismo
 	// búfer, mono como la maqueta) en cuanto está calculado (Fill)
 	public void TriggerHit(HitSoundKind kind, HitSoundLevel level)
 	{
@@ -138,7 +139,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 			return;
 		EngineRecipe r = _synths[0].Recipe;
 		int li = (int)level;
-		_hits.Request((int)kind, kind, level, r.HitG[li], r.HitK[li], (int)(_hitSeeds.Next() * int.MaxValue) + 1);
+		_hits.Request((int)kind, kind, level, r.HitG[li], r.HitK[li], (int)(_hitSeeds.Next() * int.MaxValue) + 1,
+			_synths[0].Cockpit);
 	}
 
 	// Golpe sustituido o cortado (sonido-8, 5): lo pedido no llega y lo que suena se funde en 5 ms

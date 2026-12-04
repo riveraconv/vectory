@@ -24,6 +24,7 @@ public sealed class CollisionRenderer : IDisposable
 		public HitSoundLevel Level;
 		public double G, K;
 		public int Seed;
+		public bool Cockpit;                          // tu vista al pedirlo (el fuerte entre naves, F2 o F3; 1.2)
 		public int Ready = -1, ReadyLength;           // calculado y sin recoger; −1 sin nada
 		public int Playing = -1, Fading = -1;          // los que no se pueden reescribir
 		public bool Rendering;
@@ -81,8 +82,8 @@ public sealed class CollisionRenderer : IDisposable
 		}
 	}
 
-	// Pide para la plaza un golpe de ese tipo y nivel, con G y k y su semilla
-	public void Request(int slot, HitSoundKind kind, HitSoundLevel level, double g, double k, int seed)
+	// Pide para la plaza un golpe de ese tipo y nivel, con G y k, su semilla y tu vista (cabina o no) al pedirlo
+	public void Request(int slot, HitSoundKind kind, HitSoundLevel level, double g, double k, int seed, bool cockpit = false)
 	{
 		if (_disposed)
 			return;
@@ -94,6 +95,7 @@ public sealed class CollisionRenderer : IDisposable
 			s.G = g;
 			s.K = k;
 			s.Seed = seed;
+			s.Cockpit = cockpit;
 			s.Pending = true;
 		}
 		if (_thread == null)
@@ -179,6 +181,7 @@ public sealed class CollisionRenderer : IDisposable
 		HitSoundLevel level;
 		double g, k;
 		int seed, index = -1, cancel;
+		bool cockpit;
 		lock (_lock)
 		{
 			for (int i = 0; i < _slots.Count && s == null; i++)
@@ -192,6 +195,7 @@ public sealed class CollisionRenderer : IDisposable
 			g = s.G;
 			k = s.K;
 			seed = s.Seed;
+			cockpit = s.Cockpit;
 			cancel = s.Cancel;
 			for (int i = 0; i < Buffers; i++)
 				if (i != s.Playing && i != s.Fading)
@@ -200,7 +204,7 @@ public sealed class CollisionRenderer : IDisposable
 			if (s.Ready == index)
 				s.Ready = -1;
 		}
-		int length = _generator.Render(kind, level, g, k, seed, s.Buffers[index]);
+		int length = _generator.Render(kind, level, g, k, seed, s.Buffers[index], cockpit);
 		lock (_lock)
 		{
 			s.Rendering = false;

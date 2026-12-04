@@ -1258,6 +1258,14 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido: sin choques, salida de tu nave y de los rivales igual al bit que el commit anterior (con aterrizaje, en cabina y fuera, cruzando los 400 m); mezclar golpes y roce no reserva memoria. Carrera de 90 s sin ventana con el piloto: golpes de barrera y entre rivales, roces de barrera y de lado, sin errores.
 - Trampa: un hilo para todos los rivales; varios golpes a la vez (la salida) se calculan uno detrás de otro y el último puede llegar unas decenas de ms tarde.
 
+## Sonido 8: etapa 1.2, fuerte entre naves F3 y F2
+
+(spec `docs/sonido-8-choques.md` v1.2, sección 3.6): hecha, con tests de la lógica pura y validada por el usuario jugando. La 1.2 venía solo en la maqueta; la sección 3.6 de la spec se escribió a partir de ella (con permiso del usuario).
+
+- El fuerte entre naves deja A · dos cascos: F3 · chapa hundida con la vista fuera y F2 · choque de coches en cabina. La vista es la de tu cámara al pedir el golpe, también en los rivales (`CollisionRenderer.Request(…, cockpit)`); si cambia mientras suena, sigue como empezó. Duran 3,70 s (caben en el búfer de 4 s).
+- Comprobado muestra a muestra contra la maqueta (semilla 12345); el medio entre naves y la barrera, sin cambios. Pico en 20 semillas: F3 0,977 y F2 0,955 (límites 0,98 y 0,96, los de la maqueta).
+- Medido: calcularlo tarda en Release 20,5 ms (F2) y 18,2 ms (F3), por 11,6 ms la barrera; en Debug (el editor), unos 60 ms. La prueba de tiempos admite el triple en Debug. Probado por el usuario en el juego sin pegas.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

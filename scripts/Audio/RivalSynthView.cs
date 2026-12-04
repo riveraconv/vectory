@@ -104,7 +104,8 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_landings.Request(_landingSlot, level, _synth.Recipe, (int)(_landingSeeds.Next() * int.MaxValue) + 1);
 	}
 
-	// Golpe de choque del rival (sonido-8, 6): lo pide con semilla nueva y los G y k de tu nave; suena en cuanto está
+	// Golpe de choque del rival (sonido-8, 6): lo pide con semilla nueva, los G y k de tu nave y tu vista (el fuerte entre
+	// naves, F2 en cabina y F3 fuera; 1.2); suena en cuanto está
 	// calculado (Fill). Lejos (a más de 400 m), ni se pide
 	public void TriggerHit(HitSoundKind kind, HitSoundLevel level)
 	{
@@ -112,7 +113,8 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 			return;
 		EngineRecipe r = _synth.Recipe;
 		int li = (int)level;
-		_hits.Request(_hitSlot + (int)kind, kind, level, r.HitG[li], r.HitK[li], (int)(_hitSeeds.Next() * int.MaxValue) + 1);
+		_hits.Request(_hitSlot + (int)kind, kind, level, r.HitG[li], r.HitK[li], (int)(_hitSeeds.Next() * int.MaxValue) + 1,
+			_synth.Cockpit);
 	}
 
 	// Golpe sustituido o cortado (sonido-8, 5): lo pedido no llega y lo que suena se funde en 5 ms

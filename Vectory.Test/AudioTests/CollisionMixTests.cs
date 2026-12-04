@@ -199,29 +199,35 @@ public class CollisionMixTests
     }
 }
 
-// Tiempos de los golpes (prueba 6): el mejor de 8 intentos; en Debug, el doble
+// Tiempos de los golpes (prueba 6): el mejor de 8 intentos, con los límites de la spec en Release. En Debug, el triple: sin
+// optimizar, el fuerte entre naves de la 1.2 (tres crash en F2) tarda unos 60 ms (en Release, 20,5 ms F2, 18,2 F3 y 11,6 la
+// barrera)
 [Collection("Timing")]
 public class CollisionTimingTests
 {
     private const double Sr = 48000;
     private const int Attempts = 8;
 #if DEBUG
-    private const double Slack = 2;
+    private const double Slack = 3;
 #else
     private const double Slack = 1;
 #endif
 
-    [Fact]
-    public void The_longest_hit_takes_less_than_25_ms()
+    // Los más largos: la barrera fuerte y el fuerte entre naves (F3 fuera, F2 en cabina; 1.2)
+    [Theory]
+    [InlineData(HitSoundKind.Barrier, false)]
+    [InlineData(HitSoundKind.Ships, false)]
+    [InlineData(HitSoundKind.Ships, true)]
+    public void The_longest_hit_takes_less_than_25_ms(HitSoundKind kind, bool cockpit)
     {
         var g = new CollisionGenerator(Sr);
         var b = new float[CollisionGenerator.Capacity(Sr)];
-        g.Render(HitSoundKind.Barrier, HitSoundLevel.Strong, 1, b);
+        g.Render(kind, HitSoundLevel.Strong, 1, b, cockpit);
         double best = double.MaxValue;
         for (int seed = 2; seed < 2 + Attempts; seed++)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            g.Render(HitSoundKind.Barrier, HitSoundLevel.Strong, seed, b);
+            g.Render(kind, HitSoundLevel.Strong, seed, b, cockpit);
             best = Math.Min(best, sw.Elapsed.TotalMilliseconds);
         }
         Assert.True(best < 25 * Slack, $"{best:F1} ms");

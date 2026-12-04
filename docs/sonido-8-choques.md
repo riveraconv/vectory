@@ -1,6 +1,8 @@
 # VECTORY — Spec: Sonido 8 · Choques
 
-Versión 1.1 · 2026-12-04 · Estado: **etapa 1 implementada · arreglo 1.1 pendiente**
+Versión 1.2 · 2026-12-04 · Estado: **etapas 0 a 3 implementadas · 1.2 pendiente**
+
+> **Cambio en la 1.2** (sale de la maqueta, versión final 1.2): el golpe **fuerte entre naves** deja de ser A · dos cascos. Es **F3 · chapa hundida** con la vista en persecución y **F2 · choque de coches** en cabina, según la vista **al sonar el golpe** (sección 3.6). El medio entre naves, la barrera y el roce **no cambian**. Etapa aparte, **1.2 · Fuerte entre naves** (sección 11).
 
 > **Cambio en la 1.1:** en el golpe **medio y fuerte entre naves**, las chispas de soldadura (`sizzle`) sonaban a «caja de caramelos»: chasquidos sueltos que suenan a cosas pequeñas rebotando. Se cambian por un **siseo**: ruido agudo que parpadea y se apaga, **sin ningún chasquido** (sección 3.5). Todo lo demás del golpe entre naves (A · dos cascos) **no cambia**. Las chispas del golpe contra la barrera y las del roce continuo **tampoco cambian**. Va como etapa aparte, **1.1 · Chispas de naves** (sección 11), con commit `fix:`.
 
@@ -144,6 +146,25 @@ Sustituye a `sizzle` **solo** en el golpe medio y fuerte entre naves. En la maqu
 - **Aleatorios**, por muestra y en este orden: si toca, el nuevo objetivo del parpadeo, y luego el ruido.
 - **Sin chasquidos ni chispazos**: en este modo no hay ni micro-chasquidos ni pops.
 
+### 3.6 Fuerte entre naves: F3 y F2 (v1.2)
+
+En la maqueta, `HIT.ship[8]` (F3) y `HIT.ship[7]` (F2), con `genHit(…, 'fuerte', v, seed, 2)`. Los dos parten de la barrera B con dos cascos:
+
+| | F3 · chapa hundida (persecución) | F2 · choque de coches (cabina) |
+|---|---|---|
+| Golpe de chasis | amp 2,1 · paso bajo 220 Hz · seno 60 Hz · τ 0,035 s | igual |
+| Portazo | amp 1 · pf 1 · panel 4,25 · ptau 0,03 s · gemelo a 9 ms | igual |
+| Gonks | 62 Hz (tm 1, gn 132) y 73 Hz a 6 ms (tm 1, gn 106) | igual |
+| Crujido | 6 / 9 granos en 40 ms · 1000–2800 Hz · amp 0,7 | 8 / 12 granos en 60 ms · 900–2600 Hz · amp 0,75 |
+| Crash | 300…2300 Hz · Q 3 · drive 2,6 · lp 3600 · amp 0,35 / 0,7 · τ 0,05 / 0,09 s · **banda que baja de 900 a 240 Hz en 0,18 s** (Q 5, × 3) | 260…2000 Hz · Q 3 · drive 2,8 · lp 3200 · amp 0,35 / 0,7 · τ 0,05 / 0,085 s |
+| Crash de más (`crashX`) | uno a 30 ms (× 0,5 de amp, τ × 1,4) | dos: a 22 ms (× 0,7, τ × 1,3) y a 55 ms (× 0,5, τ × 1,6) |
+| Roce corto | 0,45 s · hp 380 · lp 2600 · rum 2,3 · granos 60, 600–2400 Hz | 0,55 s · hp 350 · lp 2400 · rum 2,4 · granos 50, 500–2000 Hz |
+| Chispas | siseo 0,25 s · amp 1,4 · cola 0,15 s | igual |
+
+- Todo × 2 de duración, como el resto. Duran **3,70 s**.
+- Los crash de más van justo después del crash principal y antes del roce, con sus propios aleatorios (por ese orden). La banda que baja actualiza su frecuencia cada 32 muestras sin vaciar el filtro.
+- La vista es la de **tu cámara** al pedir el golpe: también para los rivales. Si cambia mientras suena, el golpe sigue como empezó.
+
 ## 4. Roce continuo (etapa 2)
 
 ### 4.1 La voz
@@ -236,10 +257,10 @@ Con esto, el peor caso de una nave es **un golpe cada 0,6 s por tipo** (dos si s
 ### Unitarias mínimas
 
 Golpes (etapa 1):
-1. **Duración**: barrera 3,69 s; naves 2,97 s (± 1 bloque). Los últimos 60 ms bajan a 0 y la última muestra es 0.
+1. **Duración**: barrera 3,69 s; naves 2,97 s (fuerte, 3,70 s desde la 1.2) (± 1 bloque). Los últimos 60 ms bajan a 0 y la última muestra es 0.
 2. **Capas**: en naves hay dos gonks (72 y 84,5 Hz, el segundo a 5 ms) y portazo gemelo a 9 ms. En la barrera, un gonk de 62 Hz y sin gemelo.
 3. **Cuentas**: crujido barrera 6 / 9, naves 6 / 10 (medio / fuerte).
-4. **Pico**: en 20 semillas, la barrera fuerte nunca pasa de 0,97 y la media, de 0,86. Naves fuerte, 0,93; media, 0,75.
+4. **Pico**: en 20 semillas, la barrera fuerte nunca pasa de 0,97 y la media, de 0,86. Naves fuerte, 0,93; media, 0,75. Desde la 1.2, naves fuerte: F2 0,96 y F3 0,98 (la maqueta da 0,955 y 0,977).
 5. **Semilla**: misma semilla, mismo búfer; otra, distinto.
 6. **Tiempo**: el más largo se calcula en menos de 25 ms en Release, y el sonido empieza menos de 30 ms después del aviso.
 7. Sin NaN, dentro de −1…1.
@@ -248,6 +269,10 @@ Chispas de naves (etapa 1.1):
 7b. En el golpe entre naves no se calcula `sizzle`; en el de barrera, sí (sin cambios muestra a muestra respecto a la etapa 1).
 7c. Siseo solo, en 20 semillas: valor eficaz de los primeros 0,4 s ≈ **0,015** en medio y ≈ **0,029** en fuerte (± 25 %); pico por debajo de 0,2.
 7d. El pico del golpe entre naves sigue igual que en la etapa 1 (medio ≤ 0,75, fuerte ≤ 0,93).
+
+Fuerte entre naves (etapa 1.2):
+7e. F3 y F2: los mismos valores muestra a muestra que la maqueta con la misma semilla. Medio y barrera, sin cambios.
+7f. Con la vista en cabina suena F2; fuera, F3. Lo de los rivales, igual (tu vista).
 
 Roce (etapa 2):
 8. Roce de barrera durante 2 s: sin NaN, pico < 0,6. Por detrás: las chispas no se calculan, y su valor eficaz es **mayor** que el de barrera.
@@ -286,6 +311,7 @@ Generales:
 | **0 · Inventario** | Sección 1 | Informe corto. Sin commit |
 | **1 · Golpes** | Secciones 2, 3, la parte de golpes de 5 y 6, 7, 8 y 9, en tu nave | Pruebas 1–7, 12–15, 17–20 · Manual 2, 4, 6 · Commit `feat:` |
 | **1.1 · Chispas de naves** (v1.1) | Sección 3.5 y la fila de chispas de 3.3. Nada más | Pruebas 7b–7d · Manual 4 y 6 · Commit `fix:` |
+| **1.2 · Fuerte entre naves** (v1.2) | Sección 3.6 | Pruebas 1, 4, 7e y 7f · Manual 6 · Commit `feat:` |
 | **2 · Roce** | Sección 4 y el punto 4 de 5, en tu nave | Pruebas 8–11, 16 · Manual 1, 3, 5, 7 · Commit `feat:` |
 | **3 · Rivales** | Sección 6 para los rivales · versión | Manual 8 y repasar 7 · Commit `feat:` con la subida de versión |
 

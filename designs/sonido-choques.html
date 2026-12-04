@@ -31,7 +31,7 @@ header p{margin:0;color:var(--mu);font-size:16px}
 </style>
 <header>
   <h1>VECTORY · Choques</h1>
-  <p>Versión final 1.1: barrera y naves, roce, medio y fuerte, en la línea del aterrizaje · duración ×2 · 300 km/h</p>
+  <p>Versión final 1.2 (+ aterrizaje v3): barrera, naves y aterrizaje, roce, medio y fuerte, en la línea del aterrizaje · duración ×2 · 300 km/h</p>
 </header>
 <div class="fig"><canvas id="cv"></canvas><div id="hit"></div><button id="start"><span>PULSA PARA EMPEZAR</span></button></div>
 
@@ -70,7 +70,16 @@ button.b small{color:var(--mu);font-size:13px;margin-left:6px}
       <button class="b j" data-i="ship:medio">Medio · alcance<small>D</small></button>
       <button class="b j" data-i="ship:fuerte">Fuerte · de lado<small>F</small></button>
     </div>
-    <p class="desc">Roce de lado A · roce por detrás (el sordo) · medio y fuerte A (dos cascos) con chispas de siseo.</p>
+    <p class="desc">Roce de lado A · roce por detrás (el sordo) · medio A con chispas de siseo · fuerte F3 (chapa hundida) en persecución y F2 (choque de coches) en cabina.</p>
+  </div>
+  <div class="grp">
+    <h2>ATERRIZAJE</h2>
+    <div class="row"><b>CAÍDA</b>
+      <button class="b j" data-l="suave">Suave<small>1</small></button>
+      <button class="b j" data-l="medio">Medio<small>2</small></button>
+      <button class="b j" data-l="fuerte">Fuerte<small>3</small></button>
+    </div>
+    <p class="desc">El golpe medio entre naves (dos cascos con siseo), más flojo o más fuerte según la caída. El suave, sin roce ni chispas.</p>
   </div>
   <div class="grp">
     <div class="row"><b>ESCENA</b>
@@ -78,7 +87,7 @@ button.b small{color:var(--mu);font-size:13px;margin-left:6px}
       <button class="b" id="bView">Vista: persecución</button>
       <button class="b on" id="bEng">Motor: sí</button>
     </div>
-    <p class="note">Niveles con los umbrales de siempre: roce menos de 30 km/h de cierre, medio de 30 a 90 y fuerte 90 o más. El roce suena mientras dura el contacto y se genera en tiempo real; medio y fuerte se calculan enteros en un búfer, como el aterrizaje. «Quién: rivales» hace que choquen dos rivales unos 30 m por delante, para oírlo desde fuera. Teclas: Q W E barrera · A S D F naves · R quién · V vista.</p>
+    <p class="note">Niveles con los umbrales de siempre: roce menos de 30 km/h de cierre, medio de 30 a 90 y fuerte 90 o más. El roce suena mientras dura el contacto y se genera en tiempo real; medio y fuerte se calculan enteros en un búfer, como el aterrizaje. «Quién: rivales» hace que choquen dos rivales unos 30 m por delante, para oírlo desde fuera. Teclas: Q W E barrera · A S D F naves · 1 2 3 aterrizaje · R quién · V vista.</p>
   </div>
 </section>
 
@@ -239,14 +248,25 @@ const HIT={
    thud:{amp:1.5,lp:280,sine:74,tau:.026},door:{amp:.8,pf:1.1,panel:5,ptau:.035,twin:.009},gonk:[{f0:70,tm:.9,gn:145,dt:0},{f0:82,tm:.9,gn:118,dt:.005}],
    metal:{n:22,lo:180,hi:3000,t0:.16,te:.4,tf:1.3,ex:.006,amp:[MA3,MA3*1.35]},
    crunch:{n:[6,10],win:.03,f:[1500,4000],amp:.7},crash:{f:[350,580,940,1320,1870,2650],q:4.5,g:[1,.85,.7,.55,.4,.3],drive:2.2,lp:4600,amp:[.2,.55],tau:[.035,.06]},
-   scr:[.1,.18],scrape:{hp:550,lp:3400,sc:.7,rum:1.4,gr:60,gf:[800,3000]},spk:[.12,.25],sz:SZ({amp:1.8,tail:.18})}]};
+   scr:[.1,.18],scrape:{hp:550,lp:3400,sc:.7,rum:1.4,gr:60,gf:[800,3000]},spk:[.12,.25],sz:SZ({amp:1.8,tail:.18})},
+  {name:'F1 · Pesado doble',desc:'El fuerte de la barrera con dos cascos: golpe grave, portazo doble, dos gonks hondos y su crash grave. Nada destaca por arriba.',
+   thud:{amp:2.1,lp:220,sine:60,tau:.035},door:{amp:1,pf:1,panel:4.25,ptau:.03,twin:.009},gonk:[{f0:62,tm:1,gn:132,dt:0},{f0:73,tm:1,gn:106,dt:.006}],crunch:{n:[6,9],win:.035,f:[1200,3200],amp:.7},crash:{f:[300,500,820,1150,1630,2300],q:3,g:[1,.85,.7,.5,.35,.25],drive:2.6,lp:4200,amp:[.35,.75],tau:[.05,.09]},
+   scr:[.25,.45],scrape:{hp:380,lp:2600,sc:.7,rum:2.3,gr:60,gf:[600,2400]},spk:[.12,.25],sz:SZ({amp:1.4,tail:.15})},
+  {name:'F2 · Choque de coches',desc:'Como F1, pero la chapa se va aplastando: tres crash graves seguidos en 60 ms (el «crunch» de dos coches), crujido más bajo y algo más de arrastre.',
+   thud:{amp:2.1,lp:220,sine:60,tau:.035},door:{amp:1,pf:1,panel:4.25,ptau:.03,twin:.009},gonk:[{f0:62,tm:1,gn:132,dt:0},{f0:73,tm:1,gn:106,dt:.006}],crunch:{n:[8,12],win:.06,f:[900,2600],amp:.75},crash:{f:[260,430,700,1000,1420,2000],q:3,g:[1,.9,.75,.55,.4,.25],drive:2.8,lp:3200,amp:[.35,.7],tau:[.05,.085]},
+   crashX:[{dt:.022,m:.7,t:1.3},{dt:.055,m:.5,t:1.6}],
+   scr:[.3,.55],scrape:{hp:350,lp:2400,sc:.7,rum:2.4,gr:50,gf:[500,2000]},spk:[.12,.25],sz:SZ({amp:1.4,tail:.15})},
+  {name:'F3 · Chapa hundida',desc:'Como F1, con una chapa grande que se hunde: un crash que baja de tono de 900 a 240 Hz y un segundo crash a los 30 ms.',
+   thud:{amp:2.1,lp:220,sine:60,tau:.035},door:{amp:1,pf:1,panel:4.25,ptau:.03,twin:.009},gonk:[{f0:62,tm:1,gn:132,dt:0},{f0:73,tm:1,gn:106,dt:.006}],crunch:{n:[6,9],win:.04,f:[1000,2800],amp:.7},crash:{f:[300,500,820,1150,1630,2300],q:3,g:[1,.85,.7,.5,.35,.25],drive:2.6,lp:3600,amp:[.35,.7],tau:[.05,.09],bend:[900,240,.18,3]},
+   crashX:[{dt:.03,m:.5,t:1.4}],
+   scr:[.25,.45],scrape:{hp:380,lp:2600,sc:.7,rum:2.3,gr:60,gf:[600,2400]},spk:[.12,.25],sz:SZ({amp:1.4,tail:.15})}]};
 
 /* el golpe entero, en un búfer: kind = wall | ship, lvl = medio | fuerte, v = variante */
 /* len: alargamiento (1 = como antes). Roce y chispas tras el golpe × len; crash, gonk, golpe y portazo, menos */
 function genHit(fs,kind,lvl,v,seed,len=1){
  const b=HIT[kind][v],x=len-1,L=HV[lvl],G=L.G,k=L.k,F=lvl==='fuerte'?1:0,R=mkRng(seed);
  const p={...b,thud:{...b.thud,tau:b.thud.tau*(1+.4*x)},door:b.door&&{...b.door,ptau:b.door.ptau*(1+.5*x)},
-  gonk:b.gonk.map(q=>({...q,tm:q.tm*(1+.35*x)})),crash:{...b.crash,tau:b.crash.tau.map(t=>t*(1+.6*x))},sz:{...b.sz,tail:b.sz.tail*len},metal:b.metal&&{...b.metal,t0:b.metal.t0*(1+.3*x)}};
+  gonk:b.gonk.map(q=>({...q,tm:q.tm*(1+.35*x)})),crash:{...b.crash,tau:b.crash.tau.map(t=>t*(1+.6*x))},crashX:b.crashX,sz:{...b.sz,tail:b.sz.tail*len},metal:b.metal&&{...b.metal,t0:b.metal.t0*(1+.3*x)}};
  const scr=b.scr[F]*len,spk=b.spk[F]*len;
  const gT=Math.max(...p.gonk.map(q=>.45*q.tm*6+.05+q.dt)),N=Math.floor(fs*Math.max(1,gT,spk+p.sz.tail+.45));
  const out=new Float32Array(N);
@@ -256,6 +276,7 @@ function genHit(fs,kind,lvl,v,seed,len=1){
  crunch(out,fs,0,G,k,p.crunch,F,R);
  if(p.metal)metalBank(out,fs,Math.floor(fs*(p.metal.dt||0)),G,k,p.metal,F,R);
  crash(out,fs,0,G,k,p.crash,p.crash.amp[F],p.crash.tau[F],R);
+ if(p.crashX)for(const c of p.crashX)crash(out,fs,Math.floor(fs*c.dt),G,k,p.crash,p.crash.amp[F]*c.m,p.crash.tau[F]*c.t,R);
  scrapeB(out,fs,Math.floor(fs*.006),G,scr,p.scrape,R);grainsB(out,fs,G,k,scr,p.scrape,R);
  if(kind==='ship'&&SPK!=='actual'){if(SPK!=='nada')sparkSpray(out,fs,Math.floor(fs*.01),spk,G,k,{...p.sz,fdens:4000},SPK,R)}
  else sizzle(out,fs,Math.floor(fs*.01),spk,G,k,p.sz,R);
@@ -263,6 +284,13 @@ function genHit(fs,kind,lvl,v,seed,len=1){
  for(let i=0;i<N;i++)out[i]=.87*fl(Math.tanh(1.3*out[i])/K);
  const fadeN=Math.floor(fs*.06);for(let i=0;i<fadeN;i++)out[N-1-i]*=i/fadeN;
  return out}
+
+/* ================= aterrizaje v3 (sonido-7 v3.0) =================
+   El aterrizaje es el golpe medio entre naves (A · dos cascos, chispas de siseo), con el volumen G y el brillo k
+   de cada nivel. El suave va sin roce corto ni chispas. Duración ×2, como los choques */
+HV.land_suave={G:.28,k:.45};HV.land_medio={G:.46,k:.6};HV.land_fuerte={G:.65,k:.75};
+HIT.ship[9]={...HIT.ship[0],name:'A · aterrizaje suave',scr:[0,0],spk:[0,0],sz:SZ({amp:1.8,tail:0})};
+function genLandingV3(fs,lvl,seed){return genHit(fs,'ship','land_'+lvl,lvl==='suave'?9:0,seed,2)}
 
 /* ================= roce continuo (tiempo real, bloque a bloque) ================= */
 const RT={
@@ -316,7 +344,7 @@ class ScrapeVoice{
 let ctx,noiseBuf,master,pBus,pShelf,pFilt,rBus,rFilt,engP,engR,vP,vR,procs=[];
 let cabin=false,engOn=true,who='tu';
 /* elección: barrera roce A, medio y fuerte B · naves roce de lado A, medio y fuerte A con chispas de siseo (v1.1) */
-const PICK={wall:{medio:1,fuerte:1},ship:{medio:0,fuerte:0}};const LEN=2; /* duración final: ×2 */
+const PICK={wall:{medio:1,fuerte:1},ship:{medio:0,fuerte:8}};const LEN=2; /* duración final: ×2 */
 function initAudio(){
  ctx=new (window.AudioContext||window.webkitAudioContext)();
  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-8;comp.ratio.value=4;
@@ -351,7 +379,9 @@ function applyEng(){if(!ctx)return;const t=ctx.currentTime;
  engP.gain.setTargetAtTime(engOn?1:0,t,.05);engR.gain.setTargetAtTime(engOn?.8:0,t,.05)}
 const seed=()=>(Math.random()*4294967295)>>>0;
 function playHit(kind,lvl,bus){
- const y=genHit(ctx.sampleRate,kind,lvl,PICK[kind][lvl],seed(),LEN);
+ /* fuerte entre naves (v1.2): F3 en persecución, F2 en cabina, según la vista al sonar el golpe */
+ const v=kind==='ship'&&lvl==='fuerte'?(cabin?7:8):PICK[kind][lvl];
+ const y=genHit(ctx.sampleRate,kind,lvl,v,seed(),LEN);
  const b=ctx.createBuffer(1,y.length,ctx.sampleRate);b.copyToChannel(y,0);
  const s=ctx.createBufferSource();s.buffer=b;s.connect(bus);s.start(ctx.currentTime+.005)}
 
@@ -385,6 +415,10 @@ function impact(kind,lvl){if(!ctx)return;release();const[A,B]=roles();
  if(kind==='wall'){A.td=TW-A.hw;A.rd=lvl==='fuerte'?16:11}
  else if(lvl==='medio'){B.td=A.d;B.ts=A.s+A.hl+B.hl;B.rs=7;B.rd=8}
  else{B.td=A.d-(A.hw+B.hw);B.ts=A.s;B.rd=11;B.rs=8}}
+function land(lvl){if(!ctx)return;const[A]=roles();
+ const y=genLandingV3(ctx.sampleRate,lvl,seed());const b=ctx.createBuffer(1,y.length,ctx.sampleRate);b.copyToChannel(y,0);
+ const s=ctx.createBufferSource();s.buffer=b;s.connect(busNow());s.start(ctx.currentTime+.005);
+ label('ATERRIZAJE · '+lvl.toUpperCase());flash({s:A.s,d:A.d},lvl==='fuerte',1)}
 function fire(e){const{A,B,kind,lvl}=e,F=lvl==='fuerte';
  playHit(kind,lvl,e.bus);
  label((kind==='wall'?'BARRERA · ':'NAVES · ')+lvl.toUpperCase());
@@ -454,6 +488,7 @@ function drawShip(h,X,Y,SX){const c=cx,x=X(h.s),y=Y(h.d),l=h.hl*SX,w=h.hw*SX;
 requestAnimationFrame(frame);
 
 /* ================= controles ================= */
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>land(b.dataset.l));
 document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const[k,l]=b.dataset.i.split(':');impact(k,l)});
 document.querySelectorAll('[data-h]').forEach(b=>{const k=b.dataset.h;
  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);b.classList.add('on');hold(k)});
@@ -468,7 +503,7 @@ const st=document.getElementById('start');
 st.onclick=()=>{try{initAudio()}catch(e){}st.remove()};
 const HK={q:'wall',a:'side',s:'rear'},IK={w:['wall','medio'],e:['wall','fuerte'],d:['ship','medio'],f:['ship','fuerte']};
 addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();
- if(HK[k])hold(HK[k]);else if(IK[k])impact(...IK[k]);else if(k==='v')toggleView();else if(k==='r')toggleWho()});
+ if(HK[k])hold(HK[k]);else if(k==='1'||k==='2'||k==='3')land(['suave','medio','fuerte'][+k-1]);else if(IK[k])impact(...IK[k]);else if(k==='v')toggleView();else if(k==='r')toggleWho()});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(HK[k]&&held===HK[k])release()});
 addEventListener('blur',release);
 }
