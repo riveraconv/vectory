@@ -62,6 +62,11 @@ public partial class RivalShip : Node3D
 
 	public RivalCar Car => _car;
 
+	// Golpes de choque y roce (spec docs/sonido-8-choques.md, 6): los decide Main con CollisionSoundGate
+	public void PlayHitSound(HitSoundKind kind, HitSoundLevel level) => _sound?.TriggerHit(kind, level);
+	public void CutHitSound(HitSoundKind kind) => _sound?.CutHit(kind);
+	public void ScrapeSound(ScrapeAction action, ScrapeSoundKind kind) => _sound?.Scraping(action, kind);
+
 	// Rozaduras del casco (spec docs/efectos-5-danos-casco.md): las pone Main con los golpes de la carrera
 	private readonly HullWear _hullWear = new(HullWearSettings.Default);
 	private int _hullWearVersion;
@@ -134,7 +139,7 @@ public partial class RivalShip : Node3D
 		var soundRandom = new System.Random(System.Random.Shared.Next() ^ (_car.Entry.Number * 7919));
 		_sound = new RivalSynthView { Name = "EngineSound" };
 		_sound.Setup(Listener?.SoundMix, Listener?.SoundRecipe, Listener?.SoundGasBrake, Listener?.RivalVoices, CoreCatalog.For(definition.Id),
-			soundRandom.Next(), RivalEngineSynth.RandomDetune(soundRandom), Listener?.RivalLandings);
+			soundRandom.Next(), RivalEngineSynth.RandomDetune(soundRandom), Listener?.RivalLandings, Listener?.RivalHits);
 		AddChild(_sound);
 
 		_car.Damage.LevelChanged += OnDamageLevelChanged;

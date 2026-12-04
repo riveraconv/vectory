@@ -35,6 +35,9 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	private LandingRenderer _landings;   // el de todos los rivales (Player.RivalLandings), con una plaza para este
 	private int _landingSlot = -1;
 	private SynthRandom _landingSeeds;
+	private CollisionRenderer _hits;   // el de todos los rivales (Player.RivalHits), con dos plazas para este: barrera y naves (sonido-8, 6)
+	private int _hitSlot = -1;
+	private SynthRandom _hitSeeds;
 	private int _groupSlot = -1;
 	private int _seed;
 	private double _detune;
@@ -53,8 +56,9 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	// Player) y el
 	// núcleo de su nave
 	public void Setup(SynthMix mix, EngineRecipe recipe, GasBrakeSettings gasBrake, RivalVoiceGroup group, ShipCore core, int seed,
-		double detune, LandingRenderer landings = null)
+		double detune, LandingRenderer landings = null, CollisionRenderer hits = null)
 	{
+		_hits = hits;
 		_landings = landings;
 		_group = group;
 		_mix = mix;
@@ -82,6 +86,11 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	{
 		if (_landingSlot >= 0)
 			_landings.Cancel(_landingSlot);
+		if (_hitSlot >= 0)
+		{
+			_hits.Cancel(_hitSlot);
+			_hits.Cancel(_hitSlot + 1);
+		}
 		_synth?.ResetDrive();
 	}
 
@@ -93,6 +102,34 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 			|| _synth.Distance > RivalEngineSynth.SilenceDistance)
 			return;
 		_landings.Request(_landingSlot, level, _synth.Recipe, (int)(_landingSeeds.Next() * int.MaxValue) + 1);
+	}
+
+	// Golpe de choque del rival (sonido-8, 6): lo pide con semilla nueva y los G y k de tu nave; suena en cuanto está
+	// calculado (Fill). Lejos (a más de 400 m), ni se pide
+	public void TriggerHit(HitSoundKind kind, HitSoundLevel level)
+	{
+		if (_synth == null || _hitSlot < 0 || _synth.CollisionFactor <= 0 || _synth.Distance > RivalEngineSynth.SilenceDistance)
+			return;
+		EngineRecipe r = _synth.Recipe;
+		int li = (int)level;
+		_hits.Request(_hitSlot + (int)kind, kind, level, r.HitG[li], r.HitK[li], (int)(_hitSeeds.Next() * int.MaxValue) + 1);
+	}
+
+	// Golpe sustituido o cortado (sonido-8, 5): lo pedido no llega y lo que suena se funde en 5 ms
+	public void CutHit(HitSoundKind kind)
+	{
+		if (_hitSlot >= 0)
+			_hits.Cancel(_hitSlot + (int)kind);
+		_synth?.CutHit(kind);
+	}
+
+	// Roce continuo del rival (sonido-8, 4): lo que decide CollisionSoundGate
+	public void Scraping(ScrapeAction action, ScrapeSoundKind kind)
+	{
+		if (action == ScrapeAction.None || _synth == null)
+			return;
+		int seed = action == ScrapeAction.Start ? (int)(_hitSeeds.Next() * int.MaxValue) + 1 : 0;
+		_synth.Scraping(action, kind, seed);
 	}
 
 	// Final del impulso del boost del rival (sonido-6, 5): su cola, entera (full) o corta
@@ -122,6 +159,12 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_groupSlot = _group?.Register() ?? -1;
 		_landingSlot = _landings?.AddSlot() ?? -1;
 		_landingSeeds = new SynthRandom(_seed ^ 0x5A17);
+		if (_hits != null)
+		{
+			_hitSlot = _hits.AddSlot();
+			_hits.AddSlot();
+		}
+		_hitSeeds = new SynthRandom(_seed ^ 0x3C41);
 		Stream = new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
 	}
 
@@ -161,6 +204,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.TailFactor = _mix.RivalTail;
 		_synth.LandingFactor = _mix.RivalLanding;
 		_synth.LandingFar = _mix.RivalLandingFar;
+		_synth.CollisionFactor = _mix.RivalCollision;
 		_synth.Reach = _mix.RivalReach;
 		_synth.DopplerAmount = _mix.RivalDoppler;
 		_synth.GasHold = _mix.RivalGasHold;
@@ -239,6 +283,10 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		// Solo hasta el adelanto (GeneratorLead), no el búfer entero: si no, todo sonaba unos 190 ms tarde
 		if (_landingSlot >= 0 && _landings.TryTake(_landingSlot, out float[] landing, out int length))
 			_synth.PlayLanding(landing, length);
+		if (_hitSlot >= 0)
+			for (int k = 0; k < 2; k++)
+				if (_hits.TryTake(_hitSlot + k, out float[] hit, out int hitLength))
+					_synth.PlayHit((HitSoundKind)k, hit, hitLength);
 		int available = _playback.GetFramesAvailable();
 		int chunks = GeneratorLead.Chunks(_capacity, available, GeneratorLead.Frames(_mix.AudioLead, _rate, Chunk), Chunk);
 		for (int c = 0; c < chunks; c++)

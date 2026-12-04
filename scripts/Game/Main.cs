@@ -161,6 +161,7 @@ public partial class Main : Node3D
 	private readonly Vectory.Audio.CollisionSoundGate _hitGate = new();
 	private double _hitClock;
 	private readonly int[] _hitRespawns = new int[16];
+	private readonly Vectory.Audio.ScrapeSoundKind[] _scrapeKinds = new Vectory.Audio.ScrapeSoundKind[16];   // roce de cada nave en este paso, por id
 
 	// Las demás naves de la carrera (rivales y naves de prueba; el fantasma no entra) y el radar que las lee
 	private readonly RaceShipList _raceShips = new();
@@ -508,10 +509,10 @@ public partial class Main : Node3D
 		_player.StepCrashFeel(delta);
 	}
 
-	// Golpes de choque y roce de este paso (spec docs/sonido-8-choques.md): los golpes de todas las naves pasan por la puerta sin metralleta
-	// (contra la barrera, y entre naves solo en RACE); por ahora suenan los que caen en tu nave (etapa 1; los rivales, en la
-	// 3). Solo los golpes que cuentan (la espera de 0,3 s); sin contacto entre naves (F9 CONTACT, atravesables) no hay avisos.
-	// El roce continuo, por ahora solo el de tu nave (etapa 2)
+	// Golpes de choque y roce de este paso (spec docs/sonido-8-choques.md): los golpes de todas las naves pasan por la puerta
+	// sin metralleta (contra la barrera, y entre naves solo en RACE) y suenan en la nave que diga, la tuya o un rival (etapa
+	// 3). Solo los golpes que cuentan (la espera de 0,3 s); sin contacto entre naves (F9 CONTACT, atravesables) no hay
+	// avisos. Lo de un rival a más de 400 m de tu nave ni se pasa a la puerta: no suena (6)
 	private void UpdateCollisionSounds(double delta)
 	{
 		_hitClock += delta;
@@ -519,62 +520,111 @@ public partial class Main : Node3D
 		gate.HitCooldown = _player.SynthHitSoundCooldown;
 		gate.MaxVoices = _player.SynthMaxHitVoices;
 		gate.PlayerId = _player.Id;
+		gate.ScrapeHold = _player.SynthScrapeHold;
 		double t = _hitClock;
 
-		// Recolocación: su ventana a 0 y sus golpes fuera (tu nave ya los corta en ResetDrive)
+		// Recolocación: su ventana a 0 y sus golpes fuera (las naves ya los cortan en su ResetDrive)
 		ResetHitsOnRespawn(_player.Id, _playerRespawns);
 		if (_rivals != null)
 			for (int ri = 0; ri < _rivals.Ships.Count; ri++)
 				ResetHitsOnRespawn(_rivals.Ships[ri].Car.Id, _rivals.Ships[ri].Car.Respawns);
 
-		gate.ScrapeHold = _player.SynthScrapeHold;
 		BarrierTouch touch = _player.LastBarrierTouch;
 		if (touch.Contact && Vectory.Audio.CollisionSoundGate.TryLevel(touch.IsNewImpact, touch.Level, out var level))
 			ApplyHit(gate.Barrier(_player.Id, level, t, 0));
-		UpdatePlayerScrape(gate, touch, t);
-		if (_rivals == null)
-			return;
-		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
+		if (_rivals != null)
 		{
-			RivalCar car = _rivals.Ships[ri].Car;
-			BarrierTouch rt = car.LastTouch;
-			if (rt.Contact && Vectory.Audio.CollisionSoundGate.TryLevel(rt.IsNewImpact, rt.Level, out var rl))
-				ApplyHit(gate.Barrier(car.Id, rl, t, DistanceToPlayer(car.Id)));
-		}
-		for (int ci = 0; ci < _rivals.Contacts.Events.Count; ci++)
-		{
-			ShipContactEvent e = _rivals.Contacts.Events[ci];
-			if (!Vectory.Audio.CollisionSoundGate.TryLevel(e.IsNewImpact, e.Level, out var el))
-				continue;
-			int rammer = e.RoleA == ContactRole.Rammer ? e.A : e.RoleB == ContactRole.Rammer ? e.B : -1;
-			ApplyHit(gate.Ships(e.A, e.B, rammer, el, t, DistanceToPlayer(e.A), DistanceToPlayer(e.B)));
-		}
-	}
-
-	// Roce continuo de tu nave (spec docs/sonido-8-choques.md, 4.3 y 5.4): cualquier paso en contacto con la barrera que no
-	// sea un golpe que cuenta, o un roce con otra nave (de lado o por detrás); si roza la barrera y una nave a la vez, manda
-	// la barrera. Un golpe suena encima del roce, que sigue
-	private void UpdatePlayerScrape(Vectory.Audio.CollisionSoundGate gate, in BarrierTouch touch, double t)
-	{
-		var kind = Vectory.Audio.ScrapeSoundKind.None;
-		if (touch.Contact && !touch.IsNewImpact)
-			kind = Vectory.Audio.ScrapeSoundKind.Barrier;
-		else if (_rivals != null)
-		{
-			for (int ci = 0; ci < _rivals.Contacts.Events.Count && kind == Vectory.Audio.ScrapeSoundKind.None; ci++)
+			for (int ri = 0; ri < _rivals.Ships.Count; ri++)
+			{
+				RivalCar car = _rivals.Ships[ri].Car;
+				BarrierTouch rt = car.LastTouch;
+				if (rt.Contact && Vectory.Audio.CollisionSoundGate.TryLevel(rt.IsNewImpact, rt.Level, out var rl))
+				{
+					double d = DistanceToPlayer(car.Id);
+					if (d <= Vectory.Audio.RivalEngineSynth.SilenceDistance)
+						ApplyHit(gate.Barrier(car.Id, rl, t, d));
+				}
+			}
+			for (int ci = 0; ci < _rivals.Contacts.Events.Count; ci++)
 			{
 				ShipContactEvent e = _rivals.Contacts.Events[ci];
-				if (e.IsNewImpact || (e.A != _player.Id && e.B != _player.Id))
+				if (!Vectory.Audio.CollisionSoundGate.TryLevel(e.IsNewImpact, e.Level, out var el))
 					continue;
-				if (e.Graze == GrazeKind.Side)
-					kind = Vectory.Audio.ScrapeSoundKind.Side;
-				else if (e.Graze == GrazeKind.Rear)
-					kind = Vectory.Audio.ScrapeSoundKind.Rear;
+				double dA = DistanceToPlayer(e.A), dB = DistanceToPlayer(e.B);
+				if (dA > Vectory.Audio.RivalEngineSynth.SilenceDistance && dB > Vectory.Audio.RivalEngineSynth.SilenceDistance)
+					continue;
+				int rammer = e.RoleA == ContactRole.Rammer ? e.A : e.RoleB == ContactRole.Rammer ? e.B : -1;
+				ApplyHit(gate.Ships(e.A, e.B, rammer, el, t, dA, dB));
 			}
 		}
-		Vectory.Audio.ScrapeAction action = gate.Scrape(_player.Id, kind, t);
-		if (action != Vectory.Audio.ScrapeAction.None)
-			_player.ScrapeSound(action, action == Vectory.Audio.ScrapeAction.Stop ? gate.ScrapeKind(_player.Id) : kind);
+		UpdateScrapes(gate, touch, t);
+	}
+
+	// Roce continuo de todas las naves (spec docs/sonido-8-choques.md, 4.3 y 5.4): cualquier paso en contacto con la barrera
+	// que no sea un golpe que cuenta, o un roce con otra nave (de lado o por detrás); si roza la barrera y una nave a la vez,
+	// manda la barrera. Un roce entre dos naves suena una vez, como los golpes (5.3): en tu nave si está en la pareja; si no,
+	// en la de menor identificador. Un golpe suena encima del roce, que sigue. Un rival a más de 400 m no roza
+	private void UpdateScrapes(Vectory.Audio.CollisionSoundGate gate, in BarrierTouch touch, double t)
+	{
+		Vectory.Audio.ScrapeSoundKind[] kinds = _scrapeKinds;
+		System.Array.Clear(kinds);
+		if (touch.Contact && !touch.IsNewImpact)
+			SetScrape(_player.Id, Vectory.Audio.ScrapeSoundKind.Barrier);
+		if (_rivals != null)
+		{
+			for (int ri = 0; ri < _rivals.Ships.Count; ri++)
+			{
+				RivalCar car = _rivals.Ships[ri].Car;
+				if (car.LastTouch.Contact && !car.LastTouch.IsNewImpact)
+					SetScrape(car.Id, Vectory.Audio.ScrapeSoundKind.Barrier);
+			}
+			for (int ci = 0; ci < _rivals.Contacts.Events.Count; ci++)
+			{
+				ShipContactEvent e = _rivals.Contacts.Events[ci];
+				if (e.IsNewImpact)
+					continue;
+				var kind = e.Graze == GrazeKind.Side ? Vectory.Audio.ScrapeSoundKind.Side
+					: e.Graze == GrazeKind.Rear ? Vectory.Audio.ScrapeSoundKind.Rear : Vectory.Audio.ScrapeSoundKind.None;
+				if (kind == Vectory.Audio.ScrapeSoundKind.None)
+					continue;
+				int id = e.A == _player.Id || e.B == _player.Id ? _player.Id : System.Math.Min(e.A, e.B);
+				SetScrape(id, kind);
+			}
+		}
+
+		ScrapeShip(gate, _player.Id, t);
+		if (_rivals != null)
+			for (int ri = 0; ri < _rivals.Ships.Count; ri++)
+			{
+				int id = _rivals.Ships[ri].Car.Id;
+				if (id >= 0 && id < kinds.Length && kinds[id] != Vectory.Audio.ScrapeSoundKind.None
+					&& DistanceToPlayer(id) > Vectory.Audio.RivalEngineSynth.SilenceDistance)
+					kinds[id] = Vectory.Audio.ScrapeSoundKind.None;
+				ScrapeShip(gate, id, t);
+			}
+	}
+
+	// El roce de la nave id en este paso, si no tiene ya uno (la barrera va primero)
+	private void SetScrape(int id, Vectory.Audio.ScrapeSoundKind kind)
+	{
+		if (id >= 0 && id < _scrapeKinds.Length && _scrapeKinds[id] == Vectory.Audio.ScrapeSoundKind.None)
+			_scrapeKinds[id] = kind;
+	}
+
+	private void ScrapeShip(Vectory.Audio.CollisionSoundGate gate, int id, double t)
+	{
+		if (id < 0 || id >= _scrapeKinds.Length)
+			return;
+		Vectory.Audio.ScrapeSoundKind kind = _scrapeKinds[id];
+		Vectory.Audio.ScrapeAction action = gate.Scrape(id, kind, t);
+		if (action == Vectory.Audio.ScrapeAction.None)
+			return;
+		if (action == Vectory.Audio.ScrapeAction.Stop)
+			kind = gate.ScrapeKind(id);
+		if (id == _player.Id)
+			_player.ScrapeSound(action, kind);
+		else
+			RivalById(id)?.ScrapeSound(action, kind);
 	}
 
 	private void ResetHitsOnRespawn(int id, int respawns)
@@ -585,31 +635,51 @@ public partial class Main : Node3D
 		_hitGate.ResetShip(id);
 	}
 
-	// Lo que decide la puerta: cortes (fundido de 5 ms) y el golpe. Solo en tu nave por ahora
+	// Lo que decide la puerta: cortes (fundido de 5 ms) y el golpe, en tu nave o en el rival que toque
 	private void ApplyHit(in Vectory.Audio.HitSoundDecision d)
 	{
-		if (d.CutShip == _player.Id)
-			_player.CutHitSound(d.CutKind);
-		if (d.CutShip2 == _player.Id)
-			_player.CutHitSound(d.CutKind2);
-		if (d.Play && d.Ship == _player.Id)
+		if (d.CutShip >= 0)
+			CutHit(d.CutShip, d.CutKind);
+		if (d.CutShip2 >= 0)
+			CutHit(d.CutShip2, d.CutKind2);
+		if (!d.Play)
+			return;
+		if (d.Ship == _player.Id)
 			_player.PlayHitSound(d.Kind, d.Level);
+		else
+			RivalById(d.Ship)?.PlayHitSound(d.Kind, d.Level);
 	}
 
-	// Distancia en planta de una nave a la tuya (para el tope de golpes a la vez)
+	private void CutHit(int ship, Vectory.Audio.HitSoundKind kind)
+	{
+		if (ship == _player.Id)
+			_player.CutHitSound(kind);
+		else
+			RivalById(ship)?.CutHitSound(kind);
+	}
+
+	private RivalShip RivalById(int id)
+	{
+		if (_rivals == null)
+			return null;
+		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
+			if (_rivals.Ships[ri].Car.Id == id)
+				return _rivals.Ships[ri];
+		return null;
+	}
+
+	// Distancia en planta de una nave a la tuya (para el tope de golpes a la vez y el corte de 400 m)
 	private double DistanceToPlayer(int id)
 	{
 		if (id == _player.Id)
 			return 0;
 		Vector3 g = _player.GlobalPosition;
 		var p = new System.Numerics.Vector2(g.X, g.Z);
-		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
-			if (_rivals.Ships[ri].Car.Id == id)
-			{
-				System.Numerics.Vector3 c = _rivals.Ships[ri].Car.Position;
-				return System.Numerics.Vector2.Distance(p, new System.Numerics.Vector2(c.X, c.Z));
-			}
-		return double.MaxValue;
+		RivalShip ship = RivalById(id);
+		if (ship == null)
+			return double.MaxValue;
+		System.Numerics.Vector3 c = ship.Car.Position;
+		return System.Numerics.Vector2.Distance(p, new System.Numerics.Vector2(c.X, c.Z));
 	}
 
 	// Las rozaduras de un contacto entre naves, en la nave id

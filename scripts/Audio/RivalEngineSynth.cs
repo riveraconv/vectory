@@ -19,7 +19,7 @@ namespace Vectory.Audio;
 // tono por el desafinado y el Doppler de cada bloque. Y la firma de su nave (5, ShipSignature), con el tsik de BLADE al soltar y al
 // empezar a frenar y el quejido de HAMMER al frenar (su fuerza de frenada, brS), este con el Doppler. Y la cola del boost de
 // su nave (docs/sonido-6-cola-boost.md, 5, BoostTail), × 0,87, con el tono y el Doppler de cuando acaba el impulso. Y el
-// aterrizaje (docs/sonido-7-aterrizaje.md, 5, LandingVoice), × 1 sin pasar por el tanh y más fuerte de lejos (LandingFar; decisión del usuario: con el 0,87 de la spec apenas se oía), sin Doppler. Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
+// aterrizaje (docs/sonido-7-aterrizaje.md, 5, LandingVoice), × 1 sin pasar por el tanh y más fuerte de lejos (LandingFar; decisión del usuario: con el 0,87 de la spec apenas se oía), sin Doppler. Y los golpes de choque y el roce continuo (docs/sonido-8-choques.md, 6), por el mismo camino que el aterrizaje, × CollisionFactor; lejos, sin golpes y el roce se apaga sin clic. Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
 // calcula. A más de 400 m los suavizados de la conducción siguen avanzando, sin calcular voces.
 public sealed class RivalEngineSynth
 {
@@ -43,7 +43,10 @@ public sealed class RivalEngineSynth
 	private bool _tailPending, _tailFull;
 	private readonly LandingVoice _landing;
 	private readonly Biquad _landDistLP = new(), _landCabLP = new();   // los de distancia y cabina, solo para el aterrizaje
-	private bool _landingWas;
+	private bool _landingWas;   // sonaba algo de fuera del tanh (aterrizaje, golpes o roce) en el bloque anterior
+	private readonly LandingVoice _hitBarrier, _hitShips;   // golpes de choque (sonido-8, 6): como el aterrizaje
+	private readonly ScrapeVoice _scrape;                   // roce continuo (sonido-8, 4 y 6)
+	private readonly float[] _scrapeBlock = new float[EngineSynth.BlockSize];
 	private bool _previousGas, _previousBrake;
 	private readonly Biquad _coreLP = new(), _thrBP = new(), _distLP = new(), _cabLP = new(), _whooshBP = new();
 	private double _coreGain;
@@ -81,6 +84,8 @@ public sealed class RivalEngineSynth
 	// reproductor 3D (entero hasta Reach m, luego Reach / d): × (d / Reach)^LandingFar; 0, sin compensar; 1, igual a cualquier distancia
 	public float LandingFar = 0.7f;
 	public float Reach = SynthMix.Default.RivalReach;
+	// golpes y roce (sonido-8, 6): × sobre los de tu nave (SynthMix), como el aterrizaje: sin tanh y con la ley de lejos; a 0 no suenan
+	public float CollisionFactor = 1f;
 	public float DopplerAmount = 1f;
 	public float GasHold = RivalDriveHold.DefaultGasHold, BrakeHold = RivalDriveHold.DefaultBrakeHold;
 
@@ -93,6 +98,9 @@ public sealed class RivalEngineSynth
 	public ShipSignature Signature => _signature;
 	public BoostTail Tail => _tail;
 	public LandingVoice Landing => _landing;
+	public LandingVoice HitBarrier => _hitBarrier;
+	public LandingVoice HitShips => _hitShips;
+	public ScrapeVoice Scrape => _scrape;
 	// Lo que multiplica el golpe, su eco y su pop (sonido-5, 4.2 y 4.3): × 0,87 y su capa
 	public double KickGain => CoreFactor * KickLayer;
 	public bool HeldGas => _hold.Gas;
@@ -129,6 +137,9 @@ public sealed class RivalEngineSynth
 		_signature = new ShipSignature(_core.Core, sampleRate, seed, seed);
 		_tail = new BoostTail(sampleRate, seed, seed);
 		_landing = new LandingVoice(sampleRate);
+		_hitBarrier = new LandingVoice(sampleRate);
+		_hitShips = new LandingVoice(sampleRate);
+		_scrape = new ScrapeVoice(sampleRate);
 		Rate =CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
 		RateTarget = Rate;
 		_antiGrav.Settle(Rate * detune, Recipe);
@@ -171,12 +182,50 @@ public sealed class RivalEngineSynth
 		_landing.Play(buffer, length, LandingFactor * Recipe.LandingVolume);
 	}
 
+	// Golpe de choque del rival (sonido-8, 6): las primeras length muestras de buffer (CollisionRenderer de los rivales),
+	// × CollisionFactor y CollisionVolume, por el camino del aterrizaje (sin tanh, distancia, cabina y ley de lejos), sin
+	// Doppler. Lejos (a más de 400 m) o con el factor a 0, no empieza; si suena otro del mismo tipo, se funde en 5 ms
+	public void PlayHit(HitSoundKind kind, float[] buffer, int length)
+	{
+		if (Distance > SilenceDistance || CollisionFactor <= 0)
+			return;
+		(kind == HitSoundKind.Barrier ? _hitBarrier : _hitShips).Play(buffer, length, CollisionFactor * Recipe.CollisionVolume);
+	}
+
+	// Golpe sustituido o cortado (sonido-8, 5): fundido de 5 ms
+	public void CutHit(HitSoundKind kind)
+	{
+		(kind == HitSoundKind.Barrier ? _hitBarrier : _hitShips).Cut();
+	}
+
+	// Roce continuo del rival (sonido-8, 4): lo que decide CollisionSoundGate. Lejos o con el factor a 0 no arranca
+	public void Scraping(ScrapeAction action, ScrapeSoundKind kind, int seed)
+	{
+		switch (action)
+		{
+			case ScrapeAction.Start:
+				if (Distance <= SilenceDistance && CollisionFactor > 0)
+					_scrape.Start(kind, seed);
+				break;
+			case ScrapeAction.SetType:
+				if (_scrape.On)
+					_scrape.SetType(kind);
+				break;
+			case ScrapeAction.Stop:
+				_scrape.Stop();
+				break;
+		}
+	}
+
 	// Recolocación (sonido-5, 9): gas, boost y unl a 0 al momento, sin retenidos; el núcleo 2, sin bajada ni frenada; se
-	// cortan sin sonido el golpe, su eco, su pop, el tsik y la cola del boost, y no salta otro al seguir pisando; brS a 0
+	// cortan sin sonido el golpe, su eco, su pop, el tsik, la cola del boost, el aterrizaje, los golpes de choque y el roce, y no salta otro al seguir pisando; brS a 0
 	public void ResetDrive()
 	{
 		_tail.Stop();
 		_landing.Stop();
+		_hitBarrier.Stop();
+		_hitShips.Stop();
+		_scrape.Silence();
 		_tailPending = false;
 		Gas = 0;
 		Boost = 0;
@@ -189,6 +238,15 @@ public sealed class RivalEngineSynth
 		_signature.Reset();
 		BrakeStrength = 0;
 		_previousGas = _previousBrake = false;
+	}
+
+	// El roce de este bloque en _scrapeBlock, con los G de la receta
+	private void MixScrape(int n, EngineRecipe r)
+	{
+		_scrape.WallG = r.ScrapeG[0];
+		_scrape.SideG = r.ScrapeG[1];
+		_scrape.RearG = r.ScrapeG[2];
+		_scrape.Mix(_scrapeBlock, 0, n);
 	}
 
 	public void Mix(float[] output, int frames)
@@ -280,7 +338,21 @@ public sealed class RivalEngineSynth
 			double farFac = ScaledDoppler(Doppler, DopplerAmount);
 			_antiGrav.Block(n, v2, top, g, gon, brake, RateTarget * Detune * farFac, false, 0, r);
 			_signature.Block(n, v2, top, g, RateTarget * Detune * farFac, BrakeStrength, 0, 0, farFac, r);
-			Array.Clear(buf, offset, n);
+			// Ni golpes de choque; el roce que sonaba se suelta y se apaga sin clic (sonido-8, 6), por su camino de siempre
+			_hitBarrier.Stop();
+			_hitShips.Stop();
+			if (!_scrape.Active)
+			{
+				_landingWas = false;
+				Array.Clear(buf, offset, n);
+				return;
+			}
+			_scrape.Stop();
+			MixScrape(n, r);
+			double fadeGain = r.ScrapeVolume * CollisionFactor * LandingDistanceGain(Distance, Reach, LandingFar) * Master;
+			double fadeCabin = 1 - (1 - CabinVolume) * Cabin;
+			for (int i = 0; i < n; i++)
+				buf[offset + i] = (float)(_landCabLP.Process(_landDistLP.Process(_scrapeBlock[i] * fadeGain)) * fadeCabin);
 			return;
 		}
 
@@ -340,7 +412,19 @@ public sealed class RivalEngineSynth
 		bool tailing = _tail.Active;
 		if (LandingFactor <= 0)
 			_landing.Stop();
-		bool landing = _landing.Active;
+		if (CollisionFactor <= 0)
+		{
+			_hitBarrier.Stop();
+			_hitShips.Stop();
+			_scrape.Silence();
+		}
+		// Golpes de choque y roce (sonido-8, 6): por el mismo camino que el aterrizaje
+		bool hits = _hitBarrier.Active || _hitShips.Active;
+		bool scraping = _scrape.Active;
+		if (scraping)
+			MixScrape(n, r);
+		double scrapeVolume = r.ScrapeVolume * CollisionFactor;
+		bool landing = _landing.Active || hits || scraping;
 		// El aterrizaje va aparte del tanh (decisión del usuario: con él, subirlo apenas se oía, el tanh se comía la ganancia):
 		// por su propia copia del filtro de distancia y de la cabina, × la ganancia de lejos, y se suma a la salida
 		double landingGain = landing ? LandingDistanceGain(Distance, Reach, LandingFar) * Master : 0;
@@ -385,7 +469,14 @@ public sealed class RivalEngineSynth
 			m = _cabLP.Process(m) * cabinGain * (gr0 + grStep * (i + 1));
 			double y = Math.Tanh(m * master);
 			if (landing)
-				y += _landCabLP.Process(_landDistLP.Process(_landing.Sample() * landingGain)) * cabinGain;
+			{
+				double land = _landing.Sample();
+				if (hits)
+					land += _hitBarrier.Sample() + _hitShips.Sample();
+				if (scraping)
+					land += _scrapeBlock[i] * scrapeVolume;
+				y += _landCabLP.Process(_landDistLP.Process(land * landingGain)) * cabinGain;
+			}
 			buf[offset + i] = (float)y;
 		}
 	}

@@ -1247,6 +1247,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido: sin roces, salida de tu nave igual al bit que el commit anterior; `Mix` no reserva memoria. Carrera de 90 s sin ventana con el piloto: un roce por detrás detectado, sin errores.
 - Trampa: sin ventana, el roce sigue «activo» muchos segundos de juego tras parar; es el audio falso a tiempo real frente a la simulación acelerada (en tiempo real tarda lo que debe), no una voz colgada.
 
+## Sonido 8: etapa 3, golpes y roce de los rivales (cierre, 0.35.0)
+
+(spec `docs/sonido-8-choques.md` v1.1, sección 6): hecha, con tests de la lógica pura y validada por el usuario jugando. Cierra la spec; versión 0.35.0.
+
+- Cada rival con dos voces de golpe (`LandingVoice`, barrera y naves) y su `ScrapeVoice`. Los golpes se calculan en un hilo para todos (`Player.RivalHits`, `CollisionRenderer` con dos plazas por rival: unos 32 MB reservados al montar la carrera).
+- **Decisión del usuario** (etapa 1, en vez del 0,87 de la spec): van por el camino del aterrizaje del rival, fuera de su tanh, por su copia del filtro de distancia y de la cabina, con la ley de lejos del aterrizaje (`SynthRivalLandingFar`) y factor 1 (`SynthRivalCollision`, nuevo). Sin Doppler.
+- `Main` reparte lo que decide `CollisionSoundGate` a tu nave o al rival por su id. El roce entre dos naves suena una vez, como los golpes: en tu nave si está en la pareja; si no, en la de menor id. Lo de un rival a más de 400 m de tu nave ni llega a la puerta (no ocupa voces del tope).
+- Al cruzar los 400 m el roce se suelta y se apaga sin clic (el rival sigue calculando solo eso); los golpes se cortan, como su aterrizaje.
+- Medido: sin choques, salida de tu nave y de los rivales igual al bit que el commit anterior (con aterrizaje, en cabina y fuera, cruzando los 400 m); mezclar golpes y roce no reserva memoria. Carrera de 90 s sin ventana con el piloto: golpes de barrera y entre rivales, roces de barrera y de lado, sin errores.
+- Trampa: un hilo para todos los rivales; varios golpes a la vez (la salida) se calculan uno detrás de otro y el último puede llegar unas decenas de ms tarde.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
