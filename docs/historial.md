@@ -1341,6 +1341,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - La spec habla de `tanh(m · master)` en tu nave: no hay `tanh` desde la sonido-4; el soplido va antes de `× master`.
 - Medido: con el soplido callado, la salida de tu nave es igual muestra a muestra; `Mix` no reserva memoria. Sonda con el piloto en `circuit_01` (~42 s): el soplido sonó en un tercio de los frames y llegó a tope; peor frame 27–37 ms y 1–2 frames lentos por pasada, igual que con sus volúmenes a 0.
 
+## Sonido 10: etapa 2, soplido de muros de los rivales (cierre, 0.38.0)
+
+(spec `docs/sonido-10-muros.md` v1.0, sección 6): hecha, con tests de la lógica pura y validada por el usuario jugando. Cierra la spec; versión 0.38.0.
+
+- Cada rival lleva su `WallAirVoice` dentro de `RivalEngineSynth`, mono, sumada antes de sus graves, su filtro de distancia, su cabina y su tanh, y con su envío al eco. Su `gap` lo calcula `Main.UpdateWallSounds` con su semiancho; sin lado (lo pone su reproductor 3D). Capa `RivalWall` (`SynthRivalWall`, 100 %) en el subgrupo Rivales.
+- A más de 400 m la voz vuelve a reposo; con la capa a 0 o lejos del muro, la salida del rival es igual muestra a muestra.
+- Medido en RACE con el piloto en `circuit_01` (7 pasadas, ~40 s): el soplido de algún rival sonó en casi la mitad de los frames, hasta 6 a la vez; peor frame 12–31 ms y 0–2 frames lentos por pasada, igual con la capa y los volúmenes a 0.
+- Visto una vez, con el soplido apagado: `InvalidOperationException: Handle is not initialized` en consola de una sonda. No se repitió en cinco pasadas más ni se sabe de dónde viene; no parece de esta spec.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

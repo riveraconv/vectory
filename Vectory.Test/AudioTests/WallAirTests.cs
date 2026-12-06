@@ -292,6 +292,116 @@ public class WallAirTests
         Assert.True(diff > 1);
     }
 
+    // ---- Rivales (sección 6) ----
+
+    private static RivalEngineSynth Rival(float gap, float distance = 20f, bool cockpit = false, float doppler = 1f) =>
+        new(Sr, 9, 1.0)
+        {
+            SpeedRatio = 1f, Accelerate = true, Distance = distance, Cockpit = cockpit, DopplerTarget = doppler,
+            WallDistance = gap
+        };
+
+    private static void Run(RivalEngineSynth rival, float[] buf, int chunks)
+    {
+        for (int k = 0; k < chunks; k++)
+            rival.Mix(buf, buf.Length);
+    }
+
+    [Theory]
+    [InlineData(10f, 1f)]   // lejos del muro
+    [InlineData(0f, 0f)]    // pegado con la capa rwall a 0
+    public void Rival_SilentWallLeavesItsOutputTheSame(float gap, float layer)
+    {
+        RivalEngineSynth plain = Rival(WallGap.Far);
+        RivalEngineSynth near = Rival(gap);
+        near.WallLayer = layer;
+        var a = new float[256];
+        var b = new float[256];
+        for (int k = 0; k < 200; k++)
+        {
+            plain.Mix(a, 256);
+            near.Mix(b, 256);
+            Assert.Equal(a, b);
+        }
+        Assert.False(near.Wall.Active);
+    }
+
+    [Fact]
+    public void Rival_NearTheWallItSoundsWithItsDoppler()
+    {
+        RivalEngineSynth plain = Rival(WallGap.Far, doppler: 1.2f);
+        RivalEngineSynth near = Rival(0.3f, doppler: 1.2f);
+        var a = new float[256];
+        var b = new float[256];
+        Run(plain, a, 200);
+        Run(near, b, 200);
+
+        Assert.True(near.Wall.Active);
+        Assert.Equal(1700 * 1.2, near.Wall.AirFrequency, 0);
+        Assert.Equal(3200 * 1.2, near.Wall.WhistleFrequency, 0);
+        Assert.Equal(0.10 * 0.9 * 2.5, near.Wall.Gain, 3);
+        Assert.NotEqual(a, b);
+    }
+
+    [Fact]
+    public void Rival_InTheCockpitDoublesAndTimesTheLayer()
+    {
+        RivalEngineSynth near = Rival(0.3f, cockpit: true);
+        near.WallLayer = 0.5f;
+        Run(near, new float[256], 200);
+
+        Assert.Equal(0.20 * 0.9 * 2.5 * 0.5, near.Wall.Gain, 3);
+    }
+
+    [Fact]
+    public void Rival_FartherThan400MetresIsSilent()
+    {
+        RivalEngineSynth near = Rival(0.3f);
+        Run(near, new float[256], 100);
+        Assert.True(near.Wall.Active);
+
+        near.Distance = 450f;
+        Run(near, new float[256], 2);
+        Assert.False(near.Wall.Active);
+        Assert.Equal(0, near.Wall.Gain);
+    }
+
+    [Fact]
+    public void Rival_GoesToItsTunnelSend()
+    {
+        RivalEngineSynth plain = Rival(WallGap.Far);
+        RivalEngineSynth near = Rival(0.3f);
+        var sendA = new float[256];
+        var sendB = new float[256];
+        plain.TunnelSend = sendA;
+        near.TunnelSend = sendB;
+        plain.TunnelInside = 1f;
+        near.TunnelInside = 1f;
+        Run(plain, new float[256], 200);
+        Run(near, new float[256], 200);
+
+        double diff = 0;
+        for (int i = 0; i < 256; i++)
+            diff += Math.Abs(sendB[i] - sendA[i]);
+        Assert.True(diff > 0.1);
+    }
+
+    [Fact]
+    public void Rival_MixWithTheWallDoesNotAllocate()
+    {
+        RivalEngineSynth near = Rival(0.3f);
+        var buf = new float[256];
+        JitWarmup.Run(() => near.Mix(buf, 256));
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int k = 0; k < 200; k++)
+        {
+            near.WallDistance = 0.3f + k * 0.02f;
+            near.Mix(buf, 256);
+        }
+        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+    }
+
     // ---- 10. Reset ----
 
     [Fact]

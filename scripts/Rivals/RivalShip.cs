@@ -66,6 +66,8 @@ public partial class RivalShip : Node3D
 	public void PlayHitSound(HitSoundKind kind, HitSoundLevel level) => _sound?.TriggerHit(kind, level);
 	public void CutHitSound(HitSoundKind kind) => _sound?.CutHit(kind);
 	public void ScrapeSound(ScrapeAction action, ScrapeSoundKind kind) => _sound?.Scraping(action, kind);
+	// Soplido de muros (sonido-10, 6): metros hasta la barrera más cercana (lo calcula Main)
+	public void WallSound(float gap) => _sound?.SetWall(gap);
 	// Túnel (sonido-9): u de este rival y, si cruzó una boca, su golpe de aire, con su velocidad
 	public void TunnelSound(float inside, TunnelCrossing crossing)
 	{

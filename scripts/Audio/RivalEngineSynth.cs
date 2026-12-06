@@ -51,6 +51,8 @@ public sealed class RivalEngineSynth
 	private readonly LandingVoice _hitBarrier, _hitShips;   // golpes de choque (sonido-8, 6): como el aterrizaje
 	private readonly ScrapeVoice _scrape;                   // roce continuo (sonido-8, 4 y 6)
 	private readonly float[] _scrapeBlock = new float[EngineSynth.BlockSize];
+	private readonly WallAirVoice _wall;                   // soplido de muros (sonido-10, 6), mono
+	private readonly float[] _wallBlock = new float[EngineSynth.BlockSize];
 	private bool _previousGas, _previousBrake;
 	private readonly Biquad _coreLP = new(), _thrBP = new(), _distLP = new(), _cabLP = new(), _whooshBP = new();
 	private double _coreGain;
@@ -102,6 +104,10 @@ public sealed class RivalEngineSynth
 	public float TunnelInside;
 	public float[] TunnelSend;
 	public float TunnelSendVolume = 1f;
+	// Soplido de muros (sonido-10, 6): metros hasta la barrera más cercana (WallGap.Far, lejos) y la capa rwall (a 0 no se
+	// calcula). Sin lado: lo pone su reproductor 3D
+	public float WallDistance = Audio.WallGap.Far;
+	public float WallLayer = 1f;
 
 	// Suavizados, para las pruebas
 	public ShipCore Core => _core.Core;
@@ -116,6 +122,7 @@ public sealed class RivalEngineSynth
 	public LandingVoice HitShips => _hitShips;
 	public ScrapeVoice Scrape => _scrape;
 	public LandingVoice Mouth => _mouth;
+	public WallAirVoice Wall => _wall;
 	public double TunnelU => _tunnelU;
 	public double TunnelBassDb => _tunnelShelf.GainDb;
 	public double TunnelSendGain { get; private set; }   // lo que multiplica el envío en el último bloque
@@ -162,6 +169,7 @@ public sealed class RivalEngineSynth
 		_tunnelShelf = new LowShelf(sampleRate);
 		_tunnelLandShelf = new LowShelf(sampleRate);
 		_mouth = new LandingVoice(sampleRate);
+		_wall = new WallAirVoice(sampleRate, seed ^ 0x2E51);
 		Rate =CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
 		RateTarget = Rate;
 		_antiGrav.Settle(Rate * detune, Recipe);
@@ -391,6 +399,8 @@ public sealed class RivalEngineSynth
 			// Ni golpes de choque; el roce que sonaba se suelta y se apaga sin clic (sonido-8, 6), por su camino de siempre
 			_hitBarrier.Stop();
 			_hitShips.Stop();
+			if (_wall.Active || _wall.Gain > 0)
+				_wall.Reset();   // ni soplido de muros (sonido-10, 6)
 			if (!_scrape.Active)
 			{
 				_landingWas = false;
@@ -432,6 +442,10 @@ public sealed class RivalEngineSynth
 		WhooshFrequency = Follow(WhooshFrequency, 900 * fac, 0.05, dt);
 		Whoosh = Follow(Whoosh, RivalSoundMath.WhooshGain(RelativeSpeed, Distance), 0.03, dt);
 		ThrustFrequency = Follow(ThrustFrequency, 900 + 1400 * (v / top) + 800 * b, 0.05, dt);
+		// Soplido de muros (sonido-10, 6): su gap, su punta, su Doppler y el volumen de tu cámara × rwall; mono, antes de los
+		// graves, la distancia, la cabina y el tanh, y con su envío al eco
+		_wall.Update(v, top, WallDistance, 1, Cabin, fac, WallLayer, r.Wall);
+		bool walling = _wall.Mix(_wallBlock, 0, n);
 
 		_core.SetRate(Rate * Detune * fac, 0);
 		// Golpe (4.4): su tono, × el desafinado y el Doppler de cada bloque; va antes que el núcleo 2 por su espera (4.5)
@@ -523,6 +537,8 @@ public sealed class RivalEngineSynth
 				x += (_kick.Sample(i) + _pujj.Sample()) * kickGain;
 			if (tailing)
 				x += _tail.Sample();
+			if (walling)
+				x += _wallBlock[i];
 			x = _tunnelShelf.Process(x);
 			double m = _distLP.Process(x);
 			if (whoosh > 0.0005)

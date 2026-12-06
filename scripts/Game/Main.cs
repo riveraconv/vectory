@@ -545,15 +545,26 @@ public partial class Main : Node3D
 		}
 	}
 
-	// Soplido de muros (spec docs/sonido-10-muros.md, 3): metros entre el costado de tu nave y la barrera más cercana (la
-	// real, BarrierOffset; decisión del usuario) y su lado, cada paso. En el aire, lejos (no suena)
+	// Soplido de muros (spec docs/sonido-10-muros.md, 3 y 6): metros entre el costado de cada nave y la barrera más cercana
+	// (la real, BarrierOffset; decisión del usuario), cada paso; en tu nave, también su lado. En el aire, lejos (no suena)
 	private void UpdateWallSounds()
 	{
+		float offset = _track.BarrierOffset;
 		float lateral = _player.TrackLateral;
 		float gap = _player.HasTrackDistance
-			? Vectory.Audio.WallGap.Gap(lateral, _track.BarrierOffset, _player.CollisionHalfWidth)
+			? Vectory.Audio.WallGap.Gap(lateral, offset, _player.CollisionHalfWidth)
 			: Vectory.Audio.WallGap.Far;
 		_player.WallSound(gap, Vectory.Audio.WallGap.Side(lateral));
+		if (_rivals == null)
+			return;
+		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
+		{
+			RivalShip ship = _rivals.Ships[ri];
+			ShipPhysics physics = ship.Car.Physics;
+			ship.WallSound(physics.HasSurface
+				? Vectory.Audio.WallGap.Gap(physics.Surface.Lateral, offset, ship.Car.Ship.Visual.CollisionHalfWidth)
+				: Vectory.Audio.WallGap.Far);
+		}
 	}
 
 	// Golpes de choque y roce de este paso (spec docs/sonido-8-choques.md): los golpes de todas las naves pasan por la puerta

@@ -678,6 +678,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,10,0.01")] public float SynthRivalLanding = MixDefaults.RivalLanding;             // aterrizaje: × sobre el de tu nave
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalLandingFar = MixDefaults.RivalLandingFar;       // aterrizaje de lejos: 0 atenúa como el motor, 1 igual a cualquier distancia
 	[Export(PropertyHint.Range, "0,10,0.01")] public float SynthRivalCollision = MixDefaults.RivalCollision;         // golpes de choque y roce: × sobre los de tu nave
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalWall = MixDefaults.RivalWall;                   // soplido de muros (rwall)
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalDoppler = MixDefaults.RivalDoppler;             // Doppler
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalGasHold = MixDefaults.RivalGasHold;             // s sin pisar para contar como suelto
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalBrakeHold = MixDefaults.RivalBrakeHold;         // s que sigue frenando tras un pulso
@@ -967,6 +968,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		m.RivalLanding = SynthRivalLanding;
 		m.RivalLandingFar = SynthRivalLandingFar;
 		m.RivalCollision = SynthRivalCollision;
+		m.RivalWall = SynthRivalWall;
 		m.RivalDoppler = SynthRivalDoppler;
 		m.RivalGasHold = SynthRivalGasHold;
 		m.RivalBrakeHold = SynthRivalBrakeHold;

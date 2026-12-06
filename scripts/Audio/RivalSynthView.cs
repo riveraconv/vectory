@@ -154,6 +154,13 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 			_synth.TunnelInside = inside;
 	}
 
+	// Metros hasta la barrera más cercana de este paso (sonido-10, 6); WallGap.Far sin suelo debajo
+	public void SetWall(float gap)
+	{
+		if (_synth != null)
+			_synth.WallDistance = gap;
+	}
+
 	// Golpe de aire al cruzar la boca de entrada (enter) o de salida, a speed m/s (sonido-9, 5): semilla nueva cada vez;
 	// suena en cuanto está calculado (Fill). Lejos (a más de 400 m), ni se pide
 	public void TriggerMouth(bool enter, float speed)
@@ -240,6 +247,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.LandingFactor = _mix.RivalLanding;
 		_synth.LandingFar = _mix.RivalLandingFar;
 		_synth.CollisionFactor = _mix.RivalCollision;
+		_synth.WallLayer = _mix.RivalWall;
 		_synth.Reach = _mix.RivalReach;
 		_synth.DopplerAmount = _mix.RivalDoppler;
 		_synth.GasHold = _mix.RivalGasHold;

@@ -40,6 +40,7 @@ public sealed class SynthMix
 	public float RivalLanding = 1f;         // aterrizaje (sonido-7, 5): × sobre el de tu nave, sin tanh (la spec, 0,87 con él; decisión del usuario)
 	public float RivalLandingFar = 0.7f;   // aterrizaje de lejos: × (d / RivalReach)^esto (0, sin compensar la distancia)
 	public float RivalCollision = 1f;      // golpes de choque y roce (sonido-8, 6): × sobre los de tu nave, como el aterrizaje (sin tanh, con la ley de lejos)
+	public float RivalWall = 1f;           // rwall: soplido de muros (sonido-10, 6), × el volumen de tu cámara
 	// Doppler (receta.rDop): 1 = el real; fac = clamp(1 + (real − 1)·esto; 0,6; 1,6)
 	public float RivalDoppler = 1f;
 	// Gas y freno retenidos para el sonido (RivalDriveHold), s
