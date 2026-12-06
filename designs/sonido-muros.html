@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VECTORY · Soplido de muros</title>
+<style>
+/* VOICE: panel de pruebas de VECTORY, técnico y nocturno
+   IDEA: banco de pruebas de sonido: la pista es el instrumento
+   PICTURE: vista de persecución/cabina con barreras iluminadas
+   COLOUR and TYPE: noche azul, cian de barrera, naranja de acento; Rajdhani + Inter
+   LAYOUT: pista grande arriba, mandos debajo en columnas */
+:root{color-scheme:dark;--bg:#05070d;--pn:#0c1220;--ln:#1c2740;--ink:#dfe8f6;--mut:#8394b3;--cy:#2de2ff;--or:#ff7a1a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&family=Inter:wght@400;600&display=swap">
+</head>
+<body>
+<style>
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding:16px max(3vw,14px) 8px}
+h1{font:700 30px/1.05 Rajdhani,sans-serif;margin:0;letter-spacing:.02em}
+h1 b{color:var(--cy)}
+.keys{color:var(--mut);font-size:13px}
+.keys kbd{background:var(--pn);border:1px solid var(--ln);border-radius:4px;padding:1px 6px;color:var(--ink)}
+.fig{position:relative;height:min(58vh,560px);min-height:320px;margin:0 max(3vw,14px);border:1px solid var(--ln);border-radius:10px;overflow:hidden;background:#02030a}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+#go{position:absolute;inset:0;display:grid;place-items:center;background:rgba(2,3,10,.72);border:0;color:var(--ink);font:700 26px Rajdhani,sans-serif;cursor:pointer}
+#go span{border:1px solid var(--cy);padding:14px 26px;border-radius:8px;color:var(--cy)}
+</style>
+<header><h1>VECTORY · <b>Soplido de muros</b></h1>
+<div class="keys"><kbd>W</kbd>/<kbd>↑</kbd> gas · <kbd>S</kbd>/<kbd>↓</kbd> freno · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> lateral · <kbd>Espacio</kbd> boost</div></header>
+<div class="fig"><canvas id="cv"></canvas><button id="go"><span>Pulsa para arrancar el sonido</span></button></div>
+
+<style>
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;padding:16px max(3vw,14px) 28px}
+.box{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:14px}
+.box h2{font:700 17px Rajdhani,sans-serif;margin:0 0 10px;color:var(--mut);letter-spacing:.04em}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.seg button,.btn{min-height:40px;padding:6px 12px;border-radius:7px;border:1px solid var(--ln);background:#0a0f1b;color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.seg button.on{border-color:var(--cy);color:var(--cy);background:#07202a}
+.btn.or{border-color:var(--or);color:var(--or)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.var{display:grid;gap:6px}
+.var button{text-align:left;display:block;width:100%;min-height:54px}
+.var button small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.var button.on small{color:#9fe9f7}
+label.ck{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
+label.ck input{width:18px;height:18px;accent-color:var(--cy)}
+.row{display:flex;align-items:center;gap:10px}
+.row input[type=range]{flex:1;accent-color:var(--cy)}
+.note{color:var(--mut);font-size:13px;margin:8px 0 0}
+pre{background:#060a14;border:1px solid var(--ln);border-radius:6px;padding:8px;font-size:12px;white-space:pre-wrap;margin:8px 0 0}
+</style>
+<section class="ctl">
+ <div class="box">
+  <h2>NAVE</h2>
+  <div class="seg" id="ships"></div>
+  <h2>SOPLIDO</h2>
+  <p class="note" style="margin:0">Silbido de ala, el mismo para todas las naves. La nave solo cambia el motor y el color.</p>
+ </div>
+ <div class="box">
+  <h2>ESCENA</h2>
+  <div class="seg" id="view"><button data-v="chase" class="on">Persecución</button><button data-v="cab">Cabina</button></div>
+  <div class="seg" id="scene"><button data-s="open" class="on">Pista abierta</button><button data-s="tun">Túnel</button></div>
+  <label class="ck"><input type="checkbox" id="echo" checked> El soplido pasa por el eco del túnel</label>
+  <label class="ck"><input type="checkbox" id="eng" checked> Motor de la nave (aproximado)</label>
+  <label class="ck"><input type="checkbox" id="auto"> Piloto automático (va de muro a muro a fondo)</label>
+  <div class="seg" style="margin-top:8px"><button class="btn or" id="riv">Rival por el muro</button></div>
+  <p class="note">El rival sale por detrás, pegado al muro izquierdo, 70 km/h más rápido que tú, con la misma nave: así se oye desde fuera, con su Doppler.</p>
+ </div>
+ <div class="box">
+  <h2>VOLUMEN DEL SOPLIDO</h2>
+  <div class="row"><span style="width:96px">Persecución</span><input type="range" id="vol" min="0" max="100" value="10"><span id="volv">10 %</span></div>
+  <div class="row"><span style="width:96px">Cabina</span><input type="range" id="volc" min="0" max="100" value="20"><span id="volcv">20 %</span></div>
+  <p class="note">Empieza a sonar a 6 m del muro y a partir de 60 km/h; a tope pegado (menos de 1 m) y en punta. Sale por el lado del muro. Todos los km/h son de VECTOR (punta 396, 496 con boost).</p>
+  <div class="seg" style="margin-top:10px"><button class="btn" id="copy">Copiar elección</button></div>
+  <pre id="out"></pre>
+ </div>
+</section>
+
+<script>
+{
+const SHIPS={
+ VECTOR:{f0:270,bands:[[1,1,10],[2,.5,8],[.5,.35,6]],body:.6,tone:0,lpb:1800,col:'#2de2ff'},
+ BLADE:{f0:392,bands:[[1,1,14],[1.5,.4,12],[2,.35,10]],body:.3,tone:0,lpb:2800,col:'#b98cff'},
+ HAMMER:{f0:247,bands:[[1,.8,9],[2,.4,8]],body:.6,tone:.45,lpb:1700,col:'#ff7a1a'},
+};
+const AIR={id:'B3',name:'Silbido de ala',gain:.9,bands:[[450,1700,1,.8]],whistle:[1400,3200,14,.35]};
+const TOP=396,HALF=20,SHIPW=1.2;
+let ship='VECTOR',view='chase',scene='open';
+const $=id=>document.getElementById(id);
+const cl=(x,a,b)=>Math.max(a,Math.min(b,x)),sm=(a,b,x)=>{const t=cl((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+
+/* ---------- UI ---------- */
+function ui(){
+ $('ships').innerHTML=Object.keys(SHIPS).map(k=>`<button data-k="${k}" class="${k===ship?'on':''}">${k}</button>`).join('');
+ const o={soplido:'B3 Silbido de ala (todas las naves)',volPersecucion:+$('vol').value,volCabina:+$('volc').value,ecoEnTunel:$('echo').checked};
+ $('out').textContent=JSON.stringify(o);
+}
+$('ships').onclick=e=>{const b=e.target.closest('button');if(!b)return;ship=b.dataset.k;ui();rebuild()};
+$('view').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;[...$('view').children].forEach(x=>x.classList.toggle('on',x===b))};
+$('scene').onclick=e=>{const b=e.target.closest('button');if(!b)return;scene=b.dataset.s;[...$('scene').children].forEach(x=>x.classList.toggle('on',x===b))};
+$('vol').oninput=()=>{$('volv').textContent=$('vol').value+' %';ui()};
+$('volc').oninput=()=>{$('volcv').textContent=$('volc').value+' %';ui()};
+$('echo').onchange=ui;
+$('copy').onclick=()=>{navigator.clipboard?.writeText($('out').textContent).then(()=>{$('copy').textContent='Copiado'},()=>{$('copy').textContent='Cópialo de abajo'});setTimeout(()=>$('copy').textContent='Copiar elección',1500)};
+ui();
+
+/* ---------- Física ---------- */
+const me={s:0,x:0,v:0,vx:0,bt:0};let rival=null;const keys={};
+addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[e.key.toLowerCase()]=1;if(e.key===' '&&!e.repeat&&me.v>40)me.bt=3});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
+$('riv').onclick=()=>{rival={s:me.s-90,x:-(HALF-SHIPW-1),v:me.v+70,dv:70}};
+let tt=0;
+function phys(dt){
+ tt+=dt;const auto=$('auto').checked;
+ const gas=auto||keys.w||keys.arrowup,brk=!auto&&(keys.s||keys.arrowdown);
+ let st=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+ me.bt=Math.max(0,me.bt-dt);
+ const top=me.bt>0?TOP+100:TOP;
+ if(me.bt>0&&me.v<top)me.v+=220*dt;
+ else if(me.v>TOP&&me.bt<=0)me.v-=30*dt;
+ else if(brk)me.v-=180*dt;
+ else if(gas)me.v+=Math.max(8,95*(1-(me.v/TOP)**2))*dt;
+ else me.v-=25*dt;
+ me.v=cl(me.v,0,TOP+100);
+ const lim=HALF-SHIPW-.15;
+ if(auto){const tx=lim*.98*Math.tanh(2.2*Math.sin(tt*.3))/Math.tanh(2.2);me.vx=(tx-me.x)*2.2}
+ else me.vx+=((st*22*Math.min(1,me.v/150+.3))-me.vx)*Math.min(1,dt*6);
+ me.x=cl(me.x+me.vx*dt,-lim,lim);
+ me.s+=me.v/3.6*dt;
+ if(rival){rival.v=me.v+rival.dv;rival.s+=rival.v/3.6*dt;if(rival.s-me.s>380)rival=null}
+ me.g=gas?1:0;me.b=me.bt>0?1:0;
+}
+const gapOf=x=>HALF-SHIPW-Math.abs(x);
+
+/* ---------- Audio ---------- */
+let A=null;
+function noiseBufs(ctx){
+ const n=ctx.sampleRate*3,mk=f=>{const b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);f(d);return b};
+ const white=mk(d=>{for(let i=0;i<n;i++)d[i]=Math.random()*2-1});
+ const brown=mk(d=>{let l=0;for(let i=0;i<n;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}});
+ const crack=mk(d=>{let e=0,a=0;for(let i=0;i<n;i++){if(Math.random()<600/ctx.sampleRate)a=Math.random()*.9+.1,e=1;e*=.93;d[i]=(Math.random()*2-1)*a*e}});
+ return{white,brown,crack};
+}
+function src(ctx,buf){const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;s.start(0,Math.random()*2.5);return s}
+const P=(p,v,t=.05)=>p.setTargetAtTime(v,A.ctx.currentTime,t);
+function bq(ctx,type,f,Q){const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=Q;return b}
+
+class Core{ // motor aproximado de la nave (soplo de la sonido-3)
+ constructor(ctx,sh,dest){
+  this.sh=sh;this.nodes=[];const sum=ctx.createGain(),nb=A.nb,sr=ctx.sampleRate;
+  const w=src(ctx,nb.white);this.nodes.push(w);
+  this.bp=sh.bands.map(([r,a,Q])=>{const f=bq(ctx,'bandpass',sh.f0*r,Q),g=ctx.createGain();g.gain.value=a*.13/(.29*Math.sqrt((sh.f0*r/Q)/(sr/2)));w.connect(f).connect(g).connect(sum);return[f,r]});
+  const br=src(ctx,nb.brown);this.nodes.push(br);this.blp=bq(ctx,'lowpass',sh.f0*.6,1.08);const bg=ctx.createGain();bg.gain.value=sh.body;br.connect(this.blp).connect(bg).connect(sum);
+  this.osc=[];if(sh.tone){for(const c of[-7,7]){const o=ctx.createOscillator();o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0,0,0,0,0]),new Float32Array([0,1,.35,.15,.06])));o.detune.value=c;const g=ctx.createGain();g.gain.value=sh.tone*.22;o.connect(g).connect(sum);o.start();this.osc.push(o);this.nodes.push(o)}}
+  this.lp=bq(ctx,'lowpass',sh.lpb,1.07);this.wob=ctx.createGain();this.out=ctx.createGain();this.out.gain.value=0;
+  this.lfo=ctx.createOscillator();this.lfo.frequency.value=3;const lg=ctx.createGain();lg.gain.value=.12;this.lfo.connect(lg).connect(this.wob.gain);this.lfo.start();this.nodes.push(this.lfo);
+  sum.connect(this.lp).connect(this.wob).connect(this.out).connect(dest);
+ }
+ update(v,g,b,fac,lvl){
+  const s=(1-Math.exp(-v/140))/(1-Math.exp(-TOP/140)),rate=(1+.18*Math.min(1.15,s)+.05*g+.06*b)/1.23*fac,f0=this.sh.f0*rate;
+  for(const[f,r]of this.bp)P(f.frequency,f0*r,.09);
+  P(this.blp.frequency,f0*.6,.09);for(const o of this.osc)P(o.frequency,f0,.09);
+  P(this.lp.frequency,Math.min(16000,(this.sh.lpb+3640*g+1500*b)*fac),.05);
+  P(this.lfo.frequency,3.6-1.4*Math.min(1,v/200),.2);
+  P(this.out.gain,lvl*(.5+.5*g+.15*b),.03);
+ }
+ kill(){this.nodes.forEach(n=>{try{n.stop()}catch(e){}});this.out.disconnect()}
+}
+
+class WallAir{ // el soplido: una variante por nave
+ constructor(ctx,d,dest){
+  this.d=d;this.nodes=[];const nb=A.nb,sum=ctx.createGain();
+  const w=src(ctx,nb.white);this.nodes.push(w);
+  this.bp=d.bands.map(([f0,f1,Q,g])=>{const f=bq(ctx,'bandpass',f0,Q),gg=ctx.createGain();gg.gain.value=g;w.connect(f).connect(gg).connect(sum);return[f,f0,f1]});
+  if(d.body){const br=src(ctx,nb.brown);this.nodes.push(br);this.blp=bq(ctx,'lowpass',d.body[0],.9);const g=ctx.createGain();g.gain.value=d.body[2];br.connect(this.blp).connect(g).connect(sum)}
+  if(d.whistle){this.wh=bq(ctx,'bandpass',d.whistle[0],d.whistle[2]);const g=ctx.createGain();g.gain.value=d.whistle[3]*4;w.connect(this.wh).connect(g).connect(sum)}
+  if(d.grit){const c=src(ctx,nb.crack);this.nodes.push(c);const f=bq(ctx,'bandpass',2600,1),g=ctx.createGain();g.gain.value=d.grit;c.connect(f).connect(g).connect(sum);this.gg=g}
+  let node=sum;
+  if(d.comb){const o=ctx.createGain(),dl=ctx.createDelay(.06),fb=ctx.createGain(),wet=ctx.createGain();fb.gain.value=d.comb[1];wet.gain.value=d.comb[0];
+   sum.connect(o);sum.connect(dl);dl.connect(fb).connect(dl);dl.connect(wet).connect(o);this.dl=dl;node=o}
+  this.pg=ctx.createGain();
+  if(d.pulse){const[len,dep,sh]=d.pulse;this.pg.gain.value=1-dep;this.lfo=ctx.createOscillator();this.lfo.frequency.value=1;
+   const ws=ctx.createWaveShaper(),cv=new Float32Array(1024);for(let i=0;i<1024;i++)cv[i]=((1+(i/511.5-1))/2)**sh;ws.curve=cv;
+   const dg=ctx.createGain();dg.gain.value=dep;this.lfo.connect(ws).connect(dg).connect(this.pg.gain);this.lfo.start();this.nodes.push(this.lfo)}
+  this.out=ctx.createGain();this.out.gain.value=0;this.pan=ctx.createStereoPanner();
+  node.connect(this.pg).connect(this.out).connect(this.pan).connect(dest);
+ }
+ update(v,gap,side,fac,lvl){
+  const u=Math.min(1,v/TOP),bo=cl((v-TOP)/100,0,1),k=(1+.12*bo)*fac;
+  for(const[f,f0,f1]of this.bp)P(f.frequency,Math.min(18000,(f0+(f1-f0)*u)*k));
+  if(this.blp)P(this.blp.frequency,(this.d.body[0]+(this.d.body[1]-this.d.body[0])*u)*k);
+  if(this.wh)P(this.wh.frequency,(this.d.whistle[0]+(this.d.whistle[1]-this.d.whistle[0])*u)*k);
+  if(this.dl)P(this.dl.delayTime,cl(2*gap/343+.0008,.0008,.05),.03);
+  if(this.lfo)P(this.lfo.frequency,Math.max(.1,v/3.6/this.d.pulse[0]*fac),.05);
+  const p=sm(6,.6,gap),spd=sm(60,330,v)+.15*bo;
+  P(this.out.gain,lvl*this.d.gain*2.5*p*spd,.04);
+  P(this.pan.pan,cl(side*(.35+.55*p),-1,1),.05);
+  return p*spd;
+ }
+ kill(){this.nodes.forEach(n=>{try{n.stop()}catch(e){}});this.out.disconnect();this.pan.disconnect()}
+}
+
+function initAudio(){
+ const ctx=new AudioContext();A={ctx};A.nb=noiseBufs(ctx);
+ A.comp=ctx.createDynamicsCompressor();A.comp.threshold.value=-8;A.comp.ratio.value=4;A.comp.connect(ctx.destination);
+ A.cab=bq(ctx,'lowpass',20000,.7);A.cabG=ctx.createGain();A.cab.connect(A.cabG).connect(A.comp);
+ A.pre=ctx.createGain();A.pre.connect(A.cab);
+ // túnel: graves +7 dB y eco largo (aprox. de la sonido-9, B · Catedral)
+ A.send=ctx.createGain();A.ls=bq(ctx,'lowshelf',110,0);A.ls.gain.value=7;A.conv=ctx.createConvolver();
+ const L=ctx.sampleRate*2.6,ir=ctx.createBuffer(2,L,ctx.sampleRate);
+ for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(ctx.sampleRate*.55))*.35;
+  for(const[t,a]of[[c?.1195:.137,.6],[.0933,.45],[c?.239:.274,.3]])d[Math.floor(t*ctx.sampleRate)]+=a}
+ A.conv.buffer=ir;A.wet=ctx.createGain();A.wet.gain.value=0;A.send.connect(A.ls).connect(A.conv).connect(A.wet).connect(A.pre);
+ A.engBus=ctx.createGain();A.airBus=ctx.createGain();A.airSend=ctx.createGain();
+ A.engBus.connect(A.pre);A.engBus.connect(A.send);A.airBus.connect(A.pre);A.airBus.connect(A.airSend).connect(A.send);
+ // rival: filtro de distancia y su propio panorama
+ A.rBus=ctx.createGain();A.rLp=bq(ctx,'lowpass',8000,.7);A.rPan=ctx.createStereoPanner();A.rAtt=ctx.createGain();A.rAtt.gain.value=0;
+ A.rBus.connect(A.rLp).connect(A.rAtt).connect(A.rPan);A.rPan.connect(A.pre);A.rPan.connect(A.send);
+ A.rAir=ctx.createGain();A.rAir.connect(A.rLp);
+ rebuild();
+}
+function rebuild(){
+ if(!A)return;const ctx=A.ctx;
+ [A.core,A.air,A.rcore,A.rair].forEach(n=>n&&n.kill());
+ const sh=SHIPS[ship],d=AIR;
+ A.core=new Core(ctx,sh,A.engBus);A.air=new WallAir(ctx,d,A.airBus);
+ A.rcore=new Core(ctx,sh,A.rBus);A.rair=new WallAir(ctx,d,A.rAir);
+}
+let meter=0,rmeter=0;
+function audio(){
+ if(!A)return;const cab=view==='cab',vol=(cab?$('volc').value:$('vol').value)/100,tun=scene==='tun'?1:0,eng=$('eng').checked;
+ P(A.cab.frequency,cab?2200:20000,.08);P(A.cabG.gain,cab?.8:1,.08);
+ P(A.wet.gain,tun*(cab?.55:1)*.5,.1);P(A.send.gain,tun,.1);P(A.airSend.gain,$('echo').checked?1:0,.05);
+ A.core.update(me.v,me.g,me.b,1,eng?.5:0);
+ meter=A.air.update(me.v,gapOf(me.x),Math.sign(me.x)||1,1,vol);
+ if(rival){
+  const dz=rival.s-me.s,dx=rival.x-me.x,dist=Math.hypot(dz,dx)+1,appr=(rival.dv/3.6)*(-dz/dist);
+  const fac=cl(343/(343-appr),.6,1.6);
+  A.rcore.update(rival.v,1,0,fac,eng?.5:0);
+  rmeter=A.rair.update(rival.v,1,-1,fac,vol);
+  P(A.rAtt.gain,1/(1+dist/25),.03);P(A.rLp.frequency,400+17000/(1+dist/25),.03);P(A.rPan.pan,cl(dx/(Math.abs(dz)*.5+6),-1,1),.03);
+ }else{P(A.rAtt.gain,0,.1);rmeter=0}
+}
+$('go').onclick=()=>{$('go').remove();initAudio()};
+
+/* ---------- Dibujo ---------- */
+const cv=$('cv'),cx=cv.getContext('2d');let W=0,H=0;
+const ro=new ResizeObserver(()=>{const r=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0)});ro.observe(cv);
+const city=Array.from({length:60},(_,i)=>({x:Math.random(),w:.01+Math.random()*.03,h:.05+Math.random()*.22,c:Math.random()<.5?'#2de2ff':'#ff7a1a'}));
+function draw(){
+ const cab=view==='cab',tun=scene==='tun',hz=H*(cab?.46:.4),f=H*.95;
+ const camX=cab?me.x:me.x*.7,camY=cab?1.3:3.2,camZ=cab?0:-8;
+ const pr=(x,y,z)=>{const zz=z-camZ;return[W/2+(x-camX)*f/zz,hz+(camY-y)*f/zz]};
+ const g=cx.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#03040b');g.addColorStop(1,'#0b1730');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+ if(!tun)for(const b of city){cx.fillStyle='#070b18';const bx=b.x*W,bw=b.w*W,bh=b.h*H;cx.fillRect(bx,hz-bh,bw,bh);cx.fillStyle=b.c;cx.globalAlpha=.35;cx.fillRect(bx+bw*.2,hz-bh,bw*.6,2);cx.globalAlpha=1}
+ cx.fillStyle='#05070d';cx.fillRect(0,hz,W,H-hz);
+ const zN=1.2,zF=420,q=(pts,col)=>{cx.beginPath();pts.forEach((p,i)=>i?cx.lineTo(...p):cx.moveTo(...p));cx.fillStyle=col;cx.fill()};
+ q([pr(-HALF,0,zN),pr(HALF,0,zN),pr(HALF,0,zF),pr(-HALF,0,zF)],'#0a0f1c');
+ const wh=tun?16:3.2;
+ for(const s of[-1,1]){q([pr(s*HALF,0,zN),pr(s*HALF,wh,zN),pr(s*HALF,wh,zF),pr(s*HALF,0,zF)],tun?'#0b1222':'#0d1528')}
+ if(tun)q([pr(-HALF,16,zN),pr(HALF,16,zN),pr(HALF,16,zF),pr(-HALF,16,zF)],'#080d19');
+ cx.lineWidth=1;
+ const off=me.s%4;
+ for(let z=4-off;z<zF;z+=4){const a=Math.max(.08,1-z/220);cx.strokeStyle=`rgba(45,140,255,${a*.7})`;
+  for(const s of[-1,1]){const[x1,y1]=pr(s*HALF,0,z),[x2,y2]=pr(s*HALF,wh,z);cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke()}
+  if(tun){const[x1,y1]=pr(-HALF,16,z),[x2,y2]=pr(HALF,16,z);cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke()}}
+ const off10=me.s%10;cx.strokeStyle='rgba(120,150,200,.18)';
+ for(let z=10-off10;z<zF;z+=10){const[a,b]=pr(-HALF,0,z),[c]=pr(HALF,0,z);cx.beginPath();cx.moveTo(a,b);cx.lineTo(c,b);cx.stroke()}
+ const line=(x,y,col,w,dash)=>{cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();let first=1;for(let z=zN;z<zF;z+=dash?1:20){if(dash&&((z+me.s)%12)>6){first=1;continue}const p=pr(x,y,z);first?cx.moveTo(...p):cx.lineTo(...p);first=0}cx.stroke()};
+ for(const s of[-1,1]){line(s*HALF,wh,tun?'#2d7bff':'#2de2ff',2,0);line(s*(HALF-.5),0,'#2de2ff',2,0);line(s*HALF/3,0,'rgba(200,220,255,.35)',1.5,1)}
+ line(0,0,'rgba(255,122,26,.5)',1.5,0);
+ if(tun){const pu=.5+.5*Math.sin(tt*3);line(0,15.9,`rgba(45,226,255,${.4+.5*pu})`,3,0)}
+ const shipAt=(x,z,col,sc)=>{const[a,b]=pr(x,.5,z),k=f/(z-camZ)*sc;cx.fillStyle=col;cx.beginPath();cx.moveTo(a,b-k*.9);cx.lineTo(a+k*1.25,b+k*.35);cx.lineTo(a,b+k*.1);cx.lineTo(a-k*1.25,b+k*.35);cx.closePath();cx.fill();cx.fillStyle='rgba(255,140,40,.8)';cx.fillRect(a-k*.3,b+k*.2,k*.6,k*.18)};
+ if(rival){const z=rival.s-me.s;if(z-camZ>2&&z<zF)shipAt(rival.x,z,'#ff7a1a',1)}
+ if(!cab)shipAt(me.x,0,SHIPS[ship].col,1);
+ if(cab){cx.fillStyle='#04060c';cx.beginPath();cx.moveTo(0,H);cx.lineTo(0,H*.18);cx.quadraticCurveTo(W/2,-H*.05,W,H*.18);cx.lineTo(W,H);cx.lineTo(W*.8,H);cx.lineTo(W*.72,H*.78);cx.lineTo(W*.28,H*.78);cx.lineTo(W*.2,H);cx.closePath();
+  cx.moveTo(W*.06,H*.22);cx.quadraticCurveTo(W/2,H*.04,W*.94,H*.22);cx.lineTo(W*.9,H*.74);cx.lineTo(W*.1,H*.74);cx.closePath();cx.fill('evenodd')}
+ // HUD
+ const gap=gapOf(me.x);cx.fillStyle='#dfe8f6';cx.font='700 34px Rajdhani,sans-serif';cx.textAlign='left';cx.fillText(Math.round(me.v)+' km/h',16,40);
+ cx.font='600 13px Inter,sans-serif';cx.fillStyle=me.bt>0?'#ff7a1a':'#8394b3';cx.fillText(me.bt>0?'BOOST':'Muro '+(me.x<0?'izquierdo':'derecho')+' a '+gap.toFixed(1)+' m',16,62);
+ cx.fillStyle='#1c2740';cx.fillRect(16,72,150,6);cx.fillStyle='#2de2ff';cx.fillRect(16,72,150*Math.min(1,meter),6);
+ cx.fillStyle='#8394b3';cx.fillText('soplido',172,79);
+ if(rival){cx.fillStyle='#1c2740';cx.fillRect(16,86,150,6);cx.fillStyle='#ff7a1a';cx.fillRect(16,86,150*Math.min(1,rmeter),6);cx.fillStyle='#8394b3';cx.fillText('rival '+Math.round(rival.s-me.s)+' m',172,93)}
+}
+let last=performance.now();
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;phys(dt);audio();if(W)draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

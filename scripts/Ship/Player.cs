@@ -655,6 +655,15 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "40,400,1")] public float SynthTunnelBassFreq = RecipeDefaults.TunnelBassFreq;    // Hz
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthTunnelCabin = RecipeDefaults.TunnelCabin;          // envío en cabina
 	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthMouthVolume = RecipeDefaults.MouthVolume;
+	// Soplido de muros (spec docs/sonido-10-muros.md, 9): pegado a la barrera y rápido. Si queda fuerte o flojo, los dos
+	// volúmenes, no los valores de la voz
+	[ExportSubgroup("Muros")]
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthWallVolumeChase = RecipeDefaults.Wall.VolumeChase;
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthWallVolumeCabin = RecipeDefaults.Wall.VolumeCabin;
+	[Export(PropertyHint.Range, "0.5,20,0.1")] public float SynthWallRange = RecipeDefaults.Wall.Range;        // m: empieza a sonar
+	[Export(PropertyHint.Range, "0,5,0.05")] public float SynthWallFull = RecipeDefaults.Wall.Full;           // m: a tope
+	[Export(PropertyHint.Range, "0,400,1")] public float SynthWallMinSpeed = RecipeDefaults.Wall.MinKmh;      // km/h de VECTOR
+	[Export(PropertyHint.Range, "0,500,1")] public float SynthWallFullSpeed = RecipeDefaults.Wall.FullKmh;    // km/h de VECTOR
 	// Rivales (spec docs/sonido-5-rivales-completos.md, 11; bloque «Rivales» de la maqueta): volumen de cada capa (1 = 100 %;
 	// a 0 no se calcula), Doppler (1 = el real) y gas y freno retenidos para su sonido (la IA los pisa a pulsos)
 	[ExportSubgroup("Rivales")]
@@ -765,6 +774,13 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.TunnelBassFreq = SynthTunnelBassFreq;
 		r.TunnelCabin = SynthTunnelCabin;
 		r.MouthVolume = SynthMouthVolume;
+		WallAirSettings w = r.Wall;
+		w.VolumeChase = SynthWallVolumeChase;
+		w.VolumeCabin = SynthWallVolumeCabin;
+		w.Range = SynthWallRange;
+		w.Full = SynthWallFull;
+		w.MinKmh = SynthWallMinSpeed;
+		w.FullKmh = SynthWallFullSpeed;
 	}
 
 	private static readonly SynthMix MixDefaults = new();
@@ -2120,6 +2136,12 @@ public partial class Player : CharacterBody3D, IContactShip
 	public bool HasTrackDistance => _physics.HasSurface;
 
 	// Lo de este frame de la escucha (TunnelHearing): u de dentro y, al cruzar una boca, su golpe de aire con la velocidad de ahora
+	// Soplido de muros (sonido-10, 3): metros hasta la barrera más cercana y su lado, de este paso (lo calcula Main)
+	public void WallSound(float gap, int side) => _engineSound?.SetWall(gap, side);
+
+	// Desplazamiento lateral respecto al eje (positivo, derecha); 0 sin suelo debajo (HasTrackDistance)
+	public float TrackLateral => _physics.HasSurface ? _physics.Surface.Lateral : 0f;
+
 	public void TunnelSound(float inside, TunnelCrossing crossing)
 	{
 		_engineSound?.SetTunnelInside(inside);

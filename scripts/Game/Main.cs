@@ -450,6 +450,7 @@ public partial class Main : Node3D
 		UpdateCollisionEffects((float)delta);
 		UpdateCollisionSounds(delta);
 		UpdateTunnelSounds();
+		UpdateWallSounds();
 
 		if (_recorder != null && _recorder.IsRecording && _race.State == RaceState.Running)
 			SampleGhost();
@@ -542,6 +543,17 @@ public partial class Main : Node3D
 			crossing = _tunnelHearing.Update(slot, car.TrackDistance, car.Physics.HasSurface, out inside);
 			ship.TunnelSound(inside, crossing);
 		}
+	}
+
+	// Soplido de muros (spec docs/sonido-10-muros.md, 3): metros entre el costado de tu nave y la barrera más cercana (la
+	// real, BarrierOffset; decisión del usuario) y su lado, cada paso. En el aire, lejos (no suena)
+	private void UpdateWallSounds()
+	{
+		float lateral = _player.TrackLateral;
+		float gap = _player.HasTrackDistance
+			? Vectory.Audio.WallGap.Gap(lateral, _track.BarrierOffset, _player.CollisionHalfWidth)
+			: Vectory.Audio.WallGap.Far;
+		_player.WallSound(gap, Vectory.Audio.WallGap.Side(lateral));
 	}
 
 	// Golpes de choque y roce de este paso (spec docs/sonido-8-choques.md): los golpes de todas las naves pasan por la puerta

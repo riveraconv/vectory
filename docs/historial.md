@@ -1329,6 +1329,18 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido con tu nave parada antes del túnel y los rivales entrando, 45 s: 1 o 2 frames lentos por pasada, en los mismos momentos con túnel y sin él (19–45 ms en las dos; viene de la sonda, que recoloca tu nave cada frame con los rivales al lado).
 - Trampa: el rival no puede alinearse antes de que tu nave suene. Si se alinea en el primer frame, mide un desfase falso de 1024 muestras que no se corrige y casi todo su envío llega tarde y se pierde. `ITunnelClock.Running` lo evita.
 
+## Sonido 10: etapas 0 y 1, inventario y soplido de muros en tu nave
+
+(spec `docs/sonido-10-muros.md` v1.0, rama `feature/audio-walls`): hecha, con tests de la lógica pura y validada por el usuario jugando. Los rivales, en la etapa 2.
+
+- Inventario: barrera en los dos lados de todos los circuitos, sin huecos, a `BarrierOffset` (20,5 m con 40 de ancho), también dentro de los túneles (la pared del túnel queda a 22 m). Semiancho de colisión: VECTOR 2,63, BLADE 1,61 y HAMMER 2,5 m (la maqueta, 1,2).
+- **Decisión del usuario**: el `gap` se mide desde la barrera real (20,5 m), no desde el medio ancho de la pista (20) como dice la spec: así `gap` 0 es el contacto.
+- Fuera de la spec (decisiones técnicas):
+  - El `gap` lo calcula `Main.UpdateWallSounds`, no la escucha de los túneles (`TunnelHearing` solo existe en circuitos con túneles).
+  - Tu nave ya era estéreo (un `EngineSynth` por canal): la voz se calcula una vez en `EngineSynthView`, repartida en L y R, y cada canal la suma con lo de fuera (cabina, graves y envío). El envío al eco lleva la media de los dos canales, ya repartida, como la maqueta (allí el `StereoPanner` va antes del envío), no la señal mono de la spec.
+  - La spec habla de `tanh(m · master)` en tu nave: no hay `tanh` desde la sonido-4; el soplido va antes de `× master`.
+- Medido: con el soplido callado, la salida de tu nave es igual muestra a muestra; `Mix` no reserva memoria. Sonda con el piloto en `circuit_01` (~42 s): el soplido sonó en un tercio de los frames y llegó a tope; peor frame 27–37 ms y 1–2 frames lentos por pasada, igual que con sus volúmenes a 0.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

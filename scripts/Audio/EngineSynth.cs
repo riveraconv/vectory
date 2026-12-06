@@ -70,6 +70,10 @@ public sealed class EngineSynth
 	public float TunnelInside;
 	public float[] TunnelSend;
 	public float[] TunnelReturn;
+	// Soplido de muros (sonido-10, 5): el de este canal, ya repartido (lo escribe la vista en las mismas posiciones que la
+	// salida) y si suena en este trozo; con WallActive a false no se toca nada (igual al bit que sin soplido)
+	public float[] WallIn;
+	public bool WallActive;
 
 	// Receta (capas y núcleo) y soltar gas y frenar (los del Inspector; el Player pasa siempre los mismos objetos)
 	public EngineRecipe Recipe = new();
@@ -424,6 +428,7 @@ public sealed class EngineSynth
 		bool hits = _hitBarrier.Active || _hitShips.Active || scraping;
 		bool mouth = _mouth.Active;
 		bool outside = _landing.Active || hits || mouth;
+		float[] wallIn = WallActive ? WallIn : null;
 		_cabin.Block(n, cab, r.CabinCutoff, r.CabinShelfDb);
 		bool filtered = _cabin.Running;
 
@@ -478,6 +483,8 @@ public sealed class EngineSynth
 			}
 			if (bw >= 0.001)
 				ext = _bwBP.Process(w) * bw * bwG;
+			if (wallIn != null)
+				ext += wallIn[offset + i];   // soplido de muros (sonido-10, 5): con lo de fuera, por la cabina
 			if (!filtered)
 			{
 				m += ext;

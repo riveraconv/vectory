@@ -98,6 +98,9 @@ public sealed class EngineRecipe
 	public float TunnelBassFreq = 110f;  // Hz
 	public float TunnelCabin = 0.55f;    // factor del envío en cabina (fuera, 1)
 	public float MouthVolume = 1f;       // golpe de aire en las bocas
+
+	// Soplido de muros (spec docs/sonido-10-muros.md, 9; subgrupo «Muros» del Inspector)
+	public readonly WallAirSettings Wall = new();
 }
 
 // Las cuentas del núcleo (4.1, 4.4 y 4.5), por bloque. v y top en km/h; k = top / 396 escala los umbrales. Lógica pura.

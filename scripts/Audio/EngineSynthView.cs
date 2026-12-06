@@ -49,6 +49,11 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	private TunnelSendBus _bus;
 	private readonly float[] _rivalIn = new float[Chunk];
 	private long _pushed;
+	// Soplido de muros (sonido-10): una voz para los dos canales, ya repartida en L y R, y la distancia al muro de este paso
+	private WallAirVoice _wall;
+	private readonly float[] _wallL = new float[Chunk], _wallR = new float[Chunk];
+	private float _wallGap = WallGap.Far;
+	private int _wallSide = 1;
 
 	// Adelanto del sonido sobre el reproductor, s (GeneratorLead): el Player lo pasa del Inspector cada frame
 	public float Lead = GeneratorLead.DefaultSeconds;
@@ -87,9 +92,20 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_landing?.Cancel();
 		_hits?.CancelAll();
 		ResetTunnel();
+		_wall?.Reset();
 		for (int c = 0; c < 2; c++)
 			_synths[c]?.SetCore(core);
 	}
+
+	// Distancia al muro más cercano (m) y su lado (±1) de este paso (sonido-10, 3); WallGap.Far sin suelo debajo
+	public void SetWall(float gap, int side)
+	{
+		_wallGap = gap;
+		_wallSide = side;
+	}
+
+	// La voz del soplido, para las pruebas (null hasta _Ready)
+	public WallAirVoice Wall => _wall;
 
 	// Ajustes de soltar gas y frenar (sonido-2, 8): el mismo objeto del Player, que lo rellena del Inspector
 	public void SetGasBrake(GasBrakeSettings settings)
@@ -264,6 +280,9 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_hits = new CollisionRenderer(rate, 2);
 		_hitSeeds = new SynthRandom(_seed ^ 0x3C41);
 		_mouthSeeds = new SynthRandom(_seed ^ 0x7B23);
+		_wall = new WallAirVoice(rate, _seed ^ 0x2E51);
+		for (int c = 0; c < 2; c++)
+			_synths[c].WallIn = c == 0 ? _wallL : _wallR;
 		CreateTunnel();
 		Stream = new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
 	}
@@ -326,6 +345,13 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		int chunks = GeneratorLead.Chunks(_capacity, available, GeneratorLead.Frames(Lead, _rate, Chunk), Chunk);
 		for (int k = 0; k < chunks; k++)
 		{
+			// Soplido de muros (sonido-10, 4 y 5): v y punta de tu nave, la vista ya suavizada del filtro de cabina; entra
+			// repartido en cada canal con lo de fuera (cabina, graves y envío del túnel)
+			EngineSynth s0 = _synths[0];
+			_wall.Update(s0.SpeedRatio * s0.TopKmh, s0.TopKmh, _wallGap, _wallSide, s0.Cabin.Amount, 1, 1, s0.Recipe.Wall);
+			bool wall = _wall.MixStereo(_wallL, _wallR, 0, Chunk);
+			_synths[0].WallActive = wall;
+			_synths[1].WallActive = wall;
 			_synths[0].Mix(_left, Chunk);
 			_synths[1].Mix(_right, Chunk);
 			if (_tunnelFx != null)
