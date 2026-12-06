@@ -1319,6 +1319,16 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido con una sonda por el túnel a fondo, sin vsync: peor frame dentro de 4,5 a 8,4 ms, sin frames lentos. El pico de 15–30 ms que sale después, en la curva 2, sale igual sin túnel: es la nave de la sonda, que no gira y se estrella.
 - Trampa: un `GD.Print` en `_PhysicsProcess` al cruzar una boca daba picos; la sonda no imprime nada mientras mide.
 
+## Sonido 9 v1.2: etapa 2, rivales (cierre, 0.37.0)
+
+(spec `docs/sonido-9-tuneles.md` v1.2, secciones 4.1, 4.3 y 5 para los rivales): hecha, con tests y validada por el usuario jugando.
+
+- Cada rival tiene sus graves (uno en el motor, antes del filtro de distancia, y otro en lo de fuera del tanh) y su golpe de boca por el camino del aterrizaje (`MouthRenderer` de los rivales, una plaza cada uno). Su envío al eco lleva motor, soplido, aterrizajes, golpes, roces y golpe de boca. `Main` sigue con `TunnelHearing` a todas las naves: la tuya en la plaza 0, cada rival en 1 + su índice, con sus recolocaciones.
+- Alineado (4.3): los rivales se llenan antes que tu nave (`EngineSynthView.ProcessPriority = 1` con túneles). Cada rival suma su envío en `TunnelSendBus`, contado en muestras de tu salida: su posición es la suya más el desfase entre lo que suena en los dos generadores (`ITunnelClock`). Tu nave lo lee 1024 muestras (≈ 21 ms) por detrás. El desfase solo se vuelve a medir si cambia más de 512 muestras.
+- Fuera de la spec (decisiones técnicas, validadas jugando): el envío del rival va también × el volumen de los rivales (si no, con el volumen a 0 seguiría sonando su eco), y su golpe de boca lleva la ley de lejos del aterrizaje.
+- Medido con tu nave parada antes del túnel y los rivales entrando, 45 s: 1 o 2 frames lentos por pasada, en los mismos momentos con túnel y sin él (19–45 ms en las dos; viene de la sonda, que recoloca tu nave cada frame con los rivales al lado).
+- Trampa: el rival no puede alinearse antes de que tu nave suene. Si se alinea en el primer frame, mide un desfase falso de 1024 muestras que no se corrige y casi todo su envío llega tarde y se pierde. `ITunnelClock.Running` lo evita.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

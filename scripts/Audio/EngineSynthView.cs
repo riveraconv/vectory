@@ -12,7 +12,7 @@ namespace Vectory.Audio;
 // receta del Inspector es el mismo objeto que rellena el Player. Aquí se empujan al generador todos los frames que
 // quepan, en trozos fijos (sin basura por frame). Con el árbol en pausa no se procesa: el reproductor se pausa con él y
 // el sintetizador no avanza; al volver, sigue donde estaba.
-public partial class EngineSynthView : AudioStreamPlayer
+public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 {
 	private static readonly StringName SnBus = "EnginePlayer";
 	private const int Chunk = EngineSynth.BlockSize * 2;
@@ -44,6 +44,11 @@ public partial class EngineSynthView : AudioStreamPlayer
 	private readonly float[] _wetL = new float[Chunk], _wetR = new float[Chunk];
 	private MouthRenderer _mouths;
 	private SynthRandom _mouthSeeds;
+	// Los envíos de los rivales (sonido-9, 4.3): el búfer común, lo que se saca de él en cada trozo y las muestras empujadas
+	// al generador (el reloj con el que los rivales se alinean)
+	private TunnelSendBus _bus;
+	private readonly float[] _rivalIn = new float[Chunk];
+	private long _pushed;
 
 	// Adelanto del sonido sobre el reproductor, s (GeneratorLead): el Player lo pasa del Inspector cada frame
 	public float Lead = GeneratorLead.DefaultSeconds;
@@ -171,12 +176,18 @@ public partial class EngineSynthView : AudioStreamPlayer
 			_synths[c]?.Scraping(action, kind, seed);
 	}
 
-	// Túneles (sonido-9): el circuito los tiene, con este medio ancho de pista; el efecto se crea una vez (aquí o en _Ready)
-	public void SetupTunnels(float halfTrackWidth)
+	// Túneles (sonido-9): el circuito los tiene, con este medio ancho de pista y el búfer de los envíos de los rivales; el
+	// efecto se crea una vez (aquí o en _Ready)
+	public void SetupTunnels(float halfTrackWidth, TunnelSendBus bus)
 	{
 		_tunnelHalfWidth = halfTrackWidth;
+		_bus = bus;
 		CreateTunnel();
 	}
+
+	// La muestra de tu salida que suena ahora: las empujadas menos las que esperan en el generador
+	public bool Running => _playback != null;
+	public long Playhead => _playback == null ? _pushed : _pushed - (_capacity - _playback.GetFramesAvailable());
 
 	private void CreateTunnel()
 	{
@@ -184,6 +195,10 @@ public partial class EngineSynthView : AudioStreamPlayer
 			return;
 		_tunnelFx = TunnelFx.ForTrack(_rate, _tunnelHalfWidth, TunnelHeight);
 		_mouths = new MouthRenderer(_rate);
+		if (_bus != null)
+			_bus.Clock = this;
+		// Después de los rivales (prioridad 0): cada frame llenan antes sus envíos (4.3)
+		ProcessPriority = 1;
 		for (int c = 0; c < 2; c++)
 		{
 			_synths[c].TunnelSend = c == 0 ? _sendL : _sendR;
@@ -211,6 +226,7 @@ public partial class EngineSynthView : AudioStreamPlayer
 		if (_tunnelFx == null)
 			return;
 		_tunnelFx.Reset();
+		_bus?.Reset();
 		System.Array.Clear(_wetL);
 		System.Array.Clear(_wetR);
 		_mouths.Cancel();
@@ -276,6 +292,8 @@ public partial class EngineSynthView : AudioStreamPlayer
 		_hits = null;
 		_mouths?.Dispose();
 		_mouths = null;
+		if (_bus != null && _bus.Clock == this)
+			_bus.Clock = null;
 	}
 
 	// Rellena el búfer del generador con trozos enteros, solo hasta el adelanto (GeneratorLead), no entero: si no, todo lo
@@ -312,15 +330,24 @@ public partial class EngineSynthView : AudioStreamPlayer
 			_synths[1].Mix(_right, Chunk);
 			if (_tunnelFx != null)
 			{
-				// Envío mono (la media de los dos canales) al efecto; su eco vuelve en el trozo siguiente
-				for (int i = 0; i < Chunk; i++)
-					_fxIn[i] = 0.5f * (_sendL[i] + _sendR[i]);
+				// Envío mono (la media de los dos canales) al efecto, más los de los rivales (Latency por detrás, ya llenos);
+				// su eco vuelve en el trozo siguiente
+				if (_bus != null)
+				{
+					_bus.Read(_pushed - TunnelSendBus.Latency, _rivalIn, Chunk);
+					for (int i = 0; i < Chunk; i++)
+						_fxIn[i] = 0.5f * (_sendL[i] + _sendR[i]) + _rivalIn[i];
+				}
+				else
+					for (int i = 0; i < Chunk; i++)
+						_fxIn[i] = 0.5f * (_sendL[i] + _sendR[i]);
 				_tunnelFx.Mix(_fxIn, _wetL, _wetR, Chunk, _synths[0].Recipe.TunnelWet);
 			}
 			_compressor.Process(_left, _right, Chunk);
 			for (int i = 0; i < Chunk; i++)
 				_frames[i] = new Vector2(_left[i], _right[i]);
 			_playback.PushBuffer(_frames);
+			_pushed += Chunk;
 		}
 	}
 }

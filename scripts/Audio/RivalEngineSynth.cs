@@ -21,6 +21,10 @@ namespace Vectory.Audio;
 // su nave (docs/sonido-6-cola-boost.md, 5, BoostTail), × 0,87, con el tono y el Doppler de cuando acaba el impulso. Y el
 // aterrizaje (docs/sonido-7-aterrizaje.md, 5, LandingVoice), × 1 sin pasar por el tanh y más fuerte de lejos (LandingFar; decisión del usuario: con el 0,87 de la spec apenas se oía), sin Doppler. Y los golpes de choque y el roce continuo (docs/sonido-8-choques.md, 6), por el mismo camino que el aterrizaje, × CollisionFactor; lejos, sin golpes y el roce se apaga sin clic. Gas y freno, retenidos (RivalDriveHold): la IA los pisa a pulsos. Cada capa con su volumen (11); a 0 no se
 // calcula. A más de 400 m los suavizados de la conducción siguen avanzando, sin calcular voces.
+//
+// Túneles (docs/sonido-9-tuneles.md, 4.1, 4.3 y 5): graves (LowShelf) en el motor antes del filtro de distancia y en lo de
+// fuera del tanh, y el golpe de aire en la boca por el camino del aterrizaje. Todo eso, con el soplido, va al eco de tu
+// nave (TunnelSend). Sin túneles, la salida es la de siempre muestra a muestra.
 public sealed class RivalEngineSynth
 {
 	public const double CoreFactor = 0.87;
@@ -50,6 +54,10 @@ public sealed class RivalEngineSynth
 	private bool _previousGas, _previousBrake;
 	private readonly Biquad _coreLP = new(), _thrBP = new(), _distLP = new(), _cabLP = new(), _whooshBP = new();
 	private double _coreGain;
+	// Túnel (sonido-9, 4.1 y 5): graves del motor y de lo de fuera (a 0 dB devuelven lo mismo), u suavizada y golpe de boca
+	private readonly LowShelf _tunnelShelf, _tunnelLandShelf;
+	private readonly LandingVoice _mouth;
+	private double _tunnelU;
 
 	// Entradas, cada frame
 	public float SpeedRatio;      // velocidad / punta base, sin limitar por arriba
@@ -88,6 +96,12 @@ public sealed class RivalEngineSynth
 	public float CollisionFactor = 1f;
 	public float DopplerAmount = 1f;
 	public float GasHold = RivalDriveHold.DefaultGasHold, BrakeHold = RivalDriveHold.DefaultBrakeHold;
+	// Túnel (sonido-9): u de este rival (TunnelHearing), y su envío al eco, Chunk muestras que llena Mix (null: sin túneles).
+	// El envío va antes del master, como el de tu nave, × u × factor de cabina × la atenuación de su reproductor 3D ×
+	// TunnelSendVolume (el volumen de los rivales, que en lo de siempre pone el bus)
+	public float TunnelInside;
+	public float[] TunnelSend;
+	public float TunnelSendVolume = 1f;
 
 	// Suavizados, para las pruebas
 	public ShipCore Core => _core.Core;
@@ -101,6 +115,11 @@ public sealed class RivalEngineSynth
 	public LandingVoice HitBarrier => _hitBarrier;
 	public LandingVoice HitShips => _hitShips;
 	public ScrapeVoice Scrape => _scrape;
+	public LandingVoice Mouth => _mouth;
+	public double TunnelU => _tunnelU;
+	public double TunnelBassDb => _tunnelShelf.GainDb;
+	public double TunnelSendGain { get; private set; }   // lo que multiplica el envío en el último bloque
+	public bool TunnelSent { get; private set; }         // el último Mix mandó algo al eco
 	// Lo que multiplica el golpe, su eco y su pop (sonido-5, 4.2 y 4.3): × 0,87 y su capa
 	public double KickGain => CoreFactor * KickLayer;
 	public bool HeldGas => _hold.Gas;
@@ -140,6 +159,9 @@ public sealed class RivalEngineSynth
 		_hitBarrier = new LandingVoice(sampleRate);
 		_hitShips = new LandingVoice(sampleRate);
 		_scrape = new ScrapeVoice(sampleRate);
+		_tunnelShelf = new LowShelf(sampleRate);
+		_tunnelLandShelf = new LowShelf(sampleRate);
+		_mouth = new LandingVoice(sampleRate);
 		Rate =CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
 		RateTarget = Rate;
 		_antiGrav.Settle(Rate * detune, Recipe);
@@ -192,6 +214,16 @@ public sealed class RivalEngineSynth
 		(kind == HitSoundKind.Barrier ? _hitBarrier : _hitShips).Play(buffer, length, CollisionFactor * Recipe.CollisionVolume);
 	}
 
+	// Golpe de aire en la boca del túnel (sonido-9, 5): las primeras length muestras de buffer (MouthRenderer de los
+	// rivales), × MouthVolume, por el camino del aterrizaje (sin tanh, distancia, cabina y ley de lejos), antes de los
+	// graves y del envío. Lejos (a más de 400 m) no empieza; si suena otro, se funde en 5 ms
+	public void PlayMouth(float[] buffer, int length)
+	{
+		if (Distance > SilenceDistance)
+			return;
+		_mouth.Play(buffer, length, Recipe.MouthVolume);
+	}
+
 	// Golpe sustituido o cortado (sonido-8, 5): fundido de 5 ms
 	public void CutHit(HitSoundKind kind)
 	{
@@ -226,6 +258,7 @@ public sealed class RivalEngineSynth
 		_hitBarrier.Stop();
 		_hitShips.Stop();
 		_scrape.Silence();
+		_mouth.Stop();
 		_tailPending = false;
 		Gas = 0;
 		Boost = 0;
@@ -252,6 +285,7 @@ public sealed class RivalEngineSynth
 	public void Mix(float[] output, int frames)
 	{
 		int offset = 0;
+		TunnelSent = false;
 		while (offset < frames)
 		{
 			int n = Math.Min(EngineSynth.BlockSize, frames - offset);
@@ -290,6 +324,22 @@ public sealed class RivalEngineSynth
 		RateTarget = CoreMath.PitchRate(v, top, g, b, r) * PitchDip;
 
 		Silent = Distance > SilenceDistance;
+
+		// Túnel (sonido-9, 3.2 y 4.1): u también avanza en silencio; los graves, siempre puestos (a 0 dB no cambian nada)
+		_tunnelU = Follow(_tunnelU, TunnelInside, EngineSynth.TunnelTau, dt);
+		if (TunnelInside <= 0 && _tunnelU < EngineSynth.TunnelSnap)
+			_tunnelU = 0;
+		_tunnelShelf.Set(r.TunnelBassFreq, r.TunnelBass * _tunnelU);
+		_tunnelLandShelf.Set(r.TunnelBassFreq, r.TunnelBass * _tunnelU);
+		float[] send = TunnelSend;
+		if (Silent)
+		{
+			// Lejos no manda nada (4.3) ni suena el golpe de boca
+			TunnelSendGain = 0;
+			_mouth.Stop();
+			if (send != null)
+				Array.Clear(send, offset, n);
+		}
 
 		// Tsik de BLADE (5.1): al soltar con S > 0,2 y al empezar a frenar con S > 0,1, con el gas y el freno retenidos; lejos
 		// (o con la capa a 0) no salta, y el que sonaba se corta. Las demás naves no lo tienen (TriggerTsik no hace nada)
@@ -424,7 +474,8 @@ public sealed class RivalEngineSynth
 		if (scraping)
 			MixScrape(n, r);
 		double scrapeVolume = r.ScrapeVolume * CollisionFactor;
-		bool landing = _landing.Active || hits || scraping;
+		bool mouth = _mouth.Active;
+		bool landing = _landing.Active || hits || scraping || mouth;
 		// El aterrizaje va aparte del tanh (decisión del usuario: con él, subirlo apenas se oía, el tanh se comía la ganancia):
 		// por su propia copia del filtro de distancia y de la cabina, × la ganancia de lejos, y se suma a la salida
 		double landingGain = landing ? LandingDistanceGain(Distance, Reach, LandingFar) * Master : 0;
@@ -432,6 +483,7 @@ public sealed class RivalEngineSynth
 		{
 			_landDistLP.Clear();
 			_landCabLP.Clear();
+			_tunnelLandShelf.Clear();
 		}
 		_landingWas = landing;
 
@@ -447,6 +499,14 @@ public sealed class RivalEngineSynth
 		}
 		double cabinGain = 1 - (1 - CabinVolume) * Cabin;
 		double thG = ThrustGain * ThrustLayer * g * TopFade, whoosh = Whoosh * PassLayer, master = Master, idle = Idle;
+		// Envío al eco del túnel (sonido-9, 4.1 y 4.3): × u × factor de cabina × la atenuación de su reproductor 3D × el
+		// volumen de los rivales; lo de fuera del tanh ya lleva el master, así que va × sendGain / master
+		double sendGain = send == null ? 0 : _tunnelU * (1 + (r.TunnelCabin - 1) * Cabin)
+			* RivalSoundMath.PlayerAttenuation(Distance, Reach) * TunnelSendVolume;
+		TunnelSendGain = sendGain;
+		if (sendGain > 0)
+			TunnelSent = true;
+		double landSend = master > 0 ? sendGain / master : 0;
 
 		for (int i = 0; i < n; i++)
 		{
@@ -463,11 +523,17 @@ public sealed class RivalEngineSynth
 				x += (_kick.Sample(i) + _pujj.Sample()) * kickGain;
 			if (tailing)
 				x += _tail.Sample();
+			x = _tunnelShelf.Process(x);
 			double m = _distLP.Process(x);
 			if (whoosh > 0.0005)
-				m += _whooshBP.Process(_rng.NextSigned()) * whoosh;
+			{
+				double wh = _whooshBP.Process(_rng.NextSigned()) * whoosh;
+				m += wh;
+				x += wh;   // el soplido también va al eco (x ya no se usa para lo de siempre)
+			}
 			m = _cabLP.Process(m) * cabinGain * (gr0 + grStep * (i + 1));
 			double y = Math.Tanh(m * master);
+			double sent = x * sendGain;
 			if (landing)
 			{
 				double land = _landing.Sample();
@@ -475,8 +541,14 @@ public sealed class RivalEngineSynth
 					land += _hitBarrier.Sample() + _hitShips.Sample();
 				if (scraping)
 					land += _scrapeBlock[i] * scrapeVolume;
-				y += _landCabLP.Process(_landDistLP.Process(land * landingGain)) * cabinGain;
+				if (mouth)
+					land += _mouth.Sample();
+				double lg = _tunnelLandShelf.Process(land * landingGain);
+				y += _landCabLP.Process(_landDistLP.Process(lg)) * cabinGain;
+				sent += lg * landSend;
 			}
+			if (send != null)
+				send[offset + i] = (float)sent;
 			buf[offset + i] = (float)y;
 		}
 	}

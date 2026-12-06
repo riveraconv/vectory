@@ -23,8 +23,8 @@ namespace Vectory.Audio;
 public sealed class EngineSynth
 {
 	public const int BlockSize = 128;
-	private const double TunnelTau = 0.04;     // s: suavizado de u (sonido-9, 3.2)
-	private const double TunnelSnap = 1e-4;
+	public const double TunnelTau = 0.04;      // s: suavizado de u (sonido-9, 3.2); también el de los rivales
+	public const double TunnelSnap = 1e-4;
 	private const double CoreFilterQ = 1.07;   // 0,6 dB de Web Audio
 
 	private readonly double _sr;

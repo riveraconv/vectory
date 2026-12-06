@@ -922,6 +922,11 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Cálculo de los golpes de choque de los rivales (sonido-8, 6): un hilo para todos, dos plazas por rival, uno por carrera
 	public CollisionRenderer RivalHits => _rivalHits ??= new CollisionRenderer(AudioServer.GetMixRate(), 0);
 	private CollisionRenderer _rivalHits;
+	// Túneles (sonido-9): el búfer de los envíos de los rivales al eco y el cálculo de sus golpes de boca (un hilo para todos,
+	// una plaza por rival); null sin túneles
+	public TunnelSendBus TunnelBus { get; private set; }
+	public MouthRenderer RivalMouths => TunnelBus == null ? null : _rivalMouths ??= new MouthRenderer(AudioServer.GetMixRate(), 0);
+	private MouthRenderer _rivalMouths;
 
 	private void BuildSynthMix()
 	{
@@ -1185,11 +1190,12 @@ public partial class Player : CharacterBody3D, IContactShip
 		_cockpitLapFraction = fraction;
 	}
 
-	// Los hilos del aterrizaje y de los golpes de los rivales se paran con la carrera
+	// Los hilos del aterrizaje, de los golpes y de los golpes de boca de los rivales se paran con la carrera
 	public override void _ExitTree()
 	{
 		_rivalLandings?.Dispose();
 		_rivalHits?.Dispose();
+		_rivalMouths?.Dispose();
 	}
 
 	public override void _Ready()
@@ -2104,7 +2110,11 @@ public partial class Player : CharacterBody3D, IContactShip
 	public void ScrapeSound(ScrapeAction action, ScrapeSoundKind kind) => _engineSound?.Scraping(action, kind);
 
 	// Túneles (spec docs/sonido-9-tuneles.md): el circuito los tiene, con este medio ancho de pista (crea el efecto, una vez)
-	public void SetupTunnelSound(float halfTrackWidth) => _engineSound?.SetupTunnels(halfTrackWidth);
+	public void SetupTunnelSound(float halfTrackWidth)
+	{
+		TunnelBus ??= new TunnelSendBus();
+		_engineSound?.SetupTunnels(halfTrackWidth, TunnelBus);
+	}
 
 	// Si TrackDistance vale (con suelo debajo; en el aire, no)
 	public bool HasTrackDistance => _physics.HasSurface;

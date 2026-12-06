@@ -20,7 +20,6 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	private static readonly StringName SnBus = "EngineRivals";
 	private const int Chunk = EngineSynth.BlockSize * 2;
 	private const float BufferLength = 0.1f;
-	private const float MaxHearing = 2000f;         // m
 	private const float CameraJump = 30f;           // m en un frame: cambio de cámara o recolocación, no velocidad
 
 	private readonly float[] _mono = new float[Chunk];
@@ -38,6 +37,15 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	private CollisionRenderer _hits;   // el de todos los rivales (Player.RivalHits), con dos plazas para este: barrera y naves (sonido-8, 6)
 	private int _hitSlot = -1;
 	private SynthRandom _hitSeeds;
+	// Túnel (sonido-9): el búfer de los envíos (Player.TunnelBus; null sin túneles), el envío de este trozo, las muestras
+	// empujadas y el desfase con la salida de tu nave (TunnelSendBus.Offset); y el golpe de boca (Player.RivalMouths), una plaza
+	private TunnelSendBus _bus;
+	private readonly float[] _send = new float[Chunk];
+	private long _pushed, _busOffset;
+	private bool _busSynced;
+	private MouthRenderer _mouths;
+	private int _mouthSlot = -1;
+	private SynthRandom _mouthSeeds;
 	private int _groupSlot = -1;
 	private int _seed;
 	private double _detune;
@@ -56,8 +64,11 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	// Player) y el
 	// núcleo de su nave
 	public void Setup(SynthMix mix, EngineRecipe recipe, GasBrakeSettings gasBrake, RivalVoiceGroup group, ShipCore core, int seed,
-		double detune, LandingRenderer landings = null, CollisionRenderer hits = null)
+		double detune, LandingRenderer landings = null, CollisionRenderer hits = null, TunnelSendBus tunnelBus = null,
+		MouthRenderer mouths = null)
 	{
+		_bus = tunnelBus;
+		_mouths = tunnelBus != null ? mouths : null;
 		_hits = hits;
 		_landings = landings;
 		_group = group;
@@ -84,6 +95,8 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 
 	public void ResetDrive()
 	{
+		if (_mouthSlot >= 0)
+			_mouths.Cancel(_mouthSlot);
 		if (_landingSlot >= 0)
 			_landings.Cancel(_landingSlot);
 		if (_hitSlot >= 0)
@@ -134,6 +147,22 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.Scraping(action, kind, seed);
 	}
 
+	// u de este rival este frame (TunnelHearing, sonido-9)
+	public void SetTunnelInside(float inside)
+	{
+		if (_synth != null)
+			_synth.TunnelInside = inside;
+	}
+
+	// Golpe de aire al cruzar la boca de entrada (enter) o de salida, a speed m/s (sonido-9, 5): semilla nueva cada vez;
+	// suena en cuanto está calculado (Fill). Lejos (a más de 400 m), ni se pide
+	public void TriggerMouth(bool enter, float speed)
+	{
+		if (_synth == null || _mouthSlot < 0 || _synth.Distance > RivalEngineSynth.SilenceDistance)
+			return;
+		_mouths.Request(_mouthSlot, enter, MouthGenerator.K(speed), MouthGenerator.MouthAmp, (int)(_mouthSeeds.Next() * int.MaxValue) + 1);
+	}
+
 	// Final del impulso del boost del rival (sonido-6, 5): su cola, entera (full) o corta
 	public void TriggerBoostTail(bool full)
 	{
@@ -144,8 +173,8 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 	{
 		Bus = SnBus;
 		AttenuationModel = AttenuationModelEnum.InverseDistance;
-		MaxDb = 6f;   // tope de Godot: muy cerca no pasa de +6 dB
-		MaxDistance = MaxHearing;
+		MaxDb = RivalSoundMath.PlayerMaxDb;   // tope de Godot: muy cerca no pasa de +6 dB
+		MaxDistance = RivalSoundMath.PlayerMaxDistance;
 		AttenuationFilterDb = 0f;
 		AttenuationFilterCutoffHz = 20500f;
 		DopplerTracking = DopplerTrackingEnum.Disabled;
@@ -167,6 +196,10 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 			_hits.AddSlot();
 		}
 		_hitSeeds = new SynthRandom(_seed ^ 0x3C41);
+		_mouthSlot = _mouths?.AddSlot() ?? -1;
+		_mouthSeeds = new SynthRandom(_seed ^ 0x7B23);
+		if (_bus != null)
+			_synth.TunnelSend = _send;
 		Stream = new AudioStreamGenerator { MixRate = rate, BufferLength = BufferLength };
 	}
 
@@ -211,6 +244,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.DopplerAmount = _mix.RivalDoppler;
 		_synth.GasHold = _mix.RivalGasHold;
 		_synth.BrakeHold = _mix.RivalBrakeHold;
+		_synth.TunnelSendVolume = _mix.RivalVolume;
 		if (_group != null)
 		{
 			_group.Enabled = _mix.RivalGroup;
@@ -289,14 +323,29 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 			for (int k = 0; k < 2; k++)
 				if (_hits.TryTake(_hitSlot + k, out float[] hit, out int hitLength))
 					_synth.PlayHit((HitSoundKind)k, hit, hitLength);
+		if (_mouthSlot >= 0 && _mouths.TryTake(_mouthSlot, out float[] mouth, out int mouthLength))
+			_synth.PlayMouth(mouth, mouthLength);
 		int available = _playback.GetFramesAvailable();
 		int chunks = GeneratorLead.Chunks(_capacity, available, GeneratorLead.Frames(_mix.AudioLead, _rate, Chunk), Chunk);
+		// Túnel (sonido-9, 4.3): su envío va al búfer común en la posición de tu nave que le toca (lo que suena ahora aquí
+		// es lo que suena ahora allí); el desfase se mantiene salvo que cambie mucho
+		ITunnelClock clock = _bus?.Clock;
+		if (clock != null && !clock.Running)
+			clock = null;   // tu nave aún no suena: sin envío
+		if (clock != null && chunks > 0)
+		{
+			_busOffset = TunnelSendBus.Offset(_busOffset, _busSynced, _pushed - (_capacity - available), clock.Playhead);
+			_busSynced = true;
+		}
 		for (int c = 0; c < chunks; c++)
 		{
 			_synth.Mix(_mono, Chunk);
 			for (int i = 0; i < Chunk; i++)
 				_frames[i] = new Vector2(_mono[i], _mono[i]);
 			_playback.PushBuffer(_frames);
+			if (clock != null && _synth.TunnelSent)
+				_bus.Write(_pushed + _busOffset, _send, Chunk);
+			_pushed += Chunk;
 		}
 	}
 }

@@ -136,6 +136,7 @@ public partial class Main : Node3D
 	private Player _player;
 	private Track _track;
 	private Vectory.Audio.TunnelHearing _tunnelHearing;   // túneles del sonido (sonido-9): u y cruces de las bocas; null sin túneles
+	private readonly int[] _tunnelRespawns = new int[16];  // recolocaciones de cada rival ya vistas por la escucha (plaza 1 + índice)
 	private RaceSession _race;
 	private Hud _hud;
 	private PauseMenu _pause;
@@ -245,7 +246,7 @@ public partial class Main : Node3D
 		_player.SetTrack(_track);
 		if (_track.Tunnels.Count > 0)
 		{
-			_tunnelHearing = new Vectory.Audio.TunnelHearing(_track.Tunnels, 1);
+			_tunnelHearing = new Vectory.Audio.TunnelHearing(_track.Tunnels, _tunnelRespawns.Length);
 			_player.SetupTunnelSound(_track.TrackWidth * 0.5f);
 		}
 		_mode = GameSession.Mode;
@@ -516,8 +517,8 @@ public partial class Main : Node3D
 		_player.StepCrashFeel(delta);
 	}
 
-	// Túneles (spec docs/sonido-9-tuneles.md, 3 y 5): u de dentro y cruces de las bocas de tu nave, cada paso (los rivales,
-	// en la etapa 2)
+	// Túneles (spec docs/sonido-9-tuneles.md, 3 y 5): u de dentro y cruces de las bocas de cada nave, cada paso: la tuya en la
+	// plaza 0 y cada rival en la suya (1 + su índice). Un rival recolocado no suena a cruce
 	private void UpdateTunnelSounds()
 	{
 		if (_tunnelHearing == null)
@@ -525,6 +526,22 @@ public partial class Main : Node3D
 		Vectory.Audio.TunnelCrossing crossing = _tunnelHearing.Update(0, _player.TrackDistance, _player.HasTrackDistance,
 			out float inside);
 		_player.TunnelSound(inside, crossing);
+		if (_rivals == null)
+			return;
+		int count = System.Math.Min(_rivals.Ships.Count, _tunnelRespawns.Length - 1);
+		for (int ri = 0; ri < count; ri++)
+		{
+			RivalShip ship = _rivals.Ships[ri];
+			RivalCar car = ship.Car;
+			int slot = ri + 1;
+			if (car.Respawns != _tunnelRespawns[slot])
+			{
+				_tunnelRespawns[slot] = car.Respawns;
+				_tunnelHearing.Respawned(slot);
+			}
+			crossing = _tunnelHearing.Update(slot, car.TrackDistance, car.Physics.HasSurface, out inside);
+			ship.TunnelSound(inside, crossing);
+		}
 	}
 
 	// Golpes de choque y roce de este paso (spec docs/sonido-8-choques.md): los golpes de todas las naves pasan por la puerta

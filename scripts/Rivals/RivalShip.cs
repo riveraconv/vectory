@@ -66,6 +66,15 @@ public partial class RivalShip : Node3D
 	public void PlayHitSound(HitSoundKind kind, HitSoundLevel level) => _sound?.TriggerHit(kind, level);
 	public void CutHitSound(HitSoundKind kind) => _sound?.CutHit(kind);
 	public void ScrapeSound(ScrapeAction action, ScrapeSoundKind kind) => _sound?.Scraping(action, kind);
+	// Túnel (sonido-9): u de este rival y, si cruzó una boca, su golpe de aire, con su velocidad
+	public void TunnelSound(float inside, TunnelCrossing crossing)
+	{
+		if (_sound == null)
+			return;
+		_sound.SetTunnelInside(inside);
+		if (crossing != TunnelCrossing.None)
+			_sound.TriggerMouth(crossing == TunnelCrossing.Entered, _car.Dynamics.RealSpeed);
+	}
 
 	// Rozaduras del casco (spec docs/efectos-5-danos-casco.md): las pone Main con los golpes de la carrera
 	private readonly HullWear _hullWear = new(HullWearSettings.Default);
@@ -139,7 +148,8 @@ public partial class RivalShip : Node3D
 		var soundRandom = new System.Random(System.Random.Shared.Next() ^ (_car.Entry.Number * 7919));
 		_sound = new RivalSynthView { Name = "EngineSound" };
 		_sound.Setup(Listener?.SoundMix, Listener?.SoundRecipe, Listener?.SoundGasBrake, Listener?.RivalVoices, CoreCatalog.For(definition.Id),
-			soundRandom.Next(), RivalEngineSynth.RandomDetune(soundRandom), Listener?.RivalLandings, Listener?.RivalHits);
+			soundRandom.Next(), RivalEngineSynth.RandomDetune(soundRandom), Listener?.RivalLandings, Listener?.RivalHits, Listener?.TunnelBus,
+			Listener?.RivalMouths);
 		AddChild(_sound);
 
 		_car.Damage.LevelChanged += OnDamageLevelChanged;

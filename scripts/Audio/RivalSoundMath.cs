@@ -32,4 +32,19 @@ public static class RivalSoundMath
 		float k = distance / 7f;
 		return MathF.Min(1f, relativeSpeed / 50f) * 0.5f / (1f + k * k);
 	}
+
+	// Lo que pone el AudioStreamPlayer3D de cada rival (RivalSynthView): atenuación inversa de Godot, 1 / (d / unitSize),
+	// con el tope de PlayerMaxDb (de cerca, como mucho × 2) y nada más allá de PlayerMaxDistance. La usa el envío al eco
+	// del túnel (sonido-9, 4.3), que sale por tu nave y no es posicional
+	public const float PlayerMaxDb = 6f;
+	public const float PlayerMaxDistance = 2000f;
+	private static readonly double PlayerMaxGain = Math.Pow(10, PlayerMaxDb / 20.0);
+
+	public static double PlayerAttenuation(double distance, double unitSize)
+	{
+		if (distance > PlayerMaxDistance)
+			return 0;
+		double gain = 1.0 / (Math.Max(0, distance) / Math.Max(unitSize, 0.1) + 1e-5);
+		return Math.Min(gain, PlayerMaxGain);
+	}
 }
