@@ -1350,6 +1350,20 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido en RACE con el piloto en `circuit_01` (7 pasadas, ~40 s): el soplido de algún rival sonó en casi la mitad de los frames, hasta 6 a la vez; peor frame 12–31 ms y 0–2 frames lentos por pasada, igual con la capa y los volúmenes a 0.
 - Visto una vez, con el soplido apagado: `InvalidOperationException: Handle is not initialized` en consola de una sonda. No se repitió en cinco pasadas más ni se sabe de dónde viene; no parece de esta spec.
 
+## Kit de circuito base: etapas 0 y 1, inventario y Blender
+
+(spec `docs/circuito-kit-base.md` v1.1): hechas, comprobadas con el script y con capturas.
+
+- Revisión de la spec con el usuario (v1.1): catálogo copiado a `designs/catalogo-circuito.html`; anclaje Eje con semiancho de referencia `R` y margen en el manifiesto (el túnel es `R = 12`, margen 2); `Replaces` por lado (`barrier_lines_right` / `_left`); niebla volumétrica montada pero apagada hasta `escenografia`; aviso antes de dejar luz ambiente o tonemap en carrera; la ficha `.tres` pasa a la etapa 2; postes fuera de la barrera (22 m); tira adelantada 2 cm para no solaparse con las líneas viejas.
+- Inventario: la carrera no tiene ni tonemap ni luz ambiente (`WorldStyle`, compartido con el menú); las dos barreras van en una sola malla (`BuildBarrierMesh`); `TrackFrame.At` interpola entre muestras cada ~4 m (~1,3 cm de cuerda en la curva de 150 m). Referencia sin vsync, TIME TRIAL con el piloto: `circuit_01` 1,63 ms de media en cabina y 2,32 en persecución; Circuit_Tunnel-Test dentro del túnel 1,44 / 1,86 y fuera 1,57 / 2,24; p99 por debajo de 2,9 ms, ningún frame de más de 16,7 ms y 1–3 picos de 9–15 ms por pasada.
+- Blender: `kit_lib.py`, `kit_probe.py` y `run_kit.ps1` (ver `docs/arquitectura.md`). Sin ficha en esta etapa. Las capturas sustituyen a mirar el `.blend` (el usuario no lo abre): detalles del poste para biseles y normales, y una vista de las máscaras en emisión.
+- Medido: juntas de módulo de la tira con error 1e-6 m; las marcas, 6e-4 en la normal. Dos ejecuciones, mismo `.glb` byte a byte.
+- Trampas:
+  - Los ejes del kit (x derecha, y arriba, z adelante) son **zurdos**. En Blender (diestro) las capturas salían reflejadas: la escena de captura va reflejada en x y las cámaras cuelgan de otra raíz. En Godot, `P + B·x + N·y` invierte la orientación: las normales llegan bien pero el orden de los triángulos queda al revés (el túnel no lo nota por `cull_disabled`). En la etapa 2, el lado derecho invierte el orden de los triángulos y el izquierdo, que ya va reflejado, no: al revés de lo que dice la spec en 2.2.
+  - El bisel interpola las UV con varios hilos y su último bit cambiaba entre ejecuciones; también interpola el color por la malla, así que en los cantos un degradado de la máscara se corre hasta pendiente × ancho del bisel (la comprobación admite 0,05).
+  - La raíz no puede llamarse `<Pieza>`: es el nombre de la pieza puntual y Blender renombraría el objeto.
+  - `kit_probe` tiene una pieza continua y una puntual en el mismo `.glb`; la ficha tiene un solo `Kind`. Para la etapa 2: dos fichas (`kit_probe_strip`, `kit_probe_post`) sobre el mismo `.glb`, cada una con su objeto según el papel del manifiesto.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

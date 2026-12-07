@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTORY · Catálogo de circuito</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: catálogo de taller, directo
+   IDEA: el tablero de piezas de un equipo de carreras: cada pieza con su estado
+   PICTURE: la rejilla de fichas con estado, agrupadas por zona del circuito
+   COLOUR/TYPE: fondo #05070D, cian/azul/naranja de VECTORY; Orbitron + Rajdhani
+   LAYOUT: título, reglas fijas, leyenda de estados y grupos de fichas */
+:root{color-scheme:dark;--bg:#05070D;--pn:#0a1220;--ln:#16304a;--cy:#36E7FF;--bl:#245BFF;--or:#FF9D32;--mu:#A6B8D8;--ok:#5CFFB0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#e8f6ff;font:17px/1.5 Rajdhani,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--cy)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:28px max(5vw,16px) 8px;max-width:1240px;margin:auto}
+h1{font:700 clamp(26px,4vw,40px)/1.05 Orbitron,sans-serif;color:var(--cy);margin:0 0 8px;letter-spacing:.03em}
+header p{margin:0;color:var(--mu);max-width:820px}
+main{padding:8px max(5vw,16px) 48px;max-width:1240px;margin:auto}
+h2{font:700 18px/1.2 Orbitron,sans-serif;color:#cfe9ff;margin:34px 0 12px;letter-spacing:.03em}
+.rules{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));margin-top:18px}
+.rule{background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:14px 16px}
+.rule b{display:block;font:600 14px Orbitron,sans-serif;color:var(--cy);margin-bottom:4px}
+.rule p{margin:0;color:#c9d8ee}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:20px 0 0;color:var(--mu);font-size:15px}
+.chip{display:inline-block;font:600 12px Orbitron,sans-serif;padding:3px 8px;border-radius:3px;border:1px solid;white-space:nowrap}
+.s-idea{color:#8fa0bd;border-color:#2c3c58}
+.s-pend{color:#ffd28a;border-color:#7a5520}
+.s-maq{color:var(--or);border-color:#8a4a1b}
+.s-ele{color:var(--cy);border-color:#1a6f80}
+.s-spec{color:#9fb8ff;border-color:#2a4aa8}
+.s-game{color:var(--ok);border-color:#1f7a54}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:14px 16px;display:grid;gap:6px;align-content:start}
+.card h3{margin:0;font:700 17px/1.2 Orbitron,sans-serif;color:#e8f6ff}
+.card .top{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.card p{margin:0;color:#b6c6de;font-size:16px}
+.card .old{color:#6f7f99;font-size:14px}
+.card a.go{justify-self:start;margin-top:4px;font:600 14px Orbitron,sans-serif;text-decoration:none;border:1px solid #23405f;border-radius:4px;padding:8px 12px;min-height:40px;display:inline-flex;align-items:center}
+.card a.go:hover,.card a.go:focus-visible{border-color:var(--cy);outline:none}
+footer{color:#6f7f99;font-size:14px;margin-top:36px;border-top:1px solid var(--ln);padding-top:12px}
+</style>
+<header>
+  <h1>VECTORY · Catálogo de circuito</h1>
+  <p>Todas las piezas que puede llevar un circuito, cada una con su maqueta y su estado. Son piezas predefinidas: se diseñan una vez y se montan en cualquier circuito.</p>
+</header>
+<main>
+  <section class="rules" aria-label="Reglas fijas">
+    <div class="rule"><b>1 · Lo viejo se quita</b><p>Cada pieza nueva sustituye a su versión hecha con líneas por código. Solo cambia lo visual.</p></div>
+    <div class="rule"><b>2 · La física se queda</b><p>Colisión, lógica (vueltas, sectores, salida) y eventos no se tocan. Las reacciones a la nave (chispas, marcas, destellos, sonidos) se trasladan y se adaptan a la pieza nueva.</p></div>
+    <div class="rule"><b>3 · A medida de la física actual</b><p>Pista de 40 m y cara interior de la barrera a 20,5 m del eje. Mover una colisión es una excepción que se avisa antes. La firma del trazado no cambia: récords y fantasmas siguen valiendo.</p></div>
+    <div class="rule"><b>4 · Calidad máxima</b><p>Blender: biseles con weighted normals, trim sheets, desgaste por zonas y luz incrustada. Godot: PBR, SSR, SSAO/SSIL, ReflectionProbes, niebla volumétrica y glow. Luces reales solo donde importan; el resto, emisivo.</p></div>
+    <div class="rule"><b>5 · Cómo es cada maqueta</b><p>Tramo de pista de 40 m con niebla, ciudad y glow como en el juego, variantes para elegir y mezclar, vistas de persecución, cabina y pie de pista, y una nave con sus luces.</p></div>
+    <div class="rule"><b>6 · Pieza reutilizable</b><p>Script de Blender → .glb que Godot dobla por el marco de la pista (como el túnel) y que se declara en el TrackDefinition de cada circuito.</p></div>
+  </section>
+
+  <div class="legend" aria-label="Estados">
+    <span><span class="chip s-idea">IDEA</span> por diseñar</span>
+    <span><span class="chip s-pend">FALTA MATERIAL</span> esperando algo</span>
+    <span><span class="chip s-maq">EN MAQUETA</span> eligiendo</span>
+    <span><span class="chip s-ele">ELEGIDO</span> diseño decidido</span>
+    <span><span class="chip s-spec">SPEC HECHA</span> lista para el agente</span>
+    <span><span class="chip s-game">EN EL JUEGO</span> implementado</span>
+  </div>
+
+  <div id="groups"></div>
+  <footer>Actualizado el 6 de diciembre de 2026. Las maquetas son páginas aparte; esta solo las ordena.</footer>
+</main>
+<script>
+{
+const M1='https://claude.ai/artifact/2uRhkpM4ksmtCjNh8UeMpT',TUN='https://claude.ai/artifact/EyLoh1jBFkFrj59hjUL6s2';
+const ST={idea:['s-idea','IDEA'],pend:['s-pend','FALTA MATERIAL'],maq:['s-maq','EN MAQUETA'],ele:['s-ele','ELEGIDO'],spec:['s-spec','SPEC HECHA'],game:['s-game','EN EL JUEGO']};
+const G=[
+ {t:'Base de la pista',items:[
+  {n:'Suelo de pista',st:'ele',d:'Elegido A · Composite mojado: paneles casi negros de 5 × 10 m con juntas hundidas y charcos que reflejan ciudad, luces y faros. Borde con luz cian enrasada y pilotos azules en los carriles.',old:'Sustituye a las líneas del suelo (bordes, carriles, transversales).',url:M1},
+  {n:'Pianos',st:'ele',d:'Elegido A · Rampa biselada: placas de 2,5 m naranja y grafito con barniz, 13 cm de alto, juntas de luz que se encienden al pisarlas y vibración suave. Solo en curvas (vértice y salida), dentro de la pista, de 17,2 a 19,9 m.',url:M1},
+  {n:'Barrera',st:'ele',d:'Elegida B · Paneles claros: gris claro de 1,48 m con labio superior y franja azul, chevrons naranja que barren en la barrera exterior de las curvas, ola de luz y luces reales azules junto a la nave.',old:'Sustituye a la barrera holográfica.',url:M1},
+  {n:'Estructura bajo la pista',st:'idea',d:'Vigas, soportes y anclajes visibles en crestas y puentes: el circuito flota sobre la ciudad.'},
+  {n:'Escapatorias',st:'idea',d:'Zona de rejilla magnética fuera de la pista en las curvas rápidas.'}]},
+ {t:'Salida y meta',items:[
+  {n:'Meta',st:'idea',d:'Estructura gorda con pantallas reales, focos barriendo la niebla y destello que ilumina las naves al cruzar.',old:'Sustituye al pórtico doble de líneas.'},
+  {n:'Semáforo',st:'idea',d:'Pórtico con lentes grandes y luz real que baña la parrilla en naranja y en cian al GO.',old:'Sustituye al semáforo de líneas.'},
+  {n:'Parrilla',st:'idea',d:'Marcos enrasados que iluminan los bajos de cada nave antes de la salida.',old:'Sustituye a los marcos de luz en el suelo.'},
+  {n:'Checkpoints',st:'idea',d:'Misma familia que la meta, en ligero, con el panel de tiempo como pantalla de verdad.',old:'Sustituye al pórtico rectangular de líneas.'}]},
+ {t:'Señalización',items:[
+  {n:'Paneles de frenada',st:'idea',d:'300 / 200 / 100 antes de las curvas, en la barrera exterior.'},
+  {n:'Balizas de vértice',st:'idea',d:'Poste de luz en el apex de cada curva para leer la trazada.'},
+  {n:'Chevrons de curva',st:'idea',d:'Aviso de curva en la barrera exterior, con ola en el sentido de la marcha.',old:'Sustituye a los chevrons de líneas.'},
+  {n:'Señal de cresta',st:'idea',d:'Balizas y barrera iluminada antes de las crestas de despegue.',old:'Sustituye a la señal de líneas.'}]},
+ {t:'Estructuras',items:[
+  {n:'Túnel · Paneles',st:'spec',d:'Tubo cerrado y opaco de paneles, juntas azules y franja del techo que late. Se repasará para pasarlo a material iluminado.',url:TUN},
+  {n:'Puente',st:'pend',d:'Diseño ya probado por ti. Falta que lo pases: no está en VECTORY components ni en el repo.'}]},
+ {t:'Ambiente',items:[
+  {n:'Drones de TV',st:'idea',d:'Siguen la carrera con un foco y a veces te iluminan.'},
+  {n:'Pantallas gigantes',st:'idea',d:'Junto a la recta, con la carrera en directo y las posiciones.'},
+  {n:'Gradas',st:'idea',d:'Futuristas e iluminadas en meta y curvas clave, con un público sugerido por luces.'},
+  {n:'Torres de focos',st:'idea',d:'Tipo estadio, con haces en la niebla volumétrica.'},
+  {n:'Patrocinadores y equipos',st:'idea',d:'Arcos y vallas con marcas inventadas.'},
+  {n:'Tráfico aéreo',st:'idea',d:'Naves cruzando a lo lejos sobre la ciudad.'}]}];
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('groups').innerHTML=G.map(g=>`<section><h2>${esc(g.t)}</h2><div class="grid">${g.items.map(i=>`<article class="card"><div class="top"><h3>${esc(i.n)}</h3><span class="chip ${ST[i.st][0]}">${ST[i.st][1]}</span></div><p>${esc(i.d)}</p>${i.old?`<p class="old">${esc(i.old)}</p>`:''}${i.url?`<a class="go" href="${i.url}">Abrir maqueta</a>`:''}</article>`).join('')}</div></section>`).join('');
+}
+</script>
+</body>
+</html>

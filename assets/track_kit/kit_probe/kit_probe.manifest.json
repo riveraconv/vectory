@@ -1,0 +1,99 @@
+{
+  "blender": "5.2.3 LTS",
+  "exported": "2026-12-07",
+  "piece": "kit_probe",
+  "anchor": "edge",
+  "referenceHalfWidth": 20.0,
+  "margin": 0.0,
+  "moduleLength": 4.0,
+  "masks": {
+    "r": "wear",
+    "g": "dirt",
+    "b": "light",
+    "a": "free"
+  },
+  "materials": [
+    "M_KitProbePanel",
+    "M_KitProbeMark",
+    "M_KitProbeBase",
+    "M_KitProbePost",
+    "M_KitProbeRing"
+  ],
+  "objects": [
+    {
+      "name": "KitProbeModule",
+      "role": "module",
+      "kind": "continuous",
+      "triangles": 1932,
+      "surfaces": [
+        {
+          "material": "M_KitProbePanel",
+          "triangles": 960
+        },
+        {
+          "material": "M_KitProbeMark",
+          "triangles": 972
+        }
+      ],
+      "box": {
+        "min": [
+          0.47,
+          0.0,
+          0.0
+        ],
+        "max": [
+          0.5,
+          1.48,
+          4.0
+        ]
+      }
+    },
+    {
+      "name": "KitProbe",
+      "role": "point",
+      "kind": "point",
+      "triangles": 982,
+      "surfaces": [
+        {
+          "material": "M_KitProbeBase",
+          "triangles": 188
+        },
+        {
+          "material": "M_KitProbePost",
+          "triangles": 286
+        },
+        {
+          "material": "M_KitProbeRing",
+          "triangles": 508
+        }
+      ],
+      "box": {
+        "min": [
+          -0.25,
+          0.0,
+          -0.25
+        ],
+        "max": [
+          0.25,
+          3.0,
+          0.25
+        ]
+      }
+    }
+  ],
+  "lights": [
+    {
+      "name": "L_probe",
+      "object": "KitProbe",
+      "position": [
+        0.0,
+        3.1,
+        0.0
+      ],
+      "color": "Cyan",
+      "energy": 1.0,
+      "range": 8.0
+    }
+  ],
+  "fx": []
+}
