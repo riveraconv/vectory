@@ -1364,6 +1364,23 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - La raíz no puede llamarse `<Pieza>`: es el nombre de la pieza puntual y Blender renombraría el objeto.
   - `kit_probe` tiene una pieza continua y una puntual en el mismo `.glb`; la ficha tiene un solo `Kind`. Para la etapa 2: dos fichas (`kit_probe_strip`, `kit_probe_post`) sobre el mismo `.glb`, cada una con su objeto según el papel del manifiesto.
 
+## Kit de circuito base: etapa 2, colocar y doblar
+
+(spec `docs/circuito-kit-base.md` v1.1): hecha, validada por el usuario (pruebas manuales 3–6).
+
+- Puro en `scripts/Circuit/Kit/` (reparto en módulos, anclaje y doblado, validación de colocaciones, `Replaces`, sorteo del suelo, trozos, manifiesto) y en Godot la ficha, la colocación, el registro y `TrackKitBuilder` (ver `docs/arquitectura.md`). `TunnelBender` dobla ya con `TrackBender` (mismas operaciones en float: la firma de Circuit_Tunnel-Test, fijada en su test, no cambia). Los túneles van también en trozos de 100 m. Material provisional `shaders/track_kit/kit_provisional.gdshader` (con luz, una cara, máscara B encendida) con colores de `Palette` (`KitProvisionalSurface`, `KitProvisionalLight`) hasta la etapa 3. El suelo se sortea al montar la carrera (`Track.FloorStyle`), aún sin uso.
+- Se aparta de la spec:
+  - La ficha no tiene `Anchor`: el anclaje sale del manifiesto y puede ir por superficie (`surfaceAnchors`; la luz de borde del suelo A va a Borde con el suelo a Eje). La ficha lleva `Object`, el objeto del `.glb` que usa.
+  - `kit_probe` tiene dos fichas sobre el mismo `.glb`: `kit_probe_strip` (continua, `Replaces = barrier_lines_right`) y `kit_probe_post` (puntual). Circuit_Tunnel-Test lleva la tira en los dos lados y postes en `At` 0 y 1021, a 22 m.
+  - Triángulos: se invierte el orden en el lado derecho, no en el izquierdo (ejes zurdos, ver la etapa 1). Las puntuales se reflejan una vez y se colocan con una rotación sin reflejo.
+  - El túnel de 400 m sale en 5 trozos por material, no 4: no empieza en múltiplo de 100.
+- Medido: `circuit_01`, TEST OVAL, TEST HILLS y Circuit_Tunnel-Test sin piezas, 7 capturas cada uno con cámara fija: idénticas byte a byte al commit anterior (también el túnel en trozos). Tiempos en Circuit_Tunnel-Test con el piloto, 40 s: con la pieza 1,50 ms de media, p99 2,40, peor 10,8; sin ella 1,52 / 2,38 / 10,8; ningún frame de más de 16,7 ms. La tira de calibración son ~96.000 triángulos por trozo (biseles) y no se nota.
+- Trampas:
+  - Godot no admite una superficie vacía: sin líneas de suelo no se crea `TrackMesh`, y con las dos barreras sustituidas su malla queda sin superficies (el material se crea igual para el destello).
+  - El lector de `.tres` de los tests (`TrackFiles`) buscaba `Id = "` sin anclar y cogía el `PieceId` de la primera colocación: los campos se anclan a principio de línea.
+  - Los colores de vértice del `.glb` llegan en crudo a Godot (0,5 → 0,498, solo el redondeo a 8 bits): sin conversión sRGB.
+  - Si una ficha es válida pero su `.glb` o su manifiesto fallan al cargar, la pieza no se pone y lo que sustituía tampoco se dibuja (aviso en consola).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

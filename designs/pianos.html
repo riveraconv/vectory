@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTORY · Pianos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ficha técnica de taller, directa
+   IDEA: la pieza sobre el banco de pruebas, con su plano de taller al lado
+   PICTURE: visor 3D grande de la pieza (aislada o en pista) y su corte acotado
+   COLOUR/TYPE: fondo #05070D, cian/azul/naranja de VECTORY; Orbitron + Rajdhani
+   LAYOUT: visor arriba, controles, y debajo ficha: medidas, corte, materiales, animaciones, contrato */
+:root{color-scheme:dark;--bg:#05070D;--pn:#0a1220;--ln:#16304a;--cy:#36E7FF;--bl:#245BFF;--or:#FF9D32;--mu:#A6B8D8;--ok:#5CFFB0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#e8f6ff;font:16px/1.5 Rajdhani,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--cy)}code{font-size:15px;color:#cfe9ff;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:18px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 clamp(22px,3vw,30px)/1.1 Orbitron,sans-serif;color:var(--cy);margin:0;letter-spacing:.04em}
+header p{margin:0;color:var(--mu)}
+.fig{position:relative;height:clamp(320px,62vh,680px);margin:8px max(4vw,16px);border:1px solid var(--ln);border-radius:6px;overflow:hidden;background:#120b07}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:absolute;left:14px;top:10px;font:600 15px Rajdhani,sans-serif;color:var(--mu);pointer-events:none;text-shadow:0 1px 3px #000}
+.tag{position:absolute;right:14px;top:10px;font:700 13px Orbitron,sans-serif;padding:4px 8px;border-radius:3px;border:1px solid;pointer-events:none}
+.tag.ele{color:var(--cy);border-color:#1a6f80;background:#05121a}.tag.no{color:#8fa0bd;border-color:#2c3c58;background:#0a0f18}
+.kerb{position:absolute;right:14px;bottom:10px;font:700 15px Orbitron,sans-serif;color:var(--or);opacity:0;transition:opacity .15s;pointer-events:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mu);font:600 16px Orbitron,sans-serif;pointer-events:none}
+.err{position:absolute;inset:0;display:none;place-items:center;color:var(--or);padding:20px;text-align:center}
+.ctl{padding:6px max(4vw,16px) 8px;display:grid;gap:6px}
+.grp{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--ln)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>b{font:500 13px Orbitron,sans-serif;color:var(--mu);width:120px}
+button.b{min-height:44px;padding:8px 14px;background:#0a1220;color:#cfe9ff;border:1px solid #23405f;border-radius:4px;font:600 16px Rajdhani,sans-serif;cursor:pointer}
+button.b:hover{border-color:var(--cy)}
+button.b:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button.b.on{background:#0b2a38;border-color:var(--cy);color:var(--cy)}
+button.b small{color:var(--mu);font-size:13px;margin-left:6px}
+.only-t,.only-i{display:contents}
+.desc{color:var(--mu);margin:0;max-width:980px}.desc b{color:#cfe9ff;font-weight:600}
+.note{color:#6f7f99;font-size:14px;margin:0;max-width:980px}
+@media(max-width:600px){.row>b{width:100%}}
+</style>
+<header>
+  <h1 id="h1">VECTORY · Pianos</h1>
+  <p id="sub"></p>
+</header>
+<div class="fig" id="fig"><div class="hud" id="hud"></div><div class="tag" id="tag"></div><div class="kerb" id="kerb">PIANO</div><div class="load" id="load">Generando materiales…</div><div class="err" id="err">No se ha podido cargar la vista 3D (WebGL).</div></div>
+
+<section class="ctl">
+  <div class="grp">
+    <div class="row"><b>VARIANTE</b>
+      <button class="b" data-k="0">A</button><button class="b" data-k="1">B</button><button class="b" data-k="2">C</button>
+    </div>
+    <p class="desc" id="desc"></p>
+  </div>
+  <div class="grp">
+    <div class="row"><b>VISTA</b>
+      <button class="b on" data-v="iso">Aislada<small>orbita con el ratón</small></button>
+      <button class="b" data-v="trk">En pista</button>
+    </div>
+    <div class="row" id="rowCam"><b>CÁMARA</b>
+      <button class="b on" data-c="0">Persecución</button><button class="b" data-c="1">Cabina</button><button class="b" data-c="2">Pie de pista</button><button class="b" data-c="3">Exterior</button>
+    </div>
+    <div class="row" id="rowIso"><b>BANCO</b>
+      <button class="b on" id="bRot">Girar sola</button>
+      <button class="b on" id="bShip">Pasada de nave</button>
+      <button class="b" id="bWire">Aristas</button>
+    </div>
+    <div class="row"><b>LUZ</b>
+      <button class="b on" data-l="0">Noche</button><button class="b" data-l="1">Día</button>
+    </div>
+    <div class="row"><b>VELOCIDAD</b>
+      <button class="b" data-s="60">60 km/h</button><button class="b" data-s="150">150</button><button class="b on" data-s="300">300</button><button class="b" data-s="496">496 · boost</button>
+      <button class="b" id="bP">Pausa<small>espacio</small></button>
+    </div>
+    <p class="note" id="note"></p>
+  </div>
+</section>
+
+<style>
+.ficha{padding:4px max(4vw,16px) 48px;display:grid;gap:14px;max-width:1320px}
+.ficha h2{font:700 17px/1.2 Orbitron,sans-serif;color:#cfe9ff;margin:22px 0 4px;letter-spacing:.03em}
+.ficha h2 small{font:600 14px Rajdhani,sans-serif;color:var(--mu);margin-left:8px;letter-spacing:0}
+.two{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:12px 14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #12263b;vertical-align:top}
+th{font:600 12px Orbitron,sans-serif;color:var(--mu)}
+td:first-child{color:#cfe9ff;font-weight:600}
+.sec{position:relative;height:clamp(260px,40vw,380px)}.sec svg{position:absolute;inset:0;width:100%;height:100%}
+pre{background:#060b14;border:1px solid var(--ln);border-radius:6px;padding:12px;overflow:auto;max-height:340px;font-size:13px;color:#b6c6de;margin:0}
+.copy{justify-self:start}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid #12263b}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mu);font-weight:500}}
+</style>
+<section class="ficha" aria-label="Ficha técnica">
+  <h2>Ficha · <span id="fName"></span><small id="fId"></small></h2>
+  <div class="two">
+    <div class="card"><table class="stack"><thead><tr><th>Medida</th><th>Valor</th></tr></thead><tbody id="tMed"></tbody></table></div>
+    <div class="card"><div class="sec" id="sec"></div><p class="note" id="secNote"></p></div>
+  </div>
+  <h2>Materiales <small>nombre en Blender → material del kit (circuito-kit-base, 4.1)</small></h2>
+  <div class="card"><table class="stack"><thead><tr><th>Superficie</th><th>Kit</th><th>Color</th><th>Valores</th></tr></thead><tbody id="tMat"></tbody></table></div>
+  <h2>Luz y animaciones <small>fórmulas tal cual están en esta maqueta</small></h2>
+  <div class="card"><table class="stack"><thead><tr><th>Efecto</th><th>Qué hace</th><th>Fórmula / valores</th></tr></thead><tbody id="tAni"></tbody></table></div>
+  <h2>Contrato para el kit <small>propuesto: lo cierra la spec de la pieza</small></h2>
+  <div class="card"><table class="stack"><thead><tr><th>Campo</th><th>Valor</th></tr></thead><tbody id="tCon"></tbody></table></div>
+  <h2>Datos en JSON <small>todo lo de arriba, para el agente</small></h2>
+  <button class="b copy" id="bCopy">Copiar JSON</button>
+  <pre id="json"></pre>
+  <p class="note">Cotas en metros desde el eje de la pista (x) y sobre el suelo (y), salvo que se diga otra cosa. Colores en sRGB salvo «lineal». La nave y la ciudad son de relleno. Si algo de aquí no cuadra con la maqueta 1 del catálogo, manda la maqueta 1.</p>
+</section>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+{
+const PAGE='kerb';
+const V3=THREE.Vector3,UP=new V3(0,1,0);
+/* ================= trazados: óvalo (en pista) y recta (banco) ================= */
+const L=420,R=120,PC=Math.PI*R,TOTO=2*L+2*PC,HW=20,BAR=20.5,SLAB=21.6,K0=17.2,K1=19.9;
+const OVAL={tot:TOTO,P(s){s=((s%TOTO)+TOTO)%TOTO;
+ if(s<L)return new V3(R,0,-s);s-=L;
+ if(s<PC){const t=s/R;return new V3(R*Math.cos(t),0,-L-R*Math.sin(t))}s-=PC;
+ if(s<L)return new V3(-R,0,-L+s);s-=L;
+ const t=Math.PI+s/R;return new V3(R*Math.cos(t),0,-R*Math.sin(t))},wrap:x=>((x%TOTO)+TOTO)%TOTO};
+const LINE={tot:1e6,P:s=>new V3(0,0,-s),wrap:x=>x};
+let TK=OVAL;
+const T=s=>TK.P(s+.25).sub(TK.P(s-.25)).normalize();
+const RT=s=>new V3().crossVectors(T(s),UP).normalize();
+function W(s,x,y){const c=TK.P(s),r=RT(s);return new V3(c.x+r.x*x,y,c.z+r.z*x)}
+const CURVES=[{a:L,len:PC,c:new V3(0,0,-L)},{a:2*L+PC,len:PC,c:new V3(0,0,0)}];
+TK=OVAL;for(const cv of CURVES){const m=cv.a+cv.len/2;cv.ins=Math.sign(cv.c.clone().sub(OVAL.P(m)).dot(RT(m)))}
+const KERBS_O=[];for(const cv of CURVES){KERBS_O.push({s0:cv.a+.28*cv.len,s1:cv.a+.72*cv.len,side:cv.ins});KERBS_O.push({s0:cv.a+.8*cv.len,s1:cv.a+cv.len+60,side:-cv.ins})}
+const CHEV_O=CURVES.map(cv=>({a:cv.a+8,b:cv.a+cv.len-6,side:-cv.ins}));
+const ease=(a,b,x)=>{const t=Math.min(1,Math.max(0,x));return a+(b-a)*t*t*(3-2*t)};
+function lineX(s){const w=OVAL.wrap;for(const cv of CURVES){let q=w(s-cv.a);if(q>TOTO/2)q-=TOTO;const n=cv.len;let d=null;
+  if(q>=-240&&q<-70)d=ease(0,13,(q+240)/170);else if(q>=-70&&q<.5*n)d=ease(13,-18.4,(q+70)/(.5*n+70));
+  else if(q>=.5*n&&q<.6*n)d=-18.4;else if(q>=.6*n&&q<n+15)d=ease(-18.4,18.4,(q-.6*n)/(.4*n+15));
+  else if(q>=n+15&&q<n+45)d=18.4;else if(q>=n+45&&q<n+170)d=ease(18.4,0,(q-n-45)/125);
+  if(d!==null)return -cv.ins*d}return 0}
+/* banco: tramo recto, pieza en el lado derecho (+x) */
+const BENCH={floor:{s0:0,s1:30,tgt:[0,0,-15],cam:[30,15,6],shipX:6.67},
+ kerb:{s0:0,s1:20,tgt:[18.6,0,-10],cam:[25,4.5,2],shipX:18.4,kerbs:[{s0:2.5,s1:17.5,side:1}]},
+ wall:{s0:0,s1:16,tgt:[20.9,.8,-8],cam:[12.5,3.6,-.5],shipX:16.5,chev:[{a:2,b:14,side:1}]}};
+
+/* ================= texturas (idénticas a la maqueta 1) ================= */
+function rng(seed){let s=seed>>>0||1;return()=>(s=(s*16807)%2147483647)/2147483647}
+function vnoise(w,h,cell,seed){const gw=Math.max(1,Math.round(w/cell)),gh=Math.max(1,Math.round(h/cell)),r=rng(seed),g=new Float32Array(gw*gh);for(let i=0;i<g.length;i++)g[i]=r();
+ const o=new Float32Array(w*h),cx=w/gw,cy=h/gh;
+ for(let y=0;y<h;y++){const fy=y/cy,iy=Math.floor(fy),ty=fy-iy,sy=ty*ty*(3-2*ty),y0=iy%gh,y1=(iy+1)%gh;
+  for(let x=0;x<w;x++){const fx=x/cx,ix=Math.floor(fx),tx=fx-ix,sx=tx*tx*(3-2*tx),x0=ix%gw,x1=(ix+1)%gw;
+   const a=g[x0+y0*gw],b=g[x1+y0*gw],c=g[x0+y1*gw],d=g[x1+y1*gw];o[x+y*w]=(a+(b-a)*sx)+((c+(d-c)*sx)-(a+(b-a)*sx))*sy}}return o}
+function fbm(w,h,cell,oct,seed){const o=new Float32Array(w*h);let amp=1,tot=0;for(let k=0;k<oct;k++){const n=vnoise(w,h,Math.max(2,cell/2**k),seed+k*101);for(let i=0;i<o.length;i++)o[i]+=n[i]*amp;tot+=amp;amp*=.5}for(let i=0;i<o.length;i++)o[i]/=tot;return o}
+function toTex(w,h,fill,srgb){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d'),im=cx.createImageData(w,h);fill(im.data);cx.putImageData(im,0,0);
+ const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=8;return t}
+function normalTex(hgt,w,h,str){return toTex(w,h,d=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++){const H=(i,j)=>hgt[((i+w)%w)+((j+h)%h)*w];
+ const dx=(H(x+1,y-1)+2*H(x+1,y)+H(x+1,y+1))-(H(x-1,y-1)+2*H(x-1,y)+H(x-1,y+1)),dy=(H(x-1,y+1)+2*H(x,y+1)+H(x+1,y+1))-(H(x-1,y-1)+2*H(x,y-1)+H(x+1,y-1));
+ let nx=-dx*str,ny=-dy*str,nz=1;const l=Math.hypot(nx,ny,nz);const i=4*(x+y*w);d[i]=(nx/l*.5+.5)*255;d[i+1]=(-ny/l*.5+.5)*255;d[i+2]=(nz/l*.5+.5)*255;d[i+3]=255}})}
+function grayTex(v,w,h){return toTex(w,h,d=>{for(let i=0;i<w*h;i++){const g=Math.max(0,Math.min(255,v[i]*255));d[4*i]=d[4*i+1]=d[4*i+2]=g;d[4*i+3]=255}})}
+function colTex(r,g,b,w,h){return toTex(w,h,d=>{for(let i=0;i<w*h;i++){d[4*i]=Math.min(255,r[i]*255);d[4*i+1]=Math.min(255,g[i]*255);d[4*i+2]=Math.min(255,b[i]*255);d[4*i+3]=255}},true)}
+const groove=(dist,wd,bev)=>dist<wd?-1:dist<wd+bev?-1+(dist-wd)/bev:0;
+const cyc=(v,p)=>{const m=((v%p)+p)%p;return Math.min(m,p-m)};
+const TEXC={};
+function floorTex(k){if(TEXC['f'+k])return TEXC['f'+k];const N=512;let tile,H=new Float32Array(N*N),Rf=new Float32Array(N*N),cr=new Float32Array(N*N),cg=new Float32Array(N*N),cb=new Float32Array(N*N);
+ const grain=fbm(N,N,8,3,11+k),big=fbm(N,N,128,3,23+k),mid=fbm(N,N,40,3,37+k);
+ if(k===0){tile=10;const pud=fbm(N,N,96,4,51);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=x+y*N,dx=cyc(x,N/2),dy=cyc(y,N);
+   H[i]=groove(Math.min(dx,dy),1.2,2.5)*1.0+(grain[i]-.5)*.18;
+   const p=Math.min(1,Math.max(0,(pud[i]-.52)*7));Rf[i]=(.36+(mid[i]-.5)*.12)*(1-p)+.05*p;
+   const v=.85+(big[i]-.5)*.35-.12*p;cr[i]=.047*v;cg[i]=.058*v;cb[i]=.080*v;
+   if(Math.min(dx,dy)<2.5){cr[i]*=.55;cg[i]*=.55;cb[i]*=.6}}}
+ else if(k===1){tile=8;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=x+y*N,dx=cyc(x,N/2),dy=cyc(y,N/2),cx=cyc(x,N/2),cy=cyc(y,N/2);
+   const rr=Math.hypot(cx-9,cy-9);
+   H[i]=groove(Math.min(dx,dy),1,1.5)*.8+(rr<4?-.6:0)+(grain[i]-.5)*.06;
+   Rf[i]=.46+(mid[i]-.5)*.08+(rr<4?-.15:0);
+   const v=.9+(big[i]-.5)*.18;cr[i]=.24*v;cg[i]=.26*v;cb[i]=.30*v;if(Math.min(dx,dy)<2){cr[i]*=.6;cg[i]*=.6;cb[i]*=.6}}}
+ else{tile=5;const rust=fbm(N,N,64,4,77),r=rng(91),scr=new Float32Array(N*N);
+  for(let n=0;n<260;n++){let x=r()*N,y=r()*N;const a=(r()-.5)*.5+(r()<.7?Math.PI/2:0),l=20+r()*120;for(let t=0;t<l;t++){const xi=((Math.round(x+Math.cos(a)*t))%N+N)%N,yi=((Math.round(y+Math.sin(a)*t))%N+N)%N;scr[xi+yi*N]=1}}
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=x+y*N,dx=cyc(x,N/2),dy=cyc(y,N/2),e=Math.min(dx,dy);
+   let h=e<1.5?-1:e<7?-1+(e-1.5)/5.5*1.0:0;
+   const ax=(x%(N/2)),ay=(y%(N/2));for(const [u,w] of [[ax,ay],[ay,ax]]){if(Math.abs(u-12)<7||Math.abs(u-(N/2-12))<7){const m=((w%26)+26)%26,rr=Math.hypot(Math.min(Math.abs(u-12),Math.abs(u-(N/2-12))),Math.min(m,26-m));if(rr<4.5)h+=.9*Math.sqrt(1-(rr/4.5)**2)}}
+   H[i]=h+(grain[i]-.5)*.25-scr[i]*.25;
+   const rs=Math.min(1,Math.max(0,(rust[i]-.55)*4));Rf[i]=.58+(mid[i]-.5)*.15+rs*.2-scr[i]*.25;
+   const v=.8+(big[i]-.5)*.35;cr[i]=(.15*(1-rs)+.24*rs)*v+scr[i]*.08;cg[i]=(.145*(1-rs)+.13*rs)*v+scr[i]*.08;cb[i]=(.135*(1-rs)+.08*rs)*v+scr[i]*.08;if(e<2){cr[i]*=.5;cg[i]*=.5;cb[i]*=.5}}}
+ return TEXC['f'+k]={tile,map:colTex(cr,cg,cb,N,N),normal:normalTex(H,N,N,k===2?2.2:1.6),rough:grayTex(Rf,N,N)}}
+function wallTex(k){if(TEXC['w'+k])return TEXC['w'+k];const w=256,h=512;const H=new Float32Array(w*h),Rf=new Float32Array(w*h),cr=new Float32Array(w*h),cg=new Float32Array(w*h),cb=new Float32Array(w*h);
+ const big=fbm(w,h,96,3,5+k),r=rng(7+k);const col=[];for(let x=0;x<w;x++)col.push(r());
+ const rust=fbm(w,h,48,4,131);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=x+y*w,sy=cyc(y,k===2?h/2:h);let hh=groove(sy,1,2)*1;const v=.85+(big[i]-.5)*.3;
+  if(k===0){hh+=(col[x]-.5)*.3;Rf[i]=.3+(col[x]-.5)*.12;cr[i]=.075*v;cg[i]=.085*v;cb[i]=.10*v}
+  else if(k===1){const bx=Math.min(cyc(x-40,w),cyc(x-216,w)),rr=Math.hypot(bx,sy-10);if(rr<5)hh+=.8*Math.sqrt(1-(rr/5)**2);Rf[i]=.42+(big[i]-.5)*.1;cr[i]=.50*v;cg[i]=.53*v;cb[i]=.58*v}
+  else{const bx=cyc(x,64),rr=Math.hypot(bx,sy-9);if(rr<5)hh+=1*Math.sqrt(1-(rr/5)**2);hh+=(big[i]-.5)*.4;const rs=Math.min(1,Math.max(0,(rust[i]-.5)*3.5));Rf[i]=.6+rs*.2;cr[i]=(.20*(1-rs)+.27*rs)*v;cg[i]=(.19*(1-rs)+.15*rs)*v;cb[i]=(.17*(1-rs)+.09*rs)*v}
+  if(sy<2.5){cr[i]*=.5;cg[i]*=.5;cb[i]*=.5}H[i]=hh}
+ return TEXC['w'+k]={map:colTex(cr,cg,cb,w,h),normal:normalTex(H,w,h,1.4),rough:grayTex(Rf,w,h)}}
+
+/* ================= geometría ================= */
+class GB{constructor(){this.p=[];this.n=[];this.uv=[];this.s=[];this.i=[]}
+ quad(a,b,c,d,ref,uv,ss){const n=new V3().subVectors(b,a).cross(new V3().subVectors(d,a));if(n.lengthSq()<1e-12)n.copy(ref);n.normalize();const flip=n.dot(ref)<0;if(flip)n.negate();
+  const o=this.p.length/3;[a,b,c,d].forEach((q,k)=>{this.p.push(q.x,q.y,q.z);this.n.push(n.x,n.y,n.z);this.uv.push(uv[2*k],uv[2*k+1]);this.s.push(ss[k])});
+  if(flip)this.i.push(o,o+2,o+1,o,o+3,o+2);else this.i.push(o,o+1,o+2,o,o+2,o+3)}
+ geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));g.setAttribute('aS',new THREE.Float32BufferAttribute(this.s,1));g.setIndex(this.i);return g}}
+function samples(s0,s1,step){const n=Math.max(1,Math.ceil((s1-s0)/step)),o=[];for(let k=0;k<=n;k++)o.push(s0+(s1-s0)*k/n);return o}
+function sweep(gb,prof,side,s0,s1,step,o={}){const cx=prof.reduce((a,p)=>a+p[0],0)/prof.length,cy=prof.reduce((a,p)=>a+p[1],0)/prof.length,oy=o.dy||0;
+ const cum=[0];for(let j=1;j<prof.length;j++)cum.push(cum[j-1]+Math.hypot(prof[j][0]-prof[j-1][0],prof[j][1]-prof[j-1][1]));
+ const ss=samples(s0,s1,step);
+ for(let j=0;j<prof.length-1;j++){const p0=prof[j],p1=prof[j+1];if(!o.keepBottom&&p0[1]<=1e-4&&p1[1]<=1e-4)continue;
+  let nd=p1[1]-p0[1],ny=-(p1[0]-p0[0]);const l=Math.hypot(nd,ny)||1;nd/=l;ny/=l;
+  if(o.n){nd=o.n[0];ny=o.n[1]}else{const mx=(p0[0]+p1[0])/2-cx,my=(p0[1]+p1[1])/2-cy;if(nd*mx+ny*my<0){nd=-nd;ny=-ny}}
+  for(let k=0;k<ss.length-1;k++){const sa=ss[k],sb=ss[k+1],sm=(sa+sb)/2,r=RT(sm),ref=new V3(r.x*side*nd,ny,r.z*side*nd);
+   gb.quad(W(sa,side*p0[0],p0[1]+oy),W(sa,side*p1[0],p1[1]+oy),W(sb,side*p1[0],p1[1]+oy),W(sb,side*p0[0],p0[1]+oy),ref,[cum[j],sa,cum[j+1],sa,cum[j+1],sb,cum[j],sb],[sa,sa,sb,sb])}}}
+function bbox(gb,s,side,d0,d1,z0,z1,y0,y1,faces='tblrfk'){const X=d=>side*d,w=(z,d,y)=>W(s+z,X(d),y),r=RT(s),t=T(s),out=new V3(r.x*side,0,r.z*side);
+ const F={t:[[w(z0,d0,y1),w(z0,d1,y1),w(z1,d1,y1),w(z1,d0,y1)],UP],b:[[w(z0,d0,y0),w(z1,d0,y0),w(z1,d1,y0),w(z0,d1,y0)],UP.clone().negate()],
+  l:[[w(z0,d0,y0),w(z1,d0,y0),w(z1,d0,y1),w(z0,d0,y1)],out.clone().negate()],r:[[w(z0,d1,y0),w(z0,d1,y1),w(z1,d1,y1),w(z1,d1,y0)],out],
+  f:[[w(z1,d0,y0),w(z1,d1,y0),w(z1,d1,y1),w(z1,d0,y1)],t],k:[[w(z0,d0,y0),w(z0,d0,y1),w(z0,d1,y1),w(z0,d1,y0)],t.clone().negate()]};
+ for(const f of faces){const [q,n]=F[f];gb.quad(q[0],q[1],q[2],q[3],n,[0,0,1,0,1,1,0,1],[s,s,s,s])}}
+
+/* ================= materiales ================= */
+const NIGHT={bg:0x140c07,fog:0x1D120A,f0:150,f1:2300,hemi:[0x2a3550,0x1a0f08,.35],sun:[0x8fa6d8,.35],exp:1.05,bloom:.75};
+const DAY={bg:0x8a97a8,fog:0x9aa6b4,f0:250,f1:3800,hemi:[0xcfdcf0,0x5a5248,1.3],sun:[0xfff1dc,2.6],exp:.95,bloom:.35};
+const GU={uT:{value:0},uShip:{value:0},uTot:{value:TOTO},uHit:{value:0},uFog:{value:new THREE.Color(NIGHT.fog)},uFogN:{value:150},uFogF:{value:2300}};
+function glowMat(hex,base,o={}){return new THREE.ShaderMaterial({uniforms:{...GU,uC:{value:new THREE.Color(hex)},uB:{value:base},uW:{value:o.wave||0},uK:{value:o.kerb||0},uM:{value:o.mode||0}},side:THREE.DoubleSide,
+ vertexShader:`attribute float aS;varying float vS;varying vec3 vW;void main(){vS=aS;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`uniform float uT,uShip,uTot,uHit,uB,uW,uK,uM,uFogN,uFogF;uniform vec3 uC,uFog;varying float vS;varying vec3 vW;
+ float wr(float x){return mod(x+uTot*.5,uTot)-uTot*.5;}
+ void main(){float ds=wr(vS-uShip);float I=uB;
+  I+=uW*exp(-pow((ds-10.)/26.,2.));
+  I+=uK*uHit*exp(-pow(ds/7.,2.))*(.7+.3*sin(uT*60.));
+  if(uM==1.){float f=fract(uT*2.2-vS/45.);I+=2.2*exp(-pow((f-.5)/.07,2.));}
+  vec3 c=uC*I;c=mix(c,uC*.4+vec3(1.)*.6,clamp((I-uB)/6.,0.,.5));
+  float d=length(vW-cameraPosition);c=mix(c,uFog,smoothstep(uFogN,uFogF,d));gl_FragColor=vec4(c,1.);}`})}
+function fieldMat(){return new THREE.ShaderMaterial({uniforms:{...GU},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+ vertexShader:`attribute float aS;varying float vS,vH;varying vec3 vW;void main(){vS=aS;vH=uv.x;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`uniform float uT,uShip,uTot,uFogN,uFogF;varying float vS,vH;varying vec3 vW;
+ void main(){float h=clamp(vH/1.3,0.,1.);float ds=mod(vS-uShip+uTot*.5,uTot)-uTot*.5;
+  float wave=exp(-pow((ds-10.)/26.,2.));float scan=.55+.45*smoothstep(.75,1.,fract(h*5.-uT*.6));float gr=.6+.4*smoothstep(.92,1.,fract(vS/4.));
+  float a=pow(1.-h,2.2)*(.06+.3*wave)*scan*gr;float d=length(vW-cameraPosition);a*=(1.-smoothstep(uFogN,uFogF*.6,d))*smoothstep(3.,14.,d);
+  gl_FragColor=vec4(vec3(.21,.9,1.)*1.6*a,1.);}`})}
+const MIR={tex:{value:null},mat:{value:new THREE.Matrix4()}};
+function addMirror(m,refl,f0){m.onBeforeCompile=sh=>{sh.uniforms.uMir=MIR.tex;sh.uniforms.uMirM=MIR.mat;sh.uniforms.uRefl={value:refl};sh.uniforms.uF0={value:f0};
+ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMW;').replace('#include <project_vertex>','#include <project_vertex>\nvMW=(modelMatrix*vec4(transformed,1.)).xyz;');
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMW;uniform sampler2D uMir;uniform mat4 uMirM;uniform float uRefl,uF0;')
+  .replace('#include <opaque_fragment>',`#include <opaque_fragment>
+  {vec4 mp=uMirM*vec4(vMW,1.);vec2 mu=mp.xy/mp.w+normal.xy*.035;float rg=roughnessFactor;float bl=.002+rg*.02;
+   vec3 m=texture2D(uMir,mu).rgb*.36+(texture2D(uMir,mu+vec2(bl,0.)).rgb+texture2D(uMir,mu-vec2(bl,0.)).rgb+texture2D(uMir,mu+vec2(0.,bl*1.6)).rgb+texture2D(uMir,mu-vec2(0.,bl*1.6)).rgb)*.16;
+   float ndv=clamp(dot(normalize(vViewPosition),normal),0.,1.);float fr=uF0+(1.-uF0)*pow(1.-ndv,5.);
+   gl_FragColor.rgb+=m*uRefl*fr*clamp(1.-rg*1.4,0.,1.);}`)}}
+
+/* ================= piezas ================= */
+const FLOORP=[{refl:1.25,f0:.09,ns:1.1,metal:.3,env:.5,edge:0x36e7ff,eI:2.4,eW:1.5},{refl:.5,f0:.05,ns:.8,metal:.15,env:.7,edge:0xcfe4ff,eI:1.7,eW:1},{refl:.18,f0:.04,ns:1.2,metal:.75,env:.7,edge:0xffa63a,eI:1.5,eW:1}];
+function buildFloor(k,s0,s1){const t=floorTex(k),P0=FLOORP[k],g=new THREE.Group(),gb=new GB();
+ for(const s of samples(s0,s1,2).slice(0,-1)){const sb=Math.min(s1,s+2);gb.quad(W(s,-SLAB,0),W(s,SLAB,0),W(sb,SLAB,0),W(sb,-SLAB,0),UP,[-SLAB,s,SLAB,s,SLAB,sb,-SLAB,sb],[s,s,sb,sb])}
+ const tx=[t.map.clone(),t.normal.clone(),t.rough.clone()];tx.forEach(q=>{q.needsUpdate=true;q.repeat.set(1/t.tile,1/t.tile)});
+ const m=new THREE.MeshStandardMaterial({map:tx[0],normalMap:tx[1],normalScale:new THREE.Vector2(P0.ns,P0.ns),roughnessMap:tx[2],roughness:1,metalness:P0.metal,envMapIntensity:P0.env});
+ addMirror(m,P0.refl,P0.f0);const mesh=new THREE.Mesh(gb.geo(),m);mesh.userData.isFloor=true;g.add(mesh);
+ const ge=new GB();for(const sd of[1,-1])sweep(ge,[[19.82,0],[19.98,0]],sd,s0,s1,3,{dy:.006,n:[0,1],keepBottom:true});
+ g.add(new THREE.Mesh(ge.geo(),glowMat(P0.edge,P0.eI,{wave:P0.eW})));
+ if(k===0){const gl=new GB();for(const x of[-6.67,6.67])for(let s=Math.ceil(s0/10)*10;s<s1-5;s+=10)sweep(gl,[[x-.09,0],[x+.09,0]],1,s,s+5,5,{dy:.006,n:[0,1],keepBottom:true});g.add(new THREE.Mesh(gl.geo(),glowMat(0x245bff,1.6,{wave:2})))}
+ return g}
+const KP=[[[K0,0],[K0+.12,.07],[K1-.28,.13],[K1,0]],null,null];
+{const a=[];for(let i=0;i<=8;i++)a.push([K0+(K1-K0)*i/8,.11*Math.sin(Math.PI*i/8)]);KP[1]=a}
+KP[2]=[[K0,0],[K0,.15],[K1,.15],[K1,0]];
+const KERBP=[{a:0xff6a10,b:0x1b1e24,j:0xff9d32,jI:.9,jK:2.6,shake:.045},{a:0xeef3f8,b:0x2456ff,j:0x4a7dff,jI:1.1,jK:2.2,shake:.03},{a:0xd98a0c,b:0x16130f,j:0xffb31a,jI:1.3,jK:3,shake:.11}];
+function buildKerb(k,kerbs){const g=new THREE.Group(),ga=new GB(),gb2=new GB(),gs=new GB(),C=KERBP[k];
+ for(const z of kerbs){const blocks=samples(z.s0,z.s1,2.5);for(let b=0;b<blocks.length-1;b++){const s0=blocks[b],s1=blocks[b+1],tgt=b%2?gb2:ga;
+   if(k<2){sweep(tgt,KP[k],z.side,s0,s1,1.25);sweep(gs,KP[k],z.side,s1-.07,s1+.07,.14,{dy:.006})}
+   else{const teeth=samples(s0,s1,.5);for(let t=0;t<teeth.length-1;t++){const a=teeth[t],c=teeth[t+1],m=(a+c)/2,X=d=>z.side*d;
+     tgt.quad(W(a,X(K0),.0),W(a,X(K1),.0),W(m,X(K1),.15),W(m,X(K0),.15),UP,[0,a,1,a,1,m,0,m],[a,a,m,m]);
+     tgt.quad(W(m,X(K0),.15),W(m,X(K1),.15),W(c,X(K1),.0),W(c,X(K0),.0),UP,[0,m,1,m,1,c,0,c],[m,m,c,c]);
+     for(const d of[K0,K1]){const r=RT(m),o=new V3(r.x*z.side*(d===K0?-1:1),0,r.z*z.side*(d===K0?-1:1));tgt.quad(W(a,X(d),0),W(m,X(d),.15),W(c,X(d),0),W(c,X(d),0),o,[0,0,0,0,0,0,0,0],[a,a,a,a])}}
+    bbox(gs,(s0+s1)/2,z.side,K0-.22,K0-.04,-.9,.9,0,.06,'tlrfk')}}}
+ const mA=k===0?new THREE.MeshPhysicalMaterial({color:C.a,roughness:.35,metalness:.05,clearcoat:1,clearcoatRoughness:.12}):new THREE.MeshStandardMaterial({color:C.a,roughness:k===1?.25:.6,metalness:k===2?.3:.05});
+ const mB=k===0?new THREE.MeshPhysicalMaterial({color:C.b,roughness:.4,metalness:.5,clearcoat:1,clearcoatRoughness:.15}):new THREE.MeshStandardMaterial({color:C.b,roughness:k===1?.25:.7,metalness:k===2?.5:.1});
+ g.add(new THREE.Mesh(ga.geo(),mA),new THREE.Mesh(gb2.geo(),mB),new THREE.Mesh(gs.geo(),glowMat(C.j,C.jI,{kerb:C.jK})));
+ return g}
+const WP=[[[BAR,0],[BAR,1.05],[BAR+.12,1.22],[BAR+.55,1.22],[BAR+.7,1.1],[BAR+.7,0]],
+ [[BAR,0],[BAR,1.25],[BAR+.08,1.42],[BAR+.45,1.48],[BAR+.55,1.4],[BAR+.55,0]],
+ [[BAR,0],[BAR,1.15],[BAR+.06,1.21],[BAR+.5,1.21],[BAR+.5,0]]];
+const POOL={sp:[12,12,8],d:[20.25,20.4,20.75],y:[.67,1.34,2.25],col:[0x36e7ff,0x4a7dff,0xffa53a],I:[6,6,22],dist:[16,16,26]};
+function buildWall(k,sides,s0,s1,chev){const t=wallTex(k),g=new THREE.Group(),gb=new GB();
+ for(const sd of sides)sweep(gb,WP[k],sd,s0,s1,2);
+ const tx=[t.map.clone(),t.normal.clone(),t.rough.clone()];tx.forEach(q=>{q.needsUpdate=true;q.repeat.set(1/2,1/4)});
+ g.add(new THREE.Mesh(gb.geo(),new THREE.MeshStandardMaterial({map:tx[0],normalMap:tx[1],roughnessMap:tx[2],roughness:1,metalness:[.85,.35,.7][k],envMapIntensity:.9})));
+ const gl=new GB();
+ if(k===0){for(const sd of sides)sweep(gl,[[BAR-.012,.62],[BAR-.012,.72]],sd,s0,s1,2,{n:[-1,0]});
+  const gf=new GB();for(const sd of sides)sweep(gf,[[BAR+.33,1.22],[BAR+.33,2.52]],sd,s0,s1,2,{n:[-1,0]});g.add(new THREE.Mesh(gf.geo(),fieldMat()))}
+ if(k===1){for(const sd of sides)sweep(gl,[[BAR+.04,1.3],[BAR+.075,1.38]],sd,s0,s1,2,{n:[-.9,.4]});
+  const gc=new GB();for(const c of chev){const sd=c.side;for(let s=c.a;s<c.b;s+=6){for(const off of[-.45,.45]){
+   const arm=(z0,y0,z1,y1)=>{const th=.13,dz=z1-z0,dy=y1-y0,l=Math.hypot(dz,dy),pz=-dy/l*th,py=dz/l*th,X=sd*(BAR-.015);
+    gc.quad(W(s+off+z0-pz,X,y0-py),W(s+off+z1-pz,X,y1-py),W(s+off+z1+pz,X,y1+py),W(s+off+z0+pz,X,y0+py),new V3(-RT(s).x*sd,0,-RT(s).z*sd),[0,0,0,0,0,0,0,0],[s,s,s,s])};
+   arm(-.45,1.02,.25,.66);arm(.25,.66,-.45,.30)}}}
+  g.add(new THREE.Mesh(gc.geo(),glowMat(0xff8a2a,.7,{mode:1})))}
+ if(k===2){for(const sd of sides)sweep(gl,[[BAR-.012,.22],[BAR-.012,.3]],sd,s0,s1,2,{n:[-1,0]});
+  const gp=new GB(),gh=new GB(),gL=new GB();
+  for(const sd of sides)for(let s=Math.ceil(s0/4)*4;s<s1-1;s+=4){bbox(gp,s,sd,BAR+.5,BAR+.95,-.2,.2,0,2.45);bbox(gp,s,sd,BAR+.5,BAR+1.1,-.06,.06,0,2.45,'lrfk');
+   if(Math.round(s/4)%2===0){bbox(gh,s,sd,BAR+.25,BAR+.9,-.32,.32,2.22,2.5);bbox(gL,s,sd,BAR+.24,BAR+.26,-.26,.26,2.26,2.46,'l');bbox(gL,s,sd,BAR+.3,BAR+.85,-.26,.26,2.215,2.22,'b')}}
+  g.add(new THREE.Mesh(gp.geo(),new THREE.MeshStandardMaterial({color:0x2b2b2d,roughness:.5,metalness:.8})));
+  g.add(new THREE.Mesh(gh.geo(),new THREE.MeshStandardMaterial({color:0x18181a,roughness:.4,metalness:.8})));
+  g.add(new THREE.Mesh(gL.geo(),glowMat(0xffb04a,5,{wave:3})))}
+ g.add(new THREE.Mesh(gl.geo(),glowMat([0x36e7ff,0x3b6cff,0xffa53a][k],[1.6,2.2,1.4][k],{wave:[2,1.6,1.2][k]})));
+ return g}
+/* piezas de referencia en gris (en pista, para situar la pieza sin las otras) */
+const REFM=new THREE.MeshStandardMaterial({color:0x2a2e35,roughness:.85,metalness:.1});
+function refFloor(s0,s1){const gb=new GB();for(const s of samples(s0,s1,4).slice(0,-1)){const sb=Math.min(s1,s+4);gb.quad(W(s,-SLAB,0),W(s,SLAB,0),W(sb,SLAB,0),W(sb,-SLAB,0),UP,[0,0,1,0,1,1,0,1],[s,s,sb,sb])}
+ const m=new THREE.Mesh(gb.geo(),new THREE.MeshStandardMaterial({color:0x1c2027,roughness:.8,metalness:.2}));m.userData.isFloor=true;return m}
+function refWall(sides,s0,s1){const gb=new GB();for(const sd of sides)sweep(gb,WP[1],sd,s0,s1,3);return new THREE.Mesh(gb.geo(),REFM)}
+
+/* ================= escena ================= */
+const fig=document.getElementById('fig');let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:true})}catch(e){document.getElementById('err').style.display='grid';throw e}
+renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.toneMapping=THREE.ACESFilmicToneMapping;fig.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(NIGHT.fog,150,2300);
+const cam=new THREE.PerspectiveCamera(60,1,.05,5000);
+const comp=new EffectComposer(renderer);comp.addPass(new RenderPass(scene,cam));
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.75,.5,.9);comp.addPass(bloom);comp.addPass(new OutputPass());
+const mirRT=new THREE.WebGLRenderTarget(512,512,{type:THREE.HalfFloatType});MIR.tex.value=mirRT.texture;
+function size(){const w=fig.clientWidth,h=fig.clientHeight,pr=renderer.getPixelRatio();renderer.setSize(w,h,false);comp.setSize(w,h);mirRT.setSize(Math.round(w*pr*.5),Math.round(h*pr*.5));cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(fig);
+const ctl=new OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;ctl.autoRotate=true;ctl.autoRotateSpeed=.6;ctl.maxPolarAngle=Math.PI*.495;ctl.minDistance=1.5;ctl.maxDistance=80;
+/* entornos para PBR: noche (bruma ámbar) y día */
+const pm=new THREE.PMREMGenerator(renderer);
+function envScene(day){const es=new THREE.Scene();es.add(new THREE.Mesh(new THREE.SphereGeometry(100,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{d:{value:day?1:0}},
+  vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform float d;varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=mix(vec3(.012,.016,.03),vec3(.32,.48,.75),d),hz=mix(vec3(.16,.085,.04),vec3(.85,.86,.88),d),lo=mix(vec3(.03,.02,.015),vec3(.25,.23,.21),d);
+   vec3 c=h>0.?mix(hz,top,pow(clamp(h,0.,1.),.45)):mix(hz,lo,clamp(-h*4.,0.,1.));gl_FragColor=vec4(c,1.);}`})));
+ if(!day){const r=rng(3);for(let k=0;k<40;k++){const a=r()*6.283,m=new THREE.Mesh(new THREE.PlaneGeometry(4+r()*10,1+r()*8),new THREE.MeshBasicMaterial({color:new THREE.Color(k%3?0xff9d32:0x36e7ff).multiplyScalar(.6+r()*1.4),side:THREE.DoubleSide}));
+  m.position.set(Math.cos(a)*80,-5+r()*25,Math.sin(a)*80);m.lookAt(0,m.position.y,0);es.add(m)}}
+ else{const s=new THREE.Mesh(new THREE.SphereGeometry(6,16,8),new THREE.MeshBasicMaterial({color:new THREE.Color(1,.95,.85).multiplyScalar(30)}));s.position.set(-50,70,40);es.add(s)}
+ return pm.fromScene(es,.03).texture}
+const ENV=[envScene(false),envScene(true)];
+const hemi=new THREE.HemisphereLight(0x2a3550,0x1a0f08,.35);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0x8fa6d8,.35);sun.position.set(-300,400,200);scene.add(sun);
+/* luz de estudio del banco: clave fría + contra cálida, solo en vista aislada */
+const studio=new THREE.Group();{const key=new THREE.DirectionalLight(0xdfe8ff,1.3);key.position.set(-14,16,10);const rim=new THREE.DirectionalLight(0xffc89a,.6);rim.position.set(30,6,-30);studio.add(key,rim)}scene.add(studio);
+/* ciudad de relleno (en pista) */
+const city=(()=>{const N=256,cv=document.createElement('canvas');cv.width=cv.height=N;const cx=cv.getContext('2d');cx.fillStyle='#04060a';cx.fillRect(0,0,N,N);const r=rng(17);
+ for(let y=0;y<64;y++)for(let x=0;x<16;x++){if(r()<.2){const c=r();cx.fillStyle=c<.6?`rgba(255,${150+r()*60|0},${60+r()*40|0},${.5+r()*.5})`:c<.85?`rgba(80,220,255,${.5+r()*.5})`:`rgba(200,210,255,${.4+r()*.4})`;cx.fillRect(x*16+3,y*4+1,10,2)}}
+ const wt=new THREE.CanvasTexture(cv);wt.colorSpace=THREE.SRGBColorSpace;wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(2,4);
+ const n=260,m=new THREE.MeshStandardMaterial({color:0x07090d,roughness:.7,metalness:.3,emissive:0xffffff,emissiveMap:wt,emissiveIntensity:.6});
+ const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),m,n),o=new THREE.Object3D(),rr=rng(29);
+ for(let k=0;k<n;k++){const a=rr()*Math.PI*2,d=560+rr()*1500,w=30+rr()*80,h=200+rr()*700;o.position.set(Math.cos(a)*d,-320+h/2,-L/2+Math.sin(a)*d*1.15);o.scale.set(w,h,w*(.6+rr()*.8));o.updateMatrix();im.setMatrixAt(k,o.matrix)}
+ return im})();scene.add(city);
+/* losa de la pista (en pista) */
+const slab=new THREE.Group();scene.add(slab);
+TK=OVAL;{const gb=new GB();for(const sd of[1,-1])sweep(gb,[[SLAB,0],[SLAB,-1.5],[SLAB-3,-2.1],[0,-2.1]],sd,0,TOTO,3,{keepBottom:true});
+ slab.add(new THREE.Mesh(gb.geo(),new THREE.MeshStandardMaterial({color:0x0b0d11,roughness:.55,metalness:.7})));
+ const gl=new GB();for(const sd of[1,-1])sweep(gl,[[SLAB+.01,-.55],[SLAB+.01,-.7]],sd,0,TOTO,3,{n:[1,0],keepBottom:true});slab.add(new THREE.Mesh(gl.geo(),glowMat(0xff9d32,1.4)))}
+/* banco de pruebas: suelo neutro con rejilla de 1 m */
+const bench=new THREE.Group();scene.add(bench);
+{const gm=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:0x0c0f14,roughness:.92,metalness:0}));gm.rotation.x=-Math.PI/2;gm.position.y=-.02;bench.add(gm);
+ const gr=new THREE.GridHelper(120,120,0x1b3048,0x111d2c);gr.position.y=-.015;bench.add(gr)}
+
+/* nave de relleno */
+const ship=new THREE.Group(),shipBody=new THREE.Group();ship.add(shipBody);const thr=[];
+{const v=[[0,.35,-4.2],[1.9,.15,1.8],[-1.9,.15,1.8],[0,.95,.8],[1.1,0,1.8],[-1.1,0,1.8],[0,.05,-3.6]],f=[[0,3,1],[0,2,3],[3,2,5],[3,4,1],[3,5,4],[0,1,6],[0,6,2],[6,1,4],[6,5,2],[6,4,5]];
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(f.flat().flatMap(i=>v[i]),3));g.computeVertexNormals();
+ shipBody.add(new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({color:0x1a2433,metalness:.7,roughness:.32,clearcoat:1,clearcoatRoughness:.1,flatShading:true})));
+ shipBody.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:new THREE.Color(0x36e7ff).multiplyScalar(2.2)})));
+ for(const x of[-.55,.55]){const t=new THREE.Mesh(new THREE.CircleGeometry(.3,12),new THREE.MeshBasicMaterial({color:new THREE.Color(0xff9d32).multiplyScalar(3)}));t.position.set(x,.38,1.86);shipBody.add(t);thr.push(t)}
+ for(const x of[-.5,.5]){const h=new THREE.Mesh(new THREE.PlaneGeometry(.35,.06),new THREE.MeshBasicMaterial({color:new THREE.Color(0xdff3ff).multiplyScalar(4),side:THREE.DoubleSide}));h.position.set(x,.32,-3.7);h.rotation.x=-.3;shipBody.add(h)}
+ const sp=new THREE.SpotLight(0xe6f4ff,900,160,.42,.55,1.6);sp.position.set(0,.5,-3.8);const tg=new THREE.Object3D();tg.position.set(0,-1.6,-40);shipBody.add(sp,tg);sp.target=tg;
+ const rl=new THREE.PointLight(0xff6a2a,3,7,2);rl.position.set(0,.4,2.6);shipBody.add(rl)}
+const shTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(0,0,0,.85)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(5.5,8.5),new THREE.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.renderOrder=1;scene.add(shadow);scene.add(ship);
+const pool=[];for(let i=0;i<8;i++){const l=new THREE.PointLight(0xffffff,0,16,2);scene.add(l);pool.push(l)}
+
+/* reflejo plano */
+const mirCam=new THREE.PerspectiveCamera(),clip=[new THREE.Plane(new V3(0,1,0),0)],BIAS=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
+function renderMirror(){mirCam.copy(cam);mirCam.position.set(cam.position.x,-cam.position.y,cam.position.z);
+ const look=new V3(0,0,-1).applyQuaternion(cam.quaternion).add(cam.position);look.y=-look.y;const up=new V3(0,1,0).applyQuaternion(cam.quaternion);up.y=-up.y;
+ mirCam.up.copy(up);mirCam.lookAt(look);mirCam.updateMatrixWorld();mirCam.projectionMatrix.copy(cam.projectionMatrix);
+ MIR.mat.value.copy(BIAS).multiply(mirCam.projectionMatrix).multiply(mirCam.matrixWorldInverse);
+ const hid=[shadow,slab,bench];if(cur)cur.traverse(o=>{if(o.userData.isFloor)hid.push(o)});const was=hid.map(o=>o.visible);hid.forEach(o=>o.visible=false);
+ renderer.clippingPlanes=clip;renderer.setRenderTarget(mirRT);renderer.clear();renderer.render(scene,mirCam);renderer.setRenderTarget(null);renderer.clippingPlanes=[];hid.forEach((o,i)=>o.visible=was[i])}
+
+/* ================= datos de la ficha ================= */
+const GRY='#3a414c',CYN='#36E7FF',BLU='#245BFF';
+const wave='ola = exp(−((Δs − 10) / 26)²), con Δs = s − s_nave: va 10 m por delante de la nave y abarca ±26 m';
+function floorPlan(step,extra){const R=[[0,0,21.6,12,'#0c1118',1],[20.5,0,21.05,12,GRY,.9],[19.82,0,19.98,12,extra.edge,1]];
+ for(let x=step[0];x<21.6;x+=step[0])R.push([x-.04,0,x+.04,12,'#46566e',1]);for(let y=0;y<=12;y+=step[1])R.push([0,y-.04,21.6,y+.04,'#46566e',1]);
+ if(extra.pil)for(const y0 of[0,10])R.push([6.58,y0,6.76,Math.min(12,y0+5),BLU,1]);
+ return{box:[0,22.2,0,12],rects:R,vx:[[0,'eje',1,1],[6.67,'6,67',0,1],[19.9,'luz 19,82–19,98',1,1],[20.5,'barrera',0,0]],hy:[[0,'0 m'],[5,'5'],[10,'10']]}}
+const DATA={
+floor:{def:0,sub:'Catálogo de circuito · inventario por pieza · suelo de pista (A y B salen al azar en cada carrera)',
+ noteIso:'Banco: 30 m de suelo de lado a lado (43,2 m) sobre un tablero neutro con rejilla de 1 m. La nave pasa por el carril derecho para ver la ola de luz y los reflejos. Orbita con el ratón o el dedo, rueda para acercar.',
+ noteTrk:'En pista: óvalo de prueba con este suelo y una barrera gris de referencia. La ciudad y la niebla son las del juego.',
+ v:[
+ {short:'A · Composite mojado',name:'Suelo A · Composite mojado',state:'ELEGIDO · AZAR CON B',chosen:1,id:'floor_composite',
+  desc:'<b>Composite mojado.</b> Paneles casi negros de 5 × 10 m con juntas hundidas y charcos que hacen de espejo: reflejan la ciudad, la barrera y los faros. Luz cian enrasada en el borde y pilotos azules enrasados en los carriles. Sale al azar con B en cada carrera.',
+  med:[['Ancho total','43,2 m (±21,6 m): pista de 40 m + 1,6 m por lado hasta bajo la barrera'],['Paneles','5 m de ancho × 10 m de largo (juntas a lo ancho en x = 0, ±5, ±10, ±15, ±20)'],['Juntas','hundidas: 2,3 cm de fondo plano + bisel de 4,9 cm; color ×0,55 (azul ×0,6)'],['Charcos','manchas de ~19 m (ruido fbm, 4 octavas, umbral 0,52); dentro, rugosidad 0,05 y color −12 %'],['Luz de borde','de 19,82 a 19,98 m del eje (16 cm), enrasada a +6 mm'],['Pilotos de carril','x = ±6,67 m, 18 cm de ancho, trazos de 5 m cada 10 m, enrasados a +6 mm'],['Módulo','10 m'],['Colisión','ninguna: la pista y la barrera no cambian']],
+  sec:floorPlan([5,10],{edge:CYN,pil:1}),secNote:'Planta del medio ancho derecho, 12 m de largo: juntas (gris), luz de borde (cian), pilotos (azul) y la barrera de referencia.',
+  mat:[['M_FloorCompositePanel','KitComposite','#3D4450 (lineal 0,047 · 0,058 · 0,080)','variación ±17 % a 64 m; rugosidad 0,36 ±0,06 (0,05 en charcos); metal 0,3; normal ×1,1; env 0,5; reflejo plano ×1,25 con F0 0,09'],['M_FloorCompositeEdge','KitEmissive','#36E7FF','intensidad 2,4; ola ×1,5'],['M_FloorCompositePilot','KitEmissive','#245BFF','intensidad 1,6; ola ×2']],
+  ani:[['Ola de luz','Borde y pilotos se encienden alrededor de la nave',wave+'; I = base + k · ola (borde 2,4 + 1,5 · ola; pilotos 1,6 + 2 · ola)'],['Reflejo','Los charcos reflejan como un espejo; el resto, borroso','espejo en y = 0; mezcla = reflejo × 1,25 × F × clamp(1 − 1,4 · rug); F = 0,09 + 0,91 · (1 − n·v)⁵. En Godot: SSR + ReflectionProbes (kit 4.3)'],['Niebla','La del juego','ámbar #1D120A de 150 a 2.300 m']],
+  con:[['Id','floor_composite'],['FloorStyle','WetComposite'],['Kind','Continua'],['Anchor','Eje (margen 1,6 m)'],['Módulo M','10 m'],['Objeto','FloorCompositeModule'],['Replaces','track_surface (losa opaca de escenografia) y track_lines (bordes, carriles, central, transversales)'],['Ojo','La luz de borde tiene que ir pegada al borde aunque cambie el ancho: anclaje Borde para esa superficie (−0,18 a −0,02 m del borde) o pieza aparte floor_edge_light'],['Ambiente (preset)','humedad global 1; reflejos fuertes']],
+  prof:null},
+ {short:'B · Satinado (Wipeout HD)',name:'Suelo B · Satinado (Wipeout HD)',state:'ELEGIDO · AZAR CON A',chosen:1,id:'floor_satin',
+  desc:'<b>Satinado limpio, dirección Wipeout HD.</b> Paneles gris de 4 × 4 m con juntas finas y anclajes en las esquinas. Reflejo suave y difuso. Luz blanca azulada enrasada en el borde; sin marcas de carril. Sale al azar con A en cada carrera.',
+  med:[['Ancho total','43,2 m (±21,6 m)'],['Paneles','4 × 4 m (juntas en x = 0, ±4, ±8, ±12, ±16, ±20)'],['Juntas','finas: 1,6 cm + bisel de 2,3 cm; color ×0,6'],['Anclajes','uno por esquina de panel, a 14 cm de las dos juntas, Ø 12,5 cm, hundido; rugosidad −0,15'],['Luz de borde','de 19,82 a 19,98 m, enrasada a +6 mm'],['Pilotos de carril','no tiene'],['Módulo','8 m (2 paneles)'],['Colisión','ninguna']],
+  sec:floorPlan([4,4],{edge:'#CFE4FF'}),secNote:'Planta del medio ancho derecho, 12 m de largo: juntas cada 4 m y luz de borde. Sin pilotos.',
+  mat:[['M_FloorSatinPanel','KitComposite','#888C95 (lineal 0,24 · 0,26 · 0,30)','variación ±9 %; rugosidad 0,46 ±0,04 (0,31 en anclajes); metal 0,15; normal ×0,8; env 0,7; reflejo plano ×0,5 con F0 0,05'],['M_FloorSatinEdge','KitEmissive','#CFE4FF','intensidad 1,7; ola ×1']],
+  ani:[['Ola de luz','La luz de borde se enciende alrededor de la nave',wave+'; I = 1,7 + 1 · ola'],['Reflejo','Suave y difuso','como A pero ×0,5 y F0 0,05: con rugosidad 0,46 casi todo es borroso'],['Niebla','La del juego','ámbar #1D120A de 150 a 2.300 m']],
+  con:[['Id','floor_satin'],['FloorStyle','WipeoutHD'],['Kind','Continua'],['Anchor','Eje (margen 1,6 m)'],['Módulo M','8 m'],['Objeto','FloorSatinModule'],['Replaces','track_surface y track_lines'],['Ojo','Misma nota de la luz de borde que A'],['Ambiente (preset)','humedad global 0; reflejos suaves; pianos A y barrera B tienen que casar también con este']],
+  prof:null},
+ {short:'C · Placas de acero',name:'Suelo C · Placas de acero',state:'DESCARTADO',chosen:0,id:'floor_steel',
+  desc:'<b>Placas de acero.</b> Placas de 2,5 m con bordes biselados, filas de remaches, arañazos, óxido y suciedad. Casi no refleja. Luz ámbar enrasada en el borde. Está aquí solo como referencia: no se eligió.',
+  med:[['Ancho total','43,2 m (±21,6 m)'],['Placas','2,5 × 2,5 m'],['Bordes','1,5 cm de junta + bisel hasta 6,8 cm; color ×0,5'],['Remaches','filas a 11,7 cm de cada borde, cada 25 cm, Ø 8,8 cm, abombados'],['Desgaste','260 arañazos (70 % a lo largo) y óxido por manchas'],['Luz de borde','de 19,82 a 19,98 m, ámbar'],['Módulo','5 m'],['Colisión','ninguna']],
+  sec:floorPlan([2.5,2.5],{edge:'#FFA63A'}),secNote:'Planta del medio ancho derecho, 12 m de largo: placas de 2,5 m y luz de borde ámbar.',
+  mat:[['M_FloorSteelPlate','KitMetal','#6C6A66 acero / #886650 óxido','metal 0,75; rugosidad 0,58 (+0,2 óxido, −0,25 arañazos); normal ×1,2; reflejo plano ×0,18 con F0 0,04'],['M_FloorSteelEdge','KitEmissive','#FFA63A','intensidad 1,5; ola ×1']],
+  ani:[['Ola de luz','La luz de borde se enciende alrededor de la nave',wave+'; I = 1,5 + 1 · ola'],['Reflejo','Casi nada','×0,18']],
+  con:[['Id','floor_steel'],['Estado','Descartado: no se implementa'],['Kind','Continua'],['Anchor','Eje'],['Módulo M','5 m']],prof:null}]},
+
+kerb:{def:0,sub:'Catálogo de circuito · inventario por pieza · pianos (solo en curvas, dentro de la pista)',
+ noteIso:'Banco: un piano de 15 m (6 placas) en el lado derecho, sobre tablero neutro. La nave pasa por encima a x = 18,4 m para ver la luz de las juntas al pisarlo. Orbita con el ratón o el dedo.',
+ noteTrk:'En pista: óvalo con estos pianos y suelo y barrera grises de referencia. Interior en el vértice (28–72 % de la curva) y exterior a la salida (80 % → fin + 60 m). La nave hace la trazada y los pisa.',
+ v:[
+ {short:'A · Rampa biselada',name:'Pianos A · Rampa biselada',state:'ELEGIDO',chosen:1,id:'kerb_bevel',
+  desc:'<b>Rampa biselada.</b> Placas de 2,5 m naranja y grafito, con barniz, que suben a 13 cm hacia fuera. Entre placa y placa una junta de luz que se enciende al pisarlas. Vibración suave.',
+  med:[['Posición','de 17,2 a 19,9 m del eje (de −2,8 a −0,1 m desde el borde): dentro de la pista'],['Perfil','(17,2; 0) → (17,32; 0,07) → (19,62; 0,13) → (19,9; 0)'],['Alto máximo','13 cm, a 28 cm del lado de fuera'],['Placas','2,5 m, alternas naranja / grafito'],['Juntas de luz','una en cada cambio de placa, 14 cm a lo largo, siguen el perfil a +6 mm'],['Dónde','interior del 28 al 72 % de la curva; exterior del 80 % al final de la curva + 60 m'],['Módulo','5 m (2 placas)'],['Vibración','amplitud 0,045 m']],
+  sec:{box:[16.6,20.9,-.02,.3],ex:4,rects:[[16.6,-.02,20,0,'#0c1118',1],[20.5,-.02,20.9,.3,GRY,.9]],fills:[{p:[[17.2,0],[17.32,.07],[19.62,.13],[19.9,0]],c:'#FF6A10'}],vx:[[17.2,'17,2',1,1],[19.9,'19,9',1,1],[20,'borde 20',1,0]],hy:[[.07,'7 cm'],[.13,'13 cm']]},secNote:'Corte acotado del lado derecho, alto ×4. Gris: barrera de referencia.',
+  mat:[['M_KerbBevelPlateA','KitPaint (barniz)','#FF6A10','rugosidad 0,35; metal 0,05; barniz 1 (rugosidad 0,12)'],['M_KerbBevelPlateB','KitPaint (barniz)','#1B1E24','grafito: rugosidad 0,4; metal 0,5; barniz 1 (0,15)'],['M_KerbBevelJoint','KitEmissive','#FF9D32','intensidad 0,9; al pisar +2,6']],
+  ani:[['Luz al pisar','Las juntas cerca de la nave se encienden cuando está encima','I = 0,9 + 2,6 · pisado · exp(−(Δs / 7)²) · (0,7 + 0,3 · sin(60 t)); pisado sube con 25 s⁻¹ y baja con 6 s⁻¹'],['Cuándo pisa','Lógica de la nave, no del dibujo','dentro del tramo y |x| > 16,6 m (la nave mide unos 3,8 m)'],['Vibración','Cámara y nave tiemblan','cámara: y += 0,045 · sin(83 t), lateral 0,027 · sin(61 t); nave: y += 0,027 · sin(90 t)']],
+  con:[['Id','kerb_bevel'],['Kind','Por tramos'],['Anchor','Borde (x de −2,8 a −0,1)'],['Módulo M','5 m (2 placas)'],['Objeto','KerbBevelModule'],['Tramos','declarados por circuito en Pieces (Spans), uno por lado'],['Replaces','— (pieza nueva)'],['Datos de nave','pisado y Δs desde vectory_ships (kit 4.2)'],['Física','sin cambios: la vibración ya existe o la añade la spec 2']],
+  prof:[[17.2,0],[17.32,.07],[19.62,.13],[19.9,0]]},
+ {short:'B · Lomo redondeado',name:'Pianos B · Lomo redondeado',state:'DESCARTADO',chosen:0,id:'kerb_round',
+  desc:'<b>Lomo redondeado.</b> Blanco y azul, de 11 cm, liso y brillante. Juntas de luz azul. Vibración media. Referencia: no se eligió.',
+  med:[['Posición','de 17,2 a 19,9 m del eje'],['Perfil','media onda: y = 0,11 · sin(π · i / 8), 9 puntos'],['Alto máximo','11 cm, en el centro'],['Placas','2,5 m, alternas blanco / azul'],['Juntas de luz','14 cm, azules'],['Módulo','5 m'],['Vibración','amplitud 0,03 m']],
+  sec:{box:[16.6,20.9,-.02,.3],ex:4,rects:[[16.6,-.02,20,0,'#0c1118',1],[20.5,-.02,20.9,.3,GRY,.9]],fills:[{p:Array.from({length:9},(_,i)=>[17.2+2.7*i/8,.11*Math.sin(Math.PI*i/8)]),c:'#EEF3F8'}],vx:[[17.2,'17,2',1,1],[19.9,'19,9',1,1],[20,'borde',1,0]],hy:[[.11,'11 cm']]},secNote:'Corte acotado del lado derecho, alto ×4.',
+  mat:[['M_KerbRoundPlateA','KitPaint','#EEF3F8','rugosidad 0,25; metal 0,05'],['M_KerbRoundPlateB','KitPaint','#2456FF','rugosidad 0,25; metal 0,1'],['M_KerbRoundJoint','KitEmissive','#4A7DFF','intensidad 1,1; al pisar +2,2']],
+  ani:[['Luz al pisar','Como A','I = 1,1 + 2,2 · pisado · exp(−(Δs / 7)²) · (0,7 + 0,3 · sin(60 t))'],['Vibración','Media','amplitud 0,03']],
+  con:[['Id','kerb_round'],['Estado','Descartado'],['Kind','Por tramos'],['Anchor','Borde']],prof:Array.from({length:9},(_,i)=>[+(17.2+2.7*i/8).toFixed(4),+(.11*Math.sin(Math.PI*i/8)).toFixed(4)])},
+ {short:'C · Dientes altos',name:'Pianos C · Dientes altos',state:'DESCARTADO',chosen:0,id:'kerb_teeth',
+  desc:'<b>Dientes altos.</b> Dientes de 15 cm cada 50 cm en ámbar y negro, con una fila de pilotos en el borde interior. Es el que más castiga: vibración fuerte. Referencia: no se eligió.',
+  med:[['Posición','de 17,2 a 19,9 m del eje'],['Dientes','triangulares a lo largo: suben a 15 cm en 25 cm y bajan en 25 cm'],['Placas','2,5 m (5 dientes), alternas ámbar / negro'],['Pilotos','uno por placa, en el borde interior: de 16,98 a 17,16 m, 6 cm de alto, 1,8 m de largo'],['Módulo','5 m'],['Vibración','amplitud 0,11 m']],
+  sec:{box:[16.6,20.9,-.02,.3],ex:4,rects:[[16.6,-.02,20,0,'#0c1118',1],[20.5,-.02,20.9,.3,GRY,.9],[16.98,0,17.16,.06,'#FFB31A',1]],fills:[{p:[[17.2,0],[17.2,.15],[19.9,.15],[19.9,0]],c:'#D98A0C'}],vx:[[16.98,'pilotos 16,98',1,0],[17.2,'17,2',1,1],[19.9,'19,9',1,1]],hy:[[.06,'6 cm'],[.15,'15 cm']]},secNote:'Corte por la cresta de un diente, alto ×4. A lo largo el diente es un triángulo de 50 cm.',
+  mat:[['M_KerbTeethPlateA','KitPaint','#D98A0C','rugosidad 0,6; metal 0,3'],['M_KerbTeethPlateB','KitRubber','#16130F','rugosidad 0,7; metal 0,5'],['M_KerbTeethPilot','KitEmissive','#FFB31A','intensidad 1,3; al pisar +3']],
+  ani:[['Luz al pisar','Los pilotos se encienden','I = 1,3 + 3 · pisado · exp(−(Δs / 7)²) · (0,7 + 0,3 · sin(60 t))'],['Vibración','Fuerte','amplitud 0,11']],
+  con:[['Id','kerb_teeth'],['Estado','Descartado'],['Kind','Por tramos'],['Anchor','Borde']],prof:[[17.2,0],[17.2,.15],[19.9,.15],[19.9,0]]}]},
+
+wall:{def:1,sub:'Catálogo de circuito · inventario por pieza · barrera (cara interior a 20,5 m del eje, donde está la colisión)',
+ noteIso:'Banco: 16 m de barrera del lado derecho, sobre tablero neutro. En la B los chevrons salen como en la barrera exterior de una curva. Las luces reales azules siguen a la nave. Orbita con el ratón o el dedo.',
+ noteTrk:'En pista: óvalo con esta barrera a los dos lados y suelo gris de referencia. Chevrons solo en la barrera exterior de las curvas.',
+ v:[
+ {short:'A · Metal oscuro y campo',name:'Barrera A · Metal oscuro y campo',state:'DESCARTADO',chosen:0,id:'barrier_dark_field',
+  desc:'<b>Metal oscuro y campo.</b> Muro de 1,22 m de metal cepillado con el canto biselado, franja cian hundida y un campo de energía fino encima. La franja y el campo hacen una ola de luz que acompaña a la nave. Referencia: no se eligió.',
+  med:[['Cara interior','x = 20,5 m (colisión actual)'],['Perfil','(20,5; 0) → (20,5; 1,05) → (20,62; 1,22) → (21,05; 1,22) → (21,2; 1,1) → (21,2; 0)'],['Alto / grosor','1,22 m / 70 cm'],['Juntas','cada 4 m'],['Franja','en la cara, de 0,62 a 0,72 m, 1,2 cm por delante'],['Campo','lámina vertical en x = 20,83, de 1,22 a 2,52 m'],['Luces reales','cada 12 m, a 20,25 m y 0,67 m de alto'],['Módulo','4 m']],
+  sec:{box:[19.8,21.9,-.05,2.7],ex:1,rects:[[19.8,-.05,20.5,0,'#0c1118',1],[20.488,.62,20.5,.72,CYN,1]],fills:[{p:[[20.5,0],[20.5,1.05],[20.62,1.22],[21.05,1.22],[21.2,1.1],[21.2,0]],c:'#2B3038'}],lines:[{p:[[20.83,1.22],[20.83,2.52]],c:CYN,w:2}],vx:[[20,'borde 20',1,0],[20.5,'cara 20,5',1,1],[21.2,'21,2',1,0]],hy:[[.67,'0,67'],[1.22,'1,22'],[2.52,'2,52']]},secNote:'Corte acotado. Línea cian vertical: el campo de energía.',
+  mat:[['M_BarrierDarkPanel','KitMetal','#4E5259 (lineal 0,075 · 0,085 · 0,10)','cepillado vertical; metal 0,85; rugosidad 0,3 ±0,06; env 0,9'],['M_BarrierDarkStripe','KitEmissive','#36E7FF','intensidad 1,6; ola ×2'],['M_BarrierDarkField','KitEmissive (aditivo)','#36E7FF','ver animación']],
+  ani:[['Ola de luz','Franja más fuerte junto a la nave',wave+'; I = 1,6 + 2 · ola'],['Campo','Lámina aditiva que se desvanece hacia arriba, con barrido','a = (1 − h)^2,2 · (0,06 + 0,3 · ola) · barrido · rejilla; barrido = 0,55 + 0,45 · smoothstep(0,75, 1, fract(5h − 0,6 t)); rejilla cada 4 m'],['Luces reales','8 OmniLight cian','alcance 16 m; I = 6 · max(0, 1 − (Δs / 31,2)²) · (1 + 0,6 · ola)']],
+  con:[['Id','barrier_dark_field'],['Estado','Descartado'],['Kind','Continua'],['Anchor','Borde (+0,5)']],prof:[[20.5,0],[20.5,1.05],[20.62,1.22],[21.05,1.22],[21.2,1.1],[21.2,0]]},
+ {short:'B · Paneles claros',name:'Barrera B · Paneles claros',state:'ELEGIDO',chosen:1,id:'barrier_panels',
+  desc:'<b>Paneles claros.</b> Paneles gris claro de 1,48 m con labio superior y franja azul. En la barrera exterior de las curvas, chevrons naranja que barren en el sentido de la marcha. Ola de luz y luces reales azules junto a la nave.',
+  med:[['Cara interior','x = 20,5 m (colisión actual, no se mueve)'],['Perfil','(20,5; 0) → (20,5; 1,25) → (20,58; 1,42) → (20,95; 1,48) → (21,05; 1,4) → (21,05; 0)'],['Alto / grosor','1,48 m / 55 cm'],['Labio','de 1,25 a 1,48 m, inclinado hacia la pista'],['Juntas','cada 4 m, 0,8 cm + bisel 1,6 cm, más oscuras (×0,5)'],['Tornillos','2 por junta, a 7,8 cm de ella, a 0,31 y 1,69 m por el perfil, Ø 7,8 cm'],['Franja azul','en el labio, de (20,54; 1,30) a (20,575; 1,38)'],['Chevrons','barrera exterior de las curvas: un par cada 6 m (a ±0,45 m), brazos de 26 cm, punta a 0,66 m de alto y hacia la marcha, de 0,30 a 1,02 m'],['Luces reales','cada 12 m, a 20,4 m y 1,34 m de alto'],['Módulo','4 m (chevrons: 6 m, pieza aparte)']],
+  sec:{box:[19.8,21.9,-.05,2.7],ex:1,rects:[[19.8,-.05,20.5,0,'#0c1118',1]],fills:[{p:[[20.5,0],[20.5,1.25],[20.58,1.42],[20.95,1.48],[21.05,1.4],[21.05,0]],c:'#8A9099'},{p:[[20.54,1.3],[20.575,1.38],[20.59,1.375],[20.555,1.295]],c:'#3B6CFF'}],lines:[{p:[[20.485,1.02],[20.485,.3]],c:'#FF8A2A',w:3}],vx:[[20,'borde 20',1,0],[20.5,'cara 20,5',1,1],[21.05,'21,05',1,0]],hy:[[.3,'0,30'],[1.02,'1,02'],[1.48,'1,48']]},secNote:'Corte acotado. Naranja: alto que ocupan los chevrons en la cara. Azul: franja del labio.',
+  mat:[['M_BarrierPanelsPanel','KitPaint','#BCC1C9 (lineal 0,50 · 0,53 · 0,58)','variación ±15 %; rugosidad 0,42 ±0,05; metal 0,35; tornillos en el mapa de normales; env 0,9'],['M_BarrierPanelsStripe','KitEmissive','#3B6CFF','intensidad 2,2; ola ×1,6'],['M_BarrierChevron','KitEmissive','#FF8A2A','intensidad 0,7 + barrido']],
+  ani:[['Ola de luz','Franja más fuerte junto a la nave',wave+'; I = 2,2 + 1,6 · ola'],['Barrido de chevrons','Un pulso corre por los chevrons en el sentido de la marcha','I = 0,7 + 2,2 · exp(−((fract(2,2 t − s / 45) − 0,5) / 0,07)²): un pulso cada 45 m que avanza a 99 m/s'],['Luces reales','8 OmniLight azules (4 por lado) junto a la nave','#4A7DFF, alcance 16 m; I = 6 · max(0, 1 − (Δs / 31,2)²) · (1 + 0,6 · ola); las 4 más cercanas por lado, de b0 − 12 a b0 + 24 con b0 = floor(s / 12) · 12']],
+  con:[['Id','barrier_panels'],['Kind','Continua'],['Anchor','Borde (+0,5 = cara de la colisión)'],['Lado','Ambos'],['Módulo M','4 m'],['Objeto','BarrierPanelsModule'],['Chevrons','pieza aparte barrier_chevrons: Por tramos, Anchor Borde, módulo 6 m, en la barrera exterior de cada curva'],['Luces','las coloca TrackLightPool por regla (cada 12 m = 3 módulos), no hace falta un L_* por módulo'],['Replaces','barrier_lines (la barrera holográfica); colisión intacta'],['Efectos a trasladar','chispas, marcas y soplido de muro de la barrera vieja']],
+  prof:[[20.5,0],[20.5,1.25],[20.58,1.42],[20.95,1.48],[21.05,1.4],[21.05,0]]},
+ {short:'C · Chapa y vigas',name:'Barrera C · Chapa y vigas',state:'DESCARTADO',chosen:0,id:'barrier_steel',
+  desc:'<b>Chapa y vigas.</b> Chapa atornillada de 1,21 m con vigas detrás cada 4 m y focos ámbar cada 8 m a 2,4 m de alto, que iluminan la pista de verdad. Franja ámbar baja. Referencia: no se eligió.',
+  med:[['Cara interior','x = 20,5 m'],['Perfil','(20,5; 0) → (20,5; 1,15) → (20,56; 1,21) → (21,0; 1,21) → (21,0; 0)'],['Alto / grosor','1,21 m / 50 cm'],['Juntas','cada 2 m, tornillos cada 0,5 m por el perfil'],['Vigas','cada 4 m: 45 × 40 cm, de 21,0 a 21,45 m, 2,45 m de alto, con alma hasta 21,6'],['Focos','cada 8 m: cabeza de 65 × 64 cm de 2,22 a 2,5 m, lente hacia abajo'],['Franja','de 0,22 a 0,30 m, ámbar'],['Luces reales','cada 8 m, a 20,75 m y 2,25 m'],['Módulo','8 m']],
+  sec:{box:[19.8,21.9,-.05,2.7],ex:1,rects:[[19.8,-.05,20.5,0,'#0c1118',1],[21.0,0,21.45,2.45,'#2B2B2D',1],[20.75,2.22,21.4,2.5,'#18181A',1],[20.8,2.205,21.35,2.22,'#FFB04A',1],[20.488,.22,20.5,.3,'#FFA53A',1]],fills:[{p:[[20.5,0],[20.5,1.15],[20.56,1.21],[21,1.21],[21,0]],c:'#5E5A55'}],vx:[[20,'borde 20',1,0],[20.5,'cara 20,5',1,1],[21.45,'viga 21,45',1,0]],hy:[[1.21,'1,21'],[2.22,'2,22'],[2.5,'2,50']]},secNote:'Corte por una viga con foco.',
+  mat:[['M_BarrierSteelPanel','KitMetal','#7C7973 / #8F6B54 óxido','metal 0,7; rugosidad 0,6 (+0,2 óxido)'],['M_BarrierSteelBeam','KitMetal','#2B2B2D','rugosidad 0,5; metal 0,8'],['M_BarrierSteelLens','KitEmissive','#FFB04A','intensidad 5; ola ×3'],['M_BarrierSteelStripe','KitEmissive','#FFA53A','intensidad 1,4; ola ×1,2']],
+  ani:[['Focos','Lentes encendidas, más junto a la nave','I = 5 + 3 · ola'],['Luces reales','8 OmniLight ámbar','alcance 26 m; I = 22 · max(0, 1 − (Δs / 20,8)²)']],
+  con:[['Id','barrier_steel'],['Estado','Descartado'],['Kind','Continua'],['Anchor','Borde']],prof:[[20.5,0],[20.5,1.15],[20.56,1.21],[21,1.21],[21,0]]}]}
+};
+
+
+/* ================= estado ================= */
+const D=DATA[PAGE],B=BENCH[PAGE];
+const st={k:D.def,view:'iso',cam:0,light:0,rot:true,ship:true,wire:false};
+const CACHE={};let cur=null,wire=null;
+function build(view,k){const key=view+k;if(CACHE[key])return CACHE[key];const g=new THREE.Group();
+ if(view==='iso'){TK=LINE;
+  if(PAGE==='floor')g.add(buildFloor(k,B.s0,B.s1));
+  if(PAGE==='kerb')g.add(buildKerb(k,B.kerbs));
+  if(PAGE==='wall')g.add(buildWall(k,[1],B.s0,B.s1,B.chev));}
+ else{TK=OVAL;
+  if(PAGE==='floor'){g.add(buildFloor(k,0,TOTO),refWall([1,-1],0,TOTO))}
+  if(PAGE==='kerb'){g.add(buildKerb(k,KERBS_O),refFloor(0,TOTO),refWall([1,-1],0,TOTO))}
+  if(PAGE==='wall'){g.add(buildWall(k,[1,-1],0,TOTO,CHEV_O),refFloor(0,TOTO))}}
+ return CACHE[key]=g}
+function apply(){const g=build(st.view,st.k);if(cur!==g){if(cur)scene.remove(cur);cur=g;scene.add(g)}
+ if(wire){scene.remove(wire);wire=null}
+ if(st.wire&&st.view==='iso'){wire=new THREE.Group();g.traverse(o=>{if(o.isMesh)wire.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry,25),new THREE.LineBasicMaterial({color:0x36e7ff,transparent:true,opacity:.55})))});scene.add(wire)}
+ const iso=st.view==='iso';bench.visible=studio.visible=iso;city.visible=slab.visible=!iso;ctl.enabled=iso;GU.uTot.value=iso?1e6:TOTO;
+ const L0=st.light?DAY:NIGHT;scene.background=new THREE.Color(iso?(st.light?0x7d8a9b:0x080b11):L0.bg);scene.fog.color.set(L0.fog);GU.uFog.value.set(L0.fog);scene.fog.near=GU.uFogN.value=iso?400:L0.f0;scene.fog.far=GU.uFogF.value=iso?3000:L0.f1;
+ if(iso){scene.fog.color.set(scene.background);GU.uFog.value.copy(scene.background)}
+ hemi.color.set(L0.hemi[0]);hemi.groundColor.set(L0.hemi[1]);hemi.intensity=L0.hemi[2];sun.color.set(L0.sun[0]);sun.intensity=L0.sun[1];renderer.toneMappingExposure=L0.exp;bloom.strength=L0.bloom;scene.environment=ENV[st.light];
+ if(PAGE==='wall'){const k=st.k;pool.forEach(l=>{l.color.set(POOL.col[k]);l.distance=POOL.dist[k]})}else pool.forEach(l=>l.intensity=0);
+ const V=D.v[st.k];document.querySelectorAll('[data-k]').forEach(b=>{b.classList.toggle('on',+b.dataset.k===st.k);b.textContent=V&&D.v[+b.dataset.k].short});
+ document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===st.view));
+ document.querySelectorAll('[data-l]').forEach(b=>b.classList.toggle('on',+b.dataset.l===st.light));
+ document.getElementById('rowCam').style.display=iso?'none':'';document.getElementById('rowIso').style.display=iso?'':'none';
+ document.getElementById('bRot').classList.toggle('on',st.rot);document.getElementById('bShip').classList.toggle('on',st.ship);document.getElementById('bWire').classList.toggle('on',st.wire);
+ const tg=document.getElementById('tag');tg.textContent=V.state;tg.className='tag '+(V.chosen?'ele':'no');
+ document.getElementById('desc').innerHTML=V.desc;document.getElementById('note').textContent=iso?D.noteIso:D.noteTrk;
+ ficha()}
+function setView(v){st.view=v;if(v==='iso'){cam.position.set(...B.cam);ctl.target.set(...B.tgt);ctl.update()}else s=CURVES[0].a+(PAGE==='floor'?-330:PAGE==='kerb'?40:-120);apply()}
+
+/* ================= ficha ================= */
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hex=n=>'#'+n.toString(16).padStart(6,'0').toUpperCase();
+function rows(id,arr,heads){document.getElementById(id).innerHTML=arr.map(r=>'<tr>'+r.map((c,i)=>`<td data-l="${esc(heads[i])}">${i===2&&/^#[0-9A-F]{6}/.test(c)?`<span style="display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:${c.slice(0,7)}"></span>`:''}${esc(c)}</td>`).join('')+'</tr>').join('')}
+function ficha(){const V=D.v[st.k];document.getElementById('fName').textContent=V.name;document.getElementById('fId').textContent=V.id;
+ rows('tMed',V.med,['Medida','Valor']);rows('tMat',V.mat,['Superficie','Kit','Color','Valores']);rows('tAni',V.ani,['Efecto','Qué hace','Fórmula']);rows('tCon',V.con,['Campo','Valor']);
+ document.getElementById('json').textContent=JSON.stringify({pieza:PAGE,variante:V.short,nombre:V.name,estado:V.state,id:V.id,perfil:V.prof,medidas:Object.fromEntries(V.med),materiales:V.mat.map(m=>({superficie:m[0],kit:m[1],color:m[2],valores:m[3]})),animaciones:V.ani.map(a=>({efecto:a[0],que:a[1],formula:a[2]})),contrato:Object.fromEntries(V.con)},null,2).replace(/\[\s+(-?[\d.]+),\s+(-?[\d.]+)\s+\]/g,'[$1, $2]');
+ document.getElementById('secNote').textContent=V.secNote;drawSec()}
+const sec=document.getElementById('sec');
+function drawSec(){const V=D.v[st.k],S=V.sec,w=sec.clientWidth,h=sec.clientHeight;if(!w)return;
+ const pad={l:46,r:16,t:22,b:34},[x0,x1,y0,y1]=S.box,ex=S.ex||1,sx=(w-pad.l-pad.r)/(x1-x0),sy=(h-pad.t-pad.b)/(y1-y0),sc=Math.min(sx,sy/ex);
+ const ox=pad.l+((w-pad.l-pad.r)-(x1-x0)*sc)/2,X=x=>ox+(x-x0)*sc,Y=y=>h-pad.b-(y-y0)*sc*ex;
+ let o=`<rect x="0" y="0" width="${w}" height="${h}" fill="#060b14"/>`;
+ o+=`<line x1="${X(x0)}" y1="${Y(0)}" x2="${X(x1)}" y2="${Y(0)}" stroke="#2a4a6a" stroke-width="1"/>`;
+ for(const r of S.rects||[]){const a=Y(r[3]),b=Y(r[1]);o+=`<rect x="${X(r[0])}" y="${a}" width="${Math.max(1,(r[2]-r[0])*sc)}" height="${Math.max(1,b-a)}" fill="${r[4]}" fill-opacity="${r[5]||.9}"/>`}
+ for(const z of S.fills||[])o+=`<polygon points="${z.p.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="${z.c}" fill-opacity="${z.a||.85}" stroke="${z.s||'none'}"/>`;
+ for(const z of S.lines||[])o+=`<polyline points="${z.p.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="none" stroke="${z.c}" stroke-width="${z.w||2}"/>`;
+ for(const m of S.vx||[]){const xx=X(m[0]);o+=`<line x1="${xx}" y1="${pad.t-6}" x2="${xx}" y2="${h-pad.b+6}" stroke="#36E7FF" stroke-opacity=".35" stroke-dasharray="3 3"/>`;if(w>520||m[2])o+=`<text x="${xx}" y="${m[3]?h-8:14}" fill="#A6B8D8" font-size="12" text-anchor="middle" font-family="Rajdhani">${esc(m[1])}</text>`}
+ for(const m of S.hy||[]){const yy=Y(m[0]);o+=`<line x1="${pad.l-4}" y1="${yy}" x2="${w-pad.r}" y2="${yy}" stroke="#FF9D32" stroke-opacity=".3" stroke-dasharray="3 3"/><text x="${pad.l-8}" y="${yy+4}" fill="#A6B8D8" font-size="12" text-anchor="end" font-family="Rajdhani">${esc(m[1])}</text>`}
+ if(S.ex&&S.ex!==1)o+=`<text x="${w-pad.r}" y="${h-8}" fill="#6f7f99" font-size="12" text-anchor="end" font-family="Rajdhani">altura ×${S.ex}</text>`;
+ sec.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Corte acotado de ${esc(V.name)}">${o}</svg>`}
+new ResizeObserver(drawSec).observe(sec);
+
+/* ================= bucle ================= */
+let vT=300/3.6,v=vT,s=0,paused=false,t=0,last=performance.now(),hit=0,lookSm=new V3(),sIso=-20;
+const hud=document.getElementById('hud'),kEl=document.getElementById('kerb');
+function onKerb(kerbs,s,x){for(const z of kerbs){const q=TK.wrap(s-z.s0);if(q>=0&&q<=TK.wrap(z.s1-z.s0)&&x*z.side>16.6)return true}return false}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(!paused){t+=dt;v+=(vT-v)*(1-Math.exp(-dt*1.5))}
+ GU.uT.value=t;const iso=st.view==='iso';let pos,ahead,sh=0,kh=false;
+ if(iso){TK=LINE;const span=B.s1-B.s0;if(!paused)sIso+=v*dt;const per=span+40;if(sIso>B.s1+20)sIso-=per;
+  GU.uShip.value=st.ship?sIso:-1e5;
+  pos=W(sIso,B.shipX,.62);ahead=W(sIso+3,B.shipX,.62);ship.visible=st.ship&&pos.distanceTo(cam.position)>8;ship.position.copy(pos);ship.lookAt(ahead);ship.rotateY(Math.PI);shipBody.rotation.z=0;
+  kh=st.ship&&PAGE==='kerb'&&onKerb(B.kerbs,sIso,B.shipX);
+  ctl.autoRotate=st.rot&&!paused;ctl.update()}
+ else{TK=OVAL;if(!paused)s=OVAL.wrap(s+v*dt);GU.uShip.value=s;ship.visible=st.cam!==1;
+  const x=lineX(s);pos=W(s,x,.62+.05*Math.sin(t*2.3));ahead=W(s+3,lineX(s+3),.62);kh=PAGE==='kerb'&&onKerb(KERBS_O,s,x);
+  ship.position.copy(pos);ship.lookAt(ahead);ship.rotateY(Math.PI);const lat=(lineX(s+6)-2*x+lineX(s-6));shipBody.rotation.z=THREE.MathUtils.clamp(-lat*.35,-.35,.35);
+  const f=T(s),r=RT(s);
+  if(st.cam===0){cam.position.copy(W(s-9,lineX(s-9)*.85,0)).addScaledVector(UP,3.4);cam.lookAt(W(s+14,lineX(s+14),1.2))}
+  else if(st.cam===1){cam.position.copy(pos).addScaledVector(UP,.95).addScaledVector(f,-.4);cam.lookAt(W(s+60,lineX(s+60),1.1))}
+  else if(st.cam===2){const cv=CURVES[0],ap=cv.a+.5*cv.len;cam.position.copy(W(ap-25,-cv.ins*19.6,2.7));lookSm.lerp(pos,1-Math.exp(-dt*6));cam.lookAt(lookSm)}
+  else{cam.position.copy(pos).addScaledVector(f,-40).addScaledVector(r,-34).addScaledVector(UP,24);cam.lookAt(pos)}
+  cam.fov=st.cam===2?42:st.cam===3?60:70+14*Math.min(1.25,v/110);cam.updateProjectionMatrix()}
+ if(iso&&cam.fov!==50){cam.fov=50;cam.updateProjectionMatrix()}
+ hit+=((kh?1:0)-hit)*(1-Math.exp(-dt*(kh?25:6)));GU.uHit.value=hit;kEl.style.opacity=hit>.3?1:0;
+ sh=hit*KERBP[st.k].shake*(paused?0:1)*(PAGE==='kerb'?1:0);shipBody.position.y=sh*Math.sin(t*90)*.6;
+ if(sh&&!iso&&st.cam<2){cam.position.y+=sh*Math.sin(t*83);cam.position.addScaledVector(RT(s),sh*.6*Math.sin(t*61))}
+ shadow.visible=ship.visible;shadow.position.set(pos.x,.015,pos.z);shadow.rotation.z=-Math.atan2(ahead.x-pos.x,-(ahead.z-pos.z))+Math.PI;
+ thr.forEach(o=>o.material.color.setRGB(3,1.86,.6).multiplyScalar(.6+.6*v/110));
+ if(PAGE==='wall'){const k=st.k,sp=POOL.sp[k],sc=iso?sIso:s,b0=Math.floor(sc/sp)*sp;let li=0;const sides=iso?[1]:[1,-1];
+  pool.forEach(l=>l.intensity=0);
+  for(const sd of sides)for(let j=-1;j<3;j++){const ls=b0+j*sp,l=pool[li++];if(iso&&(ls<B.s0||ls>B.s1))continue;const dd=Math.abs(ls-sc)/(2.6*sp);
+   l.position.copy(W(ls,sd*POOL.d[k],POOL.y[k]));l.intensity=(iso&&!st.ship?0:1)*POOL.I[k]*Math.max(0,1-dd*dd)*(k===2?1:1+.6*Math.exp(-(((ls-sc-10)/26)**2)))}}
+ hud.textContent=(iso?'BANCO · ':'EN PISTA · '+['PERSECUCIÓN','CABINA','PIE DE PISTA','EXTERIOR'][st.cam]+' · ')+Math.round(v*3.6)+' KM/H · '+(st.light?'DÍA':'NOCHE');
+ if(PAGE==='floor')renderMirror();comp.render();requestAnimationFrame(frame)}
+
+/* ================= controles ================= */
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{st.k=+b.dataset.k;apply()});
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{st.cam=+b.dataset.c;if(st.cam===2)lookSm.copy(ship.position);document.querySelectorAll('[data-c]').forEach(q=>q.classList.toggle('on',q===b));apply()});
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{st.light=+b.dataset.l;apply()});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{vT=+b.dataset.s/3.6;document.querySelectorAll('[data-s]').forEach(q=>q.classList.toggle('on',q===b))});
+document.getElementById('bRot').onclick=()=>{st.rot=!st.rot;apply()};
+document.getElementById('bShip').onclick=()=>{st.ship=!st.ship;apply()};
+document.getElementById('bWire').onclick=()=>{st.wire=!st.wire;apply()};
+const bP=document.getElementById('bP');const tp=()=>{paused=!paused;bP.classList.toggle('on',paused)};bP.onclick=tp;
+addEventListener('keydown',e=>{if(e.key===' '&&e.target===document.body){e.preventDefault();tp()}});
+document.getElementById('bCopy').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(document.getElementById('json').textContent);b.textContent='Copiado'}catch(_){b.textContent='No se pudo copiar: selecciona el texto'}setTimeout(()=>b.textContent='Copiar JSON',2000)};
+document.getElementById('sub').textContent=D.sub;
+window.__v={st,apply,setView,pause:p=>{paused=p},setT:x=>{t=x},setS:x=>{s=x;sIso=x}};
+size();setTimeout(()=>{setView('iso');document.getElementById('load').remove();requestAnimationFrame(frame)},30);
+}
+</script>
+</body>
+</html>

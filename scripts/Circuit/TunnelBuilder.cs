@@ -96,15 +96,20 @@ public static class TunnelBuilder
 
 				ShaderMaterial material = Material(shader, kind.Value, manifest.Perimeter, layout.ModuleLength, track);
 				materials.Add(material);
-				var mesh = new ArrayMesh();
-				mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays(data));
-				mesh.SurfaceSetMaterial(0, material);
-				parent.AddChild(new MeshInstance3D
+				// En trozos de s (spec docs/circuito-kit-base.md, 2.4), cada uno con su caja, para que Godot descarte
+				// lo que no se ve. Todos con el mismo material: el tiempo se pasa una vez
+				foreach (KitChunk chunk in TrackChunker.Split(data, track.LapLength, track.KitChunkLength))
 				{
-					Name = $"Tunnel{t}_{kind.Key}",
-					Mesh = mesh,
-					CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-				});
+					var mesh = new ArrayMesh();
+					mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays(chunk.Mesh));
+					mesh.SurfaceSetMaterial(0, material);
+					parent.AddChild(new MeshInstance3D
+					{
+						Name = $"Tunnel{t}_{kind.Key}_{chunk.Index}",
+						Mesh = mesh,
+						CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+					});
+				}
 			}
 		}
 		return materials;
@@ -199,7 +204,7 @@ public static class TunnelBuilder
 		return s;
 	}
 
-	private static Godot.Collections.Array Arrays(TunnelMeshData data)
+	private static Godot.Collections.Array Arrays(KitMeshData data)
 	{
 		int count = data.Positions.Count;
 		var positions = new Vector3[count];

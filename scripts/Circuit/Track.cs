@@ -112,6 +112,9 @@ public partial class Track : Node3D
 	[Export] public float FlashGlow = 1.5f;           // brillo extra del naranja en el punto de impacto (halo más fuerte)
 	[Export] public float FlashAhead = 2f;            // m que se adelanta el destello respecto al centro de la nave
 
+	[ExportGroup("Kit de circuito")]
+	[Export] public float KitChunkLength = TrackChunker.DefaultChunkLength;   // m de s de cada trozo de malla (descarte por cámara)
+
 	// ---- Datos del circuito actual (salen del TrackDefinition) ----
 	public string CircuitId => Definition?.Id ?? "";
 	public string DisplayName => Definition?.DisplayName ?? "";
@@ -174,6 +177,14 @@ public partial class Track : Node3D
 
 	// Meta, checkpoints, semáforo, parrilla, túneles y avisos (null si el circuito no se ha generado)
 	public TrackElements Elements { get; private set; }
+
+	// Kit de circuito (spec docs/circuito-kit-base.md): las colocaciones ya validadas, los visuales de líneas que
+	// sustituyen y el suelo sorteado al montar la carrera (5.3)
+	public IReadOnlyList<KitPlacement> KitPlacements { get; private set; } = new List<KitPlacement>();
+	public IReadOnlySet<string> ReplacedVisuals { get; private set; } = new HashSet<string>();
+	public FloorStyle FloorStyle { get; private set; }
+
+	private TrackKitRegistry _kitRegistry;
 
 	// Una cresta dentro de un túnel o a menos de estos metros de su entrada da aviso
 	private const float CrestTunnelMargin = 50f;
@@ -275,28 +286,66 @@ void fragment() {
 			_samples[i] = Frame.At(_cumulative[i]);
 
 		ValidateElements();
-		BuildTrackLines();
+		ValidateKit();
+		if (!ReplacedVisuals.Contains(KitVisuals.TrackLines))
+			BuildTrackLines();
 		FindCheckpoints();
 
-		var mesh = new ArrayMesh();
-		var arrays = new Godot.Collections.Array();
-		arrays.Resize((int)Mesh.ArrayType.Max);
-		arrays[(int)Mesh.ArrayType.Vertex] = _verts.ToArray();
-		arrays[(int)Mesh.ArrayType.Color] = _colors.ToArray();
-		mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, arrays);
-		mesh.SurfaceSetMaterial(0, new StandardMaterial3D
+		// Sin líneas (las sustituye una pieza del kit) no hay superficie: Godot no admite una vacía
+		if (_verts.Count > 0)
 		{
-			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-			VertexColorUseAsAlbedo = true
-		});
-
-		AddChild(new MeshInstance3D { Name = "TrackMesh", Mesh = mesh });
+			var mesh = new ArrayMesh();
+			var arrays = new Godot.Collections.Array();
+			arrays.Resize((int)Mesh.ArrayType.Max);
+			arrays[(int)Mesh.ArrayType.Vertex] = _verts.ToArray();
+			arrays[(int)Mesh.ArrayType.Color] = _colors.ToArray();
+			mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, arrays);
+			mesh.SurfaceSetMaterial(0, new StandardMaterial3D
+			{
+				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				VertexColorUseAsAlbedo = true
+			});
+			AddChild(new MeshInstance3D { Name = "TrackMesh", Mesh = mesh });
+		}
 
 		AddChild(new MeshInstance3D { Name = "BarrierMesh", Mesh = BuildBarrierMesh() });
 
 		Elements = new TrackElements { Name = "Elements" };
 		AddChild(Elements);
 		Elements.Build(this);
+
+		if (KitPlacements.Count > 0)
+		{
+			var kit = new Node3D { Name = "KitPieces" };
+			AddChild(kit);
+			TrackKitBuilder.Build(kit, this, KitPlacements, _kitRegistry, KitChunkLength);
+		}
+	}
+
+	// Piezas del kit del TrackDefinition (5.2): lo que no vale se ignora con aviso en consola. Sin piezas no se lee
+	// assets/track_kit y nada cambia. El suelo se sortea aquí, una vez por carrera.
+	private void ValidateKit()
+	{
+		FloorStyle = new FloorStyleResolver(Definition.FloorStyle, new System.Random()).Style;
+		if (Definition.Pieces == null || Definition.Pieces.Count == 0)
+			return;
+
+		_kitRegistry = TrackKitRegistry.Load();
+		var raw = new List<KitPlacementInput>();
+		foreach (TrackPiecePlacement p in Definition.Pieces)
+		{
+			if (p != null)
+				raw.Add(p.ToInput());
+		}
+		var warnings = new List<string>();
+		List<KitPlacement> placements = TrackKitLayout.Validate(raw, _kitRegistry.KindOf, LapLength, warnings);
+		var replaces = new List<(IReadOnlyList<string>, KitSide)>();
+		foreach (KitPlacement p in placements)
+			replaces.Add((_kitRegistry.Find(p.PieceId)?.Replaces, p.Side));
+		ReplacedVisuals = KitVisuals.Collect(replaces, warnings);
+		KitPlacements = placements;
+		foreach (string warning in warnings)
+			GD.PushWarning($"Track: '{Definition.DisplayName}': {warning}");
 	}
 
 	// Túneles, avisos de curva y crestas del TrackDefinition: lo que no vale se ignora con aviso en consola
@@ -580,6 +629,9 @@ void fragment() {
 
 		foreach (float sign in new[] { -1f, 1f })
 		{
+			// El lado que sustituye una pieza del kit no se dibuja (barrier_lines_left / barrier_lines_right)
+			if (ReplacedVisuals.Contains(sign > 0f ? KitVisuals.BarrierLinesRight : KitVisuals.BarrierLinesLeft))
+				continue;
 			float side = sign > 0f ? 1f : 0f;
 			float lateral = sign * offset;
 
@@ -625,12 +677,14 @@ void fragment() {
 		arrays[(int)Mesh.ArrayType.TexUV2] = uv2s.ToArray();
 
 		var mesh = new ArrayMesh();
-		mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, arrays);
-
 		_barrierMaterial = new ShaderMaterial { Shader = new Shader { Code = BarrierShaderCode } };
 		_barrierMaterial.SetShaderParameter(SnLapLength, LapLength);
 		_barrierMaterial.SetShaderParameter(SnFlashColor, new Vector3(Palette.BarrierFlash.R, Palette.BarrierFlash.G, Palette.BarrierFlash.B));
 		_barrierMaterial.SetShaderParameter(SnFlashGlow, FlashGlow);
+		// Las dos barreras sustituidas: malla sin superficies (el material queda para el destello, sin efecto)
+		if (verts.Count == 0)
+			return mesh;
+		mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, arrays);
 		mesh.SurfaceSetMaterial(0, _barrierMaterial);
 		return mesh;
 	}

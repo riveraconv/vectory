@@ -480,6 +480,8 @@ def write_manifest(path, info, contract, objs, root):
         "anchor": info["anchor"],
         "referenceHalfWidth": info.get("reference_half_width", TRACK_HALF_WIDTH),
         "margin": info.get("margin", 0.0),
+        # Superficies con otro anclaje que el de la pieza (p. ej. la luz de borde del suelo, Borde en un suelo de Eje)
+        "surfaceAnchors": dict(info.get("surface_anchors", {})),
         "moduleLength": info.get("module_length"),
         "masks": {"r": "wear", "g": "dirt", "b": "light", "a": "free"},
         "materials": materials,
@@ -740,12 +742,17 @@ def sha256(path):
 
 # Lo que hace cada pieza, en orden. build(mats, root, collection) → {nombre: objeto}; previews(scene, out, objs) →
 # rutas de las capturas; masks: comprobación de máscaras sobre el .glb (opcional).
-# info = {"id", "anchor", "module_length", "reference_half_width", "margin"}
+# info = {"id", "anchor", "module_length", "reference_half_width", "margin", "surface_anchors" (opcional: material →
+# anclaje, para las superficies que no van con el de la pieza)}
 def run_piece(info, contract, build, previews, masks=None):
     out, drop = parse_args()
     piece_id = info["id"]
     if info["anchor"] not in ANCHORS:
         raise RuntimeError(f"Anclaje {info['anchor']} desconocido")
+    all_materials = [m for spec in contract["objects"].values() for m in spec["materials"]]
+    for mat, anchor in info.get("surface_anchors", {}).items():
+        if anchor not in ANCHORS or mat not in all_materials:
+            raise RuntimeError(f"surface_anchors: {mat} → {anchor} no vale")
     for spec in contract["objects"].values():
         if spec["kind"] not in KINDS:
             raise RuntimeError(f"Tipo {spec['kind']} desconocido")

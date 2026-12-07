@@ -63,6 +63,13 @@ public partial class TrackDefinition : Resource
 	// Señales de cresta: la distancia de lo alto de cada cresta que se quiera señalizar
 	[Export] public float[] CrestWarnings = System.Array.Empty<float>();
 
+	// Piezas del kit de circuito (spec docs/circuito-kit-base.md, 5.2). Solo visuales: no entran en la firma.
+	// Vacío = ningún cambio.
+	[Export] public Godot.Collections.Array<TrackPiecePlacement> Pieces = new();
+
+	// Suelo (5.3): Random sortea A o B una vez al montar la carrera; los otros lo fijan
+	[Export] public FloorStyle FloorStyle = FloorStyle.Random;
+
 	// Comprueba que los datos permiten generar un circuito
 	public bool IsValid(out string error)
 	{

@@ -1,6 +1,22 @@
-[gd_resource type="Resource" script_class="TrackDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackDefinition" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/TrackDefinition.cs" id="1_trackdef"]
+[ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPiecePlacement.cs" id="2_placement"]
+
+[sub_resource type="Resource" id="Resource_strip"]
+script = ExtResource("2_placement")
+PieceId = "kit_probe_strip"
+
+[sub_resource type="Resource" id="Resource_post0"]
+script = ExtResource("2_placement")
+PieceId = "kit_probe_post"
+Lateral = 22.0
+
+[sub_resource type="Resource" id="Resource_post1"]
+script = ExtResource("2_placement")
+PieceId = "kit_probe_post"
+At = 1021.0
+Lateral = 22.0
 
 [resource]
 script = ExtResource("1_trackdef")
@@ -15,3 +31,4 @@ Clockwise = true
 TrackWidth = 40.0
 CheckpointCount = 2
 Tunnels = PackedVector2Array(821, 1221)
+Pieces = Array[ExtResource("2_placement")]([SubResource("Resource_strip"), SubResource("Resource_post0"), SubResource("Resource_post1")])

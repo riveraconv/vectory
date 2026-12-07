@@ -100,6 +100,10 @@ public static class Palette
 	public static readonly Color CurveChevron = Orange;             // chevrons de los avisos de curva
 	public static readonly Color CrestBeacon = Orange;              // balizas ^ de cresta
 	public static readonly Color CrestBarrier = Orange;             // tramo de barrera iluminada de la cresta
+	// Kit de circuito (spec docs/circuito-kit-base.md): material provisional de las piezas sin material propio, hasta
+	// que lleguen los del kit (etapa 3). Superficie gris y la luz incrustada (máscara B) en cian
+	public static readonly Color KitProvisionalSurface = new Color(0.42f, 0.45f, 0.5f);
+	public static readonly Color KitProvisionalLight = Cyan;
 
 	// --- Menú principal ---
 	public static readonly Color MenuTitle = Cyan;                  // VECTORY

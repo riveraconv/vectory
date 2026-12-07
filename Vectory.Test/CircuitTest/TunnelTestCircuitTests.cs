@@ -15,6 +15,7 @@ public class TunnelTestCircuitTests
     private const string Circuit01Signature = "57dfd23466f3c04b";
     private const string TestOvalSignature = "6c12e71554827e1b";
     private const string TestHillsSignature = "6799b548b08beb9f";
+    private const string TunnelTestSignature = "113fd53c6b53585f";
 
     private static TrackData Analyze(TrackFile file)
     {
@@ -105,6 +106,8 @@ public class TunnelTestCircuitTests
         Assert.Equal(Circuit01Signature, Signature("circuit_01"));
         Assert.Equal(TestOvalSignature, Signature("test_oval"));
         Assert.Equal(TestHillsSignature, Signature("test_hills"));
+        // Y la suya, que tampoco cambia al ponerle piezas del kit (spec docs/circuito-kit-base.md, 5.2 y prueba 10)
+        Assert.Equal(TunnelTestSignature, Signature(Name));
     }
 
     private static string Signature(string name)

@@ -5,6 +5,7 @@
   "anchor": "edge",
   "referenceHalfWidth": 20.0,
   "margin": 0.0,
+  "surfaceAnchors": {},
   "moduleLength": 4.0,
   "masks": {
     "r": "wear",

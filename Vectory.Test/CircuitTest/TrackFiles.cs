@@ -43,7 +43,7 @@ public sealed class TrackFile
         file.CheckpointCount = (int)FloatField(text, "CheckpointCount", file.CheckpointCount);
         file.Clockwise = !Regex.IsMatch(text, @"Clockwise = false");
         file.IsTest = Regex.IsMatch(text, @"IsTest = true");
-        Match id = Regex.Match(text, "Id = \"([^\"]*)\"");
+        Match id = Regex.Match(text, "^Id = \"([^\"]*)\"", RegexOptions.Multiline);
         file.Id = id.Success ? id.Groups[1].Value : "";
         return file;
     }
