@@ -1,0 +1,59 @@
+{
+  "blender": "5.2.3 LTS",
+  "exported": "2026-12-07",
+  "piece": "floor_wet",
+  "anchor": "axis",
+  "referenceHalfWidth": 20.0,
+  "margin": 0.0,
+  "surfaceAnchors": {
+    "M_FloorWetEdge": "edge"
+  },
+  "moduleLength": 10.0,
+  "masks": {
+    "r": "wear",
+    "g": "dirt",
+    "b": "light",
+    "a": "free"
+  },
+  "materials": [
+    "M_FloorWetPanel",
+    "M_FloorWetEdge",
+    "M_FloorWetLane"
+  ],
+  "objects": [
+    {
+      "name": "FloorWetModule",
+      "role": "module",
+      "kind": "continuous",
+      "triangles": 1020,
+      "surfaces": [
+        {
+          "material": "M_FloorWetPanel",
+          "triangles": 896
+        },
+        {
+          "material": "M_FloorWetEdge",
+          "triangles": 80
+        },
+        {
+          "material": "M_FloorWetLane",
+          "triangles": 44
+        }
+      ],
+      "box": {
+        "min": [
+          -0.18,
+          -0.009,
+          0.0
+        ],
+        "max": [
+          21.6,
+          0.006,
+          10.0
+        ]
+      }
+    }
+  ],
+  "lights": [],
+  "fx": []
+}

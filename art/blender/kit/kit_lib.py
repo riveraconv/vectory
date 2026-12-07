@@ -126,6 +126,181 @@ def steps(a, b, step):
     return [a + (b - a) * k / n for k in range(n + 1)]
 
 
+# Valores ordenados y sin repetir (a 1e-6)
+def uniq(values):
+    out = []
+    for v in sorted(values):
+        if not out or v - out[-1] > 1e-6:
+            out.append(v)
+    return out
+
+
+# Franja de una malla de altura (y = height(x, z)) entre las filas z0 y z1, con columnas xs, normal hacia +y.
+# skip(x0, x1) → True deja sin cara la celda de x0 a x1 (huecos que rellena otra geometría)
+def height_band(mesh, xs, z0, z1, height, material, skip=None):
+    for i in range(len(xs) - 1):
+        x0, x1 = xs[i], xs[i + 1]
+        if skip is not None and skip(x0, x1):
+            continue
+        mesh.face([(x0, height(x0, z0), z0), (x0, height(x0, z1), z1), (x1, height(x1, z1), z1),
+                   (x1, height(x1, z0), z0)], material)
+
+
+# Profundidad de una ranura con bisel a distancia d de su centro: 1 en el fondo (d ≤ half), baja en línea recta en el
+# bisel (de half a half + bevel) y 0 fuera
+def groove(d, half, bevel):
+    d = abs(d)
+    if d <= half + 1e-9:
+        return 1.0
+    if d < half + bevel:
+        return 1.0 - (d - half) / bevel
+    return 0.0
+
+
+# Normal hacia fuera de cada punto de un perfil (x, y) recorrido con la normal a su derecha ((dy, −dx), como extrude),
+# como inglete: desplazar el punto d · m mueve cada tramo vecino d en su normal (así una ranura no abre los cantos)
+def profile_miters(profile):
+    def normal(a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dy)
+        return (dy / length, -dx / length)
+
+    out = []
+    n = len(profile)
+    for i in range(n):
+        ns = []
+        if i > 0:
+            ns.append(normal(profile[i - 1], profile[i]))
+        if i < n - 1:
+            ns.append(normal(profile[i], profile[i + 1]))
+        if len(ns) == 1:
+            out.append(ns[0])
+            continue
+        (ax, ay), (bx, by) = ns
+        mx, my = ax + bx, ay + by
+        k = mx * ax + my * ay
+        out.append((mx / k, my / k) if abs(k) > 1e-9 else (ax, ay))
+    return out
+
+
+# Cilindro de eje cualquiera: centro de la base, eje unitario, radio y alto, con tapa arriba (sin la de abajo)
+def oriented_cylinder(mesh, base, axis, radius, height, segments, material):
+    ax = Vector(axis).normalized()
+    ref = Vector((0.0, 0.0, 1.0)) if abs(ax.z) < 0.9 else Vector((1.0, 0.0, 0.0))
+    u = ax.cross(ref).normalized()
+    v = ax.cross(u)
+    b = Vector(base)
+    ring = [u * (radius * math.cos(2 * math.pi * k / segments)) + v * (radius * math.sin(2 * math.pi * k / segments))
+            for k in range(segments)]
+    top = ax * height
+    for k in range(segments):
+        p, q = ring[k], ring[(k + 1) % segments]
+        mesh.face([tuple(b + p), tuple(b + p + top), tuple(b + q + top), tuple(b + q)], material)
+    mesh.face([tuple(b + p + top) for p in ring], material)
+
+
+# Suelo de paneles (spec circuito-suelo-pianos-barrera, 3.1): medio suelo de x = 0 a width, módulo de 0 a length, con
+# las juntas hundidas como geometría (ranura de fondo 2·half, bisel de "bevel" a cada lado, "depth" de hondo) en las x
+# de joints_x y las z de joints_z (las de z = 0 y z = length, mitad en cada extremo, para que la vuelta cierre).
+# Filas cada 1 m (para doblar en curva). Junto al borde de cada bisel va una arista guarda a 1 mm, para que la máscara
+# de la junta (G) no se corra por el panel. anchors: lista de (cx, cz) con un hueco redondo (radio, hondo) en una celda
+# cuadrada de semilado anchor_cell; su pared y su fondo van con anchor_material, en otra parte.
+def floor_panels(mesh, width, length, joints_x, joints_z, half, bevel, depth, material, panel_mask, uv,
+                 anchors=(), anchor_radius=0.0, anchor_depth=0.0, anchor_cell=0.0, anchor_material=None,
+                 anchor_mask=None, segments=16):
+    guard = 0.001
+    edge = half + bevel
+
+    def gdist(v, joints):
+        return min(abs(v - j) for j in joints) if joints else 1e9
+
+    def height(x, z):
+        return -depth * max(groove(gdist(x, joints_x), half, bevel), groove(gdist(z, joints_z), half, bevel))
+
+    def breaks(joints, lo, hi):
+        out = [lo, hi]
+        for j in joints:
+            for d in (half, edge, edge + guard):
+                for v in (j - d, j + d):
+                    if lo <= v <= hi:
+                        out.append(v)
+        return out
+
+    cols = uniq(breaks(joints_x, 0.0, width))
+    rows = breaks(joints_z, 0.0, length) + [float(k) for k in range(1, int(length))]
+    anchor_rows = {}
+    for cx, cz in anchors:
+        rows += [cz - anchor_cell, cz + anchor_cell]
+        anchor_rows.setdefault(round(cz - anchor_cell, 6), []).append(cx)
+    rows = uniq(rows)
+
+    holes = []
+    mesh.part(panel_mask, uv)
+    for k in range(len(rows) - 1):
+        z0, z1 = rows[k], rows[k + 1]
+        xs_here = anchor_rows.get(round(z0, 6))
+        if not xs_here or abs((z1 - z0) - 2 * anchor_cell) > 1e-6:
+            height_band(mesh, cols, z0, z1, height, material)
+            continue
+        cells = [(cx - anchor_cell, cx + anchor_cell) for cx in xs_here]
+        xs = uniq(cols + [v for c in cells for v in c])
+        height_band(mesh, xs, z0, z1, height, material,
+                    skip=lambda a, b: any(abs(a - c0) < 1e-6 and abs(b - c1) < 1e-6 for c0, c1 in cells))
+        # Celda del anclaje: del cuadrado (sus 4 esquinas, sin más vértices en los lados) al círculo, plano en y = 0
+        for cx in xs_here:
+            cz = (z0 + z1) * 0.5
+            corners = [(cx + anchor_cell, cz + anchor_cell), (cx - anchor_cell, cz + anchor_cell),
+                       (cx - anchor_cell, cz - anchor_cell), (cx + anchor_cell, cz - anchor_cell)]
+            ring = [(cx + anchor_radius * math.cos(2 * math.pi * i / segments),
+                     cz + anchor_radius * math.sin(2 * math.pi * i / segments)) for i in range(segments)]
+            q = segments // 4
+            for c in range(4):
+                corner = corners[c]
+                # El cuarto de círculo que mira a esa esquina (la esquina c está a 45° + 90°·c: de 90°·c a 90°·(c + 1))
+                start = c * q
+                for i in range(q):
+                    a, b = ring[(start + i) % segments], ring[(start + i + 1) % segments]
+                    oriented_face(mesh, [(corner[0], 0.0, corner[1]), (a[0], 0.0, a[1]), (b[0], 0.0, b[1])],
+                                  material, (0, 1, 0))
+                nxt = corners[(c + 1) % 4]
+                p = ring[(start + q) % segments]
+                oriented_face(mesh, [(corner[0], 0.0, corner[1]), (p[0], 0.0, p[1]), (nxt[0], 0.0, nxt[1])],
+                              material, (0, 1, 0))
+            holes.append((cx, cz, ring))
+    # Pared y fondo de los huecos, en otra parte (sin soldar al panel: arista viva en el borde del hueco)
+    for cx, cz, ring in holes:
+        mesh.part(anchor_mask, uv)
+        for i in range(segments):
+            a, b = ring[i], ring[(i + 1) % segments]
+            mid = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
+            oriented_face(mesh, [(a[0], 0.0, a[1]), (b[0], 0.0, b[1]), (b[0], -anchor_depth, b[1]),
+                                 (a[0], -anchor_depth, a[1])], anchor_material, (cx - mid[0], 0.0, cz - mid[1]))
+        oriented_face(mesh, [(p[0], -anchor_depth, p[1]) for p in ring], anchor_material, (0, 1, 0))
+    return rows, cols
+
+
+# Cara plana con la normal hacia "toward" (se le da la vuelta al orden si hace falta)
+def oriented_face(mesh, points, material, toward):
+    nx = ny = nz = 0.0
+    n = len(points)
+    for i in range(n):
+        a, b = points[i], points[(i + 1) % n]
+        nx += (a[1] - b[1]) * (a[2] + b[2])
+        ny += (a[2] - b[2]) * (a[0] + b[0])
+        nz += (a[0] - b[0]) * (a[1] + b[1])
+    if nx * toward[0] + ny * toward[1] + nz * toward[2] < 0.0:
+        points = list(reversed(points))
+    mesh.face(points, material)
+
+
+# "#RRGGBB" en sRGB → color lineal de Blender (solo capturas)
+def hex_linear(hex_color):
+    def lin(c):
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    v = int(hex_color.lstrip("#"), 16)
+    return tuple(lin(((v >> s) & 0xFF) / 255.0) for s in (16, 8, 0))
+
+
 def clamp01(v):
     return 0.0 if v < 0.0 else 1.0 if v > 1.0 else v
 
@@ -165,7 +340,8 @@ def make_materials(names):
 # Objeto de malla con su máscara (atributo de color "Mask", por esquina, en float sin conversión), su UV y, si se pide,
 # bisel en las aristas vivas y weighted normals (3.4). Los modificadores se aplican al exportar.
 # El exportador de glTF da la vuelta a la v (v → 1 − v): se guarda 1 − v para que en Godot llegue v.
-def mesh_object(name, mesh_data, mats, parent, collection, bevel=0.0, bevel_segments=3, bevel_angle=30.0):
+def mesh_object(name, mesh_data, mats, parent, collection, bevel=0.0, bevel_segments=3, bevel_angle=30.0,
+                weighted=False):
     me = bpy.data.meshes.new(name)
     me.from_pydata(mesh_data.verts, [], [f for f, _ in mesh_data.faces])
     for m in mesh_data.materials:
@@ -194,6 +370,8 @@ def mesh_object(name, mesh_data, mats, parent, collection, bevel=0.0, bevel_segm
         mod.angle_limit = math.radians(bevel_angle)
         mod.use_clamp_overlap = True
         mod.harden_normals = False
+    # weighted: weighted normals sin bisel (p. ej. un suelo con las ranuras ya modeladas)
+    if bevel > 0.0 or weighted:
         wn = obj.modifiers.new("WeightedNormal", "WEIGHTED_NORMAL")
         wn.mode = "FACE_AREA"
         wn.weight = 50
@@ -289,14 +467,21 @@ def r4(v):
 # Aplica bisel y weighted normals a la malla y redondea las UV a 1e-6. El bisel interpola las UV con varios hilos y su
 # último bit cambia de una ejecución a otra; así el .glb sale igual byte a byte (3.1). Posiciones, normales y máscaras
 # ya salen exactas.
-def bake_modifiers(obj):
+# uv_fn(p) → (u, v): si la UV es función de la posición, se vuelve a calcular en cada esquina tras el bisel (la
+# posición sí sale exacta; el redondeo no basta cuando un valor cae justo en el borde del redondeo)
+def bake_modifiers(obj, uv_fn=None):
     if not obj.modifiers:
         return
     dg = bpy.context.evaluated_depsgraph_get()
     me = bpy.data.meshes.new_from_object(obj.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
     for layer in me.uv_layers:
         uv = [0.0] * (len(layer.data) * 2)
-        layer.data.foreach_get("uv", uv)
+        if uv_fn is not None:
+            for k, loop in enumerate(me.loops):
+                u, v = uv_fn(tuple(me.vertices[loop.vertex_index].co))
+                uv[2 * k], uv[2 * k + 1] = u, 1.0 - v
+        else:
+            layer.data.foreach_get("uv", uv)
         layer.data.foreach_set("uv", [round(c, 6) + 0.0 for c in uv])
     old = obj.data
     obj.modifiers.clear()
@@ -382,7 +567,20 @@ def check_glb(path, contract, module_length):
     surfaces = glb_surfaces(path)
     bad = []
     seams = []
+
+    def check_seam(label, s):
+        gap = seam_error(s, module_length)
+        seams.append((label, gap))
+        if gap is None:
+            bad.append(f"{label}: las filas de z = 0 y z = {module_length} no casan")
+        elif gap > 1e-3:
+            bad.append(f"{label}: junta de módulo con error {gap:.5f}")
+
     for name, spec in contract["objects"].items():
+        # seam_groups: materiales que se reparten la junta de módulo (p. ej. las placas del piano: la de z = 0 de un
+        # color y la de z = M del otro); se comprueban juntos
+        # seam_free: materiales que no cruzan la junta de módulo (p. ej. un trazo cerrado que empieza en z = 0)
+        grouped = [m for group in spec.get("seam_groups", []) for m in group] + list(spec.get("seam_free", []))
         for mat in spec["materials"]:
             s = surfaces.get((name, mat))
             if s is None:
@@ -393,13 +591,15 @@ def check_glb(path, contract, module_length):
                     bad.append(f"{name}/{mat} sin {label}")
             if s["col"] is not None and any(len(c) != 4 for c in s["col"]):
                 bad.append(f"{name}/{mat}: la máscara no es RGBA")
-            if spec["role"] == "module" and s["nor"] is not None:
-                gap = seam_error(s, module_length)
-                seams.append((f"{name}/{mat}", gap))
-                if gap is None:
-                    bad.append(f"{name}/{mat}: las filas de z = 0 y z = {module_length} no casan")
-                elif gap > 1e-3:
-                    bad.append(f"{name}/{mat}: junta de módulo con error {gap:.5f}")
+            if spec["role"] == "module" and s["nor"] is not None and mat not in grouped:
+                check_seam(f"{name}/{mat}", s)
+        if spec["role"] == "module":
+            for group in spec.get("seam_groups", []):
+                parts = [surfaces.get((name, m)) for m in group]
+                if any(p is None or p["nor"] is None for p in parts):
+                    continue
+                merged = {"pos": [q for p in parts for q in p["pos"]], "nor": [q for p in parts for q in p["nor"]]}
+                check_seam(f"{name}/{'+'.join(group)}", merged)
     if bad:
         raise RuntimeError("GLB mal: " + "; ".join(bad))
     return surfaces, seams
@@ -461,8 +661,12 @@ def write_manifest(path, info, contract, objs, root):
     lights = []
     for name, owner in contract.get("lights", {}).items():
         o = all_objs[name]
-        lights.append({"name": name, "object": owner, "position": r4(o.location), "color": o["color"],
-                       "energy": round(float(o["energy"]), 4), "range": round(float(o["range"]), 4)})
+        entry = {"name": name, "object": owner, "position": r4(o.location), "color": o["color"],
+                 "energy": round(float(o["energy"]), 4), "range": round(float(o["range"]), 4)}
+        # every = n: el punto solo vale en uno de cada n módulos (spec circuito-suelo-pianos-barrera, 4.5)
+        if "every" in o:
+            entry["every"] = int(o["every"])
+        lights.append(entry)
     fx = []
     for name, owner in contract.get("fx", {}).items():
         o = all_objs[name]
@@ -587,7 +791,7 @@ def _camera_shot(scene, collection, root, path, eye, target, fov):
 # placements: lista de (objeto, x, y, z, espejo); las piezas Borde del lado izquierdo van con espejo.
 # lights: lista de (posición, color, vatios) para las luces de los puntos L_*.
 def render_previews(scene, out, piece_name, hide, placements, lights, length=120.0, details=(), mask_shots=(),
-                    mask_materials=()):
+                    mask_materials=(), provisional=True):
     scene.render.engine = "BLENDER_EEVEE"
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "None"
@@ -612,9 +816,11 @@ def render_previews(scene, out, piece_name, hide, placements, lights, length=120
     edge = _flat_material("PreviewEdge", (0.03, 0.75, 1.0), 2.0)
     wall = _flat_material("PreviewWall", (0.32, 0.34, 0.38))
     ship = _flat_material("PreviewShip", (0.85, 0.08, 0.55), 0.6)
-    _preview_quad("PreviewFloor", [(-hw - 8, 0, z0), (hw + 8, 0, z0), (hw + 8, 0, z1), (-hw - 8, 0, z1)][::-1],
-                  floor, collection, root)
-    for side in (-1, 1):
+    # provisional = False: el suelo, los bordes y la barrera los ponen las piezas reales (placements)
+    if provisional:
+        _preview_quad("PreviewFloor", [(-hw - 8, 0, z0), (hw + 8, 0, z0), (hw + 8, 0, z1), (-hw - 8, 0, z1)][::-1],
+                      floor, collection, root)
+    for side in ((-1, 1) if provisional else ()):
         x = side * hw
         _preview_quad(f"PreviewEdge{side}", [(x - 0.06, 0.005, z0), (x + 0.06, 0.005, z0), (x + 0.06, 0.005, z1),
                                              (x - 0.06, 0.005, z1)][::-1], edge, collection, root)
@@ -689,6 +895,51 @@ def render_previews(scene, out, piece_name, hide, placements, lights, length=120
     return paths
 
 
+# Capturas del conjunto (spec circuito-suelo-pianos-barrera): la pieza de este script y sus compañeras (losa, el suelo
+# que se diga, pianos y barrera) en el tramo recto de las capturas, para compararlo con la maqueta. Cada script de pieza
+# tiene preview_colors(mats) y preview_set(objs) → (colocaciones, luces). Las compañeras se construyen después de
+# exportar (no entran en el .glb).
+SET_PIECES = ("track_slab", "floor_wet", "kerb_ramp", "barrier_panels")
+
+
+def assembly_previews(scene, out, piece_module, objs, mats, floor="floor_wet", details=(), mask_shots=(),
+                      mask_materials=()):
+    import importlib
+    names = [floor if n == "floor_wet" else n for n in SET_PIECES]
+    if piece_module.INFO["id"] not in names:
+        names.append(piece_module.INFO["id"])
+    placements, lights, hide = [], [], []
+    collection = scene.collection
+    for name in names:
+        if name == piece_module.INFO["id"]:
+            mod, o, m = piece_module, objs, mats
+        else:
+            mod = importlib.import_module(name)
+            wanted = []
+            for spec in mod.CONTRACT["objects"].values():
+                wanted += [x for x in spec["materials"] if x not in wanted]
+            m = make_materials(wanted)
+            r = empty(mod.CONTRACT["piece"] + "Root", None, collection, rotation=(math.pi / 2, 0.0, 0.0))
+            o = mod.build(m, r, collection)
+        mod.preview_colors(m)
+        p, l = mod.preview_set(o)
+        placements += p
+        lights += l
+        hide += list(o.values())
+    return render_previews(scene, out, piece_module.INFO["id"], hide, placements, lights, details=details,
+                           mask_shots=mask_shots, mask_materials=mask_materials, provisional=False)
+
+
+# Colocaciones de un módulo continuo a lo largo de las capturas (de z = −20 a 120): (objeto, x, 0, z, espejo)
+def preview_run(obj, module_length, x, mirror, z0=-20.0, z1=120.0):
+    out = []
+    z = z0
+    while z < z1:
+        out.append((obj, x, 0.0, z, mirror))
+        z += module_length
+    return out
+
+
 # Cambia un material por la máscara "Mask" en emisión pura (solo para las capturas, después de exportar)
 def show_mask(mat):
     tree = mat.node_tree
@@ -743,7 +994,8 @@ def sha256(path):
 # Lo que hace cada pieza, en orden. build(mats, root, collection) → {nombre: objeto}; previews(scene, out, objs) →
 # rutas de las capturas; masks: comprobación de máscaras sobre el .glb (opcional).
 # info = {"id", "anchor", "module_length", "reference_half_width", "margin", "surface_anchors" (opcional: material →
-# anclaje, para las superficies que no van con el de la pieza)}
+# anclaje, para las superficies que no van con el de la pieza), "uv_from_position" (opcional: objeto → uv(p), ver
+# bake_modifiers)}
 def run_piece(info, contract, build, previews, masks=None):
     out, drop = parse_args()
     piece_id = info["id"]
@@ -781,7 +1033,7 @@ def run_piece(info, contract, build, previews, masks=None):
         obj = bpy.data.objects.get(name)
         if obj is not None:
             objs[name] = obj
-            bake_modifiers(obj)
+            bake_modifiers(obj, info.get("uv_from_position", {}).get(name))
     check_contract(contract, root)
     os.makedirs(folder, exist_ok=True)
     manifest = write_manifest(manifest_path, info, contract, objs, root)

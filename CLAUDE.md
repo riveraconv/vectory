@@ -50,6 +50,16 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 - Blender 5.2.3 LTS: `D:\Programas\Blender\blender.exe`. Los scripts de `art/blender/` son la fuente de cabinas y cascos 3D; el `.blend` se regenera.
 - Cómo arrancar el juego sin ventana, sondas, capturas y comparaciones al píxel: `docs/arquitectura.md`, «Herramientas y pruebas automáticas».
 
+## Herramientas
+
+## Python
+
+- Python 3.13 instalado en el sistema y en el PATH (`python`, `pip`).
+- Úsalo para herramientas fuera de Blender: comprobar manifiestos `.manifest.json`, comparar dos ejecuciones de un script del kit, generar o revisar datos de prueba, pequeñas utilidades.
+- Los scripts del kit de circuito (`art/blender/kit/*.py`) **no** se ejecutan con este Python: se lanzan siempre con Blender (`blender -b --factory-startup --python ...` o `run_kit.ps1`), que usa el suyo.
+- Paquetes: instálalos con `pip install --user <paquete>` y apunta aquí cuáles se han instalado y para qué. No metas un `venv` en el repo sin avisar.
+- Ningún script de Python forma parte del juego: el juego sigue siendo Godot + C#.
+
 ## Reglas que no se pueden romper
 
 - **Archivos del usuario**: antes de cualquier prueba automática que pueda completar una vuelta, una carrera, cambiar GHOST o salir de SETTINGS, aparta `records.json`, la carpeta `ghosts` y `settings.json` (en `%APPDATA%\Godot\app_userdata\VECTORY\`) y devuélvelos después. El usuario tiene récords reales.

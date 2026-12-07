@@ -1398,6 +1398,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - El ruido sobre s de miles de metros perdía precisión en float: las celdas del hash se repiten cada 289.
   - Al comprobar capturas, la herramienta de lectura guarda las imágenes por ruta: cada pasada a una carpeta nueva.
 
+## Suelo, pianos y barrera: etapas 0 y 1, inventario y Blender
+
+(spec `docs/circuito-suelo-pianos-barrera.md` v1.1): hechas, validadas por el usuario con las capturas.
+
+- Decisiones tras el inventario (spec v1.1): `escenografia` no existe, así que no hay superficie opaca, canto ni haces que sustituir y la losa va sin haces; las balizas de cresta bajan su base al labio (1,48 m); la regla de 1/600 da la curva 1 de Circuit_Tunnel-Test de ≈ 291 a 782 (no 300–771) y la prueba 1 usa lo medido; los huecos de menos de 10 m solo se juntan si giran al mismo lado (S de `circuit_01` en 2721–2727).
+- Inventario: solo TEST HILLS tiene `CurveWarnings` (1371–1600) y `CrestWarnings` (996,3). Radio mínimo: `circuit_01` 28 m (s 2644), TEST OVAL 104, TEST HILLS y Tunnel-Test 125. El destello ya sale para todas las naves (8 por lado). Las chispas rebotan en la barrera a cualquier altura. Derrape y aterrizaje leen `TrackFrame.SurfaceUnder`; las chispas, `ICrashGround`; no hay sombra de contacto y el brillo de levitación es del casco. La luz en pista de las naves va a la capa 2 (`ShipWorldLights.TrackLightLayer`) y el kit está en la 1. `Main` pasa los destellos con LINQ cada frame (se arregla en la etapa 4).
+- Se aparta de la spec o de la maqueta: la franja azul va enrasada en el bisel (en la maqueta queda 1,5 cm dentro del panel y no se vería); chevrons de 0,26 m de grueso, como la maqueta (la spec decía 0,13), en placa de dos caras para las dos barreras; juntas del Wipeout HD de 6,4 mm (el 0,8 de la maqueta; la spec no lo daba); sin anclajes a 19,86 m (bajo la luz del borde); las tiras de luz del suelo bajan hasta 9 mm por debajo para no dejar rendija sobre el bisel de las juntas. Suelos y losa son medio perfil colocado en los dos lados. El piano tiene el naranja de 0 a 2,5 y el grafito de 2,5 a 5; la tapa de entrada es grafito y la de salida naranja.
+- Medido: juntas de módulo con error de 1e-6 m (1e-4 en la barrera y 8e-4 en las juntas de luz del piano). Triángulos por módulo: losa 180, suelo A 1.020, Wipeout HD 4.688, piano 492 (tapas 146), barrera 1.100, chevron 48. Cuatro ejecuciones de cada pieza, mismo `.glb`; `kit_probe` igual byte a byte.
+- Trampas:
+  - El bisel cambiaba el último bit de algunas UV entre ejecuciones y el redondeo a 1e-6 no basta cuando el valor cae en el borde: se recalculan desde la posición (`uv_from_position`).
+  - La comprobación de junta de módulo exige filas en z = 0 y z = M por material: falla con el trazo de los pilotos (`seam_free`) y con las placas del piano, cada una en un extremo (`seam_groups`, se comprueban juntas).
+  - En las capturas, la mitad de la pista se ve oscura por la luz, no por las normales.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

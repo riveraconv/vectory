@@ -109,6 +109,8 @@ public static class Palette
 	public static readonly Color KitProbeMetal = new Color(0.62f, 0.64f, 0.67f);
 	public static readonly Color KitProbeRubber = new Color(0.05f, 0.05f, 0.055f);
 	public static readonly Color KitProbeBase = new Color(0.045f, 0.05f, 0.058f);   // base oscura bajo la luz incrustada
+	// Barrera B (spec docs/circuito-suelo-pianos-barrera.md, 4.5): luces reales azules de la barrera (L_BarrierGlow)
+	public static readonly Color KitBarrierGlow = new Color("4A7DFF");
 
 	// --- Menú principal ---
 	public static readonly Color MenuTitle = Cyan;                  // VECTORY

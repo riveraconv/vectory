@@ -1,0 +1,91 @@
+{
+  "blender": "5.2.3 LTS",
+  "exported": "2026-12-07",
+  "piece": "barrier_panels",
+  "anchor": "edge",
+  "referenceHalfWidth": 20.0,
+  "margin": 0.0,
+  "surfaceAnchors": {},
+  "moduleLength": 4.0,
+  "masks": {
+    "r": "wear",
+    "g": "dirt",
+    "b": "light",
+    "a": "free"
+  },
+  "materials": [
+    "M_BarrierPanelsPanel",
+    "M_BarrierPanelsStripe",
+    "M_BarrierPanelsChevron"
+  ],
+  "objects": [
+    {
+      "name": "BarrierPanelsModule",
+      "role": "module",
+      "kind": "continuous",
+      "triangles": 1100,
+      "surfaces": [
+        {
+          "material": "M_BarrierPanelsPanel",
+          "triangles": 1072
+        },
+        {
+          "material": "M_BarrierPanelsStripe",
+          "triangles": 28
+        }
+      ],
+      "box": {
+        "min": [
+          0.49,
+          0.0,
+          0.0
+        ],
+        "max": [
+          1.05,
+          1.4787,
+          4.0
+        ]
+      }
+    },
+    {
+      "name": "BarrierPanels",
+      "role": "point",
+      "kind": "point",
+      "triangles": 48,
+      "surfaces": [
+        {
+          "material": "M_BarrierPanelsChevron",
+          "triangles": 48
+        }
+      ],
+      "box": {
+        "min": [
+          -0.005,
+          0.1844,
+          -0.9595
+        ],
+        "max": [
+          0.005,
+          1.1356,
+          0.7595
+        ]
+      }
+    }
+  ],
+  "lights": [
+    {
+      "name": "L_BarrierGlow",
+      "object": "BarrierPanelsModule",
+      "position": [
+        0.4,
+        1.34,
+        2.0
+      ],
+      "color": "KitBarrierGlow",
+      "energy": 6.0,
+      "range": 16.0,
+      "every": 3
+    }
+  ],
+  "fx": []
+}

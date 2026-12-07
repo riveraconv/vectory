@@ -1,0 +1,115 @@
+{
+  "blender": "5.2.3 LTS",
+  "exported": "2026-12-07",
+  "piece": "kerb_ramp",
+  "anchor": "edge",
+  "referenceHalfWidth": 20.0,
+  "margin": 0.0,
+  "surfaceAnchors": {},
+  "moduleLength": 5.0,
+  "masks": {
+    "r": "wear",
+    "g": "dirt",
+    "b": "light",
+    "a": "free"
+  },
+  "materials": [
+    "M_KerbRampOrange",
+    "M_KerbRampGraphite",
+    "M_KerbRampJoint"
+  ],
+  "objects": [
+    {
+      "name": "KerbRampModule",
+      "role": "module",
+      "kind": "spans",
+      "triangles": 492,
+      "surfaces": [
+        {
+          "material": "M_KerbRampOrange",
+          "triangles": 100
+        },
+        {
+          "material": "M_KerbRampGraphite",
+          "triangles": 100
+        },
+        {
+          "material": "M_KerbRampJoint",
+          "triangles": 292
+        }
+      ],
+      "box": {
+        "min": [
+          -2.8,
+          0.0,
+          0.0
+        ],
+        "max": [
+          -0.1,
+          0.1359,
+          5.0
+        ]
+      }
+    },
+    {
+      "name": "KerbRampCapIn",
+      "role": "capIn",
+      "kind": "spans",
+      "triangles": 146,
+      "surfaces": [
+        {
+          "material": "M_KerbRampGraphite",
+          "triangles": 68
+        },
+        {
+          "material": "M_KerbRampJoint",
+          "triangles": 78
+        }
+      ],
+      "box": {
+        "min": [
+          -2.8,
+          0.0,
+          0.0
+        ],
+        "max": [
+          -0.1,
+          0.1359,
+          0.5
+        ]
+      },
+      "length": 0.5
+    },
+    {
+      "name": "KerbRampCapOut",
+      "role": "capOut",
+      "kind": "spans",
+      "triangles": 146,
+      "surfaces": [
+        {
+          "material": "M_KerbRampOrange",
+          "triangles": 68
+        },
+        {
+          "material": "M_KerbRampJoint",
+          "triangles": 78
+        }
+      ],
+      "box": {
+        "min": [
+          -2.8,
+          0.0,
+          -0.0
+        ],
+        "max": [
+          -0.1,
+          0.1359,
+          0.5
+        ]
+      },
+      "length": 0.5
+    }
+  ],
+  "lights": [],
+  "fx": []
+}
