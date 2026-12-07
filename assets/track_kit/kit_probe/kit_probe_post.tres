@@ -1,6 +1,9 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/kit_probe/materials/M_KitProbeBase.tres" id="2_base"]
+[ext_resource type="Material" path="res://assets/track_kit/kit_probe/materials/M_KitProbePost.tres" id="3_post"]
+[ext_resource type="Material" path="res://assets/track_kit/kit_probe/materials/M_KitProbeRing.tres" id="4_ring"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,3 +12,8 @@ Glb = "res://assets/track_kit/kit_probe/kit_probe.glb"
 Manifest = "res://assets/track_kit/kit_probe/kit_probe.manifest.json"
 Kind = 2
 Object = "KitProbe"
+Materials = Dictionary[String, Material]({
+"M_KitProbeBase": ExtResource("2_base"),
+"M_KitProbePost": ExtResource("3_post"),
+"M_KitProbeRing": ExtResource("4_ring")
+})

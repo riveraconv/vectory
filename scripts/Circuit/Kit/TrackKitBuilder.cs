@@ -27,11 +27,13 @@ public static class TrackKitBuilder
 		public Dictionary<(string Object, string Material), KitSurface> Surfaces;
 	}
 
-	public static void Build(Node3D parent, Track track, IReadOnlyList<KitPlacement> placements,
+	// Devuelve los puntos de luz (L_*) de las piezas colocadas, ya en el mundo, para TrackLightPool
+	public static List<KitLightPoint> Build(Node3D parent, Track track, IReadOnlyList<KitPlacement> placements,
 		TrackKitRegistry registry, float chunkLength)
 	{
+		var lights = new List<KitLightPoint>();
 		if (placements.Count == 0)
-			return;
+			return lights;
 
 		var loaded = new Dictionary<string, Loaded>();
 		var materials = new Dictionary<string, Material>();
@@ -46,12 +48,12 @@ public static class TrackKitBuilder
 				continue;
 			if (placement.Kind == KitPieceKind.Point)
 			{
-				AddPoint(parent, track, piece, placement, materials, points++);
+				AddPoint(parent, track, piece, placement, materials, points++, lights);
 				continue;
 			}
 			if (!bent.TryGetValue(piece.Def.Id, out Dictionary<string, KitMeshData> byMaterial))
 				bent[piece.Def.Id] = byMaterial = new Dictionary<string, KitMeshData>();
-			BendPlacement(track, piece, placement, byMaterial);
+			BendPlacement(track, piece, placement, byMaterial, lights);
 		}
 
 		foreach (KeyValuePair<string, Dictionary<string, KitMeshData>> pair in bent)
@@ -79,12 +81,13 @@ public static class TrackKitBuilder
 				parent.AddChild(new MeshInstance3D { Name = $"Kit_{pair.Key}_{chunk.Key}", Mesh = mesh });
 			}
 		}
+		return lights;
 	}
 
 	// ---------- Continuas y por tramos ----------
 
 	private static void BendPlacement(Track track, Loaded piece, KitPlacement placement,
-		Dictionary<string, KitMeshData> byMaterial)
+		Dictionary<string, KitMeshData> byMaterial, List<KitLightPoint> lights)
 	{
 		KitManifest manifest = piece.Manifest;
 		float nominal = manifest.ModuleLength ?? 0f;
@@ -99,17 +102,17 @@ public static class TrackKitBuilder
 			if (placement.Kind == KitPieceKind.Continuous)
 			{
 				KitRun run = TrackKitLayout.Continuous(track.LapLength, nominal);
-				BendRun(piece, piece.Def.Object, run, halfWidth, xScale, side, frame, byMaterial);
+				BendRun(piece, piece.Def.Object, run, halfWidth, xScale, side, frame, byMaterial, lights);
 				continue;
 			}
 			foreach (TrackSpan span in placement.Spans)
 			{
 				KitRun run = TrackKitLayout.Span(span, nominal);
-				BendRun(piece, piece.Def.Object, run, halfWidth, xScale, side, frame, byMaterial);
+				BendRun(piece, piece.Def.Object, run, halfWidth, xScale, side, frame, byMaterial, lights);
 				if (capIn != null)
-					BendOne(piece, capIn.Name, TrackKitLayout.CapInStart(span, capIn.Length), 1f, halfWidth, xScale, side, frame, byMaterial);
+					BendOne(piece, capIn.Name, TrackKitLayout.CapInStart(span, capIn.Length), 1f, halfWidth, xScale, side, frame, byMaterial, lights);
 				if (capOut != null)
-					BendOne(piece, capOut.Name, TrackKitLayout.CapOutStart(span), 1f, halfWidth, xScale, side, frame, byMaterial);
+					BendOne(piece, capOut.Name, TrackKitLayout.CapOutStart(span), 1f, halfWidth, xScale, side, frame, byMaterial, lights);
 			}
 		}
 	}
@@ -122,15 +125,25 @@ public static class TrackKitBuilder
 	};
 
 	private static void BendRun(Loaded piece, string obj, KitRun run, float halfWidth, float xScale, float side,
-		System.Func<float, FramePoint> frame, Dictionary<string, KitMeshData> byMaterial)
+		System.Func<float, FramePoint> frame, Dictionary<string, KitMeshData> byMaterial, List<KitLightPoint> lights)
 	{
 		for (int k = 0; k < run.Count; k++)
-			BendOne(piece, obj, run.ModuleStart(k), run.Scale, halfWidth, xScale, side, frame, byMaterial);
+			BendOne(piece, obj, run.ModuleStart(k), run.Scale, halfWidth, xScale, side, frame, byMaterial, lights);
 	}
 
 	private static void BendOne(Loaded piece, string obj, float s0, float zScale, float halfWidth, float xScale,
-		float side, System.Func<float, FramePoint> frame, Dictionary<string, KitMeshData> byMaterial)
+		float side, System.Func<float, FramePoint> frame, Dictionary<string, KitMeshData> byMaterial, List<KitLightPoint> lights)
 	{
+		// Sus luces, con el mismo doblado que sus vértices y el anclaje de la pieza
+		foreach (KitManifestLight l in piece.Manifest.Lights)
+		{
+			if (l.Object != obj || l.Position.Length < 3)
+				continue;
+			var local = new NVec3(l.Position[0], l.Position[1], l.Position[2]);
+			KitBend lb = KitBend.Kit(s0, zScale, piece.Manifest.AnchorOf(null), halfWidth, xScale, side);
+			NVec3 world = TrackBender.BendPoint(local, lb, frame, out float ls);
+			lights.Add(new KitLightPoint(world, ls, l.Energy, l.Range, l.Color));
+		}
 		foreach (KeyValuePair<(string Object, string Material), KitSurface> s in piece.Surfaces)
 		{
 			if (s.Key.Object != obj)
@@ -145,7 +158,7 @@ public static class TrackKitBuilder
 	// ---------- Puntuales ----------
 
 	private static void AddPoint(Node3D parent, Track track, Loaded piece, KitPlacement placement,
-		Dictionary<string, Material> materials, int index)
+		Dictionary<string, Material> materials, int index, List<KitLightPoint> lights)
 	{
 		var mesh = new ArrayMesh();
 		foreach (KeyValuePair<(string Object, string Material), KitSurface> s in piece.Surfaces)
@@ -180,6 +193,15 @@ public static class TrackKitBuilder
 			Mesh = mesh,
 			Transform = new Transform3D(new Basis(G(x), G(y), G(z)), G(origin))
 		});
+
+		// Sus luces: un punto (px, py, pz) de la pieza sin reflejar queda en origen − x·px + y·py + z·pz
+		foreach (KitManifestLight l in piece.Manifest.Lights)
+		{
+			if (l.Object != piece.Def.Object || l.Position.Length < 3)
+				continue;
+			NVec3 world = origin - x * l.Position[0] + y * l.Position[1] + z * l.Position[2];
+			lights.Add(new KitLightPoint(world, placement.At, l.Energy, l.Range, l.Color));
+		}
 	}
 
 	private static Vector3 G(NVec3 v) => new(v.X, v.Y, v.Z);
@@ -322,24 +344,72 @@ public static class TrackKitBuilder
 	}
 
 	// Tangentes tras doblar (2.3), para los mapas de normales de los materiales del kit: las de Godot (MikkTSpace)
+	// SurfaceTool pierde la UV2 (la devuelve vacía): de lo que devuelve solo se toman las tangentes, si casan vértice a
+	// vértice; lo demás se queda como estaba
 	private static Godot.Collections.Array WithTangents(Godot.Collections.Array arrays)
 	{
 		var st = new SurfaceTool();
 		st.CreateFromArrays(arrays);
 		st.GenerateTangents();
-		return st.CommitToArrays();
+		Godot.Collections.Array committed = st.CommitToArrays();
+		float[] tangents = committed[(int)Mesh.ArrayType.Tangent].AsFloat32Array();
+		int vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length;
+		if (tangents.Length == vertices * 4)
+			arrays[(int)Mesh.ArrayType.Tangent] = tangents;
+		else
+			GD.PushWarning($"TrackKit: tangents do not match the vertices ({tangents.Length / 4} vs {vertices}); none");
+		return arrays;
 	}
 
 	private static Material MaterialFor(TrackPieceDef def, string name, Dictionary<string, Material> cache)
 	{
 		if (def.Materials != null && def.Materials.TryGetValue(name, out Material own) && own != null)
+		{
+			ApplyPalette(own);
 			return own;
+		}
 		if (cache.TryGetValue(name, out Material hit))
 			return hit;
 		var m = new ShaderMaterial { Shader = GD.Load<Shader>(ProvisionalShaderPath), ResourceName = name };
 		m.SetShaderParameter(SnSurfaceColor, Rgb(Palette.KitProvisionalSurface));
 		m.SetShaderParameter(SnLightColor, Rgb(Palette.KitProvisionalLight));
 		return cache[name] = m;
+	}
+
+	// Los colores de un material del kit salen de Palette (regla del proyecto): su metadato "palette" dice, por parámetro,
+	// el nombre del color. Los vec3 (luces) van tal cual, como las líneas; los vec4 source_color, como Color.
+	private static readonly StringName SnPaletteMeta = "palette";
+	private static readonly HashSet<ulong> Painted = new();
+
+	private static void ApplyPalette(Material material)
+	{
+		if (material is not ShaderMaterial sm || sm.Shader == null || !sm.HasMeta(SnPaletteMeta))
+			return;
+		if (!Painted.Add(sm.GetInstanceId()))
+			return;
+		var types = new Dictionary<string, Variant.Type>();
+		foreach (Godot.Collections.Dictionary u in sm.Shader.GetShaderUniformList())
+			types[(string)u["name"]] = (Variant.Type)(int)u["type"];
+		var map = sm.GetMeta(SnPaletteMeta).AsGodotDictionary();
+		foreach (Variant key in map.Keys)
+		{
+			string param = (string)key;
+			string colorName = (string)map[key];
+			if (!Palette.TryGet(colorName, out Color c))
+			{
+				GD.PushWarning($"TrackKit: material {sm.ResourcePath}: color '{colorName}' not in Palette");
+				continue;
+			}
+			if (!types.TryGetValue(param, out Variant.Type type))
+			{
+				GD.PushWarning($"TrackKit: material {sm.ResourcePath}: no parameter '{param}'");
+				continue;
+			}
+			if (type == Variant.Type.Vector3)
+				sm.SetShaderParameter(param, Rgb(c));
+			else
+				sm.SetShaderParameter(param, c);
+		}
 	}
 
 	private static Vector3 Rgb(Color c) => new(c.R, c.G, c.B);

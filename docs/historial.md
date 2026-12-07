@@ -1381,6 +1381,23 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - Los colores de vértice del `.glb` llegan en crudo a Godot (0,5 → 0,498, solo el redondeo a 8 bits): sin conversión sRGB.
   - Si una ficha es válida pero su `.glb` o su manifiesto fallan al cargar, la pieza no se pone y lo que sustituía tampoco se dibuja (aviso en consola).
 
+## Kit de circuito base: etapa 3, materiales y render (cierre, 0.39.0)
+
+(spec `docs/circuito-kit-base.md` v1.1): hecha, validada por el usuario (pruebas manuales 7–11).
+
+- Cinco shaders con luz en `shaders/track_kit/` sobre `kit_common.gdshaderinc` (ver `docs/arquitectura.md`), globales `vectory_time` / `vectory_wetness` / `vectory_ships` en `project.godot`, `TrackRenderProfile`, `TrackLightPool` (6 luces, cada 3 frames, fundido de 0,25 s) y `TrackKitUniforms`. Materiales de `kit_probe` en `assets/track_kit/kit_probe/materials/`: la marca de la tira con pulso que avanza, el aro del poste fijo. `kit_provisional.gdshader` queda para piezas sin material en su ficha.
+- Se aparta de la spec (decisiones del usuario):
+  - El perfil (SSR, SSAO, SSIL y sondas de reflejo cada 250 m) solo se aplica en circuitos con piezas del kit; el usuario lo deja así. Como son de pantalla, en esos circuitos también cambian el casco.
+  - Luz ambiente: ya la había en carrera (la pone `ShipHull3D.SetUpWorldReflections`, no estaba en el inventario); no se añade tonemap.
+  - Los colores de luz (`vec3`) van en bruto, como las líneas y el túnel. Los materiales toman sus colores de `Palette` con el metadato `palette` (parámetro → nombre, `Palette.TryGet`), pintados una vez por material.
+  - Las piezas puntuales llevan el detalle sobre UV (`detail_on_uv`): su UV2 es constante.
+- Medido: `circuit_01`, TEST OVAL y TEST HILLS, 5 capturas cada uno: idénticas byte a byte al commit anterior. En Circuit_Tunnel-Test con el perfil y sin él solo cambian las piezas; las líneas quedan iguales. Tiempos con el piloto, sin vsync, 1600×900: con perfil 1,90 ms de media, p99 2,75, peor 9,2–10,0; sin él 1,55 / 2,46 / 8,9–9,8; los frames lentos caen en los mismos sitios (s = 711 y la meta), ninguno de más de 16,7 ms.
+- Trampas:
+  - `SurfaceTool.GenerateTangents` + `CommitToArrays` pierde la UV2: se copian solo las tangentes a los arrays originales.
+  - `RenderingServer.GlobalShaderParameterGet` y `GetList` solo funcionan en el editor (fallan en el juego).
+  - El ruido sobre s de miles de metros perdía precisión en float: las celdas del hash se repiten cada 289.
+  - Al comprobar capturas, la herramienta de lectura guarda las imágenes por ruta: cada pasada a una carpeta nueva.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

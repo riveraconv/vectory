@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="VECTORY"
-config/version="0.38.0"
+config/version="0.39.0"
 run/main_scene="res://scenes/MainMenu.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://icon.svg"
@@ -171,3 +171,18 @@ debug_hull_paint_previous={
 
 rendering_device/driver.windows="d3d12"
 anti_aliasing/screen_space_roughness_limiter/enabled=false
+
+[shader_globals]
+
+vectory_time={
+"type": "float",
+"value": 0.0
+}
+vectory_wetness={
+"type": "float",
+"value": 0.0
+}
+vectory_ships={
+"type": "sampler2D",
+"value": ""
+}

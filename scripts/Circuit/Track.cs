@@ -114,6 +114,11 @@ public partial class Track : Node3D
 
 	[ExportGroup("Kit de circuito")]
 	[Export] public float KitChunkLength = TrackChunker.DefaultChunkLength;   // m de s de cada trozo de malla (descarte por cámara)
+	[Export] public int KitLightCount = 6;              // luces reales del grupo (TrackLightPool)
+	[Export] public int KitLightReassignFrames = 3;     // cada cuántos frames se reasignan
+	[Export] public float KitLightFade = 0.25f;         // s de fundido al entrar y salir
+	[Export(PropertyHint.Range, "0,1,0.01")] public float KitWetness = 0f;   // humedad global (vectory_wetness)
+	[Export] public TrackRenderProfile RenderProfile = new();
 
 	// ---- Datos del circuito actual (salen del TrackDefinition) ----
 	public string CircuitId => Definition?.Id ?? "";
@@ -185,6 +190,8 @@ public partial class Track : Node3D
 	public FloorStyle FloorStyle { get; private set; }
 
 	private TrackKitRegistry _kitRegistry;
+	private TrackKitUniforms _kitUniforms;
+	private TrackLightPool _kitLights;
 
 	// Una cresta dentro de un túnel o a menos de estos metros de su entrada da aviso
 	private const float CrestTunnelMargin = 50f;
@@ -318,9 +325,63 @@ void fragment() {
 		{
 			var kit = new Node3D { Name = "KitPieces" };
 			AddChild(kit);
-			TrackKitBuilder.Build(kit, this, KitPlacements, _kitRegistry, KitChunkLength);
+			List<KitLightPoint> lights = TrackKitBuilder.Build(kit, this, KitPlacements, _kitRegistry, KitChunkLength);
+			_kitUniforms = new TrackKitUniforms { Name = "KitUniforms", Track = this, Wetness = KitWetness };
+			AddChild(_kitUniforms);
+			if (lights.Count > 0)
+			{
+				_kitLights = new TrackLightPool
+				{
+					Name = "KitLights", LightCount = KitLightCount, ReassignFrames = KitLightReassignFrames, FadeTime = KitLightFade
+				};
+				AddChild(_kitLights);
+				_kitLights.Setup(lights, LapLength);
+			}
 		}
 	}
+
+	// Perfil de render (spec docs/circuito-kit-base.md, 4.3) en el entorno de carrera: solo con piezas del kit, que son
+	// las que reciben luz; sin ellas la carrera queda como siempre. ReflectionProbes cada ProbeSpacing m, una vez al montar,
+	// que solo reflejan en las piezas (capa 1) y no ven las naves
+	public void ApplyRenderProfile(Godot.Environment env)
+	{
+		if (KitPlacements.Count == 0 || RenderProfile == null)
+			return;
+		RenderProfile.Apply(env);
+		if (!RenderProfile.ReflectionProbes || RenderProfile.ProbeSpacing <= 0f)
+			return;
+		var probes = new Node3D { Name = "ReflectionProbes" };
+		AddChild(probes);
+		int count = Mathf.Max(1, Mathf.RoundToInt(LapLength / RenderProfile.ProbeSpacing));
+		for (int i = 0; i < count; i++)
+		{
+			FramePoint f = Frame.At(i * LapLength / count);
+			Vector3 up = ToGodot(f.Normal);
+			Vector3 forward = ToGodot(f.Tangent);
+			probes.AddChild(new ReflectionProbe
+			{
+				Name = $"Probe{i}",
+				Transform = new Transform3D(new Basis(up.Cross(forward).Normalized(), up, forward), ToGodot(f.Position) + up * RenderProfile.ProbeHeight),
+				Size = RenderProfile.ProbeSize,
+				UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
+				BoxProjection = true,
+				ReflectionMask = TrackLightPool.KitLayer,
+				CullMask = ~(Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer) & 0xFFFFFu
+			});
+		}
+	}
+
+	// Las naves para el kit (uniformes y luces): ranura 0 el jugador, 1–7 los rivales. Sin piezas, nada
+	public void SetKitShip(int slot, float s, float lateral, float speed, bool player)
+	{
+		_kitUniforms?.SetShip(slot, s, lateral, speed, player);
+		if (player)
+			_kitLights?.SetPlayer(s);
+	}
+
+	public void ClearKitShip(int slot) => _kitUniforms?.ClearShip(slot);
+
+	public bool HasKitPieces => _kitUniforms != null;
 
 	// Piezas del kit del TrackDefinition (5.2): lo que no vale se ignora con aviso en consola. Sin piezas no se lee
 	// assets/track_kit y nada cambia. El suelo se sortea aquí, una vez por carrera.

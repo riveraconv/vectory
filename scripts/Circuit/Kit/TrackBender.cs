@@ -101,6 +101,14 @@ public static class TrackBender
 		}
 	}
 
+	// Un punto suelto de una pieza continua o por tramos (un L_* o un FX_*), con el mismo doblado que sus vértices
+	public static Vector3 BendPoint(Vector3 p, in KitBend b, Func<float, FramePoint> frame, out float s)
+	{
+		s = b.S0 + p.Z * b.ZScale;
+		FramePoint f = frame(s);
+		return f.Position + f.Right * Lateral(p.X, b) + f.Normal * p.Y;
+	}
+
 	// Una pieza puntual (2.3), cargada ya reflejada (KitSurface.MirrorX): origen P(s) + B · lateral + N · altura y base
 	// (−B, N, T), una rotación sin reflejo, así un punto (x, y, z) de la pieza queda en origen + B·x + N·y + T·z.
 	// Vertical: solo gira en planta (torres y postes): base con la derecha y la tangente en planta y la vertical.

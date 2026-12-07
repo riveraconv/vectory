@@ -202,7 +202,8 @@ public partial class Main : Node3D
 		// El fantasma graba la nave después de que se mueva en cada paso de física (Player tiene prioridad 0)
 		ProcessPhysicsPriority = 1;
 
-		AddChild(WorldStyle.CreateWorldEnvironment());
+		WorldEnvironment world = WorldStyle.CreateWorldEnvironment();
+		AddChild(world);
 
 		_grid = new MeshInstance3D { Name = "Grid", Mesh = BuildGridMesh() };
 		AddChild(_grid);
@@ -215,6 +216,8 @@ public partial class Main : Node3D
 			_track = new Track { Name = "Track" };
 			AddChild(_track);
 		}
+		// Perfil de render del kit de circuito (solo si el circuito tiene piezas; spec docs/circuito-kit-base.md, 4.3)
+		_track.ApplyRenderProfile(world.Environment);
 
 		_player = GetNodeOrNull<Player>("Player");
 		if (_player == null)
@@ -411,6 +414,7 @@ public partial class Main : Node3D
 			UpdateLapInfo();
 			UpdateStandings((float)delta);
 			UpdateGhost();
+			UpdateKitShips();
 			_radar.Update((float)delta, ToNumerics(_player.GlobalPosition), _player.PlanForward, _raceShips.Ships);
 			var self = new System.Numerics.Vector2(_player.GlobalPosition.X, _player.GlobalPosition.Z);
 			_hud.SetMinimapPose(self, _player.PlanForward);
@@ -430,6 +434,27 @@ public partial class Main : Node3D
 			Mathf.Snapped(p.X, GridStep),
 			gridY,
 			Mathf.Snapped(p.Z, GridStep));
+	}
+
+	// Las naves para las piezas del kit (spec docs/circuito-kit-base.md, 4.2 y 4.4): tu nave en la ranura 0 y los rivales
+	// en 1–7, con su s, su lateral y su velocidad. Sin piezas en el circuito, nada
+	private void UpdateKitShips()
+	{
+		if (!_track.HasKitPieces)
+			return;
+		if (_player.HasTrackDistance)
+			_track.SetKitShip(0, _player.TrackDistance, _player.TrackLateral, _player.Speed, true);
+		else
+			_track.ClearKitShip(0);
+		int rivals = _rivals == null ? 0 : System.Math.Min(_rivals.Ships.Count, TrackKitUniforms.MaxShips - 1);
+		for (int ri = 0; ri < rivals; ri++)
+		{
+			RivalCar car = _rivals.Ships[ri].Car;
+			if (car.Physics.HasSurface)
+				_track.SetKitShip(1 + ri, car.Physics.Surface.Frame.Distance, car.Physics.Surface.Lateral, car.Dynamics.RealSpeed, false);
+			else
+				_track.ClearKitShip(1 + ri);
+		}
 	}
 
 	// Después de mover la nave: barreras (destello, sacudida y recolocación) y, en TIME TRIAL,

@@ -104,6 +104,11 @@ public static class Palette
 	// que lleguen los del kit (etapa 3). Superficie gris y la luz incrustada (máscara B) en cian
 	public static readonly Color KitProvisionalSurface = new Color(0.42f, 0.45f, 0.5f);
 	public static readonly Color KitProvisionalLight = Cyan;
+	// Pieza de calibración kit_probe (etapa 3): pintura de la tira, metal y goma del poste
+	public static readonly Color KitProbePaint = new Color(0.36f, 0.38f, 0.42f);
+	public static readonly Color KitProbeMetal = new Color(0.62f, 0.64f, 0.67f);
+	public static readonly Color KitProbeRubber = new Color(0.05f, 0.05f, 0.055f);
+	public static readonly Color KitProbeBase = new Color(0.045f, 0.05f, 0.058f);   // base oscura bajo la luz incrustada
 
 	// --- Menú principal ---
 	public static readonly Color MenuTitle = Cyan;                  // VECTORY
@@ -258,4 +263,19 @@ public static class Palette
 	public static readonly Color ClassificationEstimated = BlueGray;               // etiqueta EST (y su recuadro, atenuado)
 	public static readonly Color ClassificationArrival = Cyan;                     // destello de la fila al llegar el rival
 	public static readonly Color ResultsDivider = new Color(Blue, 0.35f);          // línea sobre las opciones en fila
+
+	// Un color por su nombre (manifiestos y fichas del kit de circuito: "Cyan", "KitProbePaint"…). Al montar, no por frame
+	public static bool TryGet(string name, out Color color)
+	{
+		System.Reflection.FieldInfo field = string.IsNullOrEmpty(name)
+			? null
+			: typeof(Palette).GetField(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+		if (field != null && field.FieldType == typeof(Color))
+		{
+			color = (Color)field.GetValue(null);
+			return true;
+		}
+		color = default;
+		return false;
+	}
 }

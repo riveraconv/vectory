@@ -153,6 +153,9 @@ void fragment() {
 	private Track _track;
 	private TrackFrame _frame;
 	private float _time;
+
+	// Reloj de carrera de los elementos: avanza en _Process, así se congela en pausa (lo comparten las piezas del kit)
+	public float Time => _time;
 	private Shader _glowShader;
 	private Font _font;
 

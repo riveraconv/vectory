@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/track_kit/kit_emissive.gdshader" id="1_shader"]
+
+[resource]
+resource_name = "M_KitProbeMark"
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/light_energy = 3.0
+shader_parameter/pattern = 1
+shader_parameter/pattern_floor = 0.12
+shader_parameter/pulse_speed = 60.0
+shader_parameter/pulse_spacing = 40.0
+shader_parameter/pulse_width = 4.0
+metadata/palette = {
+"base_color": "KitProbeBase",
+"light_color": "Cyan"
+}

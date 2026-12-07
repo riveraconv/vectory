@@ -1,6 +1,8 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/kit_probe/materials/M_KitProbePanel.tres" id="2_panel"]
+[ext_resource type="Material" path="res://assets/track_kit/kit_probe/materials/M_KitProbeMark.tres" id="3_mark"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,4 +11,8 @@ Glb = "res://assets/track_kit/kit_probe/kit_probe.glb"
 Manifest = "res://assets/track_kit/kit_probe/kit_probe.manifest.json"
 Kind = 0
 Object = "KitProbeModule"
+Materials = Dictionary[String, Material]({
+"M_KitProbeMark": ExtResource("3_mark"),
+"M_KitProbePanel": ExtResource("2_panel")
+})
 Replaces = PackedStringArray("barrier_lines_right")
