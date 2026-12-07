@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+
+[resource]
+script = ExtResource("1_piecedef")
+Id = "floor_wipeout"
+Glb = "res://assets/track_kit/floor_wipeout/floor_wipeout.glb"
+Manifest = "res://assets/track_kit/floor_wipeout/floor_wipeout.manifest.json"
+Kind = 0
+Object = "FloorWipeoutModule"
+Floor = 2
+Replaces = PackedStringArray("track_lines")

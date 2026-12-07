@@ -18,6 +18,7 @@ public static class TrackKitBuilder
 
 	private static readonly StringName SnSurfaceColor = "surface_color";
 	private static readonly StringName SnLightColor = "light_color";
+	private static readonly StringName SnCrestColor = "crest_color";
 
 	// Lo cargado de una ficha: su manifiesto y las superficies de cada objeto del .glb
 	private sealed class Loaded
@@ -102,17 +103,17 @@ public static class TrackKitBuilder
 			if (placement.Kind == KitPieceKind.Continuous)
 			{
 				KitRun run = TrackKitLayout.Continuous(track.LapLength, nominal);
-				BendRun(piece, piece.Def.Object, run, halfWidth, xScale, side, frame, byMaterial, lights);
+				BendRun(track, piece, piece.Def.Object, run, halfWidth, xScale, side, frame, byMaterial, lights);
 				continue;
 			}
 			foreach (TrackSpan span in placement.Spans)
 			{
 				KitRun run = TrackKitLayout.Span(span, nominal);
-				BendRun(piece, piece.Def.Object, run, halfWidth, xScale, side, frame, byMaterial, lights);
+				BendRun(track, piece, piece.Def.Object, run, halfWidth, xScale, side, frame, byMaterial, lights);
 				if (capIn != null)
-					BendOne(piece, capIn.Name, TrackKitLayout.CapInStart(span, capIn.Length), 1f, halfWidth, xScale, side, frame, byMaterial, lights);
+					BendOne(track, piece, capIn.Name, TrackKitLayout.CapInStart(span, capIn.Length), 1f, 0, halfWidth, xScale, side, frame, byMaterial, lights);
 				if (capOut != null)
-					BendOne(piece, capOut.Name, TrackKitLayout.CapOutStart(span), 1f, halfWidth, xScale, side, frame, byMaterial, lights);
+					BendOne(track, piece, capOut.Name, TrackKitLayout.CapOutStart(span), 1f, 0, halfWidth, xScale, side, frame, byMaterial, lights);
 			}
 		}
 	}
@@ -124,20 +125,22 @@ public static class TrackKitBuilder
 		_ => new[] { 1f, -1f }
 	};
 
-	private static void BendRun(Loaded piece, string obj, KitRun run, float halfWidth, float xScale, float side,
+	private static void BendRun(Track track, Loaded piece, string obj, KitRun run, float halfWidth, float xScale, float side,
 		System.Func<float, FramePoint> frame, Dictionary<string, KitMeshData> byMaterial, List<KitLightPoint> lights)
 	{
 		for (int k = 0; k < run.Count; k++)
-			BendOne(piece, obj, run.ModuleStart(k), run.Scale, halfWidth, xScale, side, frame, byMaterial, lights);
+			BendOne(track, piece, obj, run.ModuleStart(k), run.Scale, k, halfWidth, xScale, side, frame, byMaterial, lights);
 	}
 
-	private static void BendOne(Loaded piece, string obj, float s0, float zScale, float halfWidth, float xScale,
-		float side, System.Func<float, FramePoint> frame, Dictionary<string, KitMeshData> byMaterial, List<KitLightPoint> lights)
+	// module: el número del módulo en su tramo (los puntos de luz con every = n solo van en uno de cada n)
+	private static void BendOne(Track track, Loaded piece, string obj, float s0, float zScale, int module, float halfWidth,
+		float xScale, float side, System.Func<float, FramePoint> frame, Dictionary<string, KitMeshData> byMaterial,
+		List<KitLightPoint> lights)
 	{
 		// Sus luces, con el mismo doblado que sus vértices y el anclaje de la pieza
 		foreach (KitManifestLight l in piece.Manifest.Lights)
 		{
-			if (l.Object != obj || l.Position.Length < 3)
+			if (l.Object != obj || l.Position.Length < 3 || module % System.Math.Max(1, l.Every) != 0)
 				continue;
 			var local = new NVec3(l.Position[0], l.Position[1], l.Position[2]);
 			KitBend lb = KitBend.Kit(s0, zScale, piece.Manifest.AnchorOf(null), halfWidth, xScale, side);
@@ -151,7 +154,19 @@ public static class TrackKitBuilder
 			if (!byMaterial.TryGetValue(s.Key.Material, out KitMeshData data))
 				byMaterial[s.Key.Material] = data = new KitMeshData();
 			KitAnchor anchor = piece.Manifest.AnchorOf(s.Key.Material);
+			int first = data.Positions.Count;
 			TrackBender.Bend(s.Value, KitBend.Kit(s0, zScale, anchor, halfWidth, xScale, side), frame, data);
+			// Tramo de cresta (spec circuito-suelo-pianos-barrera, 4.4): en la máscara A del material que lo lleva
+			if (s.Key.Material == piece.Def.CrestMaterial && track.CrestWarnings.Count > 0)
+			{
+				for (int i = first; i < data.Positions.Count; i++)
+				{
+					NVec4 c = data.Colors[i];
+					float w = CrestStripe.Weight(data.S[i], track.CrestWarnings, track.LapLength, track.CrestBarrierHalfLength,
+						track.CrestStripeFade);
+					data.Colors[i] = new NVec4(c.X, c.Y, c.Z, w);
+				}
+			}
 		}
 	}
 
@@ -373,6 +388,7 @@ public static class TrackKitBuilder
 		var m = new ShaderMaterial { Shader = GD.Load<Shader>(ProvisionalShaderPath), ResourceName = name };
 		m.SetShaderParameter(SnSurfaceColor, Rgb(Palette.KitProvisionalSurface));
 		m.SetShaderParameter(SnLightColor, Rgb(Palette.KitProvisionalLight));
+		m.SetShaderParameter(SnCrestColor, Rgb(Palette.CrestBarrier));
 		return cache[name] = m;
 	}
 

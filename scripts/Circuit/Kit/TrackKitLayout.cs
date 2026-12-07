@@ -167,8 +167,11 @@ public static class KitVisuals
 	public const string TrackLines = "track_lines";              // bordes, eje, carriles y transversales
 	public const string BarrierLinesLeft = "barrier_lines_left";
 	public const string BarrierLinesRight = "barrier_lines_right";
+	// Chevrons de líneas de los avisos de curva, por la barrera en la que van (spec circuito-suelo-pianos-barrera, 4.3)
+	public const string CurveChevronsLeft = "curve_chevrons_left";
+	public const string CurveChevronsRight = "curve_chevrons_right";
 
-	public static readonly string[] Known = { TrackLines, BarrierLinesLeft, BarrierLinesRight };
+	public static readonly string[] Known = { TrackLines, BarrierLinesLeft, BarrierLinesRight, CurveChevronsLeft, CurveChevronsRight };
 
 	// Los visuales que no hay que construir. items: los Replaces de la ficha de cada colocación con su lado
 	public static HashSet<string> Collect(IReadOnlyList<(IReadOnlyList<string> Replaces, KitSide Side)> items,
@@ -188,9 +191,9 @@ public static class KitVisuals
 					warnings?.Add($"Replaces '{id}' is not a known visual; ignored");
 					continue;
 				}
-				if (id == BarrierLinesLeft && !KitSides.Covers(side, KitSide.Left))
+				if ((id == BarrierLinesLeft || id == CurveChevronsLeft) && !KitSides.Covers(side, KitSide.Left))
 					continue;
-				if (id == BarrierLinesRight && !KitSides.Covers(side, KitSide.Right))
+				if ((id == BarrierLinesRight || id == CurveChevronsRight) && !KitSides.Covers(side, KitSide.Right))
 					continue;
 				removed.Add(id);
 			}

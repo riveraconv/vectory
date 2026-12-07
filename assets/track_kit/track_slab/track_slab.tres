@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+
+[resource]
+script = ExtResource("1_piecedef")
+Id = "track_slab"
+Glb = "res://assets/track_kit/track_slab/track_slab.glb"
+Manifest = "res://assets/track_kit/track_slab/track_slab.manifest.json"
+Kind = 0
+Object = "TrackSlabModule"

@@ -37,6 +37,13 @@ public enum FloorStyle
 	WipeoutHD
 }
 
+// Planificador de los tramos de una pieza por tramos colocada sin Spans (spec docs/circuito-suelo-pianos-barrera.md, 5.2)
+public enum KitSpanPlanner
+{
+	None,
+	Kerbs
+}
+
 public static class KitSides
 {
 	public static bool Covers(KitSide side, KitSide which) => side == KitSide.Both || side == which;

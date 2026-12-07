@@ -1,6 +1,27 @@
-[gd_resource type="Resource" script_class="TrackDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackDefinition" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/TrackDefinition.cs" id="1_trackdef"]
+[ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPiecePlacement.cs" id="2_placement"]
+
+[sub_resource type="Resource" id="Resource_slab"]
+script = ExtResource("2_placement")
+PieceId = "track_slab"
+
+[sub_resource type="Resource" id="Resource_floorwet"]
+script = ExtResource("2_placement")
+PieceId = "floor_wet"
+
+[sub_resource type="Resource" id="Resource_floorwipeout"]
+script = ExtResource("2_placement")
+PieceId = "floor_wipeout"
+
+[sub_resource type="Resource" id="Resource_kerbs"]
+script = ExtResource("2_placement")
+PieceId = "kerb_ramp"
+
+[sub_resource type="Resource" id="Resource_barrier"]
+script = ExtResource("2_placement")
+PieceId = "barrier_panels"
 
 [resource]
 script = ExtResource("1_trackdef")
@@ -14,3 +35,4 @@ ImageCenter = Vector2(0, 0)
 Clockwise = true
 TrackWidth = 40.0
 CheckpointCount = 3
+Pieces = Array[ExtResource("2_placement")]([SubResource("Resource_slab"), SubResource("Resource_floorwet"), SubResource("Resource_floorwipeout"), SubResource("Resource_kerbs"), SubResource("Resource_barrier")])

@@ -17,6 +17,16 @@ public partial class TrackPieceDef : Resource
 	// Por cada material M_* del .glb, su material en Godot. Si falta, va uno provisional (ver TrackKitBuilder)
 	[Export] public Godot.Collections.Dictionary<string, Material> Materials = new();
 
-	// Visuales viejos de líneas que sustituye (KitVisuals: track_lines, barrier_lines_left, barrier_lines_right)
+	// Visuales viejos de líneas que sustituye (KitVisuals: track_lines, barrier_lines_*, curve_chevrons_*)
 	[Export] public string[] Replaces = System.Array.Empty<string>();
+
+	// Spec docs/circuito-suelo-pianos-barrera.md:
+	// Suelo al que pertenece la pieza: solo se monta si es el sorteado (Random = no es un suelo: se monta siempre)
+	[Export] public FloorStyle Floor = FloorStyle.Random;
+	// Colocada sin Spans, sus tramos los calcula este planificador (pianos: KerbPlanner)
+	[Export] public KitSpanPlanner Planner = KitSpanPlanner.None;
+	// Id de la pieza puntual de chevron que lleva en los avisos de curva (vacío: ninguno)
+	[Export] public string CurveChevrons = "";
+	// Material cuya máscara A recibe el tramo de cresta (CrestStripe): 1 en naranja, 0 fuera
+	[Export] public string CrestMaterial = "";
 }

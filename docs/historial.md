@@ -1411,6 +1411,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - La comprobación de junta de módulo exige filas en z = 0 y z = M por material: falla con el trazo de los pilotos (`seam_free`) y con las placas del piano, cada una en un extremo (`seam_groups`, se comprueban juntas).
   - En las capturas, la mitad de la pista se ve oscura por la luz, no por las normales.
 
+## Suelo, pianos y barrera: etapa 2, montaje
+
+(spec `docs/circuito-suelo-pianos-barrera.md` v1.1): hecha, validada por el usuario jugando (manual 4–8).
+
+- Los cuatro circuitos llevan en `Pieces` `track_slab`, `floor_wet`, `floor_wipeout`, `kerb_ramp` (sin `Spans`) y `barrier_panels`; `kit_probe` sale de Circuit_Tunnel-Test (sus archivos se quedan). `Track.ValidateKit` deja solo el suelo sorteado (`TrackPieceDef.Floor`), cambia los pianos sin `Spans` por una colocación por lado con los de `KerbPlanner` (`TrackPieceDef.Planner`) y añade la pieza puntual `barrier_chevron` en cada sitio de `CurveChevronLayout` (`TrackPieceDef.CurveChevrons`, a medio ancho + 0,49 m). Va después de `ValidateElements`.
+- Chevrons y cresta: la barrera sustituye también `curve_chevrons_left` / `_right` (claves nuevas de `KitVisuals`, por lado); `TrackElements` no dibuja los chevrons de líneas de esa barrera. El tramo de cresta va en la máscara A del material `M_BarrierPanelsStripe` (`CrestStripe.Weight`, 0,5 en el borde del tramo, fundido de 3 m) y el provisional lo pinta con `Palette.CrestBarrier`; sin latido hasta la etapa 3. Las balizas salen de `Track.BarrierTop` (1,48 con la barrera del kit). `L_BarrierGlow` respeta `every` (uno de cada 3 módulos).
+- Pianos calculados (m de s):
+  - Circuit_Tunnel-Test y TEST HILLS: derecha 428,5–644,5 y 1.499,5–1.715,5; izquierda 683,8–842 y 1.754,8–1.913 (el de 842 entra ≈ 21 m en la boca del túnel; se deja así).
+  - TEST OVAL: derecha 312–486 y 1.109–1.283; izquierda 517–656 y 1.314–1.453.
+  - `circuit_01`: derecha 627–715, 838–908, 1.042–1.187, 1.812–1.906, 2.518–2.619, 2.924–3.033 y 3.206–3.411; izquierda 730–834 (salida de la primera curva y vértice de la S, juntos), 1.213–1.339, 1.923–2.025, 2.637–2.743, 2.796–2.904 y 3.448–3.601.
+- Medido (TIME TRIAL con el piloto, sin vsync, 1600×900, 40 s, contra el commit anterior en la misma máquina): `circuit_01` 2,27 → 3,08 ms de media, p99 2,78 → 3,70, peor 7,2 → 11,7 en cabina y 16,6 → 17,4 en persecución (ahora tiene piezas y con ellas el perfil de render); Circuit_Tunnel-Test 2,68 → 2,77, p99 3,03 → 3,15–3,33, peor ~42 ms en las dos versiones (ya estaba; causa sin buscar). Todo con el material provisional.
+- Trampas: los `.glb` nuevos necesitan su `.import` (`--headless --import`) antes de cargarlos con `GD.Load`; con el material provisional gris la barrera solo se distingue del suelo en vistas bajas.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

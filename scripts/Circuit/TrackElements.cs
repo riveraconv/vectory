@@ -502,17 +502,22 @@ void fragment() {
 	// ---------------------------------------------------------------
 
 	// Chevrons dobles (>>) cada ChevronSpacing m sobre la barrera exterior, mirando a la nave que llega y apuntando
-	// hacia el giro, con un poste corto. La ola la pinta el shader con la distancia desde el inicio del aviso.
+	// hacia el giro, con un poste corto. La ola la pinta el shader con la distancia desde el inicio del aviso. En la
+	// barrera que lleva los chevrons del kit (curve_chevrons_*, spec circuito-suelo-pianos-barrera 4.3) no se dibujan.
 	private void BuildChevrons()
 	{
 		if (_track.CurveWarnings.Count == 0)
 			return;
 
 		var lines = new LineBatch();
+		bool any = false;
 		float top = _track.BarrierHeight;
 		foreach (TrackSpan warning in _track.CurveWarnings)
 		{
 			BarrierSide side = TrackElementShapes.ChevronSide(TrackElementShapes.SignedTurn(_frame, warning));
+			if (_track.ReplacedVisuals.Contains(side == BarrierSide.Right ? KitVisuals.CurveChevronsRight : KitVisuals.CurveChevronsLeft))
+				continue;
+			any = true;
 			float sideSign = side == BarrierSide.Right ? 1f : -1f;
 			float lateral = sideSign * _track.BarrierOffset;
 			float toward = -sideSign;   // hacia dentro de la curva
@@ -538,6 +543,8 @@ void fragment() {
 				}
 			}
 		}
+		if (!any)
+			return;
 
 		_chevronMaterial = new ShaderMaterial { Shader = new Shader { Code = ChevronShaderCode } };
 		_chevronMaterial.SetShaderParameter(SnFrequency, _track.ChevronWaveFrequency);
@@ -550,14 +557,14 @@ void fragment() {
 	}
 
 	// Balizas de cresta en las dos barreras: poste, marco (fijo) y 1–3 flechas ^ (con latido). La barrera naranja
-	// la dibuja Track con el resto de la barrera.
+	// la dibuja Track con el resto de la barrera. El poste sale del remate de la barrera de cada lado: la de líneas o,
+	// si la sustituye el kit, su labio (Track.BarrierTop; spec circuito-suelo-pianos-barrera v1.1).
 	private void BuildCrests(LineBatch fixedLines)
 	{
 		if (_track.CrestWarnings.Count == 0)
 			return;
 
 		var arrows = new LineBatch();
-		float top = _track.BarrierHeight;
 		Color frame = Dim(Palette.CrestBeacon, BeaconFrameBrightness);
 
 		foreach (float crest in _track.CrestWarnings)
@@ -568,6 +575,7 @@ void fragment() {
 				foreach (float side in new[] { -1f, 1f })
 				{
 					float barrier = side * _track.BarrierOffset;
+					float top = _track.BarrierTop(side > 0f ? BarrierSide.Right : BarrierSide.Left);
 					float cx = barrier - side * BeaconInward;
 					float cy = top + BeaconPost + BeaconHalfHeight;
 					fixedLines.Add(P(f, barrier, top), P(f, barrier, top + BeaconPost), frame);

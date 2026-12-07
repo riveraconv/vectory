@@ -42,6 +42,8 @@ public sealed class KitManifestLight
 	[JsonPropertyName("color")] public string Color { get; set; } = "";
 	[JsonPropertyName("energy")] public float Energy { get; set; }
 	[JsonPropertyName("range")] public float Range { get; set; }
+	// Solo en uno de cada "every" módulos (spec docs/circuito-suelo-pianos-barrera.md, 4.5); 1 = en todos
+	[JsonPropertyName("every")] public int Every { get; set; } = 1;
 }
 
 public sealed class KitManifestFx

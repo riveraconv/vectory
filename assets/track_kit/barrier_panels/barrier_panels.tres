@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+
+[resource]
+script = ExtResource("1_piecedef")
+Id = "barrier_panels"
+Glb = "res://assets/track_kit/barrier_panels/barrier_panels.glb"
+Manifest = "res://assets/track_kit/barrier_panels/barrier_panels.manifest.json"
+Kind = 0
+Object = "BarrierPanelsModule"
+Replaces = PackedStringArray("barrier_lines_left", "barrier_lines_right", "curve_chevrons_left", "curve_chevrons_right")
+CurveChevrons = "barrier_chevron"
+CrestMaterial = "M_BarrierPanelsStripe"

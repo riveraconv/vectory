@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+
+[resource]
+script = ExtResource("1_piecedef")
+Id = "floor_wet"
+Glb = "res://assets/track_kit/floor_wet/floor_wet.glb"
+Manifest = "res://assets/track_kit/floor_wet/floor_wet.manifest.json"
+Kind = 0
+Object = "FloorWetModule"
+Floor = 1
+Replaces = PackedStringArray("track_lines")

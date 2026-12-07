@@ -85,6 +85,7 @@ public partial class Track : Node3D
 	[Export] public float[] CrestBeaconDistances = { 150f, 100f, 50f };   // m antes de la cresta
 	[Export] public float CrestBarrierHalfLength = 45f;                   // barrera naranja: m antes y después
 	[Export] public float CrestBarrierRaise = 0.35f;                      // segunda línea de remate, por encima de la barrera
+	[Export] public float CrestStripeFade = CrestStripe.DefaultFade;       // m de fundido del tramo de cresta de la barrera del kit
 
 	[ExportGroup("Barrera")]
 	[Export] public float BarrierGap = BarrierGeometry.DefaultGap;   // separación de la barrera respecto al borde de la pista
@@ -119,6 +120,14 @@ public partial class Track : Node3D
 	[Export] public float KitLightFade = 0.25f;         // s de fundido al entrar y salir
 	[Export(PropertyHint.Range, "0,1,0.01")] public float KitWetness = 0f;   // humedad global (vectory_wetness)
 	[Export] public TrackRenderProfile RenderProfile = new();
+	[Export] public float KitBarrierHeight = 1.48f;     // labio de la barrera del kit (base de las balizas de cresta)
+	[Export] public float KitChevronSpacing = CurveChevronLayout.DefaultSpacing;   // m entre chevrons de la barrera del kit
+
+	[ExportGroup("Pianos")]
+	[Export] public float KerbMinRadius = 600f;         // m: curvas más abiertas no llevan piano
+	[Export] public float KerbMinCurveLength = 40f;
+	[Export] public float KerbMergeGap = 10f;           // huecos más cortos se juntan (si giran al mismo lado)
+	[Export] public float KerbMin = 10f;                // pianos más cortos se descartan
 
 	// ---- Datos del circuito actual (salen del TrackDefinition) ----
 	public string CircuitId => Definition?.Id ?? "";
@@ -129,6 +138,11 @@ public partial class Track : Node3D
 
 	// Desplazamiento lateral de las barreras respecto al eje (igual a los dos lados)
 	public float BarrierOffset => BarrierGeometry.Offset(TrackWidth, BarrierGap);
+
+	// Remate de la barrera de un lado: la de líneas o, si la sustituye el kit, su labio
+	public float BarrierTop(BarrierSide side) =>
+		ReplacedVisuals.Contains(side == BarrierSide.Right ? KitVisuals.BarrierLinesRight : KitVisuals.BarrierLinesLeft)
+			? KitBarrierHeight : BarrierHeight;
 
 	// Longitud de la vuelta medida sobre el eje (m)
 	public float LapLength { get; private set; }
@@ -384,7 +398,9 @@ void fragment() {
 	public bool HasKitPieces => _kitUniforms != null;
 
 	// Piezas del kit del TrackDefinition (5.2): lo que no vale se ignora con aviso en consola. Sin piezas no se lee
-	// assets/track_kit y nada cambia. El suelo se sortea aquí, una vez por carrera.
+	// assets/track_kit y nada cambia. El suelo se sortea aquí, una vez por carrera: solo queda el suelo sorteado. Las
+	// piezas con planificador sin Spans (pianos) toman sus tramos de la curvatura y la barrera que lleva chevrons los
+	// pone en los avisos de curva (spec circuito-suelo-pianos-barrera, 2 y 4.3). Va después de ValidateElements.
 	private void ValidateKit()
 	{
 		FloorStyle = new FloorStyleResolver(Definition.FloorStyle, new System.Random()).Style;
@@ -398,6 +414,11 @@ void fragment() {
 			if (p != null)
 				raw.Add(p.ToInput());
 		}
+		raw = TrackKitPlanning.KeepFloor(raw, id => _kitRegistry.Find(id)?.Floor ?? FloorStyle.Random, FloorStyle);
+		raw = TrackKitPlanning.ExpandPlanned(raw, id => _kitRegistry.Find(id)?.Planner ?? KitSpanPlanner.None, PlanKerbs);
+		List<ChevronSpot> spots = CurveChevronLayout.Layout(CurveWarnings, span => TrackElementShapes.SignedTurn(Frame, span),
+			KitChevronSpacing);
+		raw.AddRange(TrackKitPlanning.Chevrons(raw, id => _kitRegistry.Find(id)?.CurveChevrons, spots, TrackWidth * 0.5f));
 		var warnings = new List<string>();
 		List<KitPlacement> placements = TrackKitLayout.Validate(raw, _kitRegistry.KindOf, LapLength, warnings);
 		var replaces = new List<(IReadOnlyList<string>, KitSide)>();
@@ -407,6 +428,16 @@ void fragment() {
 		KitPlacements = placements;
 		foreach (string warning in warnings)
 			GD.PushWarning($"Track: '{Definition.DisplayName}': {warning}");
+	}
+
+	private IReadOnlyList<KerbSpan> PlanKerbs()
+	{
+		var settings = new KerbPlannerSettings
+		{
+			MinCurvature = 1f / Mathf.Max(1f, KerbMinRadius), MinCurveLength = KerbMinCurveLength, MergeGap = KerbMergeGap,
+			MinKerb = KerbMin
+		};
+		return KerbPlanner.Plan(s => Frame.At(s).PlanTangent, LapLength, settings);
 	}
 
 	// Túneles, avisos de curva y crestas del TrackDefinition: lo que no vale se ignora con aviso en consola

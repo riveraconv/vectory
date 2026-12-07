@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+
+[resource]
+script = ExtResource("1_piecedef")
+Id = "barrier_chevron"
+Glb = "res://assets/track_kit/barrier_panels/barrier_panels.glb"
+Manifest = "res://assets/track_kit/barrier_panels/barrier_panels.manifest.json"
+Kind = 2
+Object = "BarrierPanels"
