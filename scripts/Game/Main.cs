@@ -460,7 +460,7 @@ public partial class Main : Node3D
 			me.Update(kerbs, _player.TrackDistance, _player.TrackLateral, _player.IsAirborne, dt);
 		else
 			me.Update(kerbs, 0f, 0f, true, dt);
-		_player.SetKerbHit(me.Hit, _track.KerbShakeAmplitude);
+		_player.SetKerbHit(me.Hit, _track.KerbShakeAmplitude, me.Side == KitSide.Left ? -1 : 1);
 
 		int rivals = _rivals == null ? 0 : System.Math.Min(_rivals.Ships.Count, _kerbContacts.Length - 1);
 		for (int ri = 0; ri < rivals; ri++)

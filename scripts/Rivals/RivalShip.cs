@@ -151,7 +151,7 @@ public partial class RivalShip : Node3D
 
 		// Sonido del motor: el núcleo de su nave, desafinado al azar por rival (spec docs/sonido-3-motores-naves.md, 9)
 		var soundRandom = new System.Random(System.Random.Shared.Next() ^ (_car.Entry.Number * 7919));
-		_sound = new RivalSynthView { Name = "EngineSound" };
+		_sound = new RivalSynthView { Name = "EngineSound", KerbSeed = Vectory.Audio.KerbRumbleVoice.SeedFor(definition.Id, 2 + SoundIndex) };
 		_sound.Setup(Listener?.SoundMix, Listener?.SoundRecipe, Listener?.SoundGasBrake, Listener?.RivalVoices, CoreCatalog.For(definition.Id),
 			soundRandom.Next(), RivalEngineSynth.RandomDetune(soundRandom), Listener?.RivalLandings, Listener?.RivalHits, Listener?.TunnelBus,
 			Listener?.RivalMouths);
@@ -393,7 +393,11 @@ public partial class RivalShip : Node3D
 	{
 		_kerbHit = hit;
 		_kerbAmplitude = amplitude;
+		_sound?.SetKerb(hit);
 	}
+
+	// Su índice entre los rivales (para la semilla de su piano, 15.2.5), antes de entrar en el árbol
+	public int SoundIndex;
 
 	// Para la lista de naves en carrera (radar y minimapa)
 	private void Publish()

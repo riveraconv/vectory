@@ -54,6 +54,14 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	private readonly float[] _wallL = new float[Chunk], _wallR = new float[Chunk];
 	private float _wallGap = WallGap.Far;
 	private int _wallSide = 1;
+	// Pianos (circuito-suelo-pianos-barrera 15.2.3): su voz, ya repartida en L y R, con el cuerpo de cabina (lowshelf por
+	// canal) y sumada al soplido, con lo de fuera; su hit y el lado del último piano pisado
+	private KerbRumbleVoice _kerb;
+	private int _kerbSeed = KerbRumbleVoice.SeedFor(KerbRumbleVoice.VectorId, 1);
+	private readonly float[] _kerbL = new float[Chunk], _kerbR = new float[Chunk];
+	private LowShelf _kerbShelfL, _kerbShelfR;
+	private float _kerbHit;
+	private int _kerbSide = 1;
 
 	// Adelanto del sonido sobre el reproductor, s (GeneratorLead): el Player lo pasa del Inspector cada frame
 	public float Lead = GeneratorLead.DefaultSeconds;
@@ -61,12 +69,13 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	// El sintetizador del canal izquierdo, para las pruebas (null hasta _Ready)
 	public EngineSynth Synth => _synths[0];
 
-	// Antes de entrar en el árbol: la receta del Inspector y el núcleo de la nave
-	public void Setup(EngineRecipe recipe, ShipCore core, int seed)
+	// Antes de entrar en el árbol: la receta del Inspector, el núcleo de la nave y la semilla de su piano (15.2.5)
+	public void Setup(EngineRecipe recipe, ShipCore core, int seed, int kerbSeed)
 	{
 		_recipe = recipe;
 		_core = core;
 		_seed = seed;
+		_kerbSeed = kerbSeed;
 	}
 
 	public void SetSource(float speedRatio, float topKmh, bool accelerate, bool boost, bool cockpit, bool brake)
@@ -85,14 +94,18 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		}
 	}
 
-	// Otro núcleo (F10, panel de ajuste: otra nave en plena carrera)
-	public void SetCore(ShipCore core)
+	// Otro núcleo (F10, panel de ajuste: otra nave en plena carrera), con la semilla de piano de esa nave
+	public void SetCore(ShipCore core, int kerbSeed)
 	{
 		_core = core;
 		_landing?.Cancel();
 		_hits?.CancelAll();
 		ResetTunnel();
 		_wall?.Reset();
+		_kerbSeed = kerbSeed;
+		if (_kerb != null)
+			_kerb = new KerbRumbleVoice(_rate, kerbSeed);   // en reposo, con su semilla
+		_kerbHit = 0f;
 		for (int c = 0; c < 2; c++)
 			_synths[c]?.SetCore(core);
 	}
@@ -106,6 +119,15 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 
 	// La voz del soplido, para las pruebas (null hasta _Ready)
 	public WallAirVoice Wall => _wall;
+
+	// Contacto con el piano de este paso (8.3) y el lado del último piano pisado (±1)
+	public void SetKerb(float hit, int side)
+	{
+		_kerbHit = hit;
+		_kerbSide = side >= 0 ? 1 : -1;
+	}
+
+	public KerbRumbleVoice Kerb => _kerb;
 
 	// Ajustes de soltar gas y frenar (sonido-2, 8): el mismo objeto del Player, que lo rellena del Inspector
 	public void SetGasBrake(GasBrakeSettings settings)
@@ -281,6 +303,9 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_hitSeeds = new SynthRandom(_seed ^ 0x3C41);
 		_mouthSeeds = new SynthRandom(_seed ^ 0x7B23);
 		_wall = new WallAirVoice(rate, _seed ^ 0x2E51);
+		_kerb = new KerbRumbleVoice(rate, _kerbSeed);
+		_kerbShelfL = new LowShelf(rate);
+		_kerbShelfR = new LowShelf(rate);
 		for (int c = 0; c < 2; c++)
 			_synths[c].WallIn = c == 0 ? _wallL : _wallR;
 		CreateTunnel();
@@ -350,6 +375,27 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 			EngineSynth s0 = _synths[0];
 			_wall.Update(s0.SpeedRatio * s0.TopKmh, s0.TopKmh, _wallGap, _wallSide, s0.Cabin.Amount, 1, 1, s0.Recipe.Wall);
 			bool wall = _wall.MixStereo(_wallL, _wallR, 0, Chunk);
+			// Pianos (15.2.3): como el soplido, con +4 dB · cabS de cuerpo (lowshelf a 90 Hz) por el casco
+			KerbRumbleSettings ks = s0.Recipe.Kerb;
+			double cabS = s0.Cabin.Amount;
+			_kerb.Update(s0.SpeedRatio * s0.TopKmh, s0.TopKmh, _kerbHit, 1, KerbRumbleVoice.Volume(cabS, ks), _kerbSide * ks.Stereo, ks);
+			if (_kerb.MixStereo(_kerbL, _kerbR, 0, Chunk))
+			{
+				double body = KerbRumbleVoice.CabinBody(cabS, ks);
+				_kerbShelfL.Set(ks.CabinBodyHz, body);
+				_kerbShelfR.Set(ks.CabinBodyHz, body);
+				for (int i = 0; i < Chunk; i++)
+				{
+					_wallL[i] += (float)_kerbShelfL.Process(_kerbL[i]);
+					_wallR[i] += (float)_kerbShelfR.Process(_kerbR[i]);
+				}
+				wall = true;
+			}
+			else if (!_kerb.Active)
+			{
+				_kerbShelfL.Clear();
+				_kerbShelfR.Clear();
+			}
 			_synths[0].WallActive = wall;
 			_synths[1].WallActive = wall;
 			_synths[0].Mix(_left, Chunk);

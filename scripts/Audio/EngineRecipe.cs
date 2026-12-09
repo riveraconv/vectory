@@ -101,6 +101,9 @@ public sealed class EngineRecipe
 
 	// Soplido de muros (spec docs/sonido-10-muros.md, 9; subgrupo «Muros» del Inspector)
 	public readonly WallAirSettings Wall = new();
+
+	// Pianos (spec docs/circuito-suelo-pianos-barrera.md, 15.2; subgrupo «Pianos» del Inspector)
+	public readonly KerbRumbleSettings Kerb = new();
 }
 
 // Las cuentas del núcleo (4.1, 4.4 y 4.5), por bloque. v y top en km/h; k = top / 396 escala los umbrales. Lógica pura.

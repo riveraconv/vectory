@@ -71,7 +71,7 @@ public partial class RivalField : Node3D
 			var car = new RivalCar(entry, definition, pilots, context, paceOffset);
 			car.Driver.CooldownPace = cooldownPace;
 			car.Passable.RespawnTime = passableTime;
-			var ship = new RivalShip();
+			var ship = new RivalShip { SoundIndex = i };
 			ship.Setup(car, race, raceShips, look, player.FlickerOpacity, player.BuildRespawnBlink());
 			ship.Listener = player;
 			AddChild(ship);

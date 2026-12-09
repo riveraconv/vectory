@@ -53,6 +53,8 @@ public sealed class RivalEngineSynth
 	private readonly float[] _scrapeBlock = new float[EngineSynth.BlockSize];
 	private readonly WallAirVoice _wall;                   // soplido de muros (sonido-10, 6), mono
 	private readonly float[] _wallBlock = new float[EngineSynth.BlockSize];
+	private readonly KerbRumbleVoice _kerb;                // pianos (circuito-suelo-pianos-barrera 15.2.4), mono
+	private readonly float[] _kerbBlock = new float[EngineSynth.BlockSize];
 	private bool _previousGas, _previousBrake;
 	private readonly Biquad _coreLP = new(), _thrBP = new(), _distLP = new(), _cabLP = new(), _whooshBP = new();
 	private double _coreGain;
@@ -108,6 +110,10 @@ public sealed class RivalEngineSynth
 	// calcula). Sin lado: lo pone su reproductor 3D
 	public float WallDistance = Audio.WallGap.Far;
 	public float WallLayer = 1f;
+	// Pianos (circuito-suelo-pianos-barrera 15.2.4): su contacto con el piano (8.3) y la capa rkerb (× el volumen de tu
+	// cámara). Mono; el lado lo pone su reproductor 3D
+	public float KerbHit;
+	public float KerbLayer = 1f;
 
 	// Suavizados, para las pruebas
 	public ShipCore Core => _core.Core;
@@ -123,6 +129,7 @@ public sealed class RivalEngineSynth
 	public ScrapeVoice Scrape => _scrape;
 	public LandingVoice Mouth => _mouth;
 	public WallAirVoice Wall => _wall;
+	public KerbRumbleVoice Kerb => _kerb;
 	public double TunnelU => _tunnelU;
 	public double TunnelBassDb => _tunnelShelf.GainDb;
 	public double TunnelSendGain { get; private set; }   // lo que multiplica el envío en el último bloque
@@ -151,7 +158,8 @@ public sealed class RivalEngineSynth
 	public double TopFade { get; private set; } = 1;   // difuminado en punta
 	public bool Silent { get; private set; }
 
-	public RivalEngineSynth(double sampleRate, int seed, double detune, ShipCore core = null)
+	// kerbSeed: la de su piano (15.2.5); por defecto, la de un VECTOR rival
+	public RivalEngineSynth(double sampleRate, int seed, double detune, ShipCore core = null, int kerbSeed = -1)
 	{
 		_sr = sampleRate;
 		_rng = new SynthRandom(seed);
@@ -170,6 +178,7 @@ public sealed class RivalEngineSynth
 		_tunnelLandShelf = new LowShelf(sampleRate);
 		_mouth = new LandingVoice(sampleRate);
 		_wall = new WallAirVoice(sampleRate, seed ^ 0x2E51);
+		_kerb = new KerbRumbleVoice(sampleRate, kerbSeed >= 0 ? kerbSeed : KerbRumbleVoice.SeedFor(KerbRumbleVoice.VectorId, 2));
 		Rate =CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
 		RateTarget = Rate;
 		_antiGrav.Settle(Rate * detune, Recipe);
@@ -401,6 +410,8 @@ public sealed class RivalEngineSynth
 			_hitShips.Stop();
 			if (_wall.Active || _wall.Gain > 0)
 				_wall.Reset();   // ni soplido de muros (sonido-10, 6)
+			if (_kerb.Active || _kerb.L > 0)
+				_kerb.Reset();   // ni pianos (15.2.4)
 			if (!_scrape.Active)
 			{
 				_landingWas = false;
@@ -446,6 +457,16 @@ public sealed class RivalEngineSynth
 		// graves, la distancia, la cabina y el tanh, y con su envío al eco
 		_wall.Update(v, top, WallDistance, 1, Cabin, fac, WallLayer, r.Wall);
 		bool walling = _wall.Mix(_wallBlock, 0, n);
+		// Pianos (15.2.4): su hit, su punta, su Doppler y el volumen de tu cámara × rkerb; mono, por el mismo camino
+		bool kerbing = false;
+		if (KerbLayer > 0)
+		{
+			KerbRumbleSettings ks = r.Kerb;
+			_kerb.Update(v, top, KerbHit, fac, KerbRumbleVoice.Volume(Cabin, ks) * KerbLayer, 0, ks);
+			kerbing = _kerb.Mix(_kerbBlock, 0, n);
+		}
+		else if (_kerb.Active || _kerb.L > 0)
+			_kerb.Reset();
 
 		_core.SetRate(Rate * Detune * fac, 0);
 		// Golpe (4.4): su tono, × el desafinado y el Doppler de cada bloque; va antes que el núcleo 2 por su espera (4.5)
@@ -539,6 +560,8 @@ public sealed class RivalEngineSynth
 				x += _tail.Sample();
 			if (walling)
 				x += _wallBlock[i];
+			if (kerbing)
+				x += _kerbBlock[i];
 			x = _tunnelShelf.Process(x);
 			double m = _distLP.Process(x);
 			if (whoosh > 0.0005)

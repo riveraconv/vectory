@@ -154,6 +154,16 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 			_synth.TunnelInside = inside;
 	}
 
+	// Semilla de su piano (15.2.5), antes de entrar en el árbol
+	public int KerbSeed = -1;
+
+	// Su contacto con el piano de este paso (8.3)
+	public void SetKerb(float hit)
+	{
+		if (_synth != null)
+			_synth.KerbHit = hit;
+	}
+
 	// Metros hasta la barrera más cercana de este paso (sonido-10, 6); WallGap.Far sin suelo debajo
 	public void SetWall(float gap)
 	{
@@ -187,7 +197,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		DopplerTracking = DopplerTrackingEnum.Disabled;
 		float rate = AudioServer.GetMixRate();
 		_rate = rate;
-		_synth = new RivalEngineSynth(rate, _seed, _detune, _core);
+		_synth = new RivalEngineSynth(rate, _seed, _detune, _core, KerbSeed);
 		_mix ??= SynthMix.Default;
 		if (_recipe != null)
 			_synth.Recipe = _recipe;
@@ -248,6 +258,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.LandingFar = _mix.RivalLandingFar;
 		_synth.CollisionFactor = _mix.RivalCollision;
 		_synth.WallLayer = _mix.RivalWall;
+		_synth.KerbLayer = _mix.RivalKerb;
 		_synth.Reach = _mix.RivalReach;
 		_synth.DopplerAmount = _mix.RivalDoppler;
 		_synth.GasHold = _mix.RivalGasHold;

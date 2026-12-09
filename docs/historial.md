@@ -1472,6 +1472,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - Las sondas de reflejo se capturan una vez al montar: en ellas los hologramas salen quietos; en el reflejo de pantalla, animados.
   - `CurveOrangeSpans.Empty` y una textura de 1 texel vacía cuando no hay tramos: el shader recorre el ancho de la textura.
 
+## Suelo, pianos y barrera: etapa 6, sonido de los pianos (cierre, 0.40.0)
+
+(spec `docs/circuito-suelo-pianos-barrera.md`, sección 15.2; pasa a v1.7 y se cierra): hecha, validada por el usuario jugando.
+
+- Puro nuevo: `KerbRumbleVoice` + `KerbRumbleSettings` (el `KerbVoice` de la maqueta con KS0: golpe por placa, cuerpo y retumbo; sigue el `hit` de `KerbContact`, calla bajo 20 km/h; semilla por nave e índice, `SeedFor`). Tu nave: una en `EngineSynthView`, estéreo hacia el lado del último piano (`KerbContact.Side`), con lowshelf de cuerpo en cabina por canal y sumada al soplido (`WallIn`), así que pasa por `CabinFilter` y el envío del túnel. Rivales: una mono en `RivalEngineSynth`, antes del filtro de distancia, × la capa `RivalKerb` (rkerb); su semilla, con `RivalShip.SoundIndex`. Subgrupo **Pianos** del grupo Sintetizador.
+- Se aparta de la spec (decisión del usuario): **volumen 3,0 / 4,0** (persecución / cabina), puesto por el usuario en el Inspector: con 0,45 / 0,60 no se oía (RMS ≈ 0,057 a 200 km/h). La voz recibe km/h, como el soplido, en vez de m/s: mismo resultado.
+- Medido (`circuit_01`, piloto, RACE con los 8, 40 s): tu piano suena ~750 frames por pasada y hasta dos rivales a la vez; tiempos de frame iguales que con los pianos callados (6,2–6,4 ms de media, sin picos nuevos).
+- Trampas:
+  - Los avisos «Engine buffer underrun» del arranque salen igual sin pianos: no son de esto.
+  - Tras compilar por fuera, el Inspector no muestra los campos nuevos hasta compilar en el editor.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

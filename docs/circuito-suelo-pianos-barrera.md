@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Suelo, pianos y barrera
 
-Versión 1.6 · 2026-12-09 · Estado: **aprobada hasta la etapa 3; sección 15 definida, lista para implementar** (v1.1: decisiones tras el inventario, al final de la sección 1; v1.2: cambios de la etapa 3, decididos por el usuario jugando, marcados con **v1.2** y resumidos en la sección 14; v1.3: cambios pedidos tras la etapa 3; v1.4: la sección 15 definida en la maqueta, etapas 5 y 6; v1.5: cambios de la etapa 4, marcados con **v1.5** y resumidos en la sección 16; v1.6: cambios de la etapa 5, en la sección 17)
+Versión 1.7 · 2026-12-09 · Estado: **cerrada** (todas las etapas hechas y validadas) (v1.1: decisiones tras el inventario, al final de la sección 1; v1.2: cambios de la etapa 3, decididos por el usuario jugando, marcados con **v1.2** y resumidos en la sección 14; v1.3: cambios pedidos tras la etapa 3; v1.4: la sección 15 definida en la maqueta, etapas 5 y 6; v1.5: cambios de la etapa 4, marcados con **v1.5** y resumidos en la sección 16; v1.6: cambios de la etapa 5, en la sección 17; v1.7: cambios de la etapa 6, en la sección 18)
 
 Segunda spec del catálogo de circuito (`docs/catalogo-circuito.md`, orden de specs, punto 2). Monta las **tres primeras piezas reales** del kit con lo elegido en la maqueta 1:
 
@@ -375,7 +375,7 @@ No se empieza una etapa sin validar la anterior. Al cerrar cada una, su apartado
 | Holograma: color / intensidad / barrido | `#FF8A2A` / 1,2 / 2,2 por s |
 | Holograma: líneas / parpadeo / interferencias / marco | 0,50 / 0,20 / 0,08 / 0,14 |
 | Naranja de curva: qué / color / intensidad / fundido | fila y franja / `#FF9D32` / 1,0 / 3 m |
-| `KerbVolumeChase` / `KerbVolumeCabin` | 0,45 / 0,60 |
+| `KerbVolumeChase` / `KerbVolumeCabin` | 3,0 / 4,0 (**v1.7**; antes 0,45 / 0,60) |
 | `KerbStereo` | 0,55 |
 | `KerbCabinBody` (lowshelf 90 Hz) | 4 dB |
 | `KerbMinSpeed` / `KerbFullSpeed` (km/h de VECTOR) | 20 / 180 |
@@ -411,7 +411,7 @@ Colores, perfiles y bases e intensidades de las luces van **con nombre** en las 
 22. **Pico**: a 150, 300 y 496 km/h con `hit` 1 y `vol` 1, durante 2 s y 20 semillas, sin NaN y por debajo de 2,0 (en la maqueta, ≈ 1,3 a 150, 1,7 a 300 y 1,8 a 496 km/h; con `vol` 0,45, por debajo de 0,85).
 23. **Caída**: tras `hit` de 1 a 0 (τ 0,17 s), el valor eficaz a los 0,5 s es menos de 1/10 del de dentro.
 24. **Lado**: `pan` +0,55 → `R` > `L`; −0,55, al revés.
-25. **Cabina**: con `cabS` 1, el volumen 0,60 y +4 dB por debajo de 90 Hz.
+25. **Cabina**: con `cabS` 1, el volumen 4,0 (**v1.7**) y +4 dB por debajo de 90 Hz.
 26. **Semilla**: misma semilla, mismo búfer; VECTOR tuya, 353361.
 27. **Sin basura**: `Mix` no reserva memoria.
 
@@ -586,7 +586,7 @@ Es `KerbVoice` de la maqueta. Por bloque recibe `v` (m/s), `hit`, `top`, `fac` (
 
 - Coeficientes de los filtros cada **32 muestras**; `hit` y `pan` interpolados en el bloque.
 - Al empezar a sonar (salía de silencio): fase al azar y filtros a cero. Con `hit` y `L` por debajo de 1e-4, la voz **no se calcula**.
-- `vol` = **0,45** en persecución y **0,60** en cabina, mezclado con `cabS`.
+- `vol` = **3,0** en persecución y **4,0** en cabina (**v1.7**; antes 0,45 y 0,60), mezclado con `cabS`.
 
 #### 15.2.3 Tu nave
 
@@ -625,3 +625,8 @@ Decididos por el usuario:
 - **Avisos de curva en los cuatro circuitos**, fijos en sus `TrackDefinition`, en las curvas fuertes (radio ≤ 200 m en `circuit_01`; las dos de TEST OVAL; las dos de TEST HILLS y Circuit_Tunnel-Test): unos 30 m antes de la curva y 250 m como mucho. Los valores, en `docs/historial.md`.
 - **Holograma sin niebla**: en carrera no hay niebla de profundidad; queda el fundido cercano de 1 a 5 m (15.1.3).
 - La pieza `barrier_chevron` y su material desaparecen; la barrera lleva `CurveHolograms` en su ficha.
+## 18. Cambios de la etapa 6 (v1.7)
+
+Decididos por el usuario jugando:
+
+- **Volumen de los pianos**: 3,0 en persecución y 4,0 en cabina (15.2.2); con 0,45 y 0,60 no se oía bajo el motor y el viento. La prueba 22 sigue con `vol` 1 y 0,45.

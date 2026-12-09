@@ -664,6 +664,15 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,5,0.05")] public float SynthWallFull = RecipeDefaults.Wall.Full;           // m: a tope
 	[Export(PropertyHint.Range, "0,400,1")] public float SynthWallMinSpeed = RecipeDefaults.Wall.MinKmh;      // km/h de VECTOR
 	[Export(PropertyHint.Range, "0,500,1")] public float SynthWallFullSpeed = RecipeDefaults.Wall.FullKmh;    // km/h de VECTOR
+	// Pianos (spec docs/circuito-suelo-pianos-barrera.md, 15.2): el «brrrr» al pisarlos. Si queda fuerte o flojo, los dos
+	// volúmenes
+	[ExportSubgroup("Pianos")]
+	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthKerbVolumeChase = RecipeDefaults.Kerb.VolumeChase;
+	[Export(PropertyHint.Range, "0,5,0.01")] public float SynthKerbVolumeCabin = RecipeDefaults.Kerb.VolumeCabin;
+	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthKerbStereo = RecipeDefaults.Kerb.Stereo;         // lado del piano
+	[Export(PropertyHint.Range, "0,12,0.1")] public float SynthKerbCabinBody = RecipeDefaults.Kerb.CabinBodyDb;  // dB por debajo de 90 Hz en cabina
+	[Export(PropertyHint.Range, "0,200,1")] public float SynthKerbMinSpeed = RecipeDefaults.Kerb.MinKmh;        // km/h de VECTOR
+	[Export(PropertyHint.Range, "0,500,1")] public float SynthKerbFullSpeed = RecipeDefaults.Kerb.FullKmh;      // km/h de VECTOR
 	// Rivales (spec docs/sonido-5-rivales-completos.md, 11; bloque «Rivales» de la maqueta): volumen de cada capa (1 = 100 %;
 	// a 0 no se calcula), Doppler (1 = el real) y gas y freno retenidos para su sonido (la IA los pisa a pulsos)
 	[ExportSubgroup("Rivales")]
@@ -679,6 +688,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalLandingFar = MixDefaults.RivalLandingFar;       // aterrizaje de lejos: 0 atenúa como el motor, 1 igual a cualquier distancia
 	[Export(PropertyHint.Range, "0,10,0.01")] public float SynthRivalCollision = MixDefaults.RivalCollision;         // golpes de choque y roce: × sobre los de tu nave
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalWall = MixDefaults.RivalWall;                   // soplido de muros (rwall)
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalKerb = MixDefaults.RivalKerb;                   // pianos (rkerb)
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalDoppler = MixDefaults.RivalDoppler;             // Doppler
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalGasHold = MixDefaults.RivalGasHold;             // s sin pisar para contar como suelto
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalBrakeHold = MixDefaults.RivalBrakeHold;         // s que sigue frenando tras un pulso
@@ -782,6 +792,13 @@ public partial class Player : CharacterBody3D, IContactShip
 		w.Full = SynthWallFull;
 		w.MinKmh = SynthWallMinSpeed;
 		w.FullKmh = SynthWallFullSpeed;
+		KerbRumbleSettings k = r.Kerb;
+		k.VolumeChase = SynthKerbVolumeChase;
+		k.VolumeCabin = SynthKerbVolumeCabin;
+		k.Stereo = SynthKerbStereo;
+		k.CabinBodyDb = SynthKerbCabinBody;
+		k.MinKmh = SynthKerbMinSpeed;
+		k.FullKmh = SynthKerbFullSpeed;
 	}
 
 	private static readonly SynthMix MixDefaults = new();
@@ -969,6 +986,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		m.RivalLandingFar = SynthRivalLandingFar;
 		m.RivalCollision = SynthRivalCollision;
 		m.RivalWall = SynthRivalWall;
+		m.RivalKerb = SynthRivalKerb;
 		m.RivalDoppler = SynthRivalDoppler;
 		m.RivalGasHold = SynthRivalGasHold;
 		m.RivalBrakeHold = SynthRivalBrakeHold;
@@ -1266,7 +1284,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		BuildSynthMix();
 		BuildEngineRecipe();
 		_engineSound = new EngineSynthView { Name = "EngineSound" };
-		_engineSound.Setup(_engineRecipe, CoreCatalog.For(Definition.Id), System.Random.Shared.Next());
+		_engineSound.Setup(_engineRecipe, CoreCatalog.For(Definition.Id), System.Random.Shared.Next(), KerbRumbleVoice.SeedFor(Definition.Id, 1));
 		BuildGasBrakeSettings();
 		_engineSound.SetGasBrake(_gasBrakeSettings);
 		_gasBrakeRng = new SynthRandom(System.Random.Shared.Next());
@@ -1349,7 +1367,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.SetNoseCopy(_cockpit.NoseCopy);
 		_sonicConeView.SetShip(visual);
 		_afterfireView.SetShip(visual);
-		_engineSound?.SetCore(CoreCatalog.For(LabShipId(visual)));
+		_engineSound?.SetCore(CoreCatalog.For(LabShipId(visual)), KerbRumbleVoice.SeedFor(LabShipId(visual), 1));
 		RebuildFlicker();
 		ApplyView();
 		ViewChanged?.Invoke(View);
@@ -1695,10 +1713,12 @@ public partial class Player : CharacterBody3D, IContactShip
 	}
 
 	// Contacto con el piano de este paso (0–1) y la amplitud de su vibración en m (Track.KerbShakeAmplitude)
-	public void SetKerbHit(float hit, float amplitude)
+	// side: el del último piano pisado (±1), para el lado del sonido (15.2.3)
+	public void SetKerbHit(float hit, float amplitude, int side)
 	{
 		_kerbHit = hit;
 		_kerbAmplitude = amplitude;
+		_engineSound?.SetKerb(hit, side);
 	}
 
 	// Pintura del casco 3D de un estilo: la guardada al montar la carrera y, en depuración, F5 del panel de ajuste
