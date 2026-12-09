@@ -25,6 +25,7 @@ uniform float puddle_sharpness = 7.0;
 uniform float puddle_darken = 0.12;
 uniform float puddle_roughness = 0.05;
 uniform vec3 glow_color = vec3(0.29, 0.49, 1.0);
+uniform vec3 orange_color = vec3(1.0, 0.616, 0.196);   // las luces de la fila en los tramos de curva (15.1.4)
 uniform float glow_amount = 0.0;
 uniform float glow_specular = 0.0;    // parte que no depende del albedo: el reflejo que dan las reales
 uniform vec2 glow_offset = vec2(0.4, 1.34);
@@ -69,5 +70,6 @@ void fragment() {
 	ROUGHNESS = kit_spec_aa(mix(rough, puddle_roughness, puddle), dFdx(NORMAL), dFdy(NORMAL));
 	NORMAL_MAP = mix(kit_detail_normal(c, fade), vec3(0.5, 0.5, 1.0), puddle);
 	if (glow_amount > 0.0)
-		EMISSION = (ALBEDO + vec3(glow_specular)) * glow_color * glow_amount * kit_barrier_glow(UV2.x, UV2.y, 0.0, 0.0, glow_offset, glow_range);
+		EMISSION = (ALBEDO + vec3(glow_specular)) * glow_amount
+			* kit_barrier_glow(UV2.x, UV2.y, 0.0, 0.0, glow_offset, glow_range, glow_color, orange_color);
 }

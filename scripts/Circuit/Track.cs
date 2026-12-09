@@ -128,6 +128,7 @@ public partial class Track : Node3D
 	[Export] public float KitBlurTo = 110f;        // m/s: aquí ya están del todo (solo las pintadas, estiradas)
 	[Export] public float KitBlurStretch = 1f;     // con el difuminado entero, la estela de detrás es 1 + esto veces más larga
 	[Export] public float KitChevronSpacing = CurveChevronLayout.DefaultSpacing;   // m entre chevrons de la barrera del kit
+	[Export] public float CurveOrangeFade = CurveOrangeSpans.DefaultFade;        // m de fundido del naranja al entrar y salir
 
 	[ExportGroup("Luces de la barrera")]
 	// Parpadeo propio de cada luz, en toda la vuelta (decisión del usuario, etapa 3 de circuito-suelo-pianos-barrera)
@@ -161,6 +162,12 @@ public partial class Track : Node3D
 	public float BarrierTop(BarrierSide side) =>
 		ReplacedVisuals.Contains(side == BarrierSide.Right ? KitVisuals.BarrierLinesRight : KitVisuals.BarrierLinesLeft)
 			? KitBarrierHeight : BarrierHeight;
+
+	// Tramos naranjas de curva (15.1.4): en la barrera exterior de cada CurveWarnings; vacío sin barrera del kit
+	public CurveOrangeSpans CurveOrange { get; private set; } = CurveOrangeSpans.Empty;
+
+	// Paneles de los chevrons holográficos (15.1.2), en los lados de las piezas que los llevan
+	public IReadOnlyList<HologramPanel> HologramPanels { get; private set; } = new List<HologramPanel>();
 
 	// Pianos para lo que va pegado al suelo (8.4) y para pisarlos (8.3): vacío sin pianos del kit
 	public TrackVisualSurface VisualSurface { get; private set; } = TrackVisualSurface.Empty;
@@ -381,14 +388,21 @@ void fragment() {
 			_kitUniforms = new TrackKitUniforms
 			{
 				Name = "KitUniforms", Track = this, Wetness = floor != null && floor.Wetness >= 0f ? floor.Wetness : KitWetness,
-				LightRow = row, LightEnergy = lights.Count > 0 ? lights[0].Energy * KitPaintedGlow : 0f, Blink = blink, BlurStretch = KitBlurStretch
+				LightRow = row, LightEnergy = lights.Count > 0 ? lights[0].Energy * KitPaintedGlow : 0f, Blink = blink, BlurStretch = KitBlurStretch,
+				Orange = CurveOrange
 			};
 			AddChild(_kitUniforms);
 			if (lights.Count > 0 && row.IsValid)
 			{
 				_kitLights = new TrackLightPool { Name = "KitLights", Track = this, Blink = blink };
 				AddChild(_kitLights);
-				_kitLights.Setup(lights, LapLength, row.Spacing);
+				_kitLights.Setup(lights, LapLength, row.Spacing, CurveOrange);
+			}
+			if (HologramPanels.Count > 0)
+			{
+				var holograms = new CurveHolograms { Name = "CurveHolograms" };
+				AddChild(holograms);
+				holograms.Build(Frame, HologramPanels);
 			}
 			if (HasKitBarrier)
 			{
@@ -467,8 +481,8 @@ void fragment() {
 
 	// Piezas del kit del TrackDefinition (5.2): lo que no vale se ignora con aviso en consola. Sin piezas no se lee
 	// assets/track_kit y nada cambia. El suelo se sortea aquí, una vez por carrera: solo queda el suelo sorteado. Las
-	// piezas con planificador sin Spans (pianos) toman sus tramos de la curvatura y la barrera que lleva chevrons los
-	// pone en los avisos de curva (spec circuito-suelo-pianos-barrera, 2 y 4.3). Va después de ValidateElements.
+	// piezas con planificador sin Spans (pianos) toman sus tramos de la curvatura y la barrera que lleva hologramas los
+	// pone en los avisos de curva (spec circuito-suelo-pianos-barrera, 2 y 15.1). Va después de ValidateElements.
 	private void ValidateKit()
 	{
 		FloorStyle = new FloorStyleResolver(Definition.FloorStyle, new System.Random()).Style;
@@ -484,9 +498,6 @@ void fragment() {
 		}
 		raw = TrackKitPlanning.KeepFloor(raw, id => _kitRegistry.Find(id)?.Floor ?? FloorStyle.Random, FloorStyle);
 		raw = TrackKitPlanning.ExpandPlanned(raw, id => _kitRegistry.Find(id)?.Planner ?? KitSpanPlanner.None, PlanKerbs);
-		List<ChevronSpot> spots = CurveChevronLayout.Layout(CurveWarnings, span => TrackElementShapes.SignedTurn(Frame, span),
-			KitChevronSpacing);
-		raw.AddRange(TrackKitPlanning.Chevrons(raw, id => _kitRegistry.Find(id)?.CurveChevrons, spots, TrackWidth * 0.5f));
 		var warnings = new List<string>();
 		List<KitPlacement> placements = TrackKitLayout.Validate(raw, _kitRegistry.KindOf, LapLength, warnings);
 		var replaces = new List<(IReadOnlyList<string>, KitSide)>();
@@ -495,8 +506,30 @@ void fragment() {
 		ReplacedVisuals = KitVisuals.Collect(replaces, warnings);
 		KitPlacements = placements;
 		VisualSurface = BuildVisualSurface(placements);
+		BuildCurveHolograms(placements);
 		foreach (string warning in warnings)
 			GD.PushWarning($"Track: '{Definition.DisplayName}': {warning}");
+	}
+
+	// Chevrons holográficos y tramos naranjas (15.1): en los avisos de curva, en los lados de las piezas que los llevan
+	private void BuildCurveHolograms(List<KitPlacement> placements)
+	{
+		bool left = false, right = false;
+		foreach (KitPlacement p in placements)
+		{
+			if (_kitRegistry.Find(p.PieceId)?.CurveHolograms != true)
+				continue;
+			left |= KitSides.Covers(p.Side, KitSide.Left);
+			right |= KitSides.Covers(p.Side, KitSide.Right);
+		}
+		if (!left && !right)
+			return;
+		List<ChevronSpot> spots = CurveChevronLayout.Layout(CurveWarnings, span => TrackElementShapes.SignedTurn(Frame, span),
+			KitChevronSpacing);
+		spots.RemoveAll(c => c.Side == KitSide.Left ? !left : !right);
+		HologramPanels = HologramLayout.Layout(spots, TrackWidth * 0.5f);
+		CurveOrange = CurveOrangeSpans.FromWarnings(CurveWarnings, span => TrackElementShapes.SignedTurn(Frame, span), LapLength,
+			CurveOrangeFade);
 	}
 
 	// Los tramos de las piezas de piano (las del planificador de pianos, con Spans o sin ellos), por lado

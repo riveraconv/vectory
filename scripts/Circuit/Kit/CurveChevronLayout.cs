@@ -3,16 +3,18 @@ using System.Collections.Generic;
 
 namespace Vectory.Circuit;
 
-// Un chevron de curva: su s y la barrera en la que va
+// Un chevron de curva: su s, la barrera en la que va y el n.º de su tramo de CurveWarnings
 public readonly struct ChevronSpot
 {
 	public readonly float S;
 	public readonly KitSide Side;
+	public readonly int Span;
 
-	public ChevronSpot(float s, KitSide side)
+	public ChevronSpot(float s, KitSide side, int span = 0)
 	{
 		S = s;
 		Side = side;
+		Span = span;
 	}
 }
 
@@ -35,12 +37,13 @@ public static class CurveChevronLayout
 		if (warnings == null)
 			return spots;
 		spacing = MathF.Max(0.5f, spacing);
-		foreach (TrackSpan span in warnings)
+		for (int w = 0; w < warnings.Count; w++)
 		{
+			TrackSpan span = warnings[w];
 			KitSide side = TrackElementShapes.ChevronSide(signedTurn(span)) == BarrierSide.Left ? KitSide.Left : KitSide.Right;
 			float last = span.End - endMargin + 0.001f;
 			for (int k = 0; span.Start + startOffset + k * spacing <= last; k++)
-				spots.Add(new ChevronSpot(span.Start + startOffset + k * spacing, side));
+				spots.Add(new ChevronSpot(span.Start + startOffset + k * spacing, side, w));
 		}
 		return spots;
 	}

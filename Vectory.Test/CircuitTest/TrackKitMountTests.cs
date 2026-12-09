@@ -172,30 +172,6 @@ public class TrackKitMountTests
         Assert.All(CurveChevronLayout.Layout(warnings, _ => -0.8f), c => Assert.Equal(KitSide.Right, c.Side));
     }
 
-    [Fact]
-    public void Chevrons_OnePointPieceOnTheFaceOfEachBarrierThatCarriesThem()
-    {
-        var spots = new List<ChevronSpot> { new(308f, KitSide.Left), new(500f, KitSide.Right) };
-        var raw = new List<KitPlacementInput>
-        {
-            new() { PieceId = "barrier_panels", Side = KitSide.Both },
-            new() { PieceId = "barrier_panels", Side = KitSide.Left },   // repetida: no duplica
-            new() { PieceId = "track_slab" },
-        };
-
-        List<KitPlacementInput> chevrons = TrackKitPlanning.Chevrons(raw,
-            id => id == "barrier_panels" ? "barrier_chevron" : "", spots, 20f);
-
-        Assert.Equal(2, chevrons.Count);
-        Assert.All(chevrons, c => Assert.Equal("barrier_chevron", c.PieceId));
-        Assert.Equal(308f, chevrons[0].At);
-        Assert.Equal(-20.49f, chevrons[0].Lateral, 4);
-        Assert.Equal(500f, chevrons[1].At);
-        Assert.Equal(20.49f, chevrons[1].Lateral, 4);
-        Assert.Empty(TrackKitPlanning.Chevrons(raw, id => id == "barrier_panels" ? "barrier_chevron" : "",
-            new List<ChevronSpot>(), 20f));
-    }
-
     // ---- 5. Cresta ----
 
     [Fact]
@@ -238,7 +214,6 @@ public class TrackKitMountTests
             (FichaReplaces("floor_wet", "floor_wet"), KitSide.Both),
             (FichaReplaces("kerb_ramp", "kerb_ramp"), KitSide.Both),
             (FichaReplaces("barrier_panels", "barrier_panels"), KitSide.Both),
-            (FichaReplaces("barrier_panels", "barrier_chevron"), KitSide.Both),
         };
 
         HashSet<string> removed = KitVisuals.Collect(items, warnings);

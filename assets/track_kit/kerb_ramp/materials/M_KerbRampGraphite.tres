@@ -14,6 +14,7 @@ shader_parameter/metallic = 0.5
 shader_parameter/roughness = 0.4
 metadata/palette = {
 "glow_color": "KitBarrierGlow",
+"orange_color": "KitCurveOrange",
 "metal_color": "KitWearMetal",
 "paint_color": "KitKerbGraphite"
 }

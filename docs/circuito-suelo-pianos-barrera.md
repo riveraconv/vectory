@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Suelo, pianos y barrera
 
-Versión 1.5 · 2026-12-09 · Estado: **aprobada hasta la etapa 3; sección 15 definida, lista para implementar** (v1.1: decisiones tras el inventario, al final de la sección 1; v1.2: cambios de la etapa 3, decididos por el usuario jugando, marcados con **v1.2** y resumidos en la sección 14; v1.3: cambios pedidos tras la etapa 3; v1.4: la sección 15 definida en la maqueta, etapas 5 y 6; v1.5: cambios de la etapa 4, marcados con **v1.5** y resumidos en la sección 16)
+Versión 1.6 · 2026-12-09 · Estado: **aprobada hasta la etapa 3; sección 15 definida, lista para implementar** (v1.1: decisiones tras el inventario, al final de la sección 1; v1.2: cambios de la etapa 3, decididos por el usuario jugando, marcados con **v1.2** y resumidos en la sección 14; v1.3: cambios pedidos tras la etapa 3; v1.4: la sección 15 definida en la maqueta, etapas 5 y 6; v1.5: cambios de la etapa 4, marcados con **v1.5** y resumidos en la sección 16; v1.6: cambios de la etapa 5, en la sección 17)
 
 Segunda spec del catálogo de circuito (`docs/catalogo-circuito.md`, orden de specs, punto 2). Monta las **tres primeras piezas reales** del kit con lo elegido en la maqueta 1:
 
@@ -169,7 +169,7 @@ Sustituyen a los chevrons de líneas de `elementos-circuito` 8. **v1.4: pasan a 
   - dos `>` centrados a **−0,45 m y +0,45 m** de `s` del chevron;
   - cada `>`: un brazo de (z −0,45; y 1,02) a (z +0,25; y 0,66) y otro de (z +0,25; y 0,66) a (z −0,45; y 0,30), de **0,13 m** de grueso.
 - Geometría emisiva propia, **naranja `#FF8A2A`**, base **0,7**, con barrido (7.2).
-- Si un circuito no tiene `CurveWarnings`, no salen chevrons. **No se calculan solos**.
+- Si un circuito no tiene `CurveWarnings`, no salen chevrons. **No se calculan solos**. **v1.6**: los cuatro circuitos llevan ya sus avisos de curva fijos (sección 17).
 - Color en un parámetro: si junto a los pianos naranjas carga mucho, se prueba en **cian** (nota del catálogo) y se decide en la etapa 3.
 
 ### 4.4 Tramo de cresta
@@ -617,3 +617,11 @@ Decididos por el usuario jugando; están también en su sitio de arriba, marcado
 - **Destello de la barrera** más visible por el color: el panel se tiñe de naranja y pierde ahí el brillo azul, emite × 2, la franja va a naranja sin pasarse de brillo y la luz real (energía 6) va a 2 m de la cara (8.1). Dos uniformes, uno por lado.
 - **Juntas del piano** × 8 y 10 m alrededor de la nave (8.3).
 - **Chispas** contra la barrera por debajo de 2,96 m (8.2, prueba 12).
+
+## 17. Cambios de la etapa 5 (v1.6)
+
+Decididos por el usuario:
+
+- **Avisos de curva en los cuatro circuitos**, fijos en sus `TrackDefinition`, en las curvas fuertes (radio ≤ 200 m en `circuit_01`; las dos de TEST OVAL; las dos de TEST HILLS y Circuit_Tunnel-Test): unos 30 m antes de la curva y 250 m como mucho. Los valores, en `docs/historial.md`.
+- **Holograma sin niebla**: en carrera no hay niebla de profundidad; queda el fundido cercano de 1 a 5 m (15.1.3).
+- La pieza `barrier_chevron` y su material desaparecen; la barrera lleva `CurveHolograms` en su ficha.

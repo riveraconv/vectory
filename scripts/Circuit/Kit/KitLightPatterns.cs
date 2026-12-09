@@ -48,6 +48,10 @@ public static class KitLightPatterns
 	// 7.2: I = 0,7 + 2,2 · exp(−((f − 0,5) / 0,07)²)
 	public static float Sweep(float f) => SweepBase + SweepPeak * MathF.Exp(-Sq((f - 0.5f) / SweepWidth));
 
+	// 15.1.3: barrido del holograma, el de 7.2 × su intensidad (1,2)
+	public const float HoloIntensity = 1.2f;
+	public static float HoloSweep(float f, float intensity = HoloIntensity) => Sweep(f) * intensity;
+
 	// 4.4: 2,2 × (1,2 + 0,3 · sen(2π · 0,8 · t))
 	public static float CrestBeat(float time) => CrestBase * (1.2f + 0.3f * MathF.Sin(2f * MathF.PI * CrestBeatHz * time));
 

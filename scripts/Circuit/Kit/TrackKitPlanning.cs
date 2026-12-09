@@ -58,37 +58,4 @@ public static class TrackKitPlanning
 		}
 		return result;
 	}
-
-	// Chevrons de curva: por cada pieza colocada que los lleva (chevronOf: el Id de su pieza puntual de chevron, o vacío),
-	// uno en cada sitio de "spots" cuyo lado cubre, a FaceOffset m por fuera del borde
-	public static List<KitPlacementInput> Chevrons(IReadOnlyList<KitPlacementInput> raw, Func<string, string> chevronOf,
-		IReadOnlyList<ChevronSpot> spots, float halfWidth)
-	{
-		var result = new List<KitPlacementInput>();
-		var done = new HashSet<(string, KitSide)>();
-		foreach (KitPlacementInput p in raw)
-		{
-			if (p == null)
-				continue;
-			string chevron = chevronOf(p.PieceId);
-			if (string.IsNullOrEmpty(chevron))
-				continue;
-			foreach (ChevronSpot spot in spots)
-			{
-				if (!KitSides.Covers(p.Side, spot.Side) || done.Contains((chevron, spot.Side)))
-					continue;
-				float sign = spot.Side == KitSide.Right ? 1f : -1f;
-				result.Add(new KitPlacementInput
-				{
-					PieceId = chevron, Side = spot.Side, At = spot.S, Lateral = sign * (halfWidth + CurveChevronLayout.FaceOffset)
-				});
-			}
-			foreach (KitSide side in new[] { KitSide.Right, KitSide.Left })
-			{
-				if (KitSides.Covers(p.Side, side))
-					done.Add((chevron, side));
-			}
-		}
-		return result;
-	}
 }

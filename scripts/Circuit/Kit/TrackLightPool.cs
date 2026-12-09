@@ -5,7 +5,8 @@ using Vectory.Core;
 namespace Vectory.Circuit;
 
 // Luces reales de la barrera del kit (spec docs/circuito-suelo-pianos-barrera.md, 4.5): un grupo fijo de OmniLight3D
-// sin sombras, cuatro por lado, en los puntos L_* de alrededor de tu nave, con su parpadeo; el reparto y la energía son
+// sin sombras, cuatro por lado, en los puntos L_* de alrededor de tu nave, con su parpadeo y, en los tramos de curva de
+// la barrera exterior, su naranja (15.1.4, CurveOrangeSpans); el reparto y la energía son
 // de BarrierLightLayout (puro). Solo iluminan la capa TrackKitBuilder.RealLitLayer, la de las piezas menos la barrera:
 // las naves (capas propias) no cambian. Hijo de
 // Track; Track le pasa la s del jugador y el reloj sale de sus elementos (se congela en pausa).
@@ -24,7 +25,8 @@ public partial class TrackLightPool : Node3D
 	private float _blur;
 	private bool _hasPlayer;
 
-	public void Setup(IReadOnlyList<KitLightPoint> points, float lapLength, float spacing)
+	// orange: los tramos de curva, donde la luz pasa a naranja (15.1.4; null, ninguno)
+	public void Setup(IReadOnlyList<KitLightPoint> points, float lapLength, float spacing, CurveOrangeSpans orange = null)
 	{
 		_layout = new BarrierLightLayout(points, lapLength, spacing);
 		IReadOnlyList<KitLightPoint> sorted = _layout.Points;
@@ -36,6 +38,9 @@ public partial class TrackLightPool : Node3D
 				GD.PushWarning($"TrackKit: light color '{sorted[i].Color}' not in Palette; using Cyan");
 				_colors[i] = Palette.Cyan;
 			}
+			float o = orange?.Factor(sorted[i].S, sorted[i].Side > 0 ? KitSide.Right : KitSide.Left) ?? 0f;
+			if (o > 0f)
+				_colors[i] = _colors[i].Lerp(Palette.KitCurveOrange, o);
 		}
 		_lights = new OmniLight3D[_layout.Slots];
 		_shown = new int[_layout.Slots];

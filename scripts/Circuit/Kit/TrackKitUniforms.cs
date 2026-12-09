@@ -8,7 +8,9 @@ namespace Vectory.Circuit;
 // circuito-suelo-pianos-barrera 8.3). Las naves las pasa Main con SetShip; aquí solo se suben, una vez por frame. El
 // destello de la barrera (8.1), uno por lado: vectory_barrier_flash_left / _right (s del impacto, radio, intensidad). Para las luces animadas (spec circuito-suelo-pianos-barrera, 7 y 4.5): vectory_player (tu s,
 // la vuelta, el medio ancho y si hay nave), vectory_barrier_lights (la fila de luces de la barrera y su energía) y
-// vectory_blink (su parpadeo); los dos últimos, una vez al montar. Sin reglas. Hijo de Track; solo existe si el circuito
+// vectory_blink (su parpadeo); los dos últimos, una vez al montar. Naranja de los tramos de curva (15.1.4), una vez al
+// montar: vectory_orange_spans (por texel inicio, largo, lado +1 derecha / −1 izquierda, fundido; largo 0, nada) y
+// vectory_orange_lights (el factor de cada luz de la fila: R la derecha, G la izquierda). Sin reglas. Hijo de Track; solo existe si el circuito
 // tiene piezas del kit.
 public partial class TrackKitUniforms : Node
 {
@@ -23,6 +25,8 @@ public partial class TrackKitUniforms : Node
 	private static readonly StringName SnMotion = "vectory_motion";
 	private static readonly StringName SnFlashLeft = "vectory_barrier_flash_left";
 	private static readonly StringName SnFlashRight = "vectory_barrier_flash_right";
+	private static readonly StringName SnOrangeSpans = "vectory_orange_spans";
+	private static readonly StringName SnOrangeLights = "vectory_orange_lights";
 
 	private static readonly Color Empty = new(0f, 0f, 0f, -1f);
 
@@ -32,9 +36,12 @@ public partial class TrackKitUniforms : Node
 	public float LightEnergy;      // la de las pintadas (la de las reales × Track.KitPaintedGlow)
 	public KitBlinkSettings Blink = new();
 	public float BlurStretch;   // con el difuminado entero, la estela de detrás de cada mancha pintada es 1 + esto veces más larga
+	public CurveOrangeSpans Orange = CurveOrangeSpans.Empty;
 
 	private Image _image;
 	private ImageTexture _texture;
+	private ImageTexture _orangeSpans;
+	private ImageTexture _orangeLights;
 	private float _playerS;
 	private float _blur;
 	private bool _hasPlayer;
@@ -55,7 +62,33 @@ public partial class TrackKitUniforms : Node
 			? new Vector4(LightRow.Spacing, LightRow.Offset, LightRow.Count, LightEnergy)
 			: Vector4.Zero);
 		RenderingServer.GlobalShaderParameterSet(SnBlink, new Vector4(Blink.Period, Blink.Duty, Blink.Fade, Blink.Low));
+		UploadOrange();
 		Upload();
+	}
+
+	private void UploadOrange()
+	{
+		CurveOrangeSpans orange = Orange ?? CurveOrangeSpans.Empty;
+		var spans = Image.CreateEmpty(Mathf.Max(1, orange.Spans.Count), 1, false, Image.Format.Rgbaf);
+		spans.SetPixel(0, 0, Colors.Transparent);
+		for (int i = 0; i < orange.Spans.Count; i++)
+		{
+			OrangeSpan span = orange.Spans[i];
+			spans.SetPixel(i, 0, new Color(span.Start, span.Length, span.Side == KitSide.Right ? 1f : -1f, orange.Fade));
+		}
+		_orangeSpans = ImageTexture.CreateFromImage(spans);
+		RenderingServer.GlobalShaderParameterSet(SnOrangeSpans, _orangeSpans);
+
+		int count = LightRow.IsValid ? LightRow.Count : 0;
+		var lights = Image.CreateEmpty(Mathf.Max(1, count), 1, false, Image.Format.Rgbaf);
+		lights.SetPixel(0, 0, Colors.Transparent);
+		for (int j = 0; j < count; j++)
+		{
+			float s = LightRow.Offset + j * LightRow.Spacing;
+			lights.SetPixel(j, 0, new Color(orange.Factor(s, KitSide.Right), orange.Factor(s, KitSide.Left), 0f, 0f));
+		}
+		_orangeLights = ImageTexture.CreateFromImage(lights);
+		RenderingServer.GlobalShaderParameterSet(SnOrangeLights, _orangeLights);
 	}
 
 	// kerbHit: su contacto con el piano (0–1)

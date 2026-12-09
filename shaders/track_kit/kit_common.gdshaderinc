@@ -12,6 +12,8 @@ global uniform vec4 vectory_blink;           // parpadeo de esas luces: periodo,
 global uniform vec4 vectory_motion;          // x difuminado por velocidad 0–1 (las reales bajan a w · (1 − x)), y estiramiento
 global uniform vec4 vectory_barrier_flash_left;   // destello de la barrera izquierda: s del impacto, radio, intensidad máxima
 global uniform vec4 vectory_barrier_flash_right;  // ídem derecha
+global uniform sampler2D vectory_orange_spans;    // tramos naranjas de curva (15.1.4): por texel inicio, largo, lado (+1 derecha, −1 izquierda), fundido
+global uniform sampler2D vectory_orange_lights;   // factor naranja de cada luz de la fila de la barrera: R derecha, G izquierda
 
 uniform float detail_scale = 0.35;      // m: tamaño del grano del detalle procedural
 uniform float detail_roughness = 0.12;  // cuánto varía la rugosidad con el detalle
@@ -176,19 +178,48 @@ float kit_blink(float j, bool left) {
 	return mix(vectory_blink.w, 1.0, on);
 }
 
+// Naranja de los tramos de curva en (s, lateral) (15.1.4, CurveOrangeSpans.Factor): de 0 a 1 con el fundido de la
+// entrada y la salida, solo en el lado del tramo
+float kit_orange(float s, float lateral) {
+	float side = lateral >= 0.0 ? 1.0 : -1.0;
+	float lap = vectory_player.y;
+	int n = textureSize(vectory_orange_spans, 0).x;
+	float o = 0.0;
+	for (int i = 0; i < n; i++) {
+		vec4 span = texelFetch(vectory_orange_spans, ivec2(i, 0), 0);
+		if (span.y <= 0.0 || span.z != side)
+			continue;
+		float q = s - span.x;
+		if (lap > 0.0)
+			q = mod(q, lap);
+		if (q < 0.0 || q > span.y)
+			continue;
+		float fade = max(span.w, 0.01);
+		o = max(o, smoothstep(0.0, fade, q) * (1.0 - smoothstep(span.y - fade, span.y, q)));
+	}
+	return o;
+}
+
+// El factor naranja de la luz n.º j de la fila, de su lado
+float kit_light_orange(float j, bool left) {
+	vec2 o = texelFetch(vectory_orange_lights, ivec2(int(j), 0), 0).rg;
+	return left ? o.g : o.r;
+}
+
 // Brillo pintado de la fila de luces de la barrera (decisión del usuario, etapa 3: encendidas en toda la vuelta, cada una
 // con su parpadeo) sobre una superficie en (s, lateral, altura). Las tres más cercanas de su lado, como una OmniLight3D
 // (atenuación de Godot con decay 1), menos lo que ya dan las reales junto a tu nave (BarrierLightLayout: 1 − w) y con
 // su mismo empuje. facing: 0 superficie hacia arriba (suelo, piano), 1 cara de la barrera (sin término de ángulo).
 // offset: (m por fuera del borde, altura) de la luz; range: su alcance. Devuelve la energía que llega (× color × albedo).
 // shape: (estiramiento a lo largo, aplastado en alto) de la mancha; painted_only: sin luces reales en esta pieza (la
-// barrera), así pinta también las de junto a tu nave
-float kit_barrier_glow_shaped(float s, float lateral, float height, float facing, vec2 offset, float range, vec2 shape,
-		bool painted_only) {
+// barrera), así pinta también las de junto a tu nave. Cada luz suma con su color: mix(color, orange, su factor naranja)
+// (15.1.4). Devuelve energía × color
+vec3 kit_barrier_glow_shaped(float s, float lateral, float height, float facing, vec2 offset, float range, vec2 shape,
+		bool painted_only, vec3 color, vec3 orange) {
 	float sp = vectory_barrier_lights.x;
 	float count = vectory_barrier_lights.z;
 	if (sp <= 0.0 || count < 1.0)
-		return 0.0;
+		return vec3(0.0);
 	float lap = vectory_player.y;
 	float side = lateral >= 0.0 ? 1.0 : -1.0;
 	float first = vectory_barrier_lights.y;
@@ -199,7 +230,7 @@ float kit_barrier_glow_shaped(float s, float lateral, float height, float facing
 	// baja algo su pico para no ganar luz
 	float blur = vectory_motion.x;
 	float stretch = max(vectory_motion.y, 1.0);
-	float total = 0.0;
+	vec3 total = vec3(0.0);
 	// Las luces que llegan: hasta range · stretch m a lo largo (sin estirar, la del tramo y sus dos vecinas)
 	int reach = clamp(int(ceil(range * stretch * shape.x / sp - 0.5)), 1, 4);
 	for (int k = -reach; k <= reach; k++) {
@@ -223,7 +254,7 @@ float kit_barrier_glow_shaped(float s, float lateral, float height, float facing
 			float x = (dp - 10.0) / 26.0;
 			boost = 1.0 + 0.6 * exp(-x * x);
 		}
-		total += att * ndl * share * boost * kit_blink(j, side < 0.0);
+		total += att * ndl * share * boost * kit_blink(j, side < 0.0) * mix(color, orange, kit_light_orange(j, side < 0.0));
 	}
 	return total * vectory_barrier_lights.w * inversesqrt(0.5 + 0.5 * stretch);
 }
@@ -256,6 +287,6 @@ float kit_kerb_joint(float s, float lateral, float base_i, float gain, float wid
 	return base_i + gain * sum * (0.7 + 0.3 * sin(60.0 * vectory_time));
 }
 
-float kit_barrier_glow(float s, float lateral, float height, float facing, vec2 offset, float range) {
-	return kit_barrier_glow_shaped(s, lateral, height, facing, offset, range, vec2(1.0), false);
+vec3 kit_barrier_glow(float s, float lateral, float height, float facing, vec2 offset, float range, vec3 color, vec3 orange) {
+	return kit_barrier_glow_shaped(s, lateral, height, facing, offset, range, vec2(1.0), false, color, orange);
 }

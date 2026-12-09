@@ -26,5 +26,6 @@ shader_parameter/wear_roughness = 0.5
 metadata/palette = {
 "base_color": "KitFloorWet",
 "glow_color": "KitBarrierGlow",
+"orange_color": "KitCurveOrange",
 "wear_color": "KitFloorWetWear"
 }

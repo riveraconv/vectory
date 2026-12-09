@@ -203,6 +203,14 @@ vectory_motion={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+vectory_orange_spans={
+"type": "sampler2D",
+"value": ""
+}
+vectory_orange_lights={
+"type": "sampler2D",
+"value": ""
+}
 vectory_barrier_flash_left={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

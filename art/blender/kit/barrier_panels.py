@@ -11,8 +11,7 @@
 # (ranura de 2 cm y 8 mm de hondo con bisel, más oscura: G), 4 tornillos por junta (a 8 cm de ella, a 0,31 y 1,69 m por
 # el perfil desde abajo, en cada nivel), franja azul enrasada en el bisel de la junta y el punto de luz L_BarrierGlow (uno de
 # cada 6 módulos: cada 24 m).
-# BarrierPanels (puntual): un chevron >> de curva, que se pinta sobre la cara interior (va a 1,5 cm de ella). Lo coloca
-# la disposición de chevrons por CurveWarnings (etapa 2); por las dos caras, para servir en las dos barreras.
+# Los chevrons de curva ya no son de esta pieza: desde la etapa 5 son hologramas generados por código (15.1).
 import math
 import os
 import sys
@@ -36,7 +35,6 @@ CONTRACT = {
     "objects": {
         "BarrierPanelsModule": {"role": "module", "kind": "continuous",
                                 "materials": ["M_BarrierPanelsPanel", "M_BarrierPanelsStripe"]},
-        "BarrierPanels": {"role": "point", "kind": "point", "materials": ["M_BarrierPanelsChevron"]},
     },
     "lights": {"L_BarrierGlow": "BarrierPanelsModule"},
     "fx": {},
@@ -85,11 +83,6 @@ BEVEL = 0.008
 
 LIGHT = (0.4, 1.34, 2.0)           # L_BarrierGlow
 LIGHT_EVERY = 6                    # una cada 24 m por lado (decisión del usuario en la etapa 3: eran 12 m)
-
-CHEVRON_X = 0.005                  # semigrueso de la placa del chevron
-CHEVRON_CENTERS = (-0.45, 0.45)    # los dos > de cada chevron, en z
-CHEVRON_ARMS = (((-0.45, 1.02), (0.25, 0.66)), ((0.25, 0.66), (-0.45, 0.30)))   # (z, y)
-CHEVRON_HALF = 0.13                # medio grueso de cada brazo (la maqueta: ± 0,13)
 
 
 # ---------- Máscaras (R desgaste, G suciedad, B luz incrustada, A libre) ----------
@@ -191,39 +184,15 @@ def build_module():
     return mesh
 
 
-def build_chevron():
-    mesh = kit.PieceMesh(CONTRACT["objects"]["BarrierPanels"]["materials"])
-    mesh.part(light_mask, lambda p: (p[2], p[1]))
-    for zc in CHEVRON_CENTERS:
-        for (za, ya), (zb, yb) in CHEVRON_ARMS:
-            dz, dy = zb - za, yb - ya
-            length = math.hypot(dz, dy)
-            pz, py = -dy / length * CHEVRON_HALF, dz / length * CHEVRON_HALF
-            quad = [(zc + za - pz, ya - py), (zc + zb - pz, yb - py), (zc + zb + pz, yb + py), (zc + za + pz, ya + py)]
-            # Placa fina con sus dos caras y sus cantos
-            for x, toward in ((-CHEVRON_X, (-1, 0, 0)), (CHEVRON_X, (1, 0, 0))):
-                kit.oriented_face(mesh, [(x, y, z) for z, y in quad], "M_BarrierPanelsChevron", toward)
-            cz = sum(q[0] for q in quad) / 4
-            cy = sum(q[1] for q in quad) / 4
-            for k in range(4):
-                (az, ay), (bz, by) = quad[k], quad[(k + 1) % 4]
-                out = ((az + bz) * 0.5 - cz, (ay + by) * 0.5 - cy)
-                kit.oriented_face(mesh, [(-CHEVRON_X, ay, az), (CHEVRON_X, ay, az), (CHEVRON_X, by, bz),
-                                         (-CHEVRON_X, by, bz)], "M_BarrierPanelsChevron", (0.0, out[1], out[0]))
-    return mesh
-
-
 def build(mats, root, collection):
     module = kit.mesh_object("BarrierPanelsModule", build_module(), mats, root, collection, bevel=BEVEL)
-    chevron = kit.mesh_object("BarrierPanels", build_chevron(), mats, root, collection)
     kit.point("L_BarrierGlow", module, collection, LIGHT, color="KitBarrierGlow", energy=8.0, range=16.0,
               every=LIGHT_EVERY)
-    return {"BarrierPanelsModule": module, "BarrierPanels": chevron}
+    return {"BarrierPanelsModule": module}
 
 
 MASKS = {
     ("BarrierPanelsModule", "M_BarrierPanelsStripe"): light_mask,
-    ("BarrierPanels", "M_BarrierPanelsChevron"): light_mask,
 }
 
 
@@ -232,19 +201,13 @@ MASKS = {
 def preview_colors(mats):
     kit.preview_color(mats["M_BarrierPanelsPanel"], kit.hex_linear("#808794"), roughness=0.42, metallic=0.35)
     kit.preview_color(mats["M_BarrierPanelsStripe"], kit.hex_linear("#3B6CFF"), emission=2.2)
-    kit.preview_color(mats["M_BarrierPanelsChevron"], kit.hex_linear("#FF8A2A"), emission=1.5)
 
 
-# Barrera en los dos lados; chevrons en la izquierda de z = 30 a 90 (la exterior de una curva a la derecha); luces
-# reales en los puntos L_BarrierGlow (uno de cada 6 módulos)
+# Barrera en los dos lados; luces reales en los puntos L_BarrierGlow (uno de cada 6 módulos)
 def preview_set(objs):
     hw = kit.TRACK_HALF_WIDTH
     module = objs["BarrierPanelsModule"]
     placements = kit.preview_run(module, M, hw, False) + kit.preview_run(module, M, -hw, True)
-    z = 30.0
-    while z <= 90.0:
-        placements.append((objs["BarrierPanels"], -(hw + 0.485 + CHEVRON_X), 0.0, z, False))
-        z += 6.0
     lights = []
     color = kit.hex_linear("#4A7DFF")
     for k, z0 in enumerate(kit.steps(-20.0, 120.0, M)[:-1]):
@@ -259,7 +222,6 @@ def previews(scene, out, objs, mats):
         ("detail_lip", (19.2, 3.4, 21.6), (20.7, 2.85, 24.0), 35),
         ("detail_level_joint", (19.2, 1.9, 21.6), (20.7, 1.45, 24.0), 35),
         ("detail_joint_bolts", (19.3, 1.0, 22.6), (20.5, 0.8, 24.0), 40),
-        ("detail_chevrons", (-15.0, 1.6, 40.0), (-20.5, 0.7, 50.0), 40),
     ]
     masks = [("masks_barrier", (17.5, 1.4, 18.0), (20.6, 0.7, 26.0), 45)]
     return kit.assembly_previews(scene, out, sys.modules[__name__], objs, mats, details=details, mask_shots=masks,

@@ -23,6 +23,7 @@ shader_parameter/roughness = 0.5
 metadata/palette = {
 "flash_color": "BarrierFlash",
 "glow_color": "KitBarrierGlow",
+"orange_color": "KitCurveOrange",
 "metal_color": "KitWearMetal",
 "paint_color": "KitBarrierPanel"
 }

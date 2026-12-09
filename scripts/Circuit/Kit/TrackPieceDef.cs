@@ -29,8 +29,8 @@ public partial class TrackPieceDef : Resource
 	[Export] public float ProbeIntensity = -1f;
 	// Colocada sin Spans, sus tramos los calcula este planificador (pianos: KerbPlanner)
 	[Export] public KitSpanPlanner Planner = KitSpanPlanner.None;
-	// Id de la pieza puntual de chevron que lleva en los avisos de curva (vacío: ninguno)
-	[Export] public string CurveChevrons = "";
+	// Lleva los chevrons holográficos de los avisos de curva en los lados que cubre (spec circuito-suelo-pianos-barrera, 15.1)
+	[Export] public bool CurveHolograms = false;
 	// Material cuya máscara A recibe el tramo de cresta (CrestStripe): 1 en naranja, 0 fuera
 	[Export] public string CrestMaterial = "";
 	// Sin las luces reales de la barrera (TrackLightPool): sus materiales pintan el brillo de todas (la barrera, para que

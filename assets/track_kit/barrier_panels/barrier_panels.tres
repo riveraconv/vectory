@@ -16,6 +16,6 @@ Materials = Dictionary[String, Material]({
 "M_BarrierPanelsStripe": ExtResource("3_m_barrierpanelsstripe")
 })
 Replaces = PackedStringArray("barrier_lines_left", "barrier_lines_right", "curve_chevrons_left", "curve_chevrons_right")
-CurveChevrons = "barrier_chevron"
+CurveHolograms = true
 PaintedLightsOnly = true
 CrestMaterial = "M_BarrierPanelsStripe"

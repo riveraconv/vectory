@@ -20,6 +20,7 @@ uniform float dirt_roughness = 0.9;
 uniform float clearcoat_amount = 0.0;
 uniform float clearcoat_roughness_value = 0.15;
 uniform vec3 glow_color = vec3(0.29, 0.49, 1.0);
+uniform vec3 orange_color = vec3(1.0, 0.616, 0.196);   // las luces de la fila en los tramos de curva (15.1.4)
 uniform float glow_amount = 0.0;
 uniform float glow_specular = 0.0;    // parte que no depende del albedo: el reflejo que dan las reales
 uniform float glow_facing = 0.0;        // 0 hacia arriba, 1 cara de la barrera
@@ -73,8 +74,9 @@ void fragment() {
 	CLEARCOAT_ROUGHNESS = clearcoat_roughness_value;
 	vec3 emission = vec3(0.0);
 	if (glow_amount > 0.0) {
-		emission = (ALBEDO + vec3(glow_specular)) * glow_color * glow_amount
-			* kit_barrier_glow_shaped(UV2.x, UV2.y, h, glow_facing, glow_offset, glow_range, glow_shape, glow_painted_only)
+		emission = (ALBEDO + vec3(glow_specular)) * glow_amount
+			* kit_barrier_glow_shaped(UV2.x, UV2.y, h, glow_facing, glow_offset, glow_range, glow_shape, glow_painted_only,
+				glow_color, orange_color)
 			* (1.0 - clamp(flash * flash_tint, 0.0, 1.0));   // en el destello manda el naranja
 	}
 	emission += flash_color * flash_amount * flash;

@@ -1458,6 +1458,20 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - Una luz real pegada a la cara (0,3 m) satura en un punto.
   - El aviso «7 RIDs of type Texture were leaked» al salir ya salía en el commit anterior.
 
+## Suelo, pianos y barrera: etapa 5, hologramas y luz naranja
+
+(spec `docs/circuito-suelo-pianos-barrera.md`, sección 15.1; pasa a v1.6): hecha, validada por el usuario jugando.
+
+- Inventario: los chevrons pintados eran la pieza puntual `barrier_chevron` (objeto `BarrierPanels` de `barrier_panels.py`, material `M_BarrierPanelsChevron`), colocada por `TrackKitPlanning.Chevrons` desde `TrackPieceDef.CurveChevrons`. Los tres fuera; la ficha de la barrera lleva ahora `CurveHolograms = true`. Al regenerar la barrera, el manifiesto solo pierde ese objeto. La franja y la fila no sabían su lado exterior: se les pasa con dos texturas globales nuevas, `vectory_orange_spans` (tramos) y `vectory_orange_lights` (factor de cada luz de la fila, por lado), una vez al montar.
+- Puros nuevos: `CurveOrangeSpans` (tramos y factor `o`) y `HologramLayout` (paneles); `ChevronSpot` lleva su tramo. Godot: `CurveHolograms` (una malla por circuito) con `kit_holo_chevron`. Las luces reales toman su naranja una vez al montar (`TrackLightPool`); las pintadas, con su color por luz (`kit_barrier_glow*` devuelve ya energía × color).
+- Se aparta de la spec (decisiones del usuario):
+  - **Avisos de curva en todos los circuitos, fijos** (antes solo TEST HILLS tenía uno): `circuit_01` 566–760, 930–1180, 1730–1944, 2438–2720, 2722–2920 y 3202–3452 (curvas de radio ≤ 200 m; la S de la horquilla, dos seguidos con su lado); TEST OVAL 174–424 y 970–1220; TEST HILLS y Circuit_Tunnel-Test 300–530 y 1371–1600. Unos 30 m antes de la curva y 250 m como mucho. La firma no incluye los avisos: no cambia.
+  - En carrera no hay niebla de profundidad: el holograma solo lleva el fundido cercano (1–5 m).
+- Medido (`circuit_01`, piloto, 1600×900, 40 s): 4,25 ms de media, sin picos nuevos (los de más de 12 ms son las capturas y la carga).
+- Trampas:
+  - Las sondas de reflejo se capturan una vez al montar: en ellas los hologramas salen quietos; en el reflejo de pantalla, animados.
+  - `CurveOrangeSpans.Empty` y una textura de 1 texel vacía cuando no hay tramos: el shader recorre el ancho de la textura.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
