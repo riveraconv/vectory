@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VECTORY · Catálogo de circuito</title>
+<meta name="claude:search" content="Índice de las piezas que puede llevar un circuito de VECTORY, cada una con su estado y su maqueta. Fichas agrupadas por zona del circuito con reglas fijas y leyenda de estados. Tablero de piezas de un juego de carreras.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -81,9 +82,9 @@ const M1='https://claude.ai/artifact/2uRhkpM4ksmtCjNh8UeMpT',TUN='https://claude
 const ST={idea:['s-idea','IDEA'],pend:['s-pend','FALTA MATERIAL'],maq:['s-maq','EN MAQUETA'],ele:['s-ele','ELEGIDO'],spec:['s-spec','SPEC HECHA'],game:['s-game','EN EL JUEGO']};
 const G=[
  {t:'Base de la pista',items:[
-  {n:'Suelo de pista',st:'ele',d:'Elegido A · Composite mojado: paneles casi negros de 5 × 10 m con juntas hundidas y charcos que reflejan ciudad, luces y faros. Borde con luz cian enrasada y pilotos azules en los carriles.',old:'Sustituye a las líneas del suelo (bordes, carriles, transversales).',url:M1,v3:V_SUELO},
-  {n:'Pianos',st:'ele',d:'Elegido A · Rampa biselada: placas de 2,5 m naranja y grafito con barniz, 13 cm de alto, juntas de luz que se encienden al pisarlas y vibración suave. Solo en curvas (vértice y salida), dentro de la pista, de 17,2 a 19,9 m.',url:M1,v3:V_PIANOS},
-  {n:'Barrera',st:'ele',d:'Elegida B · Paneles claros: gris claro de 1,48 m con labio superior y franja azul, chevrons naranja que barren en la barrera exterior de las curvas, ola de luz y luces reales azules junto a la nave.',old:'Sustituye a la barrera holográfica.',url:M1,v3:V_BARRERA},
+  {n:'Suelo de pista',st:'game',d:'Al azar por carrera entre A · Composite mojado (carretera continua casi negra, sin juntas, con charcos que reflejan ciudad, luces y faros; borde cian enrasado y pilotos azules en los carriles) y Wipeout HD (gris continuo, sin juntas ni anclajes, borde blanco azulado). Spec circuito-suelo-pianos-barrera v1.2.',old:'Sustituye a las líneas del suelo (bordes, carriles, transversales).',url:M1,v3:V_SUELO},
+  {n:'Pianos',st:'game',d:'Elegido A · Rampa biselada: placas de 2,5 m naranja y grafito con barniz, 13 cm de alto, juntas de luz que se encienden al pisarlas y vibración suave. Solo en curvas (vértice y salida), dentro de la pista, de 17,2 a 19,9 m.',url:M1,v3:V_PIANOS},
+  {n:'Barrera',st:'game',d:'B · Paneles claros a dos niveles: gris claro mate de 2,96 m, franja azul en la junta entre niveles, chevrons naranja que barren en la barrera exterior de las curvas y ola de luz. Luces azules cada 24 m por lado, enfrentadas, encendidas en toda la vuelta con su parpadeo; a mucha velocidad, estela hacia atrás.',old:'Sustituye a la barrera holográfica.',url:M1,v3:V_BARRERA},
   {n:'Estructura bajo la pista',st:'idea',d:'Vigas, soportes y anclajes visibles en crestas y puentes: el circuito flota sobre la ciudad.'},
   {n:'Escapatorias',st:'idea',d:'Zona de rejilla magnética fuera de la pista en las curvas rápidas.'}]},
  {t:'Salida y meta',items:[
@@ -94,8 +95,8 @@ const G=[
  {t:'Señalización',items:[
   {n:'Paneles de frenada',st:'idea',d:'300 / 200 / 100 antes de las curvas, en la barrera exterior.'},
   {n:'Balizas de vértice',st:'idea',d:'Poste de luz en el apex de cada curva para leer la trazada.'},
-  {n:'Chevrons de curva',st:'idea',d:'Aviso de curva en la barrera exterior, con ola en el sentido de la marcha.',old:'Sustituye a los chevrons de líneas.'},
-  {n:'Señal de cresta',st:'idea',d:'Balizas y barrera iluminada antes de las crestas de despegue.',old:'Sustituye a la señal de líneas.'}]},
+  {n:'Chevrons de curva',st:'game',d:'Hechos dentro de la barrera B: >> naranja en la cara de la barrera exterior, en los tramos de CurveWarnings, con barrido en el sentido de la marcha.',url:M1,v3:V_BARRERA,old:'Sustituye a los chevrons de líneas.'},
+  {n:'Señal de cresta',st:'idea',d:'Balizas antes de las crestas de despegue. El tramo de barrera ya está: la franja pasa a naranja con latido (barrera B); las balizas siguen de líneas, sobre el labio de 2,96 m.',old:'Sustituye a la señal de líneas.'}]},
  {t:'Estructuras',items:[
   {n:'Túnel · Paneles',st:'spec',d:'Tubo cerrado y opaco de paneles, juntas azules y franja del techo que late. Se repasará para pasarlo a material iluminado.',url:TUN},
   {n:'Puente',st:'pend',d:'Diseño ya probado por ti. Falta que lo pases: no está en VECTORY components ni en el repo.'}]},

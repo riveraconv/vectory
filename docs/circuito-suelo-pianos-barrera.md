@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Suelo, pianos y barrera
 
-Versión 1.2 · 2026-12-09 · Estado: **aprobada** (v1.1: decisiones tras el inventario, al final de la sección 1; v1.2: cambios de la etapa 3, decididos por el usuario jugando, marcados con **v1.2** y resumidos en la sección 14)
+Versión 1.3 · 2026-12-09 · Estado: **aprobada hasta la etapa 3; la sección 15 está pendiente de definir** (v1.1: decisiones tras el inventario, al final de la sección 1; v1.2: cambios de la etapa 3, decididos por el usuario jugando, marcados con **v1.2** y resumidos en la sección 14; v1.3: cambios pedidos tras la etapa 3, en la sección 15)
 
 Segunda spec del catálogo de circuito (`docs/catalogo-circuito.md`, orden de specs, punto 2). Monta las **tres primeras piezas reales** del kit con lo elegido en la maqueta 1:
 
@@ -432,7 +432,7 @@ Colores, perfiles y bases e intensidades de las luces van **con nombre** en las 
 ## 13. Fuera de alcance
 
 - Meta, checkpoints, semáforo, parrilla y balizas de cresta nuevos: una spec por pieza.
-- Sonido de los pianos y vibración del mando.
+- Vibración del mando. (El sonido de los pianos entra: sección 15.2.)
 - Que la nave suba o rebote al pisar el piano.
 - Pasar el túnel a material con luz (catálogo: «se repasará»).
 - Puente, paneles de frenada, balizas de vértice, escapatorias, estructura bajo la pista y piezas de ambiente.
@@ -449,3 +449,21 @@ Decididos por el usuario jugando; están también en su sitio de arriba, marcado
 - **Luces de la barrera** cada 24 m por lado, enfrentadas, energía 8; todas encendidas (reales cerca, pintadas lejos) con parpadeo propio; en la cara de la barrera solo pintadas, alargadas en horizontal; difuminado con estela hacia atrás a alta velocidad (4.5).
 - **Antialiasing**: MSAA 3D 4× en el proyecto, con los reflejos de pantalla (los charcos se quedan); antialiasing especular y detalle que se apaga con la distancia en los shaders del kit, y desgaste metálico que se apaga lejos (con MSAA y SSR daba puntos blancos). La cabina 3D va sin MSAA (doblaba su coste).
 - La llama de las toberas acota su coordenada: con MSAA salía una mancha blanca (NaN en el borde).
+
+## 15. Cambios pedidos tras la etapa 3 (v1.3, pendiente de definir)
+
+Decididos por el usuario el 2026-12-09, después de cerrar la etapa 3. **Todavía no se implementan**: primero se definen sobre una maqueta, y esta sección se completa con los valores. El resto de la etapa 4 (8.1, 8.2, la junta y la vibración de 8.3 y 8.4) puede seguir sin esperar.
+
+### 15.1 Chevrons holográficos y luz naranja
+
+- Los **chevrons de curva** dejan de ser geometría emisiva pintada en la cara de la barrera (4.3): pasan a ser **holográficos**.
+- En los tramos con chevrons (los de `CurveWarnings`, en la barrera exterior), **la luz de la barrera es naranja** en vez de azul.
+- Siguen igual: dónde salen (tramos de `CurveWarnings`, barrera exterior, cálculo del lado), que barren en el sentido de la marcha y que no cambian la física.
+- Por definir en la maqueta: forma, tamaño, altura y posición del holograma (sobre la cara o por encima de la barrera), su animación, a qué luces afecta el naranja exactamente (las de la fila de 4.5, la franja de 4.2 o las dos), color e intensidad del naranja, y la transición al entrar y salir del tramo.
+
+### 15.2 Sonido de los pianos
+
+- Al pisar un piano, el típico sonido de piano de carreras: un **«brrrr-rrr» sordo**, que **acaba difuminado y sordo** al salir de él.
+- Va ligado a la junta de luz y a la vibración de 8.3 (el mismo `hit`), así que se define en **una sola maqueta unificada** de imagen y sonido.
+- Por definir en la maqueta: la voz (frecuencia del traqueteo según la velocidad y las placas de 2,5 m, timbre, graves), el volumen en persecución y en cabina, el lado (estéreo hacia el piano que pisas), los rivales, el paso por el eco del túnel (`sonido-9`) y cómo se apaga.
+- Sigue las bases de las specs de sonido (`sonido-1` a `sonido-10`): voz pura sin basura en el hilo de audio, semilla por nave y escalado de velocidades con la punta de cada nave.
