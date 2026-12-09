@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Suelo, pianos y barrera
 
-Versión 1.1 · 2026-12-07 · Estado: **aprobada** (v1.1: decisiones tras el inventario, al final de la sección 1)
+Versión 1.2 · 2026-12-09 · Estado: **aprobada** (v1.1: decisiones tras el inventario, al final de la sección 1; v1.2: cambios de la etapa 3, decididos por el usuario jugando, marcados con **v1.2** y resumidos en la sección 14)
 
 Segunda spec del catálogo de circuito (`docs/catalogo-circuito.md`, orden de specs, punto 2). Monta las **tres primeras piezas reales** del kit con lo elegido en la maqueta 1:
 
@@ -73,8 +73,8 @@ Decidido tras el inventario (2026-12-07, v1.1):
 ### 3.1 Común a los dos
 
 - Superficie de lado a lado de **x = −21,6 a +21,6**: pasa por debajo de la barrera y sale 0,55 m por fuera de ella, hasta el canto de la losa.
-- Subdivisión del módulo: una fila cada **1 m** de `z` (para que doble bien en curva) y columnas en cada junta.
-- **Juntas hundidas como geometría**: 2,4 cm de ancho, **8 mm** de hondo, con un bisel de 5 cm a cada lado y weighted normals. Su fondo va más oscuro (× 0,55) y con la máscara **G** (suciedad / humedad) al máximo.
+- Subdivisión del módulo: una fila cada **1 m** de `z` (para que doble bien en curva) y columnas cada ~2 m.
+- **v1.2: carretera continua, sin juntas ni baldosas** (las baldosas no gustaron). La suciedad y el desgaste los pone el material; las máscaras del panel van a 0.
 - **Luz enrasada del borde**: tira emisiva de **x = ±19,82 a ±19,98**, a **6 mm** por encima del suelo (geometría propia, máscara **B**).
 - El resto del detalle (grano, manchas, charcos) es **procedural** en el material, sobre `UV2` (spec 1, 4.1), para que no se repita y no haga falta textura. Si el agente ve que una trim sheet sale mejor, lo propone antes.
 - Material del panel: **`KitComposite`**. De la luz: **`KitEmissive`**.
@@ -83,12 +83,12 @@ Decidido tras el inventario (2026-12-07, v1.1):
 
 | Qué | Valor (maqueta) |
 |---|---|
-| Paneles | **5 m** a lo ancho × **10 m** a lo largo: juntas en x = 0, ±5, ±10, ±15, ±20 y cada 10 m de `s` |
-| Color base | `#0C0F14` (sRGB 0,047; 0,058; 0,080) × (0,85 + 0,35 · (manchas − 0,5) − 0,12 · charco) |
-| Rugosidad | 0,36 ± 0,06 de ruido; en los charcos, **0,05** |
+| Paneles | **v1.2: sin paneles** (superficie continua) |
+| Color base | **v1.2: `#161A21`** (desgaste `#252B35`), un par de tonos más claro que `#0C0F14` × (0,85 + 0,35 · (manchas − 0,5) − 0,12 · charco) |
+| Rugosidad | **v1.2: 0,5** ± 0,22 de grano (antes 0,36 ± 0,06); en los charcos, **0,05**; charcos al 75 % |
 | Metal | 0,3 |
 | Charcos | ruido fbm de celda **~1,9 m** y 4 octavas; `charco = clamp((ruido − 0,52) · 7, 0, 1)` |
-| Normal | grano fino de amplitud 0,18 (celda ~16 cm) |
+| Normal | grano fino de amplitud **0,4** (v1.2; antes 0,18), celda ~16 cm |
 | Luz del borde | **cian `#36E7FF`**, base **2,4**, ola **1,5** (sección 7.1) |
 | Pilotos de carril | **azul `#245BFF`**, base **1,6**, ola **2**: tiras de **x = ±6,58 a ±6,76**, trazos de **5 m cada 10 m** (de `s = 10k` a `10k + 5`), a 6 mm |
 
@@ -99,12 +99,12 @@ Decidido tras el inventario (2026-12-07, v1.1):
 
 | Qué | Valor (maqueta, suelo B) |
 |---|---|
-| Paneles | **4 × 4 m**: juntas en x = 0, ±4, ±8, ±12, ±16, ±20 y cada 4 m de `s` (más finas: 2 cm y bisel de 3 cm) |
-| Anclajes | uno en **cada esquina** de panel, a **0,14 m** de las dos juntas: hueco redondo de **6 cm** de radio y 5 mm de hondo, con rugosidad −0,15 |
+| Paneles | **v1.2: sin paneles** (superficie continua) |
+| Anclajes | **v1.2: sin anclajes** (iban en las esquinas de los paneles; se quita su material) |
 | Color base | `#3D424D` (sRGB 0,24; 0,26; 0,30) × (0,9 + 0,18 · (manchas − 0,5)) |
-| Rugosidad | 0,46 ± 0,04 |
+| Rugosidad | **v1.2: 0,55** ± 0,2 (antes 0,46 ± 0,04) |
 | Metal | 0,15 |
-| Normal | grano muy fino, amplitud 0,06 |
+| Normal | grano fino, amplitud **0,3** (v1.2; antes 0,06) |
 | Luz del borde | **blanco azulado `#CFE4FF`**, base **1,7**, ola **1** |
 | Pilotos de carril | **no tiene** |
 
@@ -143,14 +143,19 @@ Perfil, en (x desde el borde, y), con la cara interior en **x = 0,5** (20,5 m de
 
 `(0,5; 0) → (0,5; 1,25) → (0,58; 1,42) → (0,95; 1,48) → (1,05; 1,40) → (1,05; 0)`
 
-- Alto **1,48 m**, con **labio superior** biselado. Weighted normals en las aristas del labio.
+**v1.2: dos niveles.** El de abajo acaba en el bisel con la franja y una junta entre niveles; el de arriba, en otra junta igual (sin franja) bajo el labio:
+
+`(0,5; 0) → (0,5; 1,25) → (0,58; 1,42) → (0,58; 1,50) → (0,5; 1,56) → (0,5; 2,66) → (0,58; 2,80) → (0,58; 2,88) → (0,5; 2,92) → (0,53; 2,95) → (0,95; 2,96) → (1,05; 2,88) → (1,05; 0)`
+
+- Alto **2,96 m** (v1.2; antes 1,48), con **labio superior** biselado. Weighted normals en las aristas del labio. Las balizas de cresta arrancan en el labio nuevo (`Track.KitBarrierHeight` = 2,96). La colisión no cambia.
 - **Juntas cada 4 m** (una por módulo): ranura de 2 cm y 8 mm de hondo con bisel, más oscura (× 0,5).
-- **Tornillos**: 2 por junta y lado de la junta, como geometría (cabeza baja de **4 cm** de radio y 1 cm de alto), a **8 cm** de la junta y a **0,31 m y 1,69 m** medidos por el perfil desde abajo.
+- **Tornillos**: 2 por junta, lado de la junta **y nivel** (v1.2), como geometría (cabeza baja de **4 cm** de radio y 1 cm de alto), a **8 cm** de la junta y a **0,31, 1,13, 1,82 y 2,55 m** medidos por el perfil desde abajo.
+- **v1.2**: el detalle procedural va sobre (s, altura) de la cara (antes se estiraba en vertical y parecía un telón), la suciedad se rompe en manchas, pintura mate (rugosidad 0,5, metal 0,1).
 - Material **`KitPaint`**: gris claro **`#808794`** (sRGB 0,50; 0,53; 0,58), rugosidad 0,42 ± 0,05, metal 0,35. Desgaste (R) en el labio y en los cantos de las juntas; suciedad (G) en los 15 cm de abajo.
 
 ### 4.2 Franja azul del labio
 
-- Tira emisiva en el bisel entre la cara y el labio: de **(0,54; 1,30) a (0,575; 1,38)**, enrasada.
+- Tira emisiva en el bisel entre la cara y el labio: de **(0,54; 1,30) a (0,575; 1,38)**, enrasada. **v1.2**: con los dos niveles queda en la junta entre ellos; arriba no hay franja.
 - **Azul `#3B6CFF`**, base **2,2**, ola **1,6** (sección 7.1).
 - En la cresta, naranja con latido (4.4).
 
@@ -178,10 +183,14 @@ Sustituye al tramo naranja de líneas de `elementos-circuito` 9.3.
 
 ### 4.5 Luces reales
 
-- La pieza lleva un punto **`L_BarrierGlow`** en (x 0,4; y 1,34; z 2), con color **`#4A7DFF`**, energía **6** y alcance **16 m**, y la propiedad nueva **`every = 3`**: solo vale en uno de cada 3 módulos, es decir, **cada 12 m** (pequeña ampliación del contrato de la spec 1, 3.3).
+- La pieza lleva un punto **`L_BarrierGlow`** en (x 0,4; y 1,34; z 2), con color **`#4A7DFF`**, energía **8** (v1.2; antes 6) y alcance **16 m**, y la propiedad nueva **`every`**: solo vale en uno de cada n módulos. **v1.2: `every = 6`, cada 24 m por lado, enfrentadas** (antes `every = 3`, cada 12 m).
 - `TrackLightPool` sube a **8 luces** y su reparto pasa a ser el de la maqueta, **por lado**: el punto de luz del tramo de 12 m en el que está la nave, el **anterior** y los **dos siguientes**, cuatro por lado.
-- Energía de cada una: `6 × max(0, 1 − dd²) × (1 + 0,6 · exp(−((ls − s − 10) / 26)²))`, con `dd = |ls − s| / (2,6 × 12)`, `ls` la `s` del punto y `s` la de tu nave. Así entran y salen sin saltos y no hace falta otro fundido.
+- Energía de cada una: `E × max(0, 1 − dd²) × (1 + 0,6 · exp(−((ls − s − 10) / 26)²)) × parpadeo`, con `dd = |ls − s| / (2 × separación)` (v1.2: con 2,6 una luz entraba a 0,44 y saltaba), `ls` la `s` del punto y `s` la de tu nave. Así entran y salen sin saltos y no hace falta otro fundido.
 - Sin sombras. En las capas de pista (8.6).
+- **v1.2, todas las luces de la fila encendidas en toda la vuelta**: las reales junto a la nave y las demás **pintadas** por los shaders (`kit_barrier_glow`, con `1 − w`), con el mismo empuje. Las pintadas brillan × 1,5 (`Track.KitPaintedGlow`).
+- **v1.2, parpadeo propio de cada luz**: periodo 1,6 s, encendida el 72 %, fundidos de 0,18 s, apagada a 0; el desfase de cada una sale de su número (paso áureo) y el lado izquierdo va media vuelta desplazado.
+- **v1.2, las reales no alumbran la barrera** (solo suelo y pianos: capa `TrackKitBuilder.RealLitLayer`). En su cara todas son pintadas, con la mancha **alargada en horizontal y aplastada en alto** (`glow_shape` = (1,3; 3), brillo 0,7): la luz real subía y bajaba por toda la pared como una columna.
+- **v1.2, difuminado con la velocidad**: de 70 a 110 m/s las reales se apagan (`w × (1 − blur)`) y las pintadas las sustituyen, con una **estela solo hacia atrás** (contra la marcha) de hasta 2 veces su largo; nítidas por delante (`Track.KitBlurFrom`, `KitBlurTo`, `KitBlurStretch`).
 
 ## 5. Pianos (`kerb_ramp`)
 
@@ -430,3 +439,13 @@ Colores, perfiles y bases e intensidades de las luces van **con nombre** en las 
 - Marcas o arañazos que se queden en la barrera o en los pianos.
 - Lluvia o humedad que cambie durante la carrera.
 - Ajustes de calidad en SETTINGS.
+
+## 14. Cambios de la etapa 3 (v1.2)
+
+Decididos por el usuario jugando; están también en su sitio de arriba, marcados **v1.2**:
+
+- **Suelos continuos**: sin juntas en los dos; el Wipeout HD, también sin anclajes. Más claros y rugosos (3.2, 3.3).
+- **Barrera a dos niveles**, de 2,96 m, con una junta entre niveles (la franja) y otra bajo el labio; detalle sobre la cara y pintura mate (4.1, 4.2).
+- **Luces de la barrera** cada 24 m por lado, enfrentadas, energía 8; todas encendidas (reales cerca, pintadas lejos) con parpadeo propio; en la cara de la barrera solo pintadas, alargadas en horizontal; difuminado con estela hacia atrás a alta velocidad (4.5).
+- **Antialiasing**: MSAA 3D 4× en el proyecto, con los reflejos de pantalla (los charcos se quedan); antialiasing especular y detalle que se apaga con la distancia en los shaders del kit, y desgaste metálico que se apaga lejos (con MSAA y SSR daba puntos blancos). La cabina 3D va sin MSAA (doblaba su coste).
+- La llama de las toberas acota su coordenada: con MSAA salía una mancha blanca (NaN en el borde).

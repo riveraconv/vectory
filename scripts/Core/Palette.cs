@@ -111,6 +111,25 @@ public static class Palette
 	public static readonly Color KitProbeBase = new Color(0.045f, 0.05f, 0.058f);   // base oscura bajo la luz incrustada
 	// Barrera B (spec docs/circuito-suelo-pianos-barrera.md, 4.5): luces reales azules de la barrera (L_BarrierGlow)
 	public static readonly Color KitBarrierGlow = new Color("4A7DFF");
+	// Suelo, pianos y barrera (spec docs/circuito-suelo-pianos-barrera.md, 3–5): colores de la maqueta. Las luces (vec3 de
+	// KitEmissive) van tal cual, como las líneas
+	public static readonly Color KitSlab = new Color("0B0D11");                 // losa: canto y bajos
+	public static readonly Color KitSlabLight = new Color("FF9D32");            // línea de luz del canto
+	public static readonly Color KitFloorWet = new Color("161A21");             // suelo A, composite mojado
+	public static readonly Color KitFloorWetWear = new Color("252B35");         // su desgaste
+	public static readonly Color KitFloorWetEdge = Cyan;                         // luz del borde del suelo A
+	public static readonly Color KitLanePilot = new Color("245BFF");            // pilotos de carril del suelo A
+	public static readonly Color KitFloorWipeout = new Color("3D424D");         // suelo Wipeout HD
+	public static readonly Color KitFloorWipeoutWear = new Color("525866");
+	public static readonly Color KitFloorWipeoutEdge = new Color("CFE4FF");     // luz del borde del Wipeout HD
+	public static readonly Color KitKerbOrange = new Color("FF6A10");           // placas naranjas del piano
+	public static readonly Color KitKerbGraphite = new Color("1B1E24");         // placas grafito
+	public static readonly Color KitKerbJoint = new Color("FF9D32");            // junta de luz entre placas
+	public static readonly Color KitWearMetal = new Color("9EA3AB");            // metal que asoma con el desgaste
+	public static readonly Color KitBarrierPanel = new Color("808794");         // paneles claros de la barrera
+	public static readonly Color KitBarrierStripe = new Color("3B6CFF");        // franja azul del labio
+	public static readonly Color KitCrestStripe = new Color("FF9D32");          // la franja en el tramo de cresta
+	public static readonly Color KitChevron = new Color("FF8A2A");              // chevrons de curva (alternativa: Cyan)
 
 	// --- Menú principal ---
 	public static readonly Color MenuTitle = Cyan;                  // VECTORY

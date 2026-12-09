@@ -1,6 +1,8 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/track_slab/materials/M_TrackSlabBody.tres" id="2_m_trackslabbody"]
+[ext_resource type="Material" path="res://assets/track_kit/track_slab/materials/M_TrackSlabLight.tres" id="3_m_trackslablight"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,3 +11,7 @@ Glb = "res://assets/track_kit/track_slab/track_slab.glb"
 Manifest = "res://assets/track_kit/track_slab/track_slab.manifest.json"
 Kind = 0
 Object = "TrackSlabModule"
+Materials = Dictionary[String, Material]({
+"M_TrackSlabBody": ExtResource("2_m_trackslabbody"),
+"M_TrackSlabLight": ExtResource("3_m_trackslablight")
+})

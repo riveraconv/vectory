@@ -205,6 +205,16 @@ def oriented_cylinder(mesh, base, axis, radius, height, segments, material):
 # Filas cada 1 m (para doblar en curva). Junto al borde de cada bisel va una arista guarda a 1 mm, para que la máscara
 # de la junta (G) no se corra por el panel. anchors: lista de (cx, cz) con un hueco redondo (radio, hondo) en una celda
 # cuadrada de semilado anchor_cell; su pared y su fondo van con anchor_material, en otra parte.
+# Suelo continuo, sin juntas: plano en y = 0, en celdas de col_step × row_step m (para doblarlo con la pista y que las
+# luces tengan vértices donde apoyarse)
+def floor_flat(mesh, width, length, material, mask, uv, col_step=2.0, row_step=1.0):
+    cols = steps(0.0, width, col_step)
+    rows = steps(0.0, length, row_step)
+    mesh.part(mask, uv)
+    for k in range(len(rows) - 1):
+        height_band(mesh, cols, rows[k], rows[k + 1], lambda x, z: 0.0, material)
+
+
 def floor_panels(mesh, width, length, joints_x, joints_z, half, bevel, depth, material, panel_mask, uv,
                  anchors=(), anchor_radius=0.0, anchor_depth=0.0, anchor_cell=0.0, anchor_material=None,
                  anchor_mask=None, segments=16):

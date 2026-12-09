@@ -475,7 +475,9 @@ void vertex() {
 }
 void fragment() {
 	bool core = form.z > 0.5;
-	float v = fv;
+	// Con MSAA el fragmento del borde se evalúa algo fuera del triángulo y v pasa de 1: pow(1 − v) daba NaN, que el
+	// glow convertía en manchas blancas
+	float v = clamp(fv, 0.0, 1.0);
 	float n = fbm(vec2(ft * 1.6 + glow.w * 0.9, v * shape.x * 1.4 - glow.z));
 	float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	float edge = pow(face, core ? 0.8 : 1.6);

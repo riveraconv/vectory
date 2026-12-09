@@ -12,6 +12,8 @@ uniform float roughness = 0.9;
 void fragment() {
 	float wet = kit_wet(COLOR.g);
 	ALBEDO = kit_wet_albedo(mix(rubber_color.rgb, wear_color.rgb, COLOR.r), wet);
-	ROUGHNESS = kit_wet_roughness(kit_detail_roughness(roughness, kit_coord(UV, UV2)), wet);
-	NORMAL_MAP = kit_detail_normal(kit_coord(UV, UV2));
+	vec2 c = kit_coord(UV, UV2);
+	float fade = kit_detail_fade(fwidth(c));
+	ROUGHNESS = kit_spec_aa(kit_wet_roughness(kit_detail_roughness(roughness, c, fade), wet), dFdx(NORMAL), dFdy(NORMAL));
+	NORMAL_MAP = kit_detail_normal(c, fade);
 }

@@ -1,6 +1,9 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/kerb_ramp/materials/M_KerbRampOrange.tres" id="2_m_kerbramporange"]
+[ext_resource type="Material" path="res://assets/track_kit/kerb_ramp/materials/M_KerbRampGraphite.tres" id="3_m_kerbrampgraphite"]
+[ext_resource type="Material" path="res://assets/track_kit/kerb_ramp/materials/M_KerbRampJoint.tres" id="4_m_kerbrampjoint"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,4 +12,9 @@ Glb = "res://assets/track_kit/kerb_ramp/kerb_ramp.glb"
 Manifest = "res://assets/track_kit/kerb_ramp/kerb_ramp.manifest.json"
 Kind = 1
 Object = "KerbRampModule"
+Materials = Dictionary[String, Material]({
+"M_KerbRampOrange": ExtResource("2_m_kerbramporange"),
+"M_KerbRampGraphite": ExtResource("3_m_kerbrampgraphite"),
+"M_KerbRampJoint": ExtResource("4_m_kerbrampjoint")
+})
 Planner = 1

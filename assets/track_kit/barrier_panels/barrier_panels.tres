@@ -1,6 +1,8 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/barrier_panels/materials/M_BarrierPanelsPanel.tres" id="2_m_barrierpanelspanel"]
+[ext_resource type="Material" path="res://assets/track_kit/barrier_panels/materials/M_BarrierPanelsStripe.tres" id="3_m_barrierpanelsstripe"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,6 +11,11 @@ Glb = "res://assets/track_kit/barrier_panels/barrier_panels.glb"
 Manifest = "res://assets/track_kit/barrier_panels/barrier_panels.manifest.json"
 Kind = 0
 Object = "BarrierPanelsModule"
+Materials = Dictionary[String, Material]({
+"M_BarrierPanelsPanel": ExtResource("2_m_barrierpanelspanel"),
+"M_BarrierPanelsStripe": ExtResource("3_m_barrierpanelsstripe")
+})
 Replaces = PackedStringArray("barrier_lines_left", "barrier_lines_right", "curve_chevrons_left", "curve_chevrons_right")
 CurveChevrons = "barrier_chevron"
+PaintedLightsOnly = true
 CrestMaterial = "M_BarrierPanelsStripe"

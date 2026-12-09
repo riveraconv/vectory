@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/track_kit/kit_emissive.gdshader" id="1_shader"]
+
+[resource]
+resource_name = "M_BarrierPanelsStripe"
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/crest = true
+shader_parameter/light_energy = 2.2
+shader_parameter/pattern = 3
+shader_parameter/wave_amount = 1.6
+metadata/palette = {
+"base_color": "KitBarrierPanel",
+"crest_color": "KitCrestStripe",
+"light_color": "KitBarrierStripe"
+}

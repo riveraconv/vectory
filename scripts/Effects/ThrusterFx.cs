@@ -74,7 +74,7 @@ public sealed class ThrusterFxSettings
 	public float HeatWidth = 1.3f, HeatWidthLength = 0.25f;
 	public float HeatHeight = 1.1f, HeatHeightLength = 0.5f;
 	public float HeatBase = 0.25f, HeatPower = 0.75f, HeatBoost = 1f;
-	public float HeatDisplacement = 0.045f;
+	public float HeatDisplacement = 0.085f;
 	// El desplazamiento es en coordenadas de pantalla: sin esto, una nave lejana (plano pequeño) tomaría píxeles de muy
 	// lejos y se vería doble. Hasta HeatReferenceDistance m de la cámara, el de la maqueta (su cámara exterior); más
 	// lejos, × referencia / distancia; y de HeatFadeStart a HeatFadeEnd m se apaga del todo

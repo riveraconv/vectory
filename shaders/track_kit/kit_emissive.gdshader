@@ -1,6 +1,8 @@
 // KitEmissive (spec docs/circuito-kit-base.md, 4.1): luz incrustada. Donde la máscara B está encendida, el color de
 // Palette por la intensidad (> 1 entra en el glow), con un patrón sobre s; el resto, una base oscura con luz.
-// pattern: 0 fija, 1 pulso que viaja (kit_pulse), 2 parpadeo (kit_flicker). El reloj es vectory_time: en pausa se congela.
+// pattern: 0 fija, 1 pulso que viaja (kit_pulse), 2 parpadeo (kit_flicker), 3 ola que sigue a tu nave (7.1 de
+// circuito-suelo-pianos-barrera: base light_energy, ola wave_amount), 4 barrido de chevrons (7.2: base light_energy).
+// crest: la máscara A pasa al naranja de cresta con latido y sin ola (4.4). El reloj es vectory_time: en pausa se congela.
 shader_type spatial;
 render_mode cull_back;
 
@@ -17,15 +19,31 @@ uniform float pulse_spacing = 40.0;     // m
 uniform float pulse_width = 3.0;        // m
 uniform float flicker_cell = 4.0;       // m
 uniform float flicker_rate = 6.0;       // Hz
+uniform float wave_amount = 0.0;        // ola de tu nave (pattern 3)
+uniform bool crest = false;
+uniform vec3 crest_color = vec3(1.0, 0.616, 0.196);
 
 void fragment() {
 	float light = COLOR.b;
-	float k = 1.0;
-	if (pattern == 1)
-		k = mix(pattern_floor, 1.0, kit_pulse(UV2.x, pulse_speed, pulse_spacing, pulse_width));
-	else if (pattern == 2)
-		k = kit_flicker(UV2.x, flicker_cell, flicker_rate, pattern_floor);
+	vec3 c;
+	if (pattern == 3) {
+		float i = kit_ship_wave(UV2.x, light_energy, wave_amount);
+		c = kit_glow_color(light_color, i, light_energy);
+	} else if (pattern == 4) {
+		float i = kit_sweep(UV2.x, light_energy);
+		c = kit_glow_color(light_color, i, light_energy);
+	} else {
+		float k = 1.0;
+		if (pattern == 1)
+			k = mix(pattern_floor, 1.0, kit_pulse(UV2.x, pulse_speed, pulse_spacing, pulse_width));
+		else if (pattern == 2)
+			k = kit_flicker(UV2.x, flicker_cell, flicker_rate, pattern_floor);
+		c = light_color * light_energy * k;
+	}
+	if (crest)
+		c = mix(c, crest_color * kit_crest_beat(), COLOR.a);
 	ALBEDO = base_color.rgb * (1.0 - light);
-	ROUGHNESS = kit_detail_roughness(roughness, kit_coord(UV, UV2));
-	EMISSION = light_color * light_energy * light * k;
+	vec2 dc = kit_coord(UV, UV2);
+	ROUGHNESS = kit_spec_aa(kit_detail_roughness(roughness, dc, kit_detail_fade(fwidth(dc))), dFdx(NORMAL), dFdy(NORMAL));
+	EMISSION = c * light;
 }

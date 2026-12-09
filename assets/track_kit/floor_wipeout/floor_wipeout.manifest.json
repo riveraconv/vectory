@@ -1,6 +1,6 @@
 {
   "blender": "5.2.3 LTS",
-  "exported": "2026-12-07",
+  "exported": "2026-12-09",
   "piece": "floor_wipeout",
   "anchor": "axis",
   "referenceHalfWidth": 20.0,
@@ -17,7 +17,6 @@
   },
   "materials": [
     "M_FloorWipeoutPanel",
-    "M_FloorWipeoutAnchor",
     "M_FloorWipeoutEdge"
   ],
   "objects": [
@@ -25,15 +24,11 @@
       "name": "FloorWipeoutModule",
       "role": "module",
       "kind": "continuous",
-      "triangles": 4688,
+      "triangles": 240,
       "surfaces": [
         {
           "material": "M_FloorWipeoutPanel",
-          "triangles": 2784
-        },
-        {
-          "material": "M_FloorWipeoutAnchor",
-          "triangles": 1840
+          "triangles": 176
         },
         {
           "material": "M_FloorWipeoutEdge",

@@ -115,13 +115,21 @@ public partial class Track : Node3D
 
 	[ExportGroup("Kit de circuito")]
 	[Export] public float KitChunkLength = TrackChunker.DefaultChunkLength;   // m de s de cada trozo de malla (descarte por cámara)
-	[Export] public int KitLightCount = 6;              // luces reales del grupo (TrackLightPool)
-	[Export] public int KitLightReassignFrames = 3;     // cada cuántos frames se reasignan
-	[Export] public float KitLightFade = 0.25f;         // s de fundido al entrar y salir
-	[Export(PropertyHint.Range, "0,1,0.01")] public float KitWetness = 0f;   // humedad global (vectory_wetness)
+	[Export(PropertyHint.Range, "0,1,0.01")] public float KitWetness = 0f;   // humedad global sin suelo que la fije (vectory_wetness)
 	[Export] public TrackRenderProfile RenderProfile = new();
-	[Export] public float KitBarrierHeight = 1.48f;     // labio de la barrera del kit (base de las balizas de cresta)
+	[Export] public float KitBarrierHeight = 2.96f;     // labio de la barrera del kit, el del segundo nivel (base de las balizas de cresta)
+	[Export] public float KitPaintedGlow = 1.5f;   // brillo de las luces pintadas de la barrera × la energía de las reales
+	[Export] public float KitBlurFrom = 70f;       // m/s: desde aquí las luces de la barrera se difuminan con la velocidad
+	[Export] public float KitBlurTo = 110f;        // m/s: aquí ya están del todo (solo las pintadas, estiradas)
+	[Export] public float KitBlurStretch = 1f;     // con el difuminado entero, la estela de detrás es 1 + esto veces más larga
 	[Export] public float KitChevronSpacing = CurveChevronLayout.DefaultSpacing;   // m entre chevrons de la barrera del kit
+
+	[ExportGroup("Luces de la barrera")]
+	// Parpadeo propio de cada luz, en toda la vuelta (decisión del usuario, etapa 3 de circuito-suelo-pianos-barrera)
+	[Export] public float BarrierBlinkPeriod = 1.6f;    // s
+	[Export(PropertyHint.Range, "0.05,0.95,0.01")] public float BarrierBlinkDuty = 0.72f;   // parte encendida
+	[Export] public float BarrierBlinkFade = 0.18f;     // s de fundido
+	[Export(PropertyHint.Range, "0,1,0.01")] public float BarrierBlinkLow = 0f;   // brillo apagada
 
 	[ExportGroup("Pianos")]
 	[Export] public float KerbMinRadius = 600f;         // m: curvas más abiertas no llevan piano
@@ -339,17 +347,24 @@ void fragment() {
 		{
 			var kit = new Node3D { Name = "KitPieces" };
 			AddChild(kit);
-			List<KitLightPoint> lights = TrackKitBuilder.Build(kit, this, KitPlacements, _kitRegistry, KitChunkLength);
-			_kitUniforms = new TrackKitUniforms { Name = "KitUniforms", Track = this, Wetness = KitWetness };
-			AddChild(_kitUniforms);
-			if (lights.Count > 0)
+			List<KitLightPoint> lights = TrackKitBuilder.Build(kit, this, KitPlacements, _kitRegistry, KitChunkLength,
+				out KitLightRow row);
+			TrackPieceDef floor = FloorPiece();
+			var blink = new KitBlinkSettings
 			{
-				_kitLights = new TrackLightPool
-				{
-					Name = "KitLights", LightCount = KitLightCount, ReassignFrames = KitLightReassignFrames, FadeTime = KitLightFade
-				};
+				Period = BarrierBlinkPeriod, Duty = BarrierBlinkDuty, Fade = BarrierBlinkFade, Low = BarrierBlinkLow
+			};
+			_kitUniforms = new TrackKitUniforms
+			{
+				Name = "KitUniforms", Track = this, Wetness = floor != null && floor.Wetness >= 0f ? floor.Wetness : KitWetness,
+				LightRow = row, LightEnergy = lights.Count > 0 ? lights[0].Energy * KitPaintedGlow : 0f, Blink = blink, BlurStretch = KitBlurStretch
+			};
+			AddChild(_kitUniforms);
+			if (lights.Count > 0 && row.IsValid)
+			{
+				_kitLights = new TrackLightPool { Name = "KitLights", Track = this, Blink = blink };
 				AddChild(_kitLights);
-				_kitLights.Setup(lights, LapLength);
+				_kitLights.Setup(lights, LapLength, row.Spacing);
 			}
 		}
 	}
@@ -364,6 +379,8 @@ void fragment() {
 		RenderProfile.Apply(env);
 		if (!RenderProfile.ReflectionProbes || RenderProfile.ProbeSpacing <= 0f)
 			return;
+		TrackPieceDef floor = FloorPiece();
+		float probeIntensity = floor != null && floor.ProbeIntensity >= 0f ? floor.ProbeIntensity : 1f;
 		var probes = new Node3D { Name = "ReflectionProbes" };
 		AddChild(probes);
 		int count = Mathf.Max(1, Mathf.RoundToInt(LapLength / RenderProfile.ProbeSpacing));
@@ -380,9 +397,22 @@ void fragment() {
 				UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
 				BoxProjection = true,
 				ReflectionMask = TrackLightPool.KitLayer,
+				Intensity = probeIntensity,
 				CullMask = ~(Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer) & 0xFFFFFu
 			});
 		}
+	}
+
+	// La ficha del suelo montado (el sorteado), con su ajuste de ambiente (spec circuito-suelo-pianos-barrera, 3.4)
+	private TrackPieceDef FloorPiece()
+	{
+		foreach (KitPlacement p in KitPlacements)
+		{
+			TrackPieceDef def = _kitRegistry?.Find(p.PieceId);
+			if (def != null && def.Floor != FloorStyle.Random)
+				return def;
+		}
+		return null;
 	}
 
 	// Las naves para el kit (uniformes y luces): ranura 0 el jugador, 1–7 los rivales. Sin piezas, nada
@@ -390,7 +420,11 @@ void fragment() {
 	{
 		_kitUniforms?.SetShip(slot, s, lateral, speed, player);
 		if (player)
-			_kitLights?.SetPlayer(s);
+		{
+			float blur = KitLightPatterns.SpeedBlur(speed, KitBlurFrom, KitBlurTo);
+			_kitUniforms?.SetBlur(blur);
+			_kitLights?.SetPlayer(s, blur);
+		}
 	}
 
 	public void ClearKitShip(int slot) => _kitUniforms?.ClearShip(slot);

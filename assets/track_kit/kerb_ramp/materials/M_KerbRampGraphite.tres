@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/track_kit/kit_paint.gdshader" id="1_shader"]
+
+[resource]
+resource_name = "M_KerbRampGraphite"
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/clearcoat_amount = 1.0
+shader_parameter/clearcoat_roughness_value = 0.15
+shader_parameter/glow_amount = 2.0
+shader_parameter/glow_specular = 0.06
+shader_parameter/metallic = 0.5
+shader_parameter/roughness = 0.4
+metadata/palette = {
+"glow_color": "KitBarrierGlow",
+"metal_color": "KitWearMetal",
+"paint_color": "KitKerbGraphite"
+}

@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/barrier_panels/materials/M_BarrierPanelsChevron.tres" id="2_m_barrierpanelschevron"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,3 +10,6 @@ Glb = "res://assets/track_kit/barrier_panels/barrier_panels.glb"
 Manifest = "res://assets/track_kit/barrier_panels/barrier_panels.manifest.json"
 Kind = 2
 Object = "BarrierPanels"
+Materials = Dictionary[String, Material]({
+"M_BarrierPanelsChevron": ExtResource("2_m_barrierpanelschevron")
+})

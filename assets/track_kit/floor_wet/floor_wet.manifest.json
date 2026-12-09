@@ -1,6 +1,6 @@
 {
   "blender": "5.2.3 LTS",
-  "exported": "2026-12-07",
+  "exported": "2026-12-09",
   "piece": "floor_wet",
   "anchor": "axis",
   "referenceHalfWidth": 20.0,
@@ -25,11 +25,11 @@
       "name": "FloorWetModule",
       "role": "module",
       "kind": "continuous",
-      "triangles": 1020,
+      "triangles": 344,
       "surfaces": [
         {
           "material": "M_FloorWetPanel",
-          "triangles": 896
+          "triangles": 220
         },
         {
           "material": "M_FloorWetEdge",

@@ -3,11 +3,14 @@
 # Uso: art/blender/kit/run_kit.ps1 barrier_panels
 #
 # BarrierPanelsModule (continua, anclaje Borde, módulo de 4 m, los dos lados): perfil (x desde el borde, y) con la cara
-# interior en x = 0,5 (20,5 m del eje, donde está la colisión):
-# (0,5; 0) → (0,5; 1,25) → (0,58; 1,42) → (0,95; 1,48) → (1,05; 1,40) → (1,05; 0). Junta en cada extremo del módulo
+# interior en x = 0,5 (20,5 m del eje, donde está la colisión). Dos niveles (decisión del usuario en la etapa 3): el de
+# abajo, de 0 a 1,42, acaba en el bisel con la franja y la junta entre niveles; el de arriba, de 1,56 a 2,96, acaba en
+# otra junta igual (sin franja) y el labio:
+# (0,5; 0) → (0,5; 1,25) → (0,58; 1,42) → (0,58; 1,50) → (0,5; 1,56) → (0,5; 2,66) → (0,58; 2,80) → (0,58; 2,88) →
+# (0,5; 2,92) → (0,53; 2,95) → (0,95; 2,96) → (1,05; 2,88) → (1,05; 0). Sin más luces arriba. Junta en cada extremo del módulo
 # (ranura de 2 cm y 8 mm de hondo con bisel, más oscura: G), 4 tornillos por junta (a 8 cm de ella, a 0,31 y 1,69 m por
-# el perfil desde abajo), franja azul enrasada en el bisel de la cara al labio y el punto de luz L_BarrierGlow (uno de
-# cada 3 módulos: cada 12 m).
+# el perfil desde abajo, en cada nivel), franja azul enrasada en el bisel de la junta y el punto de luz L_BarrierGlow (uno de
+# cada 6 módulos: cada 24 m).
 # BarrierPanels (puntual): un chevron >> de curva, que se pinta sobre la cara interior (va a 1,5 cm de ella). Lo coloca
 # la disposición de chevrons por CurveWarnings (etapa 2); por las dos caras, para servir en las dos barreras.
 import math
@@ -43,7 +46,11 @@ CONTRACT = {
 
 FACE = 0.5
 BACK = 1.05
-TOP = 1.48
+TOP = 2.96                         # labio del segundo nivel
+# Junta entre niveles: del bisel (0,58; 1,42) sube recta hasta 1,50 y vuelve a la cara en 1,56
+JOINT_LOW, JOINT_HIGH = (0.58, 1.50), (FACE, 1.56)
+# Junta de arriba: bisel de la cara, fondo y vuelta a la cara bajo el labio
+UPPER_JOINT = [(FACE, 2.66), (0.58, 2.80), (0.58, 2.88), (FACE, 2.92), (0.53, 2.95)]   # y canto redondeado al labio
 # Bisel de la cara al labio, de (0,5; 1,25) a (0,58; 1,42), y la franja dentro de él entre y = 1,30 y 1,38
 BEVEL_FROM, BEVEL_TO = (FACE, 1.25), (0.58, 1.42)
 
@@ -55,10 +62,11 @@ def on_bevel(y):
 
 STRIPE = (on_bevel(1.30), on_bevel(1.38))
 DIRT = 0.15                        # suciedad (G) en los 15 cm de abajo
-WEAR_FROM, WEAR_SPAN = 1.25, 0.23  # desgaste (R) del labio: de 0 en y = 1,25 a 1 en 1,48
+WEAR_FROM, WEAR_SPAN = 2.90, 0.06  # desgaste (R) del labio: de 0 en y = 2,90 a 1 en 2,96
+LEVEL_JOINTS = ((1.40, 1.58), (2.78, 2.90))   # suciedad (G) en las juntas
 # Perfil de abajo arriba por la cara, el labio y la espalda (y = 0,15 y 1,25 en la espalda: guardas de las máscaras)
-PROFILE = [(FACE, 0.0), (FACE, DIRT), (FACE, 1.25), STRIPE[0], STRIPE[1], BEVEL_TO, (0.95, TOP), (BACK, 1.40),
-           (BACK, 1.25), (BACK, DIRT), (BACK, 0.0)]
+PROFILE = [(FACE, 0.0), (FACE, DIRT), (FACE, 1.25), STRIPE[0], STRIPE[1], BEVEL_TO, JOINT_LOW, JOINT_HIGH,
+           *UPPER_JOINT, (0.95, TOP), (BACK, 2.88), (BACK, 2.73), (BACK, DIRT), (BACK, 0.0)]
 # Recorrido con la normal hacia fuera (a la derecha del avance): de la espalda abajo a la cara abajo
 WALK = list(reversed(PROFILE))
 STRIPE_SEG = WALK.index(STRIPE[1])          # tramo de la franja: de STRIPE[1] a STRIPE[0]
@@ -72,11 +80,11 @@ BOLT_RADIUS = 0.04
 BOLT_HEIGHT = 0.01
 BOLT_SINK = 0.003
 BOLT_FROM_JOINT = 0.08
-BOLT_ARC = (0.31, 1.69)            # por el perfil, desde abajo
+BOLT_ARC = (0.31, 1.13, 1.82, 2.55)   # por el perfil, desde abajo: dos por nivel
 BEVEL = 0.008
 
 LIGHT = (0.4, 1.34, 2.0)           # L_BarrierGlow
-LIGHT_EVERY = 3
+LIGHT_EVERY = 6                    # una cada 24 m por lado (decisión del usuario en la etapa 3: eran 12 m)
 
 CHEVRON_X = 0.005                  # semigrueso de la placa del chevron
 CHEVRON_CENTERS = (-0.45, 0.45)    # los dos > de cada chevron, en z
@@ -98,6 +106,9 @@ def panel_mask(p):
     joint = in_joint(p)
     r = max(kit.clamp01((p[1] - WEAR_FROM) / WEAR_SPAN), 0.6 if joint else 0.0)
     g = max(kit.clamp01(1.0 - p[1] / DIRT), 1.0 if joint else 0.0)
+    for lo, hi in LEVEL_JOINTS:
+        if lo <= p[1] <= hi and p[0] < BACK - 0.01:
+            g = max(g, 0.8)
     return (r, g, 0.0, 0.0)
 
 
@@ -205,7 +216,7 @@ def build_chevron():
 def build(mats, root, collection):
     module = kit.mesh_object("BarrierPanelsModule", build_module(), mats, root, collection, bevel=BEVEL)
     chevron = kit.mesh_object("BarrierPanels", build_chevron(), mats, root, collection)
-    kit.point("L_BarrierGlow", module, collection, LIGHT, color="KitBarrierGlow", energy=6.0, range=16.0,
+    kit.point("L_BarrierGlow", module, collection, LIGHT, color="KitBarrierGlow", energy=8.0, range=16.0,
               every=LIGHT_EVERY)
     return {"BarrierPanelsModule": module, "BarrierPanels": chevron}
 
@@ -225,7 +236,7 @@ def preview_colors(mats):
 
 
 # Barrera en los dos lados; chevrons en la izquierda de z = 30 a 90 (la exterior de una curva a la derecha); luces
-# reales en los puntos L_BarrierGlow (uno de cada 3 módulos)
+# reales en los puntos L_BarrierGlow (uno de cada 6 módulos)
 def preview_set(objs):
     hw = kit.TRACK_HALF_WIDTH
     module = objs["BarrierPanelsModule"]
@@ -245,7 +256,8 @@ def preview_set(objs):
 
 def previews(scene, out, objs, mats):
     details = [
-        ("detail_lip", (19.2, 1.9, 21.6), (20.7, 1.35, 24.0), 35),
+        ("detail_lip", (19.2, 3.4, 21.6), (20.7, 2.85, 24.0), 35),
+        ("detail_level_joint", (19.2, 1.9, 21.6), (20.7, 1.45, 24.0), 35),
         ("detail_joint_bolts", (19.3, 1.0, 22.6), (20.5, 0.8, 24.0), 40),
         ("detail_chevrons", (-15.0, 1.6, 40.0), (-20.5, 0.7, 50.0), 40),
     ]

@@ -1,6 +1,9 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/floor_wet/materials/M_FloorWetPanel.tres" id="2_m_floorwetpanel"]
+[ext_resource type="Material" path="res://assets/track_kit/floor_wet/materials/M_FloorWetEdge.tres" id="3_m_floorwetedge"]
+[ext_resource type="Material" path="res://assets/track_kit/floor_wet/materials/M_FloorWetLane.tres" id="4_m_floorwetlane"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,5 +12,12 @@ Glb = "res://assets/track_kit/floor_wet/floor_wet.glb"
 Manifest = "res://assets/track_kit/floor_wet/floor_wet.manifest.json"
 Kind = 0
 Object = "FloorWetModule"
+Materials = Dictionary[String, Material]({
+"M_FloorWetPanel": ExtResource("2_m_floorwetpanel"),
+"M_FloorWetEdge": ExtResource("3_m_floorwetedge"),
+"M_FloorWetLane": ExtResource("4_m_floorwetlane")
+})
 Floor = 1
 Replaces = PackedStringArray("track_lines")
+Wetness = 1.0
+ProbeIntensity = 0.5

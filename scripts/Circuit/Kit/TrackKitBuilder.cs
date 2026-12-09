@@ -28,11 +28,22 @@ public static class TrackKitBuilder
 		public Dictionary<(string Object, string Material), KitSurface> Surfaces;
 	}
 
-	// Devuelve los puntos de luz (L_*) de las piezas colocadas, ya en el mundo, para TrackLightPool
+	// Las piezas van en la capa 1 (la de las luces del kit y las sondas de reflejo) y en la de pista, la que iluminan las
+	// luces de las naves (spec circuito-suelo-pianos-barrera, 8.6)
+	public const uint KitLayers = 1u | Vectory.Ship.ShipWorldLights.TrackLightLayer;
+	// Capa que iluminan las luces reales de la barrera (TrackLightPool). La llevan todas las piezas menos las de
+	// TrackPieceDef.PaintedLightsOnly (la barrera: sus luces, solo pintadas, alargadas en horizontal)
+	public const uint RealLitLayer = 1u << 12;
+
+	private static uint LayersOf(TrackPieceDef def) => def != null && def.PaintedLightsOnly ? KitLayers : KitLayers | RealLitLayer;
+
+	// Devuelve los puntos de luz (L_*) de las piezas colocadas, ya en el mundo, para TrackLightPool, y en row la fila de
+	// luces de la primera pieza continua que las lleva (la barrera), para el brillo pintado de los shaders
 	public static List<KitLightPoint> Build(Node3D parent, Track track, IReadOnlyList<KitPlacement> placements,
-		TrackKitRegistry registry, float chunkLength)
+		TrackKitRegistry registry, float chunkLength, out KitLightRow row)
 	{
 		var lights = new List<KitLightPoint>();
+		row = default;
 		if (placements.Count == 0)
 			return lights;
 
@@ -55,6 +66,8 @@ public static class TrackKitBuilder
 			if (!bent.TryGetValue(piece.Def.Id, out Dictionary<string, KitMeshData> byMaterial))
 				bent[piece.Def.Id] = byMaterial = new Dictionary<string, KitMeshData>();
 			BendPlacement(track, piece, placement, byMaterial, lights);
+			if (!row.IsValid && placement.Kind == KitPieceKind.Continuous)
+				row = LightRow(track, piece);
 		}
 
 		foreach (KeyValuePair<string, Dictionary<string, KitMeshData>> pair in bent)
@@ -79,13 +92,28 @@ public static class TrackKitBuilder
 					mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, WithTangents(Arrays(data)));
 					mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, MaterialFor(piece.Def, material, materials));
 				}
-				parent.AddChild(new MeshInstance3D { Name = $"Kit_{pair.Key}_{chunk.Key}", Mesh = mesh });
+				parent.AddChild(new MeshInstance3D { Name = $"Kit_{pair.Key}_{chunk.Key}", Mesh = mesh, Layers = LayersOf(piece.Def) });
 			}
 		}
 		return lights;
 	}
 
 	// ---------- Continuas y por tramos ----------
+
+	// La fila de una pieza continua con un punto de luz: cada "every" módulos, en su z escalada
+	private static KitLightRow LightRow(Track track, Loaded piece)
+	{
+		foreach (KitManifestLight l in piece.Manifest.Lights)
+		{
+			if (l.Object != piece.Def.Object || l.Position.Length < 3)
+				continue;
+			KitRun run = TrackKitLayout.Continuous(track.LapLength, piece.Manifest.ModuleLength ?? 0f);
+			int every = System.Math.Max(1, l.Every);
+			return new KitLightRow(every * run.ModuleLength, run.Start + l.Position[2] * run.Scale,
+				(run.Count + every - 1) / every);
+		}
+		return default;
+	}
 
 	private static void BendPlacement(Track track, Loaded piece, KitPlacement placement,
 		Dictionary<string, KitMeshData> byMaterial, List<KitLightPoint> lights)
@@ -145,7 +173,7 @@ public static class TrackKitBuilder
 			var local = new NVec3(l.Position[0], l.Position[1], l.Position[2]);
 			KitBend lb = KitBend.Kit(s0, zScale, piece.Manifest.AnchorOf(null), halfWidth, xScale, side);
 			NVec3 world = TrackBender.BendPoint(local, lb, frame, out float ls);
-			lights.Add(new KitLightPoint(world, ls, l.Energy, l.Range, l.Color));
+			lights.Add(new KitLightPoint(world, ls, l.Energy, l.Range, l.Color, side > 0f ? 1 : -1));
 		}
 		foreach (KeyValuePair<(string Object, string Material), KitSurface> s in piece.Surfaces)
 		{
@@ -206,7 +234,8 @@ public static class TrackKitBuilder
 		{
 			Name = $"Kit_{piece.Def.Id}_point{index}",
 			Mesh = mesh,
-			Transform = new Transform3D(new Basis(G(x), G(y), G(z)), G(origin))
+			Transform = new Transform3D(new Basis(G(x), G(y), G(z)), G(origin)),
+			Layers = LayersOf(piece.Def)
 		});
 
 		// Sus luces: un punto (px, py, pz) de la pieza sin reflejar queda en origen − x·px + y·py + z·pz
@@ -215,7 +244,7 @@ public static class TrackKitBuilder
 			if (l.Object != piece.Def.Object || l.Position.Length < 3)
 				continue;
 			NVec3 world = origin - x * l.Position[0] + y * l.Position[1] + z * l.Position[2];
-			lights.Add(new KitLightPoint(world, placement.At, l.Energy, l.Range, l.Color));
+			lights.Add(new KitLightPoint(world, placement.At, l.Energy, l.Range, l.Color, placement.Lateral >= 0f ? 1 : -1));
 		}
 	}
 

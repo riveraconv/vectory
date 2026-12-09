@@ -553,7 +553,9 @@ public partial class Cockpit3DView : CanvasLayer
 			TransparentBg = true,
 			HandleInputLocally = false,
 			GuiDisableInput = true,
-			Msaa3D = GetViewport().Msaa3D,
+			// Sin el MSAA del mundo: en la cabina doblaba el coste de la gráfica (6,5 frente a 3,4 ms) y su contorno ya
+			// se veía bien sin él
+			Msaa3D = Viewport.Msaa.Disabled,
 			ScreenSpaceAA = GetViewport().ScreenSpaceAA,
 			PositionalShadowAtlasSize = 0   // ninguna omni proyecta sombra
 		};

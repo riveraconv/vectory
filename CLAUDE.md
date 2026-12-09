@@ -58,6 +58,7 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 - Úsalo para herramientas fuera de Blender: comprobar manifiestos `.manifest.json`, comparar dos ejecuciones de un script del kit, generar o revisar datos de prueba, pequeñas utilidades.
 - Los scripts del kit de circuito (`art/blender/kit/*.py`) **no** se ejecutan con este Python: se lanzan siempre con Blender (`blender -b --factory-startup --python ...` o `run_kit.ps1`), que usa el suyo.
 - Paquetes: instálalos con `pip install --user <paquete>` y apunta aquí cuáles se han instalado y para qué. No metas un `venv` en el repo sin avisar.
+- Instalados: Pillow (recortar, juntar y comparar capturas de las pruebas).
 - Ningún script de Python forma parte del juego: el juego sigue siendo Godot + C#.
 
 ## Reglas que no se pueden romper

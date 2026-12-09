@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/track_kit/kit_emissive.gdshader" id="1_shader"]
+
+[resource]
+resource_name = "M_KerbRampJoint"
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/light_energy = 0.9
+metadata/palette = {
+"base_color": "KitKerbGraphite",
+"light_color": "KitKerbJoint"
+}

@@ -4,32 +4,31 @@ using Vectory.Core;
 
 namespace Vectory.Circuit;
 
-// Luces reales del kit de circuito (spec docs/circuito-kit-base.md, 4.4): un grupo fijo de OmniLight3D sin sombras que
-// se recolocan en los puntos L_* más cercanos al jugador, con fundido (el reparto es KitLightPool, puro). Solo iluminan
-// la capa 1, la de las piezas: las naves (capas propias) no cambian. Hijo de Track; Main le pasa la s del jugador.
+// Luces reales de la barrera del kit (spec docs/circuito-suelo-pianos-barrera.md, 4.5): un grupo fijo de OmniLight3D
+// sin sombras, cuatro por lado, en los puntos L_* de alrededor de tu nave, con su parpadeo; el reparto y la energía son
+// de BarrierLightLayout (puro). Solo iluminan la capa TrackKitBuilder.RealLitLayer, la de las piezas menos la barrera:
+// las naves (capas propias) no cambian. Hijo de
+// Track; Track le pasa la s del jugador y el reloj sale de sus elementos (se congela en pausa).
 public partial class TrackLightPool : Node3D
 {
-	public const uint KitLayer = 1u;
+	public const uint KitLayer = TrackKitBuilder.RealLitLayer;
 
-	public int LightCount = 6;
-	public int ReassignFrames = 3;
-	public float FadeTime = 0.25f;
+	public Track Track;
+	public KitBlinkSettings Blink = new();
 
-	private KitLightPool _pool;
+	private BarrierLightLayout _layout;
 	private OmniLight3D[] _lights;
 	private int[] _shown;          // punto que tiene puesto cada luz (para no recolocarla cada frame)
-	private float[] _colorEnergy;  // energía de cada punto
 	private Color[] _colors;
 	private float _playerS;
+	private float _blur;
 	private bool _hasPlayer;
-	private int _frame;
 
-	public void Setup(IReadOnlyList<KitLightPoint> points, float lapLength)
+	public void Setup(IReadOnlyList<KitLightPoint> points, float lapLength, float spacing)
 	{
-		_pool = new KitLightPool(points, LightCount, lapLength);
-		IReadOnlyList<KitLightPoint> sorted = _pool.Points;
+		_layout = new BarrierLightLayout(points, lapLength, spacing);
+		IReadOnlyList<KitLightPoint> sorted = _layout.Points;
 		_colors = new Color[sorted.Count];
-		_colorEnergy = new float[sorted.Count];
 		for (int i = 0; i < sorted.Count; i++)
 		{
 			if (!Palette.TryGet(sorted[i].Color, out _colors[i]))
@@ -37,10 +36,9 @@ public partial class TrackLightPool : Node3D
 				GD.PushWarning($"TrackKit: light color '{sorted[i].Color}' not in Palette; using Cyan");
 				_colors[i] = Palette.Cyan;
 			}
-			_colorEnergy[i] = sorted[i].Energy;
 		}
-		_lights = new OmniLight3D[_pool.Slots];
-		_shown = new int[_pool.Slots];
+		_lights = new OmniLight3D[_layout.Slots];
+		_shown = new int[_layout.Slots];
 		for (int i = 0; i < _lights.Length; i++)
 		{
 			_lights[i] = new OmniLight3D
@@ -56,25 +54,26 @@ public partial class TrackLightPool : Node3D
 		}
 	}
 
-	public void SetPlayer(float s)
+	// blur: difuminado por velocidad (0–1); con 1 estas luces quedan apagadas y las pintan los shaders
+	public void SetPlayer(float s, float blur)
 	{
 		_playerS = s;
+		_blur = blur;
 		_hasPlayer = true;
 	}
 
 	public override void _Process(double delta)
 	{
-		if (_pool == null || _lights.Length == 0 || _pool.Points.Count == 0)
+		if (_layout == null || !_hasPlayer || _layout.Points.Count == 0)
 			return;
-		if (_hasPlayer && _frame++ % System.Math.Max(1, ReassignFrames) == 0)
-			_pool.Assign(_playerS);
-		_pool.Fade((float)delta, FadeTime);
+		_layout.Update(_playerS, Track?.Elements?.Time ?? 0f, Blink, _blur);
 
-		IReadOnlyList<KitLightPoint> points = _pool.Points;
+		IReadOnlyList<KitLightPoint> points = _layout.Points;
 		for (int i = 0; i < _lights.Length; i++)
 		{
-			int p = _pool.PointOf(i);
+			int p = _layout.PointOf(i);
 			OmniLight3D light = _lights[i];
+			// Apagada por el parpadeo se queda visible con energía 0: así no se enciende y apaga el nodo cada ciclo
 			if (p < 0)
 			{
 				if (light.Visible)
@@ -82,6 +81,7 @@ public partial class TrackLightPool : Node3D
 				_shown[i] = -1;
 				continue;
 			}
+			float energy = _layout.EnergyOf(i);
 			if (_shown[i] != p)
 			{
 				_shown[i] = p;
@@ -90,7 +90,7 @@ public partial class TrackLightPool : Node3D
 				light.LightColor = _colors[p];
 				light.OmniRange = points[p].Range;
 			}
-			light.LightEnergy = _colorEnergy[p] * _pool.WeightOf(i);
+			light.LightEnergy = energy;
 			if (!light.Visible)
 				light.Visible = true;
 		}

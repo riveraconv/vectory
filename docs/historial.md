@@ -1424,6 +1424,24 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (TIME TRIAL con el piloto, sin vsync, 1600×900, 40 s, contra el commit anterior en la misma máquina): `circuit_01` 2,27 → 3,08 ms de media, p99 2,78 → 3,70, peor 7,2 → 11,7 en cabina y 16,6 → 17,4 en persecución (ahora tiene piezas y con ellas el perfil de render); Circuit_Tunnel-Test 2,68 → 2,77, p99 3,03 → 3,15–3,33, peor ~42 ms en las dos versiones (ya estaba; causa sin buscar). Todo con el material provisional.
 - Trampas: los `.glb` nuevos necesitan su `.import` (`--headless --import`) antes de cargarlos con `GD.Load`; con el material provisional gris la barrera solo se distingue del suelo en vistas bajas.
 
+## Suelo, pianos y barrera: etapa 3, materiales y luz
+
+(spec `docs/circuito-suelo-pianos-barrera.md`, pasa a v1.2 con los cambios de esta etapa): hecha, validada por el usuario jugando.
+
+- Materiales finales de las 5 piezas en `assets/track_kit/<pieza>/materials/` (colores de `Palette` por el metadato `palette`), presets por suelo (`Wetness`, `ProbeIntensity` en la ficha), ola, barrido de chevrons y latido de cresta, y las piezas en la capa de pista. `KitLightPool` se sustituye por `BarrierLightLayout` (luces reales por lado) y `KitLightPatterns` (ola, barrido, latido, parpadeo, difuminado), puros.
+- Se aparta de la spec (decisiones del usuario; el detalle, en la spec v1.2):
+  - Suelos continuos, sin juntas ni anclajes, más claros y rugosos.
+  - Barrera a dos niveles (2,96 m) con dos juntas; `Track.KitBarrierHeight` = 2,96. Su detalle va sobre (s, altura): sobre la UV2 se estiraba en vertical («telón metálico»).
+  - Luces de la barrera cada 24 m por lado, enfrentadas, energía 8 y todas encendidas en la vuelta: reales cerca de la nave y pintadas lejos (× 1,5), con parpadeo propio (1,6 s, 72 %). Ventana `dd` de 2 separaciones (con 2,6 entraban a 0,44). Las reales no alumbran la barrera (capa `RealLitLayer`): en su cara son pintadas, alargadas en horizontal (`glow_shape`), porque la real hacía una columna. De 70 a 110 m/s las reales se apagan y las pintadas dejan estela hacia atrás.
+  - MSAA 3D 4× en el proyecto, manteniendo los charcos con SSR (SMAA apenas ayudaba con las líneas finas lejanas). Antialiasing especular (Kaplanyan–Hoffman) y detalle que se apaga por huella de píxel en los shaders del kit; el limitador de rugosidad global sigue apagado (mata el carbono de la cabina). La cabina 3D va sin MSAA.
+- Medido (`circuit_01`, piloto, sin vsync, 1600×900, 40 s): persecución 3,4–3,6 ms de media, p99 ~4,2; cabina 5,0–5,1, p99 ~5,6–6 (antes de la etapa, 3,08 de media en persecución). La cabina con MSAA costaba 6,5 ms de media; sin él en su `SubViewport`, 4,7; la segunda planta de la barrera suma ~0,3 ms. Picos de 120–140 ms solo en las pasadas con captura (el frame de guardar la imagen).
+- Trampas:
+  - Con MSAA, el fragmento del borde se evalúa algo fuera del triángulo: en la llama de las toberas `v` pasaba de 1 y `pow(1 − v)` daba NaN, que el glow convertía en manchas blancas (se acota `v`). No era el calor (`hint_screen_texture` funciona con MSAA).
+  - Con MSAA + SSR, los tornillos y juntas metálicos de menos de un píxel daban puntos blancos: el desgaste se apaga con `fwidth`.
+  - `FloorStyle` en un `.tres` tiene que ir después de la línea `script =` del recurso `TrackDefinition`, o se ignora (y hay subrecursos con su propio `script =` antes).
+  - La cámara (C) se lee en `_UnhandledKeyInput`: para cambiarla en una prueba hace falta un `InputEventKey`, no la acción; y durante la cuenta atrás no responde.
+  - `run_kit.ps1` desde Bash necesita `powershell -ExecutionPolicy Bypass -File`.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

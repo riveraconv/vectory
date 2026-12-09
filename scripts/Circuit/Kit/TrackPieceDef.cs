@@ -23,10 +23,17 @@ public partial class TrackPieceDef : Resource
 	// Spec docs/circuito-suelo-pianos-barrera.md:
 	// Suelo al que pertenece la pieza: solo se monta si es el sorteado (Random = no es un suelo: se monta siempre)
 	[Export] public FloorStyle Floor = FloorStyle.Random;
+	// Ajuste de ambiente de un suelo (spec circuito-suelo-pianos-barrera, 3.4): humedad global y fuerza de las sondas de
+	// reflejo con él montado; −1, sin ajuste
+	[Export] public float Wetness = -1f;
+	[Export] public float ProbeIntensity = -1f;
 	// Colocada sin Spans, sus tramos los calcula este planificador (pianos: KerbPlanner)
 	[Export] public KitSpanPlanner Planner = KitSpanPlanner.None;
 	// Id de la pieza puntual de chevron que lleva en los avisos de curva (vacío: ninguno)
 	[Export] public string CurveChevrons = "";
 	// Material cuya máscara A recibe el tramo de cresta (CrestStripe): 1 en naranja, 0 fuera
 	[Export] public string CrestMaterial = "";
+	// Sin las luces reales de la barrera (TrackLightPool): sus materiales pintan el brillo de todas (la barrera, para que
+	// en su cara la luz quede alargada en horizontal y no suba y baje por todo el alto)
+	[Export] public bool PaintedLightsOnly = false;
 }

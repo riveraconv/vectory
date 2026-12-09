@@ -6,6 +6,10 @@
 global uniform float vectory_time;      // s de carrera; se congela en pausa
 global uniform float vectory_wetness;   // humedad global (0–1)
 global uniform sampler2D vectory_ships; // 8 × 1: por nave (s, lateral, velocidad, 1 jugador / 0 rival / −1 vacío)
+global uniform vec4 vectory_player;          // tu nave: s, largo de la vuelta, medio ancho de la pista, 1 si hay nave
+global uniform vec4 vectory_barrier_lights;  // fila de luces de la barrera: separación, s de la primera, cuántas, energía
+global uniform vec4 vectory_blink;           // parpadeo de esas luces: periodo, parte encendida, fundido (s), brillo apagada
+global uniform vec4 vectory_motion;          // x difuminado por velocidad 0–1 (las reales bajan a w · (1 − x)), y estiramiento
 
 uniform float detail_scale = 0.35;      // m: tamaño del grano del detalle procedural
 uniform float detail_roughness = 0.12;  // cuánto varía la rugosidad con el detalle
@@ -46,18 +50,39 @@ float kit_detail(vec2 uv2) {
 	return 0.65 * kit_noise(p) + 0.35 * kit_noise(p * 2.7 + 17.0);
 }
 
-// Rugosidad con el detalle (±detail_roughness / 2)
-float kit_detail_roughness(float roughness, vec2 uv2) {
-	return clamp(roughness + (kit_detail(uv2) - 0.5) * detail_roughness, 0.02, 1.0);
+// Cuánto detalle cabe en el píxel: 1 de cerca, 0 cuando un píxel cubre media celda o más. Sin él, el ruido fino
+// chisporrotea a partir de 10–20 m (la pista se ve muy rasante). fw: fwidth de las coordenadas del detalle, que hay que
+// sacar en fragment()
+float kit_detail_fade(vec2 fw) {
+	float cells = max(fw.x, fw.y) / max(detail_scale, 1e-3);
+	return 1.0 - smoothstep(0.12, 0.5, cells);
+}
+
+// Rugosidad con el detalle (±detail_roughness / 2), apagado con la distancia por fade
+float kit_detail_roughness(float roughness, vec2 uv2, float fade) {
+	return clamp(roughness + (kit_detail(uv2) - 0.5) * detail_roughness * fade, 0.02, 1.0);
+}
+
+// Antialiasing del brillo (Kaplanyan y Hoffmann, el mismo cálculo que el limitador de rugosidad de Godot, que está
+// apagado en project.godot por el carbono de la cabina): sube la rugosidad donde la normal cambia mucho de un píxel al
+// siguiente, en los biseles y las aristas de lejos. dx, dy: dFdx y dFdy de NORMAL, sacados en fragment()
+const float SPEC_AA_VARIANCE = 0.25;
+const float SPEC_AA_LIMIT = 0.18;
+float kit_spec_aa(float roughness, vec3 dx, vec3 dy) {
+	float variance = SPEC_AA_VARIANCE * (dot(dx, dx) + dot(dy, dy));
+	float a = roughness * roughness;
+	return sqrt(sqrt(a * a + min(2.0 * variance, SPEC_AA_LIMIT)));
 }
 
 // Mapa de normales del detalle, en espacio tangente (para NORMAL_MAP): el gradiente del ruido
-vec3 kit_detail_normal(vec2 uv2) {
+vec3 kit_detail_normal(vec2 uv2, float fade) {
+	if (fade <= 0.0)
+		return vec3(0.5, 0.5, 1.0);
 	float e = detail_scale * 0.25;
 	float h = kit_detail(uv2);
 	float hx = kit_detail(uv2 + vec2(e, 0.0));
 	float hy = kit_detail(uv2 + vec2(0.0, e));
-	vec2 g = vec2(h - hx, h - hy) * detail_normal * 4.0;
+	vec2 g = vec2(h - hx, h - hy) * detail_normal * 4.0 * fade;
 	return normalize(vec3(g, 1.0)) * 0.5 + 0.5;
 }
 
@@ -99,4 +124,103 @@ float kit_flicker(float s, float cell, float rate, float low) {
 // Datos de la nave i (0–7) de vectory_ships
 vec4 kit_ship(int i) {
 	return texelFetch(vectory_ships, ivec2(i, 0), 0);
+}
+
+// ---------- Luces animadas (spec docs/circuito-suelo-pianos-barrera.md, 7 y 4.4; las mismas cuentas que KitLightPatterns) ----------
+
+// s − s0 envuelta a ± media vuelta
+float kit_wrap(float ds, float lap) {
+	return lap > 0.0 ? ds - floor(ds / lap + 0.5) * lap : ds;
+}
+
+// 7.1: base + ola con el pico 10 m por delante de tu nave
+float kit_ship_wave(float s, float base_i, float wave) {
+	if (vectory_player.w <= 0.0)
+		return base_i;
+	float x = (kit_wrap(s - vectory_player.x, vectory_player.y) - 10.0) / 26.0;
+	return base_i + wave * exp(-x * x);
+}
+
+// 7.1: el color C · I, hacia blanco cuanto más pasa de su base
+vec3 kit_glow_color(vec3 c, float i, float base_i) {
+	return mix(c * i, c * 0.4 + vec3(0.6), clamp((i - base_i) / 6.0, 0.0, 0.5));
+}
+
+// 7.2: barrido de los chevrons en el sentido de la marcha
+float kit_sweep(float s, float base_i) {
+	float f = fract(2.2 * vectory_time - s / 45.0);
+	float x = (f - 0.5) / 0.07;
+	return base_i + 2.2 * exp(-x * x);
+}
+
+// 4.4: latido del tramo de cresta, de ×0,9 a ×1,5 a 0,8 Hz
+float kit_crest_beat() {
+	return 2.2 * (1.2 + 0.3 * sin(6.2831853 * 0.8 * vectory_time));
+}
+
+// Parpadeo de la luz n.º j de un lado (KitLightPatterns.Blink)
+float kit_blink(float j, bool left) {
+	float period = max(vectory_blink.x, 0.05);
+	float f = clamp(vectory_blink.z / period, 1e-4, 0.5);
+	float duty = clamp(vectory_blink.y, f, 1.0 - f);
+	float phase = fract(j * 0.618034 + (left ? 0.5 : 0.0));
+	float u = fract(vectory_time / period + phase);
+	float on = smoothstep(0.0, f, u) * (1.0 - smoothstep(duty, duty + f, u));
+	return mix(vectory_blink.w, 1.0, on);
+}
+
+// Brillo pintado de la fila de luces de la barrera (decisión del usuario, etapa 3: encendidas en toda la vuelta, cada una
+// con su parpadeo) sobre una superficie en (s, lateral, altura). Las tres más cercanas de su lado, como una OmniLight3D
+// (atenuación de Godot con decay 1), menos lo que ya dan las reales junto a tu nave (BarrierLightLayout: 1 − w) y con
+// su mismo empuje. facing: 0 superficie hacia arriba (suelo, piano), 1 cara de la barrera (sin término de ángulo).
+// offset: (m por fuera del borde, altura) de la luz; range: su alcance. Devuelve la energía que llega (× color × albedo).
+// shape: (estiramiento a lo largo, aplastado en alto) de la mancha; painted_only: sin luces reales en esta pieza (la
+// barrera), así pinta también las de junto a tu nave
+float kit_barrier_glow_shaped(float s, float lateral, float height, float facing, vec2 offset, float range, vec2 shape,
+		bool painted_only) {
+	float sp = vectory_barrier_lights.x;
+	float count = vectory_barrier_lights.z;
+	if (sp <= 0.0 || count < 1.0)
+		return 0.0;
+	float lap = vectory_player.y;
+	float side = lateral >= 0.0 ? 1.0 : -1.0;
+	float first = vectory_barrier_lights.y;
+	float dl = lateral - side * (vectory_player.z + offset.x);
+	float dh = (height - offset.y) * shape.y;
+	float j0 = floor((s - first) / sp + 0.5);
+	// Difuminado con la velocidad: estela hacia atrás de cada luz (contra la marcha, hacia tu nave), nítida por delante;
+	// baja algo su pico para no ganar luz
+	float blur = vectory_motion.x;
+	float stretch = max(vectory_motion.y, 1.0);
+	float total = 0.0;
+	// Las luces que llegan: hasta range · stretch m a lo largo (sin estirar, la del tramo y sus dos vecinas)
+	int reach = clamp(int(ceil(range * stretch * shape.x / sp - 0.5)), 1, 4);
+	for (int k = -reach; k <= reach; k++) {
+		float j = mod(j0 + float(k), count);
+		float ls = first + j * sp;
+		float ds = kit_wrap(s - ls, lap) / shape.x;
+		if (ds < 0.0)
+			ds /= stretch;
+		float d = sqrt(ds * ds + dl * dl + dh * dh);
+		float nd = d / range;
+		nd = max(1.0 - nd * nd * nd * nd, 0.0);
+		float att = nd * nd / max(d, 0.05);
+		// En la cara de la barrera la luz real va casi rasante: se ve por su reflejo, no por el difuso
+		float ndl = mix(clamp(-dh / max(d, 1e-3), 0.0, 1.0), 1.0, facing);
+		float share = 1.0;
+		float boost = 1.0;
+		if (vectory_player.w > 0.0) {
+			float dp = kit_wrap(ls - vectory_player.x, lap);
+			float dd = abs(dp) / (2.0 * sp);
+			share = painted_only ? 1.0 : 1.0 - max(0.0, 1.0 - dd * dd) * (1.0 - blur);
+			float x = (dp - 10.0) / 26.0;
+			boost = 1.0 + 0.6 * exp(-x * x);
+		}
+		total += att * ndl * share * boost * kit_blink(j, side < 0.0);
+	}
+	return total * vectory_barrier_lights.w * inversesqrt(0.5 + 0.5 * stretch);
+}
+
+float kit_barrier_glow(float s, float lateral, float height, float facing, vec2 offset, float range) {
+	return kit_barrier_glow_shaped(s, lateral, height, facing, offset, range, vec2(1.0), false);
 }

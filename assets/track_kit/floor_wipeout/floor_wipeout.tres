@@ -1,6 +1,8 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/floor_wipeout/materials/M_FloorWipeoutPanel.tres" id="2_m_floorwipeoutpanel"]
+[ext_resource type="Material" path="res://assets/track_kit/floor_wipeout/materials/M_FloorWipeoutEdge.tres" id="4_m_floorwipeoutedge"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,5 +11,11 @@ Glb = "res://assets/track_kit/floor_wipeout/floor_wipeout.glb"
 Manifest = "res://assets/track_kit/floor_wipeout/floor_wipeout.manifest.json"
 Kind = 0
 Object = "FloorWipeoutModule"
+Materials = Dictionary[String, Material]({
+"M_FloorWipeoutPanel": ExtResource("2_m_floorwipeoutpanel"),
+"M_FloorWipeoutEdge": ExtResource("4_m_floorwipeoutedge")
+})
 Floor = 2
 Replaces = PackedStringArray("track_lines")
+Wetness = 0.0
+ProbeIntensity = 0.7

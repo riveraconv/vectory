@@ -1,0 +1,26 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/track_kit/kit_composite.gdshader" id="1_shader"]
+
+[resource]
+resource_name = "M_FloorWipeoutPanel"
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/detail_normal = 0.3
+shader_parameter/detail_roughness = 0.2
+shader_parameter/detail_scale = 0.1
+shader_parameter/dirt_darken = 0.55
+shader_parameter/glow_amount = 2.0
+shader_parameter/glow_specular = 0.06
+shader_parameter/metallic = 0.15
+shader_parameter/roughness = 0.55
+shader_parameter/specular_value = 0.56
+shader_parameter/stain_amount = 0.18
+shader_parameter/stain_offset = 0.9
+shader_parameter/stain_scale = 3.0
+shader_parameter/wear_roughness = 0.6
+metadata/palette = {
+"base_color": "KitFloorWipeout",
+"glow_color": "KitBarrierGlow",
+"wear_color": "KitFloorWipeoutWear"
+}
