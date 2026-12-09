@@ -3,9 +3,10 @@ using Godot;
 namespace Vectory.Circuit;
 
 // Uniformes globales del kit de circuito (spec docs/circuito-kit-base.md, 4.2), declarados en project.godot:
-// vectory_time (el reloj de los elementos, que se congela en pausa), vectory_wetness y vectory_ships (8 × 1, RGBA float:
-// por nave s, lateral, velocidad y 1 jugador / 0 rival / −1 vacío). Las naves las pasa Main con SetShip; aquí solo se
-// suben, una vez por frame. Para las luces animadas (spec circuito-suelo-pianos-barrera, 7 y 4.5): vectory_player (tu s,
+// vectory_time (el reloj de los elementos, que se congela en pausa), vectory_wetness y vectory_ships (8 × 2, RGBA float:
+// fila 0, por nave s, lateral, velocidad y 1 jugador / 0 rival / −1 vacío; fila 1, su contacto con el piano en R, spec
+// circuito-suelo-pianos-barrera 8.3). Las naves las pasa Main con SetShip; aquí solo se suben, una vez por frame. El
+// destello de la barrera (8.1), uno por lado: vectory_barrier_flash_left / _right (s del impacto, radio, intensidad). Para las luces animadas (spec circuito-suelo-pianos-barrera, 7 y 4.5): vectory_player (tu s,
 // la vuelta, el medio ancho y si hay nave), vectory_barrier_lights (la fila de luces de la barrera y su energía) y
 // vectory_blink (su parpadeo); los dos últimos, una vez al montar. Sin reglas. Hijo de Track; solo existe si el circuito
 // tiene piezas del kit.
@@ -20,6 +21,8 @@ public partial class TrackKitUniforms : Node
 	private static readonly StringName SnBarrierLights = "vectory_barrier_lights";
 	private static readonly StringName SnBlink = "vectory_blink";
 	private static readonly StringName SnMotion = "vectory_motion";
+	private static readonly StringName SnFlashLeft = "vectory_barrier_flash_left";
+	private static readonly StringName SnFlashRight = "vectory_barrier_flash_right";
 
 	private static readonly Color Empty = new(0f, 0f, 0f, -1f);
 
@@ -35,12 +38,17 @@ public partial class TrackKitUniforms : Node
 	private float _playerS;
 	private float _blur;
 	private bool _hasPlayer;
+	private Vector4 _flashLeft;
+	private Vector4 _flashRight;
 
 	public override void _Ready()
 	{
-		_image = Image.CreateEmpty(MaxShips, 1, false, Image.Format.Rgbaf);
+		_image = Image.CreateEmpty(MaxShips, 2, false, Image.Format.Rgbaf);
 		for (int i = 0; i < MaxShips; i++)
+		{
 			_image.SetPixel(i, 0, Empty);
+			_image.SetPixel(i, 1, Colors.Transparent);
+		}
 		_texture = ImageTexture.CreateFromImage(_image);
 		RenderingServer.GlobalShaderParameterSet(SnShips, _texture);
 		RenderingServer.GlobalShaderParameterSet(SnBarrierLights, LightRow.IsValid
@@ -50,10 +58,14 @@ public partial class TrackKitUniforms : Node
 		Upload();
 	}
 
-	public void SetShip(int slot, float s, float lateral, float speed, bool player)
+	// kerbHit: su contacto con el piano (0–1)
+	public void SetShip(int slot, float s, float lateral, float speed, bool player, float kerbHit = 0f)
 	{
 		if (_image != null && slot >= 0 && slot < MaxShips)
+		{
 			_image.SetPixel(slot, 0, new Color(s, lateral, speed, player ? 1f : 0f));
+			_image.SetPixel(slot, 1, new Color(kerbHit, 0f, 0f, 0f));
+		}
 		if (player)
 		{
 			_playerS = s;
@@ -67,7 +79,20 @@ public partial class TrackKitUniforms : Node
 	public void ClearShip(int slot)
 	{
 		if (_image != null && slot >= 0 && slot < MaxShips)
+		{
 			_image.SetPixel(slot, 0, Empty);
+			_image.SetPixel(slot, 1, Colors.Transparent);
+		}
+	}
+
+	// Destello de un lado: s del impacto, radio e intensidad máxima (0: nada)
+	public void SetFlash(BarrierSide side, float center, float radius, float peak)
+	{
+		var v = new Vector4(center, radius, peak, 0f);
+		if (side == BarrierSide.Left)
+			_flashLeft = v;
+		else
+			_flashRight = v;
 	}
 
 	public override void _Process(double delta) => Upload();
@@ -79,6 +104,8 @@ public partial class TrackKitUniforms : Node
 		RenderingServer.GlobalShaderParameterSet(SnPlayer, new Vector4(_playerS, Track?.LapLength ?? 0f,
 			(Track?.TrackWidth ?? 0f) * 0.5f, _hasPlayer ? 1f : 0f));
 		RenderingServer.GlobalShaderParameterSet(SnMotion, new Vector4(_blur, 1f + _blur * BlurStretch, 0f, 0f));
+		RenderingServer.GlobalShaderParameterSet(SnFlashLeft, _flashLeft);
+		RenderingServer.GlobalShaderParameterSet(SnFlashRight, _flashRight);
 		_texture.Update(_image);
 	}
 
@@ -89,5 +116,7 @@ public partial class TrackKitUniforms : Node
 		RenderingServer.GlobalShaderParameterSet(SnPlayer, Vector4.Zero);
 		RenderingServer.GlobalShaderParameterSet(SnBarrierLights, Vector4.Zero);
 		RenderingServer.GlobalShaderParameterSet(SnMotion, Vector4.Zero);
+		RenderingServer.GlobalShaderParameterSet(SnFlashLeft, Vector4.Zero);
+		RenderingServer.GlobalShaderParameterSet(SnFlashRight, Vector4.Zero);
 	}
 }

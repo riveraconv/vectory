@@ -5,11 +5,13 @@
 
 global uniform float vectory_time;      // s de carrera; se congela en pausa
 global uniform float vectory_wetness;   // humedad global (0–1)
-global uniform sampler2D vectory_ships; // 8 × 1: por nave (s, lateral, velocidad, 1 jugador / 0 rival / −1 vacío)
+global uniform sampler2D vectory_ships; // 8 × 2: fila 0 por nave (s, lateral, velocidad, 1 jugador / 0 rival / −1 vacío); fila 1, R su contacto con el piano
 global uniform vec4 vectory_player;          // tu nave: s, largo de la vuelta, medio ancho de la pista, 1 si hay nave
 global uniform vec4 vectory_barrier_lights;  // fila de luces de la barrera: separación, s de la primera, cuántas, energía
 global uniform vec4 vectory_blink;           // parpadeo de esas luces: periodo, parte encendida, fundido (s), brillo apagada
 global uniform vec4 vectory_motion;          // x difuminado por velocidad 0–1 (las reales bajan a w · (1 − x)), y estiramiento
+global uniform vec4 vectory_barrier_flash_left;   // destello de la barrera izquierda: s del impacto, radio, intensidad máxima
+global uniform vec4 vectory_barrier_flash_right;  // ídem derecha
 
 uniform float detail_scale = 0.35;      // m: tamaño del grano del detalle procedural
 uniform float detail_roughness = 0.12;  // cuánto varía la rugosidad con el detalle
@@ -126,6 +128,11 @@ vec4 kit_ship(int i) {
 	return texelFetch(vectory_ships, ivec2(i, 0), 0);
 }
 
+// Su contacto con el piano (0–1)
+float kit_ship_kerb(int i) {
+	return texelFetch(vectory_ships, ivec2(i, 1), 0).r;
+}
+
 // ---------- Luces animadas (spec docs/circuito-suelo-pianos-barrera.md, 7 y 4.4; las mismas cuentas que KitLightPatterns) ----------
 
 // s − s0 envuelta a ± media vuelta
@@ -219,6 +226,34 @@ float kit_barrier_glow_shaped(float s, float lateral, float height, float facing
 		total += att * ndl * share * boost * kit_blink(j, side < 0.0);
 	}
 	return total * vectory_barrier_lights.w * inversesqrt(0.5 + 0.5 * stretch);
+}
+
+// Destello naranja de la barrera (circuito-suelo-pianos-barrera 8.1, BarrierFlash.IntensityAt): el del lado de lateral
+// en s, de su intensidad en el impacto a 0 en el radio
+float kit_flash(float s, float lateral) {
+	vec4 f = lateral >= 0.0 ? vectory_barrier_flash_right : vectory_barrier_flash_left;
+	if (f.z <= 0.0 || f.y <= 0.0)
+		return 0.0;
+	float d = abs(kit_wrap(s - f.x, vectory_player.y));
+	return f.z * clamp(1.0 - d / f.y, 0.0, 1.0);
+}
+
+// Junta de luz del piano (8.3): base + gain · hit · exp(−(ds / width)²) · (0,7 + 0,3 · sen(60 t)) por cada nave que pisa
+// el piano de ese lado (spec: gain 2,6, width 7 m)
+float kit_kerb_joint(float s, float lateral, float base_i, float gain, float width) {
+	float lap = vectory_player.y;
+	float sum = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float hit = kit_ship_kerb(i);
+		if (hit <= 1e-3)
+			continue;
+		vec4 ship = kit_ship(i);
+		if (ship.w < 0.0 || (ship.y >= 0.0) != (lateral >= 0.0))
+			continue;
+		float ds = kit_wrap(s - ship.x, lap) / max(width, 0.1);
+		sum += hit * exp(-ds * ds);
+	}
+	return base_i + gain * sum * (0.7 + 0.3 * sin(60.0 * vectory_time));
 }
 
 float kit_barrier_glow(float s, float lateral, float height, float facing, vec2 offset, float range) {

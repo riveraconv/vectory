@@ -80,31 +80,36 @@ public static class DriftIntensity
 public static class DriftContact
 {
 	// Puntos de las dos marcas: (±TipFraction × semiancho, tipZ) de la nave (z positivo hacia la popa), en planta con
-	// su rumbo, llevados a la superficie de la pista y subidos MarkLift por su normal
+	// su rumbo, llevados a la superficie de la pista (con los pianos: visual) y subidos MarkLift por su normal
 	public static (Vector3 Left, Vector3 Right) MarkPoints(TrackFrame frame, Vector3 position, Vector2 forward,
-		float halfWidth, float tipZ, DriftFxSettings s)
+		float halfWidth, float tipZ, DriftFxSettings s, TrackVisualSurface visual = null)
 	{
 		float x = halfWidth * s.TipFraction;
-		return (OnSurface(frame, position, forward, -x, tipZ, s.MarkLift), OnSurface(frame, position, forward, x, tipZ, s.MarkLift));
+		return (OnSurface(frame, position, forward, -x, tipZ, s.MarkLift, visual),
+			OnSurface(frame, position, forward, x, tipZ, s.MarkLift, visual));
 	}
 
 	// Un punto de la nave (lateral x a la derecha, z hacia la popa) en planta, llevado a la superficie y subido lift
-	public static Vector3 OnSurface(TrackFrame frame, Vector3 position, Vector2 forward, float x, float z, float lift)
+	public static Vector3 OnSurface(TrackFrame frame, Vector3 position, Vector2 forward, float x, float z, float lift,
+		TrackVisualSurface visual = null)
 	{
-		GroundSpot g = Ground(frame, position, forward, x, z);
+		GroundSpot g = Ground(frame, position, forward, x, z, visual);
 		return g.Point + g.Up * lift;
 	}
 
 	// Un punto de la nave sobre la superficie, con su normal y su distancia sobre el eje. Sin pista (pruebas), el
-	// suelo plano en y = 0.
-	public static GroundSpot Ground(TrackFrame frame, Vector3 position, Vector2 forward, float x, float z)
+	// suelo plano en y = 0. visual: los pianos levantan el punto (spec circuito-suelo-pianos-barrera, 8.4).
+	public static GroundSpot Ground(TrackFrame frame, Vector3 position, Vector2 forward, float x, float z,
+		TrackVisualSurface visual = null)
 	{
 		var right = new Vector2(-forward.Y, forward.X);
 		Vector2 plan = new Vector2(position.X, position.Z) + right * x - forward * z;
 		if (frame == null)
 			return new GroundSpot(new Vector3(plan.X, 0f, plan.Y), Vector3.UnitY, -plan.Y);
 		SurfacePoint p = frame.SurfaceUnder(plan.X, plan.Y);
-		return new GroundSpot(new Vector3(plan.X, p.SurfaceY, plan.Y), Vector3.Normalize(p.Frame.Normal), p.Distance);
+		Vector3 up = Vector3.Normalize(p.Frame.Normal);
+		float extra = visual?.Extra(p.Distance, p.Lateral) ?? 0f;
+		return new GroundSpot(new Vector3(plan.X, p.SurfaceY, plan.Y) + up * extra, up, p.Distance);
 	}
 
 	// Lateral con signo del lado del roce: a la izquierda, negativo

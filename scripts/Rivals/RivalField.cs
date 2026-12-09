@@ -40,9 +40,6 @@ public partial class RivalField : Node3D
 	// Ajuste global de depuración sobre los márgenes de todos los pilotos (fracción; 0 = los de cada piloto)
 	public float PaceOffset { get; private set; }
 
-	// Las cargas de los destellos de la barrera de cada rival, para pintarlos con el del jugador
-	public IEnumerable<BarrierFlash> Flashes => _ships.Select(s => s.Car.Flash);
-
 	// Después de añadirlo al árbol: con el circuito ya generado, el jugador ya creado y la carrera ya montada
 	public void Setup(IReadOnlyList<RivalEntry> lineup, Track track, Player player, RaceSession race, RaceShipList raceShips,
 		RivalRaceContext context, float paceOffset, float cooldownPace, ContactDamageSettings contactDamage, float passableTime)

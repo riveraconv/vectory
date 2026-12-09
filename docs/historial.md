@@ -1442,6 +1442,22 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - La cámara (C) se lee en `_UnhandledKeyInput`: para cambiarla en una prueba hace falta un `InputEventKey`, no la acción; y durante la cuenta atrás no responde.
   - `run_kit.ps1` desde Bash necesita `powershell -ExecutionPolicy Bypass -File`.
 
+## Suelo, pianos y barrera: etapa 4, reacciones
+
+(spec `docs/circuito-suelo-pianos-barrera.md`, pasa a v1.5 con los cambios de esta etapa): hecha, validada por el usuario jugando.
+
+- Puros nuevos: `TrackVisualSurface` (perfil de 5.1 con tapas, por lado; lo usan las marcas del derrape, el polvo del aterrizaje y el rebote de las chispas), `KerbContact` (pisar y `hit` por nave, como la maqueta: `h += (objetivo − h) · min(1, dt / τ)`) y `KerbShake` (cámara y casco). `Main` lleva 8 `KerbContact` (tu nave en la 0) y escribe el `hit` en la fila 1 de `vectory_ships` (8 × 2). Destello del kit: la más fuerte de cada lado (`BarrierFlash.Strongest`) en `vectory_barrier_flash_left` / `_right` y su luz real en `BarrierFlashLights`. `Main` ya no pasa los destellos con LINQ (array fijo; `RivalField.Flashes` fuera).
+- Se aparta de la spec (decisiones del usuario; el detalle, en la spec v1.5):
+  - Dos uniformes del destello, uno por lado, en vez de uno (no cabe en un `vec4`).
+  - Chispas: rebotan por debajo de 2,96 m, el labio de la barrera de dos niveles, no de 1,48; las que caen por detrás de la barrera (más de 0,55 m) no vuelven. Con la barrera de líneas, sin límite, como siempre.
+  - Con los valores de la spec no se veía nada (la barrera ya va muy iluminada): juntas × 8 y 10 m de ancho (spec 2,6 y 7: en persecución quedaban bajo la nave); en el destello el panel se tiñe de naranja, se apaga su brillo azul pintado y emite × 2; franja hacia naranja con × (1 + I); luz real de energía 6 a 2 m de la cara (a 0,3 m quemaba un punto blanco). Ajustables en los materiales (`kerb_gain`, `kerb_width`, `flash_boost`, `flash_amount`, `flash_tint`) y en el Inspector de `Track`.
+  - No hay sombra de contacto y el brillo de levitación es del casco: no hay nada que adaptar.
+- Medido (`circuit_01`, piloto, sin vsync, 1600×900, 40 s, RACE con los 8): 4,9–5,4 ms de media frente a 5,0–6,7 del commit anterior en la misma máquina (mucho ruido), sin picos nuevos. El piloto pisa pianos (~500–770 frames por pasada).
+- Trampas:
+  - Con la barrera tan iluminada, subir el brillo del destello solo lo vuelve blanco: hay que cambiar el color (teñir el albedo y quitar el brillo azul), no la intensidad.
+  - Una luz real pegada a la cara (0,3 m) satura en un punto.
+  - El aviso «7 RIDs of type Texture were leaked» al salir ya salía en el commit anterior.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

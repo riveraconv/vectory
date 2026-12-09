@@ -38,6 +38,9 @@ public partial class RivalShip : Node3D
 	private EdgeFlicker _flicker;
 	private float _flickerOpacity;
 	private float _time;
+	private float _kerbHit;
+	private float _kerbAmplitude;
+	private float _kerbTime;   // reloj de la vibración del piano: avanza con los pasos de física
 	private int _damageLevel;
 	private int _respawns;
 	private RespawnBlink _blink;
@@ -181,6 +184,7 @@ public partial class RivalShip : Node3D
 			float top = _car.Ship.Technical.MaxSpeed * _car.Damage.TopSpeedFactor;
 			float speedRatio = top > 0f ? d.RealSpeed / top : 0f;
 			_bank.Update(d.Steer, speedRatio, d.Drifting, _look.Bank, (float)delta);
+			_kerbTime += (float)delta;
 			ShipPhysics physics = _car.Physics;
 			if (physics.HasSurface)
 			{
@@ -380,6 +384,15 @@ public partial class RivalShip : Node3D
 		GlobalPosition = new Vector3(p.X, p.Y, p.Z);
 		Rotation = new Vector3(_attitude.Pitch, _car.Dynamics.Yaw, _attitude.Roll);
 		_ship.Rotation = new Vector3(0f, 0f, _bank.Angle);
+		_ship.Position = new Vector3(0f, KerbShake.Hull(_kerbHit, _kerbTime, _kerbAmplitude), 0f);
+	}
+
+	// Contacto con el piano de este paso (spec docs/circuito-suelo-pianos-barrera.md, 8.3): su casco vibra; lo pone Main
+	// después de su paso, así que la vibración va un paso detrás (no se nota)
+	public void SetKerbHit(float hit, float amplitude)
+	{
+		_kerbHit = hit;
+		_kerbAmplitude = amplitude;
 	}
 
 	// Para la lista de naves en carrera (radar y minimapa)

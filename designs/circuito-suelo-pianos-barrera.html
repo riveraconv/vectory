@@ -34,14 +34,31 @@ button.b small{color:var(--mu);font-size:13px;margin-left:6px}
 .note{color:#6f7f99;font-size:14px;margin:0;max-width:980px}
 @media(max-width:600px){.row>b{width:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* v1.3 · sección 15 */
+.s15{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:4px 24px}
+.sl{display:grid;grid-template-columns:170px 1fr 128px;align-items:center;gap:8px;min-height:34px;cursor:pointer}
+.sl span{color:var(--mu);font-size:15px}
+.sl input[type=range]{width:100%;accent-color:var(--cy)}
+.sl output{font:600 13px Orbitron,sans-serif;color:#cfe9ff;text-align:right;white-space:nowrap}
+.cl{display:flex;align-items:center;gap:10px;min-height:38px;color:var(--mu)}
+.cl input[type=color]{width:46px;height:34px;border:1px solid #23405f;background:#0a1220;padding:2px;border-radius:4px;cursor:pointer}
+.cl code{font:600 14px Orbitron,sans-serif;color:#cfe9ff}
+label.ck{display:flex;align-items:center;gap:8px;min-height:38px;cursor:pointer;color:#cfe9ff}
+label.ck input{width:18px;height:18px;accent-color:var(--cy)}
+h2.t{font:700 15px Orbitron,sans-serif;color:var(--or);margin:2px 0 0;letter-spacing:.04em}
+h3.t{font:500 13px Orbitron,sans-serif;color:var(--mu);margin:10px 0 0;letter-spacing:.04em}
+pre.out{background:#060a14;border:1px solid #16304a;border-radius:6px;padding:10px 12px;font:500 14px/1.45 Rajdhani,monospace;white-space:pre-wrap;margin:0;max-height:360px;overflow:auto;color:#cfe9ff}
+.meter{position:absolute;left:14px;bottom:10px;font:600 14px Rajdhani,sans-serif;color:var(--mu);pointer-events:none;text-shadow:0 1px 3px #000;display:grid;gap:2px}
+.meter i{display:inline-block;height:6px;background:var(--or);vertical-align:middle;margin-left:6px;border-radius:2px}
+@media(max-width:600px){.sl{grid-template-columns:1fr 128px}.sl span{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <header>
   <h1>VECTORY · Suelo, pianos y barrera</h1>
-  <p>Catálogo de circuito · maqueta 1 · elegido: suelo A y B (al azar), pianos A, barrera B · al día con el juego (spec v1.2)</p>
+  <p>Catálogo de circuito · maqueta 1 · elegido: suelo A y B (al azar), pianos A, barrera B · al día con el juego (spec v1.2) · <b style="color:var(--or)">v1.4 · sección 15 definida: chevrons holográficos (B · Cortina flotante, &gt; grueso), luz naranja y sonido de los pianos</b></p>
 </header>
-<div class="fig" id="fig"><div class="hud" id="hud"></div><div class="kerb" id="kerb">PIANO</div><div class="load" id="load">Generando materiales…</div><div class="err" id="err">No se ha podido cargar la vista 3D (WebGL).</div></div>
+<div class="fig" id="fig"><div class="hud" id="hud"></div><div class="kerb" id="kerb">PIANO</div><div class="meter" id="meter"></div><div class="load" id="load">Generando materiales…</div><div class="err" id="err">No se ha podido cargar la vista 3D (WebGL).</div></div>
 
 <section class="ctl">
   <div class="grp">
@@ -70,6 +87,69 @@ button.b small{color:var(--mu);font-size:13px;margin-left:6px}
       <button class="b" id="bP">Pausa<small>espacio</small></button>
     </div>
     <p class="note">Tramo de prueba: óvalo con rectas de 420 m y curvas de 120 m de radio, pista de 40 m. La nave hace la trazada: abre antes de la curva, pisa el piano interior en el vértice y el exterior a la salida. La barrera tiene la cara interior a 20,5 m del eje, donde está la colisión de ahora, así que no cambia la física. Entre el borde de la pista (20 m) y la barrera solo hay 0,5 m: por eso los pianos van <b>dentro de la pista</b>, de 17,2 a 19,9 m, como los de F1. Con la barrera B, las 4 luces de cada lado más cercanas a la nave son reales (en Godot, OmniLight3D que se recolocan) y solo alumbran suelo y pianos; el resto de la fila está pintado por los materiales, también en la cara de la barrera. Lo demás es emisivo con glow. La nave y la ciudad son de relleno.</p>
+  </div>
+  <div class="grp" id="g151">
+    <h2 class="t">15.1 · CHEVRONS HOLOGRÁFICOS Y LUZ NARANJA</h2>
+    <p class="note">Solo con la <b>barrera B</b>. Salen donde siempre: tramos de <code>CurveWarnings</code>, barrera exterior, uno cada 6 m desde inicio + 8 hasta fin − 6, barriendo en el sentido de la marcha. Ahora en dos filas: frente al nivel de abajo y frente al de arriba. La separación se mide desde la cara interior de la barrera (20,5 m del eje) hacia la pista; negativa, por encima del labio. Son hologramas: no tocan la física, la nave los atraviesa.</p>
+    <div class="row"><b>CHEVRONS</b>
+      <button class="b" data-ch="0">Pintados en la cara (v1.2)</button>
+      <button class="b on" data-ch="1">Hologramas (v1.3)</button>
+      <button class="b" id="bCurve">Ir a la curva</button>
+    </div>
+    <div class="row"><b>PROPUESTA</b>
+      <button class="b" data-hp="0">A · Proyección en la cara</button>
+      <button class="b" data-hp="1">B · Cortina flotante</button>
+      <button class="b" data-hp="2">C · Sobre el labio</button>
+      <button class="b" data-hp="3">D · Interferencias</button>
+    </div>
+    <p class="desc" id="hdesc"></p>
+    <div class="row"><b>FORMA</b>
+      <button class="b" data-hf="0">&gt;&gt; doble</button>
+      <button class="b" data-hf="1">&gt;&gt;&gt; triple</button>
+      <button class="b" data-hf="2">&gt; grueso</button>
+      <button class="b" data-hf="3">flecha</button>
+    </div>
+    <div class="row"><b>FILAS</b>
+      <label class="ck"><input type="checkbox" id="hLoOn" checked> Fila baja (frente al nivel de abajo)</label>
+      <label class="ck"><input type="checkbox" id="hHiOn" checked> Fila alta (nivel de arriba)</label>
+    </div>
+    <div class="s15" id="hs"></div>
+    <h3 class="t">LUZ NARANJA EN EL TRAMO</h3>
+    <div class="row"><b>PASA A NARANJA</b>
+      <button class="b" data-om="0">Nada (azul)</button>
+      <button class="b" data-om="1">La fila de luces</button>
+      <button class="b" data-om="2">La franja de la junta</button>
+      <button class="b" data-om="3">Las dos</button>
+    </div>
+    <div class="s15" id="os"></div>
+    <p class="note">El tramo naranja es el de <code>CurveWarnings</code> entero (aquí, cada curva de 120 m de radio), solo en la barrera exterior. La fila de luces son las luces de 4.5: las 4 reales por lado junto a la nave y las pintadas por los materiales en suelo, pianos y cara de la barrera. El fundido va en metros de pista porque las luces están quietas en ella, como el de la cresta (3 m); al lado sale lo que dura a la velocidad de ahora.</p>
+  </div>
+  <div class="grp" id="g152">
+    <h2 class="t">15.2 · SONIDO DE LOS PIANOS</h2>
+    <div class="row"><b>SONIDO</b><button class="b" id="bAud">▶ Activar sonido</button><span class="note" id="audSt">Apagado: el navegador necesita una pulsación para dejar sonar.</span></div>
+    <div class="row"><b>ESCUCHA</b>
+      <button class="b on" data-lv="0">Persecución</button>
+      <button class="b" data-lv="1">Cabina</button>
+      <span class="note">Va con la vista: pie de pista y exterior se oyen como persecución.</span>
+    </div>
+    <div class="row"><b>TU NAVE</b>
+      <button class="b on" data-sh="VECTOR">VECTOR</button><button class="b" data-sh="BLADE">BLADE</button><button class="b" data-sh="HAMMER">HAMMER</button>
+      <span class="note" id="seedMe"></span>
+    </div>
+    <div class="row"><b>RIVAL</b>
+      <button class="b" data-rs="-1">Sin rival</button><button class="b" data-rs="0">VECTOR</button><button class="b on" data-rs="1">BLADE</button><button class="b" data-rs="2">HAMMER</button>
+      <span class="note" id="seedRv"></span>
+    </div>
+    <div class="row"><b>ENTORNO</b>
+      <label class="ck"><input type="checkbox" id="cTun"> Dentro de un túnel (eco B · Catedral de la sonido-9)</label>
+      <label class="ck"><input type="checkbox" id="cEng" checked> Motor aproximado de fondo</label>
+    </div>
+    <div class="s15" id="ss"></div>
+    <p class="note">Voz pura, calculada muestra a muestra (como la pasará el agente a C#): un golpe por cada placa de 2,5 m (velocidad ÷ 2,5 m: 33 Hz a 300 km/h), con acento alterno entre la placa naranja y la grafito, un cuerpo grave con caída de tono y un retumbo continuo modulado por las placas, todo por un paso bajo «sordo». El volumen sigue al mismo <code>hit</code> de la junta y la vibración (8.3); al salir, la voz cae con su propia caída y se oscurece. Semilla propia por nave. Los km/h de los umbrales son de VECTOR y se escalan con la punta de cada nave (<code>k = punta / 396</code>). El rival va de 25 a 89 m por delante de ti, por la misma trazada, y se oye desde fuera: distancia, Doppler y su lado. En cabina, todo lo de fuera pasa por el filtro de cabina. Las puntas de BLADE y HAMMER se ponen a mano: pon las del juego.</p>
+  </div>
+  <div class="grp">
+    <div class="row"><b>VALORES</b><button class="b" id="bCopy">Copiar valores</button><button class="b" id="bReset">Valores por defecto</button></div>
+    <pre class="out" id="out"></pre>
   </div>
 </section>
 
@@ -194,18 +274,28 @@ function bbox(gb,s,side,d0,d1,z0,z1,y0,y1,faces='tblrfk'){const X=d=>side*d,w=(z
 
 /* ================= materiales ================= */
 const FOGC=new THREE.Color(0x1D120A),FOG0=150,FOG1=2300;
-const GU={uT:{value:0},uShip:{value:0},uTot:{value:TOT},uHit:{value:0},uFog:{value:FOGC},uFogN:{value:FOG0},uFogF:{value:FOG1}};
+const GU={uT:{value:0},uShip:{value:0},uTot:{value:TOT},uHit:{value:0},uRS:{value:0},uRHit:{value:0},uFog:{value:FOGC},uFogN:{value:FOG0},uFogF:{value:FOG1}};
+/* v1.3 · 15.1: naranja en los tramos de CurveWarnings (aquí, las curvas), solo en la barrera exterior (lado −ins) */
+const NCV=CURVES.length;
+const ORU={uOrC:{value:new THREE.Color(0xff9d32)},uOrF:{value:3},uOrI:{value:1},uOrStrip:{value:1},uOrRow:{value:1},uOTot:{value:TOT},
+ uCvA:{value:CURVES.map(c=>c.a)},uCvL:{value:CURVES.map(c=>c.len)},uCvS:{value:CURVES.map(c=>-c.ins)}};
+const ORGLSL=`uniform vec3 uOrC;uniform float uOrF,uOrI,uOrStrip,uOrRow,uOTot;uniform float uCvA[${NCV}],uCvL[${NCV}],uCvS[${NCV}];
+float orAt(float s,float sd){float o=0.;float F=max(uOrF,.01);for(int i=0;i<${NCV};i++){if(abs(uCvS[i]-sd)>.5)continue;float q=mod(s-uCvA[i],uOTot);
+ if(q<=uCvL[i])o=max(o,smoothstep(0.,F,q)*(1.-smoothstep(uCvL[i]-F,uCvL[i],q)));}return o;}`;
+function orAt(s,sd){let o=0;const F=Math.max(ORU.uOrF.value,.01);for(const cv of CURVES){if(-cv.ins!==sd)continue;const q=wrap(s-cv.a);
+ if(q<=cv.len)o=Math.max(o,sstep(0,F,q)*(1-sstep(cv.len-F,cv.len,q)))}return o}
 /* luz emisiva: base + ola que sigue a la nave + modos */
-function glowMat(hex,base,o={}){return new THREE.ShaderMaterial({uniforms:{...GU,uC:{value:new THREE.Color(hex)},uB:{value:base},uW:{value:o.wave||0},uK:{value:o.kerb||0},uM:{value:o.mode||0}},side:THREE.DoubleSide,
+function glowMat(hex,base,o={}){return new THREE.ShaderMaterial({uniforms:{...GU,...ORU,uC:{value:new THREE.Color(hex)},uB:{value:base},uW:{value:o.wave||0},uK:{value:o.kerb||0},uM:{value:o.mode||0},uOS:{value:o.orSide||0}},side:THREE.DoubleSide,
  vertexShader:`attribute float aS;varying float vS;varying vec3 vW;void main(){vS=aS;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
- fragmentShader:`uniform float uT,uShip,uTot,uHit,uB,uW,uK,uM,uFogN,uFogF;uniform vec3 uC,uFog;varying float vS;varying vec3 vW;
+ fragmentShader:`uniform float uT,uShip,uTot,uHit,uRS,uRHit,uB,uW,uK,uM,uOS,uFogN,uFogF;uniform vec3 uC,uFog;varying float vS;varying vec3 vW;
+ ${ORGLSL}
  float wr(float x){return mod(x+uTot*.5,uTot)-uTot*.5;}
- void main(){float ds=wr(vS-uShip);float I=uB;
-  I+=uW*exp(-pow((ds-10.)/26.,2.));
-  I+=uK*uHit*exp(-pow(ds/7.,2.))*(.7+.3*sin(uT*60.));
+ void main(){float ds=wr(vS-uShip);float o=uOS!=0.?uOrStrip*orAt(vS,uOS):0.;vec3 C=mix(uC,uOrC,o);float om=mix(1.,uOrI,o);float I=uB*om;
+  I+=uW*om*exp(-pow((ds-10.)/26.,2.));
+  I+=uK*(uHit*exp(-pow(ds/7.,2.))+uRHit*exp(-pow(wr(vS-uRS)/7.,2.)))*(.7+.3*sin(uT*60.));
   if(uM==1.){float f=fract(uT*2.2-vS/45.);I+=2.2*exp(-pow((f-.5)/.07,2.));}
   if(uM==2.){I*=.85+.15*sin(uT*2.+vS*.3);}
-  vec3 c=uC*I;c=mix(c,uC*.4+vec3(1.)*.6,clamp((I-uB)/6.,0.,.5)*float(uM!=2.));
+  vec3 c=C*I;c=mix(c,C*.4+vec3(1.)*.6,clamp((I-uB*om)/6.,0.,.5)*float(uM!=2.));
   float d=length(vW-cameraPosition);c=mix(c,uFog,smoothstep(uFogN,uFogF,d));gl_FragColor=vec4(c,1.);}`})}
 /* campo de energía fino sobre la barrera A */
 function fieldMat(){return new THREE.ShaderMaterial({uniforms:{...GU},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
@@ -238,31 +328,31 @@ function setLightMotion(v,sShip,shipOn,rowOn){const b=sstep(70,110,Math.abs(v));
 function poolRow(time,sc,sides,on){pool.forEach(l=>l.intensity=0);const R=LROW;if(!on||!R.n)return;const real=1-LU.uBlur.value;let li=0;
  for(const sd of sides){const idx=Math.floor((sc-R.first)/R.sp);for(let k=-1;k<3;k++){let j=idx+k;if(R.lap)j=((j%R.n)+R.n)%R.n;else if(j<0||j>=R.n)continue;
   const l=pool[li++];if(!l)return;const ls=R.first+j*R.sp,dp=wrapD(ls-sc,R.lap),dd=Math.abs(dp)/(2*R.sp),w=Math.max(0,1-dd*dd);
-  l.position.copy(LU.uLP.value[(sd>0?0:LMAX)+j]);l.color.copy(LCOL);l.distance=16;l.decay=2;
-  l.intensity=8*w*real*(1+.6*Math.exp(-(((dp-10)/26)**2)))*blinkAt(time,j,sd<0)}}}
-const KGLSL=`uniform vec3 uLP[${2*LMAX}];uniform float uLN,uLSp,uLF,uLap,uLE,uBlur,uStr,uPl,uPlOn,uRowOn,uGA,uGF,uGP,uKT;uniform vec2 uGS;uniform vec4 uBlk;uniform vec3 uLC;
+  l.position.copy(LU.uLP.value[(sd>0?0:LMAX)+j]);const oo=ORU.uOrRow.value?orAt(ls,sd):0;l.color.copy(LCOL).lerp(ORU.uOrC.value,oo);l.distance=16;l.decay=2;
+  l.intensity=8*w*real*(1+.6*Math.exp(-(((dp-10)/26)**2)))*blinkAt(time,j,sd<0)*(1+(ORU.uOrI.value-1)*oo)}}}
+const KGLSL=ORGLSL+`uniform vec3 uLP[${2*LMAX}];uniform float uLN,uLSp,uLF,uLap,uLE,uBlur,uStr,uPl,uPlOn,uRowOn,uGA,uGF,uGP,uKT;uniform vec2 uGS;uniform vec4 uBlk;uniform vec3 uLC;
 varying float vKS;varying vec3 vKW;
 float kbW(float d){return uLap>0.?d-floor(d/uLap+.5)*uLap:d;}
 float kbBlink(float j,float left){float per=max(uBlk.x,.05);float f=clamp(uBlk.z/per,1e-4,.5);float du=clamp(uBlk.y,f,1.-f);
  float u=fract(uKT/per+fract(j*.618034+left*.5));float on=smoothstep(0.,f,u)*(1.-smoothstep(du,du+f,u));return mix(uBlk.w,1.,on);}
-float kbGlow(){if(uRowOn<.5||uLN<1.)return 0.;
+vec3 kbGlow(){if(uRowOn<.5||uLN<1.)return vec3(0.);
  float j0=floor((vKS-uLF)/uLSp+.5);float jj=uLap>0.?mod(j0,uLN):clamp(j0,0.,uLN-1.);
- float off=distance(vKW,uLP[int(jj)])<=distance(vKW,uLP[${LMAX}+int(jj)])?0.:${LMAX}.;float left=off>0.?1.:0.;float tot=0.;
+ float off=distance(vKW,uLP[int(jj)])<=distance(vKW,uLP[${LMAX}+int(jj)])?0.:${LMAX}.;float left=off>0.?1.:0.;vec3 tot=vec3(0.);float sdn=1.-2.*left;
  for(int k=-3;k<=3;k++){float j=j0+float(k);if(uLap>0.)j=mod(j,uLN);else if(j<0.||j>uLN-1.)continue;
   float ls=uLF+j*uLSp;float dsr=kbW(vKS-ls);float ds=dsr/uGS.x;if(ds<0.)ds/=uStr;
   vec3 v=vKW-uLP[int(j+off)];float dy=v.y;float perp2=max(dot(v,v)-dsr*dsr-dy*dy,0.);float dh=dy*uGS.y;
   float d=sqrt(ds*ds+perp2+dh*dh);float win=clamp(1.-pow(d/16.,4.),0.,1.);win*=win;float att=win/max(d*d,.01);
   float ndl=mix(clamp(-dy/max(d,1e-3),0.,1.),1.,uGF);float sh=1.,bo=1.;
   if(uPlOn>.5){float dp=kbW(ls-uPl);float dd=abs(dp)/(2.*uLSp);sh=uGP>.5?1.:1.-max(0.,1.-dd*dd)*(1.-uBlur);float x=(dp-10.)/26.;bo=1.+.6*exp(-x*x);}
-  tot+=att*ndl*sh*bo*kbBlink(j,left);}
+  tot+=att*ndl*sh*bo*kbBlink(j,left)*mix(uLC,uOrC*uOrI,uOrRow*orAt(ls,sdn));}
  return tot*uLE*inversesqrt(.5+.5*uStr);}`;
 /* o.amount: brillo de lo pintado (suelo y piano 1; cara de la barrera 0,35, como el 0,7 frente a 2 del juego);
    o.facing 1 en la cara de la barrera; o.shape (a lo largo, aplastado en alto); o.painted: sin reales en la pieza;
    o.noPoint: la pieza no recibe las luces puntuales (las reales de la fila) */
 function kitGlow(m,o){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);
- Object.assign(sh.uniforms,LU,{uKT:GU.uT,uGA:{value:o.amount},uGF:{value:o.facing||0},uGS:{value:new THREE.Vector2(...(o.shape||[1,1]))},uGP:{value:o.painted?1:0}});
+ Object.assign(sh.uniforms,LU,ORU,{uKT:GU.uT,uGA:{value:o.amount},uGF:{value:o.facing||0},uGS:{value:new THREE.Vector2(...(o.shape||[1,1]))},uGP:{value:o.painted?1:0}});
  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aS;varying float vKS;varying vec3 vKW;').replace('#include <project_vertex>','#include <project_vertex>\nvKS=aS;vKW=(modelMatrix*vec4(transformed,1.)).xyz;');
- sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+KGLSL).replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.rgb+=(material.diffuseColor*RECIPROCAL_PI+.015)*uLC*uGA*kbGlow();');
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+KGLSL).replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.rgb+=(material.diffuseColor*RECIPROCAL_PI+.015)*uGA*kbGlow();');
  if(o.noPoint)sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )','#if 0'))};
  m.customProgramCacheKey=()=>'kg'+JSON.stringify(o)+(prev?'m':'');return m}
 
@@ -372,12 +462,12 @@ function buildWall(k){const t=wallTex(k),g=new THREE.Group(),gb=new GB();
  if(k===0){for(const sd of[1,-1])sweep(gl,[[BAR-.012,.62],[BAR-.012,.72]],sd,0,TOT,2,{n:[-1,0]});
   const gf=new GB();for(const sd of[1,-1])sweep(gf,[[BAR+.33,1.22],[BAR+.33,2.52]],sd,0,TOT,2,{n:[-1,0]});
   for(let i=0;i<gf.uv.length;i+=2)gf.uv[i]=gf.uv[i];g.add(new THREE.Mesh(gf.geo(),fieldMat()))}
- if(k===1){for(const sd of[1,-1])sweep(gl,[[BAR+.04,1.3],[BAR+.075,1.38]],sd,0,TOT,2,{n:[-.9,.4]});
+ if(k===1){for(const sd of[1,-1]){const gq=new GB();sweep(gq,[[BAR+.04,1.3],[BAR+.075,1.38]],sd,0,TOT,2,{n:[-.9,.4]});g.add(new THREE.Mesh(gq.geo(),glowMat(0x3b6cff,2.2,{wave:1.6,orSide:sd})))}
   const gc=new GB();for(const cv of CURVES){const sd=-cv.ins;for(let s=cv.a+8;s<cv.a+cv.len-6;s+=6){for(const off of[-.45,.45]){
    const arm=(z0,y0,z1,y1)=>{const th=.13,dz=z1-z0,dy=y1-y0,l=Math.hypot(dz,dy),pz=-dy/l*th,py=dz/l*th,d=BAR-.015,X=sd*d;
     gc.quad(W(s+off+z0-pz,X,y0-py),W(s+off+z1-pz,X,y1-py),W(s+off+z1+pz,X,y1+py),W(s+off+z0+pz,X,y0+py),new V3(-RT(s).x*sd,0,-RT(s).z*sd),[0,0,0,0,0,0,0,0],[s,s,s,s])};
    arm(-.45,1.02,.25,.66);arm(.25,.66,-.45,.30)}}}
-  g.add(new THREE.Mesh(gc.geo(),glowMat(0xff8a2a,.7,{mode:1})))}
+  const pc=new THREE.Mesh(gc.geo(),glowMat(0xff8a2a,.7,{mode:1}));pc.visible=HOLO.mode===0;g.userData.painted=pc;g.add(pc)}
  if(k===2){for(const sd of[1,-1])sweep(gl,[[BAR-.012,.22],[BAR-.012,.3]],sd,0,TOT,2,{n:[-1,0]});
   const gp=new GB(),gh=new GB(),gL=new GB();
   for(const sd of[1,-1])for(let s=0;s<TOT-1;s+=4){bbox(gp,s,sd,BAR+.5,BAR+.95,-.2,.2,0,2.45);bbox(gp,s,sd,BAR+.5,BAR+1.1,-.06,.06,0,2.45,'lrfk');
@@ -385,7 +475,7 @@ function buildWall(k){const t=wallTex(k),g=new THREE.Group(),gb=new GB();
   g.add(new THREE.Mesh(gp.geo(),new THREE.MeshStandardMaterial({color:0x2b2b2d,roughness:.5,metalness:.8})));
   g.add(new THREE.Mesh(gh.geo(),new THREE.MeshStandardMaterial({color:0x18181a,roughness:.4,metalness:.8})));
   g.add(new THREE.Mesh(gL.geo(),glowMat(0xffb04a,5,{wave:3})))}
- g.add(new THREE.Mesh(gl.geo(),glowMat([0x36e7ff,0x3b6cff,0xffa53a][k],[1.6,2.2,1.4][k],{wave:[2,1.6,1.2][k]})));
+ if(k!==1)g.add(new THREE.Mesh(gl.geo(),glowMat([0x36e7ff,0x3b6cff,0xffa53a][k],[1.6,2.2,1.4][k],{wave:[2,1.6,1.2][k]})));
  return g}
 
 /* bolsa de luces reales que siguen a la nave */
@@ -407,6 +497,17 @@ const shadowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=
 const shadow=new THREE.Mesh(new THREE.PlaneGeometry(5.5,8.5),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.renderOrder=1;scene.add(shadow);
 scene.add(ship);
 
+/* ================= v1.3 · rival de relleno (para oír y ver sus pianos desde fuera) ================= */
+const rival=new THREE.Group(),rivalBody=new THREE.Group();rival.add(rivalBody);
+{const v=[[0,.35,-4.2],[1.9,.15,1.8],[-1.9,.15,1.8],[0,.95,.8],[1.1,0,1.8],[-1.1,0,1.8],[0,.05,-3.6]],f=[[0,3,1],[0,2,3],[3,2,5],[3,4,1],[3,5,4],[0,1,6],[0,6,2],[6,1,4],[6,5,2],[6,4,5]];
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(f.flat().flatMap(i=>v[i]),3));g.computeVertexNormals();
+ rivalBody.add(new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({color:0x2b1c14,metalness:.7,roughness:.32,clearcoat:1,clearcoatRoughness:.1,flatShading:true})));
+ rivalBody.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:new THREE.Color(0xff7a1a).multiplyScalar(2.2)})));
+ for(const x of[-.55,.55]){const t=new THREE.Mesh(new THREE.CircleGeometry(.3,12),new THREE.MeshBasicMaterial({color:new THREE.Color(0xff9d32).multiplyScalar(3)}));t.position.set(x,.38,1.86);rivalBody.add(t)}
+ for(const x of[-1.45,1.45]){const t=new THREE.Mesh(new THREE.PlaneGeometry(.5,.08),new THREE.MeshBasicMaterial({color:new THREE.Color(0xff3a20).multiplyScalar(3),side:THREE.DoubleSide}));t.position.set(x,.2,1.82);rivalBody.add(t)}}
+const rShadow=new THREE.Mesh(shadow.geometry,shadow.material);rShadow.rotation.x=-Math.PI/2;rShadow.renderOrder=1;scene.add(rShadow);
+scene.add(rival);
+
 /* ================= reflejo ================= */
 const mirCam=new THREE.PerspectiveCamera(),clip=[new THREE.Plane(new V3(0,1,0),0)],BIAS=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
 function renderMirror(){mirCam.copy(cam);mirCam.position.set(cam.position.x,-cam.position.y,cam.position.z);
@@ -425,17 +526,24 @@ function apply(){for(const [e,arr] of[['floor',FLOOR],['kerb',KERB],['wall',WALL
  const k=sel.wall;if(k!==1)pool.forEach(l=>{l.color.set(POOL.col[k]);l.distance=POOL.dist[k]});
  document.querySelectorAll('[data-e]').forEach(b=>b.classList.toggle('on',+b.dataset.k===sel[b.dataset.e]));
  document.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('on',sel.floor===+b.dataset.p&&sel.kerb===+b.dataset.p&&sel.wall===+b.dataset.p));
- document.getElementById('desc').innerHTML=DESC.floor[sel.floor]+'<br>'+DESC.kerb[sel.kerb]+'<br>'+DESC.wall[sel.wall]}
+ document.getElementById('desc').innerHTML=DESC.floor[sel.floor]+'<br>'+DESC.kerb[sel.kerb]+'<br>'+DESC.wall[sel.wall];updHoloVis()}
 
 const SHAKE=[.045,.03,.11];
-let view=0,vT=300/3.6,v=vT,s=CURVES[0].a-330,paused=false,t=0,last=performance.now(),hit=0,lookSm=new V3();
+let view=0,vT=300/3.6,v=vT,s=CURVES[0].a-330,paused=false,t=0,last=performance.now(),hit=0,lookSm=new V3(),rT=0,rHit=0,rS=0,rV=0,kSide=1;
 const hud=document.getElementById('hud'),kEl=document.getElementById('kerb');
+function kerbSideAt(s,x){for(const z of KERBS){const q=wrap(s-z.s0);if(q<=wrap(z.s1-z.s0)&&x*z.side>16.6)return z.side}return 0}
 function onKerb(s,x){for(const z of KERBS){const q=wrap(s-z.s0);if(q<=wrap(z.s1-z.s0)&&x*z.side>16.6)return true}return false}
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(!paused){t+=dt;v+=(vT-v)*(1-Math.exp(-dt*1.5));s=wrap(s+v*dt)}
  GU.uT.value=t;GU.uShip.value=s;
  const x=lineX(s),pos=W(s,x,.62+.05*Math.sin(t*2.3)),ahead=W(s+3,lineX(s+3),.62),kh=onKerb(s,x);
- hit+=((kh?1:0)-hit)*(1-Math.exp(-dt*(kh?25:6)));GU.uHit.value=hit;kEl.style.opacity=hit>.3?1:0;
+ hit+=((kh?1:0)-hit)*(1-Math.exp(-dt*(kh?25:6)));GU.uHit.value=hit;kEl.style.opacity=hit>.3?1:0;kSide=kerbSideAt(s,x)||kSide;
+ /* v1.3 · rival que va por delante (25–89 m) por la misma trazada y también pisa pianos */
+ {const on=AUD.riv>=0;rival.visible=rShadow.visible=on;if(!paused)rT+=dt;const gp=57+32*Math.sin(2*Math.PI*rT/20);rS=wrap(s+gp);rV=v+32*2*Math.PI/20*Math.cos(2*Math.PI*rT/20);
+  const rx=lineX(rS),rk=on&&onKerb(rS,rx);if(!paused)rHit+=((rk?1:0)-rHit)*(1-Math.exp(-dt*(rk?25:6)));if(!on)rHit=0;GU.uRS.value=rS;GU.uRHit.value=rHit;
+  const rp=W(rS,rx,.62+.05*Math.sin(t*2.1+1)),ra=W(rS+3,lineX(rS+3),.62);rival.position.copy(rp);rival.lookAt(ra);rival.rotateY(Math.PI);
+  rivalBody.rotation.z=THREE.MathUtils.clamp(-(lineX(rS+6)-2*rx+lineX(rS-6))*.35,-.35,.35);rivalBody.position.y=rHit*SHAKE[sel.kerb]*(paused?0:1)*Math.sin(t*90+1)*.6;
+  rShadow.position.set(rp.x,.016,rp.z);rShadow.rotation.z=-Math.atan2(ra.x-rp.x,-(ra.z-rp.z))+Math.PI}
  ship.position.copy(pos);ship.lookAt(ahead);ship.rotateY(Math.PI);const lat=(lineX(s+6)-2*x+lineX(s-6));shipBody.rotation.z=THREE.MathUtils.clamp(-lat*.35,-.35,.35);
  const sh=hit*SHAKE[sel.kerb]*(paused?0:1);shipBody.position.y=sh*Math.sin(t*90)*.6;
  shadow.position.set(pos.x,.015,pos.z);shadow.rotation.z=-Math.atan2(ahead.x-pos.x,-(ahead.z-pos.z))+Math.PI;
@@ -453,18 +561,314 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(k===1)poolRow(t,s,[1,-1],true);
  else{const sp=POOL.sp[k],b0=Math.floor(s/sp)*sp;let li=0;
  for(const sd of[1,-1])for(let j=-1;j<3;j++){const ls=b0+j*sp,l=pool[li++],dd=Math.abs(ls-s)/(2.6*sp);l.position.copy(W(ls,sd*POOL.d[k],POOL.y[k]));l.intensity=POOL.I[k]*Math.max(0,1-dd*dd)*(k===2?1:1+.6*Math.exp(-(((ls-s-10)/26)**2)))}}
+ cam.updateMatrixWorld();audioFrame(dt);
  hud.textContent=Math.round(v*3.6)+' KM/H · '+['PERSECUCIÓN','CABINA','PIE DE PISTA','EXTERIOR'][view]+' · SUELO '+'ABC'[sel.floor]+' · PIANOS '+'ABC'[sel.kerb]+' · BARRERA '+'ABC'[sel.wall];
  renderMirror();comp.render();requestAnimationFrame(frame)}
 
 /* ================= controles ================= */
-function setView(k){view=k;if(k===2)lookSm.copy(ship.position);document.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c===k))}
+function setView(k){view=k;if(k===2)lookSm.copy(ship.position);document.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c===k));AUD.cabin=k===1;document.querySelectorAll('[data-lv]').forEach(b=>b.classList.toggle('on',+b.dataset.lv===(k===1?1:0)));dump()}
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{sel.floor=sel.kerb=sel.wall=+b.dataset.p;apply()});
 document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{sel[b.dataset.e]=+b.dataset.k;apply()});
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>setView(+b.dataset.c));
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{vT=+b.dataset.s/3.6;document.querySelectorAll('[data-s]').forEach(q=>q.classList.toggle('on',q===b))});
-const bP=document.getElementById('bP');const tp=()=>{paused=!paused;bP.classList.toggle('on',paused)};bP.onclick=tp;
+const bP=document.getElementById('bP');const tp=()=>{paused=!paused;bP.classList.toggle('on',paused);audPause()};bP.onclick=tp;
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='v')setView((view+1)%4);else if(k===' '){e.preventDefault();tp()}});
-window.__vectory={setView,sel,apply,setS:x=>{s=x},pause:p=>{paused=p}};
+
+/* =====================================================================================
+   v1.3 · 15.1 · CHEVRONS HOLOGRÁFICOS
+   Cada chevron es un panel plano paralelo a la barrera exterior (doblado por la pista en 4 tramos),
+   con la forma dibujada en el shader sobre (s, altura) del panel. Aditivo, sin escribir profundidad.
+   ===================================================================================== */
+const HP=[
+ {n:'A · Proyección en la cara',d:'<b>A · Proyección en la cara.</b> El holograma va casi pegado a la cara (4 cm), como una proyección que flota sobre los paneles, uno frente a cada nivel. Líneas de barrido finas y un parpadeo suave. Es lo más parecido a lo de ahora, pero con luz de holograma.',
+  shape:0,size:1,lo:1,hi:1,sepLo:.04,hLo:.78,sepHi:.04,hHi:2.11,I:1,scan:.45,flick:.15,glitch:0,bg:0},
+ {n:'B · Cortina flotante',d:'<b>B · Cortina flotante.</b> Paneles de holograma a 1,5 m de la barrera, paralelos a ella, uno frente a cada nivel. Marco fino y fondo tenue, líneas de barrido, parpadeo y una interferencia leve. Se ve el hueco entre el holograma y la pared.',
+  shape:0,size:1.2,lo:1,hi:1,sepLo:1.5,hLo:1,sepHi:1.5,hHi:2.25,I:1.2,scan:.5,flick:.2,glitch:.08,bg:.14},
+ {n:'C · Sobre el labio',d:'<b>C · Sobre el labio.</b> La fila de abajo flota a 1,2 m de la cara; la de arriba sube por encima del labio (a 3,75 m, centrada en él) y se ve desde lejos, por encima de la barrera. Limpio: sin líneas de barrido ni interferencias, solo un parpadeo mínimo.',
+  shape:0,size:1.3,lo:1,hi:1,sepLo:1.2,hLo:.95,sepHi:-.25,hHi:3.75,I:1.3,scan:0,flick:.08,glitch:0,bg:0},
+ {n:'D · Interferencias',d:'<b>D · Interferencias.</b> A 2 m de la barrera, con el holograma «sucio»: líneas de barrido marcadas, parpadeo fuerte, bandas que se desplazan, bordes de color separados y cortes de señal. El más vivo y el más ruidoso.',
+  shape:0,size:1.1,lo:1,hi:1,sepLo:2,hLo:1,sepHi:2,hHi:2.25,I:1.15,scan:.85,flick:.45,glitch:.6,bg:.08}];
+const SHAPES=['>> doble','>>> triple','> grueso','flecha'];
+const HOLO0={mode:1,prop:1,...HP[1],shape:2,col:'#FF8A2A',sweep:2.2};delete HOLO0.n;delete HOLO0.d;
+const HOLO={...HOLO0};
+const OR0={mode:3,col:'#FF9D32',I:1,F:3};const OR={...OR0};
+const HU={uHC:{value:new THREE.Color(HOLO.col)},uHI:{value:1},uShape:{value:0},uScan:{value:.5},uFlick:{value:.2},uGl:{value:0},uBg:{value:0},uSw:{value:2.2}};
+const holoMat=new THREE.ShaderMaterial({uniforms:{...GU,...HU},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+ vertexShader:`attribute float aS,aId;varying vec2 vUv;varying float vS,vId;varying vec3 vW;void main(){vUv=uv;vS=aS;vId=aId;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`uniform float uT,uFogN,uFogF,uHI,uShape,uScan,uFlick,uGl,uBg,uSw;uniform vec3 uHC;varying vec2 vUv;varying float vS,vId;varying vec3 vW;
+ float h1(float x){return fract(sin(x*12.9898+.731)*43758.5453);}
+ float sg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h);}
+ float chev(vec2 p,float xt,float a,float hh){return min(sg(p,vec2(xt-a,hh),vec2(xt,0.)),sg(p,vec2(xt,0.),vec2(xt-a,-hh)));}
+ /* formas en metros de un panel de 2 × 0,9 m (tamaño 1); >> doble = el de la cara de la v1.2: brazos de 0,7 × 0,36 y 0,13 de grueso */
+ float shp(vec2 p){if(uShape<.5)return min(chev(p,-.1,.7,.36),chev(p,.8,.7,.36))-.065;
+  if(uShape<1.5)return min(min(chev(p,-.3,.5,.3),chev(p,.25,.5,.3)),chev(p,.8,.5,.3))-.055;
+  if(uShape<2.5)return chev(p,.45,.9,.4)-.12;
+  return min(chev(p,.8,.5,.36),sg(p,vec2(-.8,0.),vec2(.72,0.)))-.065;}
+ void main(){vec2 p=(vUv-.5)*vec2(2.,.9);
+  float tq=floor(uT*20.),band=floor(vUv.y*9.);
+  float gx=h1(band*7.1+vId*3.3+tq)>1.-uGl*.4?(h1(band*1.7+tq*.37+vId)-.5)*.5*uGl:0.;
+  float drop=uGl*step(.965,h1(tq*.71+vId*5.))*.85;p.x+=gx;
+  float aa=.022,dG=shp(p),dR=shp(p+vec2(.04*uGl,0.)),dB=shp(p-vec2(.04*uGl,0.));
+  float cG=1.-smoothstep(0.,aa,dG),cR=1.-smoothstep(0.,aa,dR),cB=1.-smoothstep(0.,aa,dB);
+  float halo=exp(-max(dG,0.)/.07)*.45;
+  float sl=mix(1.,.4+.6*step(.45,fract(vUv.y*13.-uT*1.6)),uScan);
+  float bar=uScan*.9*exp(-pow((fract(uT*.7+vId*.13)-vUv.y)/.06,2.));
+  float fl=1.-uFlick*(.75*step(.9,h1(floor(uT*18.)+vId*1.3))+.25*h1(floor(uT*55.)+vId*2.9));
+  float f=fract(uSw*uT-vS/45.);float I=(.7+2.2*exp(-pow((f-.5)/.07,2.)))*uHI;
+  vec2 q=abs(vUv-.5)*2.;float edge=max(smoothstep(.94,.985,q.x),smoothstep(.88,.96,q.y));
+  float bg=uBg*(.18+edge*1.4)*(.6+.4*vUv.y);
+  vec3 c=uHC*I*((cG+halo)*sl+bar*cG+bg);
+  c+=I*.6*uGl*vec3(max(cR-cG,0.),0.,max(cB-cG,0.)*1.4);
+  c=mix(c,(uHC*.4+.6)*I,clamp((I-.7*uHI)/6.,0.,.5)*cG);
+  c*=fl*(1.-drop);
+  float d=length(vW-cameraPosition);c*=(1.-smoothstep(uFogN,uFogF,d))*smoothstep(1.,5.,d);
+  gl_FragColor=vec4(c,1.);}`});
+let holoG=null;
+function buildHolo(){if(holoG){scene.remove(holoG);holoG.geometry.dispose();holoG=null}
+ const P=[],UV=[],S=[],ID=[],IX=[],Wd=2*HOLO.size,Hd=.9*HOLO.size,SEG=4;let id=0;
+ for(const cv of CURVES){const sd=-cv.ins;for(const [on,sep,h] of[[HOLO.lo,HOLO.sepLo,HOLO.hLo],[HOLO.hi,HOLO.sepHi,HOLO.hHi]]){if(!on)continue;
+  for(let s=cv.a+8;s<cv.a+cv.len-6;s+=6){id++;const o=P.length/3;
+   for(let a=0;a<=SEG;a++){const z=-Wd/2+Wd*a/SEG;for(const b of[0,1]){const p=W(s+z,sd*(BAR-sep),h-Hd/2+Hd*b);P.push(p.x,p.y,p.z);UV.push(a/SEG,b);S.push(s);ID.push(id)}}
+   for(let a=0;a<SEG;a++){const i=o+2*a;IX.push(i,i+2,i+3,i,i+3,i+1)}}}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
+ g.setAttribute('aS',new THREE.Float32BufferAttribute(S,1));g.setAttribute('aId',new THREE.Float32BufferAttribute(ID,1));g.setIndex(IX);
+ holoG=new THREE.Mesh(g,holoMat);holoG.frustumCulled=false;holoG.renderOrder=2;scene.add(holoG);updHoloVis()}
+function updHoloVis(){if(holoG)holoG.visible=sel.wall===1&&HOLO.mode===1;const w=WALL[1];if(w&&w.userData.painted)w.userData.painted.visible=HOLO.mode===0}
+function syncHolo(){HU.uHC.value.set(HOLO.col);HU.uHI.value=HOLO.I;HU.uShape.value=HOLO.shape;HU.uScan.value=HOLO.scan;HU.uFlick.value=HOLO.flick;HU.uGl.value=HOLO.glitch;HU.uBg.value=HOLO.bg;HU.uSw.value=HOLO.sweep;
+ ORU.uOrC.value.set(OR.col);ORU.uOrI.value=OR.I;ORU.uOrF.value=OR.F;ORU.uOrRow.value=OR.mode&1?1:0;ORU.uOrStrip.value=OR.mode&2?1:0}
+let holoDirty=true;
+function holoTick(){if(holoDirty){holoDirty=false;buildHolo()}}
+
+/* =====================================================================================
+   v1.3 · 15.2 · SONIDO DE LOS PIANOS · voz pura (sin nodos de Web Audio dentro: muestra a muestra)
+   ===================================================================================== */
+function mkRng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+/* biquad RBJ (fórmulas de Web Audio), Q lineal; paso banda con ganancia 1 en el pico; frecuencia limitada a 0,45·fs */
+class Biquad{constructor(){this.b0=this.b1=this.b2=this.a1=this.a2=0;this.x1=this.x2=this.y1=this.y2=0}
+ set(type,f,Q,fs){const w=2*Math.PI*Math.min(f,fs*.45)/fs,c=Math.cos(w),a=Math.sin(w)/(2*Q);let b0,b1,b2;
+  if(type==='lp'){b0=(1-c)/2;b1=1-c;b2=(1-c)/2}else{b0=a;b1=0;b2=-a}
+  const a0=1+a;this.b0=b0/a0;this.b1=b1/a0;this.b2=b2/a0;this.a1=-2*c/a0;this.a2=(1-a)/a0;return this}
+ reset(){this.x1=this.x2=this.y1=this.y2=0;return this}
+ p(x){const y=this.b0*x+this.b1*this.x1+this.b2*this.x2-this.a1*this.y1-this.a2*this.y2;this.x2=this.x1;this.x1=x;this.y2=this.y1;this.y1=y;return y}}
+const KS0={timbre:560,brillo:.65,aspereza:.75,cuerpo:140,graves:.7,retumbo:1.05,golpe:5,acento:.22,irreg:.5,caida:.05,oscuro:0,
+ vmin:20,vfull:180,volP:45,volC:60,stereo:.55,cabHz:2200,cabDb:4,rivVol:100,eng:30,topV:396,topB:396,topH:396};
+const KS={...KS0};
+const SHIPN=['VECTOR','BLADE','HAMMER'];
+const SHIPS={VECTOR:{seed:0x5645,f0:270,bands:[[1,1,10],[2,.5,8],[.5,.35,6]],body:.6,tone:0,lpb:1800},
+ BLADE:{seed:0x424c,f0:392,bands:[[1,1,14],[1.5,.4,12],[2,.35,10]],body:.3,tone:0,lpb:2800},
+ HAMMER:{seed:0x484d,f0:247,bands:[[1,.8,9],[2,.4,8]],body:.6,tone:.45,lpb:1700}};
+const topOf=n=>n==='VECTOR'?KS.topV:n==='BLADE'?KS.topB:KS.topH;
+const seedOf=(n,slot)=>(SHIPS[n].seed*16+slot)>>>0;
+const AUD={ship:'VECTOR',riv:1,cabin:false,tun:false,eng:true};
+/* KerbVoice: lo que pasará a C# como KerbRumbleVoice(fs, seed).
+   st = {v (m/s), hit (0–1, el mismo de 8.3), top (km/h), fac (Doppler; 1 en tu nave), vol, pan (−1…1, solo tu nave)} */
+class KerbVoice{
+ constructor(fs,seed){this.fs=fs;this.seed=seed;this.reset()}
+ reset(){this.rng=mkRng(this.seed);this.ph=0;this.par=0;this.e=0;this.e2=0;this.bph=0;this.L=0;this.h=0;this.br=0;this.cnt=0;this.pan=0;this.level=0;
+  this.bp=new Biquad();this.l1=new Biquad();this.l2=new Biquad();this.bl=new Biquad();this.quiet=true}
+ render(oL,oR,n,st,K){
+  const fs=this.fs,h0=this.h,h1=Math.max(0,Math.min(1,st.hit));this.h=h1;
+  if(h1<1e-4&&this.L<1e-4){this.L=0;this.quiet=true;this.level=0;return}
+  if(this.quiet){this.quiet=false;this.ph=this.rng();this.bp.reset();this.l1.reset();this.l2.reset();this.bl.reset();this.cnt=0}
+  const vk=st.v*3.6,k=st.top/396,u=Math.min(1,vk/st.top),fac=st.fac,g=sstep(K.vmin*k,Math.max(K.vmin*k+1,K.vfull*k),vk)*st.vol;
+  const fp=Math.max(0,st.v)/2.5*fac,dur=Math.min(K.golpe/1000,.5/Math.max(fp,1)),dur2=Math.min(K.golpe*2.5/1000,.8/Math.max(fp,1));
+  const dk=Math.exp(-1/(fs*dur)),dk2=Math.exp(-1/(fs*dur2)),aU=1-Math.exp(-1/(fs*.005)),aD=1-Math.exp(-1/(fs*Math.max(.02,K.caida)));
+  const p0=this.pan,p1=st.pan;this.pan=p1;
+  for(let i=0;i<n;i++){const h=h0+(h1-h0)*(i+1)/n;
+   this.L+=(h-this.L)*(h>this.L?aU:aD);
+   if((this.cnt++&31)===0){const lift=1-K.oscuro*(1-Math.min(1,h/Math.max(this.L,1e-4)));
+    this.bp.set('bp',K.timbre*fac*(1+.5*K.brillo*u),1.2,fs);
+    const fc=Math.max(120,(600+2600*K.brillo*u)*fac*lift);this.l1.set('lp',fc,.7,fs);this.l2.set('lp',fc,.7,fs);this.bl.set('lp',140*fac,.7,fs)}
+   this.ph+=fp/fs;if(this.ph>=1){this.ph-=1;this.par^=1;const A=(1+K.acento*(this.par?1:-1))*(1+K.irreg*(this.rng()*2-1));this.e=A;this.e2=A;this.bph=0}
+   this.e*=dk;this.e2*=dk2;
+   const w=this.rng()*2-1;this.br=(this.br+.02*w)/1.02;
+   const click=this.bp.p(w)*this.e;
+   this.bph+=K.cuerpo*fac*(1+.5*this.e2)/fs;if(this.bph>=1)this.bph-=1;
+   const body=Math.sin(6.283185307*this.bph)*this.e2;
+   const am=.5+.5*Math.cos(6.283185307*this.ph),bed=this.bl.p(this.br*3.5)*am*am;
+   const y=this.l2.p(this.l1.p(K.aspereza*click*2.2+K.graves*body*.7+K.retumbo*bed*1.6))*this.L*g;
+   if(oR){const a=(p0+(p1-p0)*(i+1)/n+1)*.7853981634;oL[i]+=y*Math.cos(a);oR[i]+=y*Math.sin(a)}else oL[i]+=y}
+  this.level=this.L*g}}
+
+/* ---- motor aproximado de fondo (soplo de la sonido-3, como en sonido-muros.html); no es parte de la spec ---- */
+let A=null;
+const PP=(p,v,t=.05)=>p.setTargetAtTime(v,A.ctx.currentTime,t);
+function bqN(ctx,type,f,Q){const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=Q;return b}
+function noiseBufs(ctx){const n=ctx.sampleRate*3,mk=f=>{const b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);f(d);return b};
+ return{white:mk(d=>{for(let i=0;i<n;i++)d[i]=Math.random()*2-1}),brown:mk(d=>{let l=0;for(let i=0;i<n;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}})}}
+function nsrc(ctx,buf){const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;s.start(0,Math.random()*2.5);return s}
+class Core{constructor(ctx,sh,dest){this.sh=sh;this.nodes=[];const sum=ctx.createGain(),nb=A.nb,sr=ctx.sampleRate;
+  const w=nsrc(ctx,nb.white);this.nodes.push(w);
+  this.bp=sh.bands.map(([r,a,Q])=>{const f=bqN(ctx,'bandpass',sh.f0*r,Q),g=ctx.createGain();g.gain.value=a*.13/(.29*Math.sqrt((sh.f0*r/Q)/(sr/2)));w.connect(f).connect(g).connect(sum);return[f,r]});
+  const br=nsrc(ctx,nb.brown);this.nodes.push(br);this.blp=bqN(ctx,'lowpass',sh.f0*.6,1.08);const bg=ctx.createGain();bg.gain.value=sh.body;br.connect(this.blp).connect(bg).connect(sum);
+  this.osc=[];if(sh.tone){for(const c of[-7,7]){const o=ctx.createOscillator();o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0,0,0,0,0]),new Float32Array([0,1,.35,.15,.06])));o.detune.value=c;const g=ctx.createGain();g.gain.value=sh.tone*.22;o.connect(g).connect(sum);o.start();this.osc.push(o);this.nodes.push(o)}}
+  this.lp=bqN(ctx,'lowpass',sh.lpb,1.07);this.out=ctx.createGain();this.out.gain.value=0;sum.connect(this.lp).connect(this.out).connect(dest)}
+ update(vk,top,g,b,fac,lvl){const s=(1-Math.exp(-vk/140))/(1-Math.exp(-top/140)),rate=(1+.18*Math.min(1.15,s)+.05*g+.06*b)/1.23*fac,f0=this.sh.f0*rate;
+  for(const[f,r]of this.bp)PP(f.frequency,f0*r,.09);PP(this.blp.frequency,f0*.6,.09);for(const o of this.osc)PP(o.frequency,f0,.09);
+  PP(this.lp.frequency,Math.min(16000,(this.sh.lpb+3640*g+1500*b)*fac),.05);PP(this.out.gain,lvl*(.5+.5*g+.15*b),.03)}
+ kill(){this.nodes.forEach(n=>{try{n.stop()}catch(e){}});this.out.disconnect()}}
+
+const ME={v:0,hit:0,top:396,fac:1,vol:.45,pan:0},RVS={v:0,hit:0,top:396,fac:1,vol:.45,pan:0};
+let rDist=null,rAppr=0;
+function initAudio(){
+ const ctx=new AudioContext();A={ctx};A.nb=noiseBufs(ctx);const fs=ctx.sampleRate;
+ A.comp=ctx.createDynamicsCompressor();A.comp.threshold.value=-8;A.comp.ratio.value=4;A.comp.connect(ctx.destination);
+ A.cab=bqN(ctx,'lowpass',20000,.7);A.cabG=ctx.createGain();A.cab.connect(A.cabG).connect(A.comp);
+ A.pre=ctx.createGain();A.pre.connect(A.cab);
+ /* túnel: graves +7 dB a 110 Hz y eco largo (aproximación de la sonido-9, B · Catedral; la misma que sonido-muros.html) */
+ A.send=ctx.createGain();A.send.gain.value=0;A.ls=bqN(ctx,'lowshelf',110,0);A.ls.gain.value=7;A.conv=ctx.createConvolver();
+ const L=fs*2.6|0,ir=ctx.createBuffer(2,L,fs);
+ for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(fs*.55))*.35;
+  for(const[t,a]of[[c?.1195:.137,.6],[.0933,.45],[c?.239:.274,.3]])d[Math.floor(t*fs)]+=a}
+ A.conv.buffer=ir;A.wet=ctx.createGain();A.wet.gain.value=0;A.send.connect(A.ls).connect(A.conv).connect(A.wet).connect(A.pre);
+ /* tu piano: estéreo hacia el lado del piano; en cabina, cuerpo extra (lowshelf 90 Hz) por el casco */
+ A.spMe=ctx.createScriptProcessor(1024,1,2);A.spMe.onaudioprocess=e=>{const l=e.outputBuffer.getChannelData(0),r=e.outputBuffer.getChannelData(1);l.fill(0);r.fill(0);if(A.kMe)A.kMe.render(l,r,l.length,ME,KS)};
+ A.kLs=bqN(ctx,'lowshelf',90,.7);A.kLs.gain.value=0;A.spMe.connect(A.kLs);A.kLs.connect(A.pre);A.kLs.connect(A.send);
+ /* rival: mono, por su filtro de distancia, su atenuación y su lado (lo que hace su AudioStreamPlayer3D en el juego) */
+ A.spRv=ctx.createScriptProcessor(1024,1,1);A.spRv.onaudioprocess=e=>{const o=e.outputBuffer.getChannelData(0);o.fill(0);if(A.kRv)A.kRv.render(o,null,o.length,RVS,KS)};
+ A.rBus=ctx.createGain();A.rLp=bqN(ctx,'lowpass',8000,.7);A.rAtt=ctx.createGain();A.rAtt.gain.value=0;A.rPan=ctx.createStereoPanner();
+ A.spRv.connect(A.rBus);A.rBus.connect(A.rLp).connect(A.rAtt).connect(A.rPan);A.rPan.connect(A.pre);A.rPan.connect(A.send);
+ A.engBus=ctx.createGain();A.engBus.connect(A.pre);A.engBus.connect(A.send);
+ rebuildAudio();
+ document.getElementById('audSt').textContent='Sonando. Pisa un piano (o «Ir a la curva»).';document.getElementById('bAud').classList.add('on');
+ if(paused)ctx.suspend()}
+function rebuildAudio(){
+ document.getElementById('seedMe').textContent='semilla '+seedOf(AUD.ship,1)+' · punta '+topOf(AUD.ship)+' km/h';
+ document.getElementById('seedRv').textContent=AUD.riv<0?'':'semilla '+seedOf(SHIPN[AUD.riv],2)+' · punta '+topOf(SHIPN[AUD.riv])+' km/h';
+ if(!A)return;const ctx=A.ctx,fs=ctx.sampleRate;
+ A.kMe=new KerbVoice(fs,seedOf(AUD.ship,1));A.kRv=AUD.riv<0?null:new KerbVoice(fs,seedOf(SHIPN[AUD.riv],2));
+ [A.core,A.rcore].forEach(c=>c&&c.kill());A.core=new Core(ctx,SHIPS[AUD.ship],A.engBus);A.rcore=AUD.riv<0?null:new Core(ctx,SHIPS[SHIPN[AUD.riv]],A.rBus)}
+function audPause(){if(A){paused?A.ctx.suspend():A.ctx.resume()}}
+const mEl=document.getElementById('meter');let mCnt=0;
+function audioFrame(dt){
+ const cab=AUD.cabin,vol=(cab?KS.volC:KS.volP)/100,eng=AUD.eng?KS.eng/100:0;
+ ME.v=v;ME.hit=hit;ME.top=topOf(AUD.ship);ME.vol=vol;ME.pan=kSide*KS.stereo;
+ const rp=rival.position,rel=rp.clone().applyMatrix4(cam.matrixWorldInverse),dist=rel.length();
+ if(rDist!==null&&dt>0&&!paused)rAppr+=(((rDist-dist)/dt)-rAppr)*Math.min(1,dt*4);rDist=dist;
+ const fac=Math.min(1.6,Math.max(.6,343/(343-rAppr)));
+ RVS.v=rV;RVS.hit=AUD.riv<0?0:rHit;RVS.top=AUD.riv<0?396:topOf(SHIPN[AUD.riv]);RVS.fac=fac;RVS.vol=vol*KS.rivVol/100;
+ if(A){PP(A.cab.frequency,cab?KS.cabHz:20000,.08);PP(A.cabG.gain,cab?.8:1,.08);PP(A.kLs.gain,cab?KS.cabDb:0,.08);
+  const tun=AUD.tun?1:0;PP(A.wet.gain,tun*(cab?.55:1)*.5,.1);PP(A.send.gain,tun,.1);
+  if(A.core)A.core.update(v*3.6,ME.top,1,vT>111?1:0,1,eng*.5);
+  if(A.rcore)A.rcore.update(rV*3.6,RVS.top,1,0,fac,eng*.5);
+  if(AUD.riv>=0){PP(A.rAtt.gain,1/(1+dist/25),.03);PP(A.rLp.frequency,400+17000/(1+dist/25),.03);PP(A.rPan.pan,Math.max(-1,Math.min(1,rel.x/(Math.abs(rel.z)*.5+6))),.03)}
+  else PP(A.rAtt.gain,0,.05)}
+ if((mCnt++%4)===0){const lm=A&&A.kMe?A.kMe.level:0,lr=A&&A.kRv?A.kRv.level*(1/(1+dist/25)):0,hz=(v/2.5).toFixed(0);
+  mEl.innerHTML=(A?'':'<span>Sonido apagado</span>')+
+   `<span>Tu piano · ${hz} Hz de placas<i style="width:${Math.round(110*Math.min(1,lm/.6))}px"></i></span>`+
+   (AUD.riv>=0?`<span>Rival a ${Math.round(dist)} m${rHit>.3?' · PIANO':''}<i style="width:${Math.round(110*Math.min(1,lr/.6))}px;background:#ff7a1a"></i></span>`:'')+
+   (AUD.tun?'<span style="color:var(--cy)">TÚNEL (eco)</span>':'')}
+ holoTick()}
+
+/* =====================================================================================
+   controles de la sección 15 y copia de valores
+   ===================================================================================== */
+const $=id=>document.getElementById(id);
+const fmt=(x,d)=>Number(x).toFixed(d).replace('.',',');
+const SL=[];
+function mkSl(host,obj,key,l,min,max,step,d,u,on,extra){const w=document.createElement('label');w.className='sl';
+ w.innerHTML=`<span>${l}</span><input type="range" min="${min}" max="${max}" step="${step}"><output></output>`;$(host).append(w);
+ const inp=w.querySelector('input'),out=w.querySelector('output');inp.value=obj[key];
+ const f=()=>{out.textContent=fmt(obj[key],d)+(u?' '+u:'')+(extra?extra():'')};
+ inp.oninput=()=>{obj[key]=+inp.value;f();on&&on(key);dump()};f();SL.push({inp,obj,key,f});return f}
+function mkCol(host,obj,key,l,on){const w=document.createElement('label');w.className='cl';
+ w.innerHTML=`<span style="width:170px">${l}</span><input type="color"><code></code>`;$(host).append(w);
+ const inp=w.querySelector('input'),out=w.querySelector('code');
+ const f=()=>{inp.value=obj[key].toLowerCase();out.textContent=obj[key].toUpperCase()};
+ inp.oninput=()=>{obj[key]=inp.value.toUpperCase();f();on&&on();dump()};f();SL.push({inp:null,obj,key,f});}
+const geo=()=>{holoDirty=true},uni=()=>syncHolo();
+/* 15.1 */
+mkCol('hs',HOLO,'col','Color del holograma',uni);
+mkSl('hs',HOLO,'I','Intensidad',0,3,.05,2,'×',uni);
+mkSl('hs',HOLO,'size','Tamaño',.5,2,.05,2,'×',geo,()=>` · ${fmt(2*HOLO.size,1)}×${fmt(.9*HOLO.size,2)} m`);
+mkSl('hs',HOLO,'sweep','Velocidad del barrido',0,6,.1,1,'/s',uni);
+mkSl('hs',HOLO,'hLo','Altura fila baja (centro)',.3,2.6,.01,2,'m',geo);
+mkSl('hs',HOLO,'sepLo','Separación fila baja',-.5,2.5,.05,2,'m',geo);
+mkSl('hs',HOLO,'hHi','Altura fila alta (centro)',1,5,.01,2,'m',geo);
+mkSl('hs',HOLO,'sepHi','Separación fila alta',-.5,2.5,.05,2,'m',geo);
+mkSl('hs',HOLO,'scan','Líneas de barrido',0,1,.05,2,'',uni);
+mkSl('hs',HOLO,'flick','Parpadeo de holograma',0,1,.05,2,'',uni);
+mkSl('hs',HOLO,'glitch','Interferencias',0,1,.05,2,'',uni);
+mkSl('hs',HOLO,'bg','Marco y fondo del panel',0,.6,.02,2,'',uni);
+mkCol('os',OR,'col','Color de la luz naranja',uni);
+mkSl('os',OR,'I','Intensidad del naranja',.3,3,.05,2,'×',uni);
+mkSl('os',OR,'F','Fundido al entrar y salir',0,40,.5,1,'m',uni,()=>` ≈ ${fmt(OR.F/Math.max(1,v),2)} s`);
+/* 15.2 */
+const sndDefs=[['timbre','Timbre del golpe',120,1200,10,0,'Hz'],['brillo','Brillo con la velocidad',0,1,.05,2,''],['aspereza','Aspereza (ruido)',0,1.5,.05,2,''],
+ ['cuerpo','Cuerpo (tono grave)',30,140,1,0,'Hz'],['graves','Nivel de graves',0,1.5,.05,2,''],['retumbo','Retumbo continuo',0,1.5,.05,2,''],
+ ['golpe','Duración del golpe',5,60,1,0,'ms'],['acento','Acento alterno de placas',0,.8,.02,2,''],['irreg','Irregularidad',0,.5,.01,2,''],
+ ['caida','Caída al salir',.05,1.5,.01,2,'s'],['oscuro','Se apaga sordo al salir',0,1,.05,2,''],
+ ['vmin','Empieza a sonar desde',0,150,5,0,'km/h'],['vfull','A tope desde',50,396,5,0,'km/h'],
+ ['volP','Volumen en persecución',0,150,1,0,'%'],['volC','Volumen en cabina',0,150,1,0,'%'],['stereo','Estéreo hacia el piano',0,1,.05,2,''],
+ ['cabHz','Filtro de cabina',400,8000,50,0,'Hz'],['cabDb','Cuerpo extra en cabina',0,12,.5,1,'dB'],['rivVol','Piano del rival',0,150,1,0,'%'],
+ ['eng','Motor aproximado',0,100,1,0,'%'],['topV','Punta VECTOR',300,520,1,0,'km/h'],['topB','Punta BLADE',300,520,1,0,'km/h'],['topH','Punta HAMMER',300,520,1,0,'km/h']];
+for(const [k,l,a,b,st,d,u] of sndDefs)mkSl('ss',KS,k,l,a,b,st,d,u,k.startsWith('top')?()=>rebuildAudio():null);
+
+function marks(){
+ document.querySelectorAll('[data-ch]').forEach(b=>b.classList.toggle('on',+b.dataset.ch===HOLO.mode));
+ document.querySelectorAll('[data-hp]').forEach(b=>b.classList.toggle('on',+b.dataset.hp===HOLO.prop));
+ document.querySelectorAll('[data-hf]').forEach(b=>b.classList.toggle('on',+b.dataset.hf===HOLO.shape));
+ document.querySelectorAll('[data-om]').forEach(b=>b.classList.toggle('on',+b.dataset.om===OR.mode));
+ document.querySelectorAll('[data-sh]').forEach(b=>b.classList.toggle('on',b.dataset.sh===AUD.ship));
+ document.querySelectorAll('[data-rs]').forEach(b=>b.classList.toggle('on',+b.dataset.rs===AUD.riv));
+ $('hLoOn').checked=!!HOLO.lo;$('hHiOn').checked=!!HOLO.hi;$('cTun').checked=AUD.tun;$('cEng').checked=AUD.eng;
+ const p=HP[HOLO.prop];$('hdesc').innerHTML=p?p.d+(HOLO.edited?' <i>(retocada)</i>':''):''}
+function refresh(){SL.forEach(o=>{if(o.inp)o.inp.value=o.obj[o.key];o.f()});marks();syncHolo();dump()}
+document.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{HOLO.mode=+b.dataset.ch;updHoloVis();marks();dump()});
+document.querySelectorAll('[data-hp]').forEach(b=>b.onclick=()=>{const p=HP[+b.dataset.hp];for(const k in p)if(k!=='n'&&k!=='d')HOLO[k]=p[k];HOLO.prop=+b.dataset.hp;HOLO.edited=false;holoDirty=true;refresh()});
+document.querySelectorAll('[data-hf]').forEach(b=>b.onclick=()=>{HOLO.shape=+b.dataset.hf;syncHolo();marks();dump()});
+document.querySelectorAll('[data-om]').forEach(b=>b.onclick=()=>{OR.mode=+b.dataset.om;syncHolo();marks();dump()});
+document.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{AUD.ship=b.dataset.sh;rebuildAudio();marks();dump()});
+document.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{AUD.riv=+b.dataset.rs;rebuildAudio();marks();dump()});
+document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>setView(+b.dataset.lv===1?1:0));
+$('hLoOn').onchange=e=>{HOLO.lo=e.target.checked?1:0;holoDirty=true;dump()};
+$('hHiOn').onchange=e=>{HOLO.hi=e.target.checked?1:0;holoDirty=true;dump()};
+$('cTun').onchange=e=>{AUD.tun=e.target.checked;dump()};
+$('cEng').onchange=e=>{AUD.eng=e.target.checked;dump()};
+$('bCurve').onclick=()=>{s=wrap(CURVES[0].a-140);rT=0};
+$('bAud').onclick=()=>{if(!A)initAudio();else if(A.ctx.state!=='running'&&!paused)A.ctx.resume()};
+$('bReset').onclick=()=>{Object.assign(HOLO,HOLO0);HOLO.edited=false;Object.assign(OR,OR0);Object.assign(KS,KS0);AUD.ship='VECTOR';AUD.riv=1;AUD.tun=false;AUD.eng=true;holoDirty=true;rebuildAudio();refresh()};
+$('bCopy').onclick=()=>{const t=$('out').textContent,b=$('bCopy');const ok=()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar valores',1500)};
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,()=>{b.textContent='Cópialo de abajo'});else b.textContent='Cópialo de abajo'};
+/* marcar propuesta como retocada al mover un mando suyo */
+SL.forEach(o=>{if(o.obj===HOLO&&o.inp){const prev=o.inp.oninput;o.inp.oninput=()=>{HOLO.edited=true;prev();marks()}}});
+
+function dump(){const H=HOLO,f2=x=>fmt(x,2),om=['nada (todo sigue azul)','la fila de luces','la franja de la junta','la fila de luces y la franja de la junta'][OR.mode];
+ const L=[
+ 'VECTORY · circuito-suelo-pianos-barrera v1.3 · sección 15 (valores de la maqueta)','',
+ '15.1 · Chevrons holográficos y luz naranja',
+ `- Chevrons: ${H.mode?'hologramas':'pintados en la cara (v1.2)'}`,
+ `- Propuesta: ${HP[H.prop].n}${H.edited?' (retocada)':''}`,
+ `- Forma: ${SHAPES[H.shape]}`,
+ `- Tamaño: ×${f2(H.size)} (panel de ${fmt(2*H.size,2)} m a lo largo × ${fmt(.9*H.size,2)} m de alto)`,
+ `- Fila baja: ${H.lo?`sí · centro a ${f2(H.hLo)} m de alto · separación ${f2(H.sepLo)} m de la cara interior (a ${fmt(BAR-H.sepLo,2)} m del eje)`:'no'}`,
+ `- Fila alta: ${H.hi?`sí · centro a ${f2(H.hHi)} m de alto · separación ${f2(H.sepHi)} m de la cara interior (a ${fmt(BAR-H.sepHi,2)} m del eje)`:'no'}`,
+ `- Sitio: tramos de CurveWarnings, barrera exterior, uno cada 6 m de inicio + 8 a fin − 6 (sin cambios)`,
+ `- Color: ${H.col.toUpperCase()} · intensidad ×${f2(H.I)} (I = (0,7 + 2,2 · barrido) × intensidad)`,
+ `- Barrido: ${fmt(H.sweep,1)} por segundo, f = fract(${fmt(H.sweep,1)} · t − s / 45), en el sentido de la marcha`,
+ `- Líneas de barrido: ${f2(H.scan)} · parpadeo: ${f2(H.flick)} · interferencias: ${f2(H.glitch)} · marco y fondo: ${f2(H.bg)}`,
+ `- Pasa a naranja: ${om}`,
+ `- Luz naranja: ${OR.col.toUpperCase()} · intensidad ×${f2(OR.I)} · fundido de ${fmt(OR.F,1)} m al entrar y al salir del tramo (barrera exterior)`,'',
+ '15.2 · Sonido de los pianos',
+ `- Placas de 2,5 m: golpes a v / 2,5 m (${fmt(300/3.6/2.5,1)} Hz a 300 km/h, ${fmt(396/3.6/2.5,1)} Hz a 396)`,
+ `- Timbre del golpe: ${KS.timbre} Hz (paso banda Q 1,2; +${fmt(50*KS.brillo,0)} % en punta) · aspereza ${f2(KS.aspereza)}`,
+ `- Cuerpo: ${KS.cuerpo} Hz (con caída de tono) · graves ${f2(KS.graves)} · retumbo continuo ${f2(KS.retumbo)} (paso bajo 140 Hz, modulado por las placas)`,
+ `- Golpe: ${KS.golpe} ms (cuerpo ×2,5) · acento alterno ${f2(KS.acento)} · irregularidad ${f2(KS.irreg)}`,
+ `- Paso bajo sordo: (600 + ${fmt(2600*KS.brillo,0)} · u) Hz, dos en serie, Q 0,7`,
+ `- Volumen: sigue al hit de 8.3 (τ 0,04 s / 0,17 s); al salir cae con τ ${f2(KS.caida)} s y se oscurece ${f2(KS.oscuro)}`,
+ `- Velocidad: empieza a ${KS.vmin} km/h y a tope desde ${KS.vfull} km/h (de VECTOR; escalado con k = punta / 396)`,
+ `- Volumen persecución: ${KS.volP} % · cabina: ${KS.volC} %`,
+ `- Estéreo hacia el lado del piano: ${f2(KS.stereo)} (pan = lado × ${f2(KS.stereo)}, solo tu nave)`,
+ `- Cabina: filtro de cabina ${KS.cabHz} Hz para todo lo de fuera · cuerpo extra del piano +${fmt(KS.cabDb,1)} dB (lowshelf 90 Hz)`,
+ `- Rival: piano del rival al ${KS.rivVol} % del volumen, mono, con su distancia, su Doppler y su lado`,
+ `- Túnel: pasa por el eco de la sonido-9 (envío de la nave)${AUD.tun?' · probado dentro':''}`,
+ `- Semillas: ${SHIPN.map(n=>`${n} ${seedOf(n,1)}`).join(' · ')} (tu nave; el rival, ${SHIPN.map(n=>seedOf(n,2)).join(' / ')})`,
+ `- Puntas usadas: VECTOR ${KS.topV} · BLADE ${KS.topB} · HAMMER ${KS.topH} km/h`,
+ `- Escuchado con: ${AUD.ship}, ${AUD.cabin?'cabina':'persecución'}${AUD.riv>=0?', rival '+SHIPN[AUD.riv]:', sin rival'}`];
+ $('out').textContent=L.join('\n')}
+syncHolo();marks();rebuildAudio();dump();
+
+window.__vectory={setView,sel,apply,setS:x=>{s=x},pause:p=>{paused=p},HOLO,OR,KS,AUD,dump,get A(){return A},orAt};
 size();setTimeout(()=>{apply();document.getElementById('load').remove();requestAnimationFrame(frame)},30);
 }
 </script>

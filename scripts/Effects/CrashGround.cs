@@ -9,10 +9,13 @@ namespace Vectory.Effects;
 public readonly record struct GroundPoint(float Distance, Vector3 AxisPoint, Vector3 Up, Vector3 Right, float Lateral, float Height);
 
 // Suelo y barreras para las chispas (spec docs/efectos-1-choques.md, 10). hint: distancia sobre el eje de la última
-// consulta de esa chispa, así cada consulta es local y barata.
+// consulta de esa chispa, así cada consulta es local y barata. BarrierTop: alto de la barrera sobre la superficie (por
+// encima, las chispas siguen su camino; spec circuito-suelo-pianos-barrera, 8.2). La altura de GroundPoint ya cuenta
+// los pianos (8.4).
 public interface ICrashGround
 {
 	float BarrierOffset { get; }
+	float BarrierTop { get; }
 	GroundPoint Locate(Vector3 position, float hint);
 }
 
@@ -21,14 +24,20 @@ public interface ICrashGround
 public sealed class TrackCrashGround : ICrashGround
 {
 	private readonly TrackFrame _frame;
+	private readonly TrackVisualSurface _visual;
 
-	public TrackCrashGround(TrackFrame frame, float barrierOffset)
+	// visual: los pianos (null, sin ellos); barrierTop: infinito, sin límite
+	public TrackCrashGround(TrackFrame frame, float barrierOffset, float barrierTop = float.PositiveInfinity,
+		TrackVisualSurface visual = null)
 	{
 		_frame = frame ?? throw new ArgumentNullException(nameof(frame));
 		BarrierOffset = barrierOffset;
+		BarrierTop = barrierTop;
+		_visual = visual;
 	}
 
 	public float BarrierOffset { get; }
+	public float BarrierTop { get; }
 
 	public GroundPoint Locate(Vector3 position, float hint)
 	{
@@ -42,16 +51,23 @@ public sealed class TrackCrashGround : ICrashGround
 			f = _frame.At(f.Distance + ds);
 		}
 		Vector3 r = position - f.Position;
-		return new GroundPoint(f.Distance, f.Position, f.Normal, f.Right, Vector3.Dot(r, f.Right), Vector3.Dot(r, f.Normal));
+		float lateral = Vector3.Dot(r, f.Right);
+		float extra = _visual?.Extra(f.Distance, lateral) ?? 0f;
+		return new GroundPoint(f.Distance, f.Position, f.Normal, f.Right, lateral, Vector3.Dot(r, f.Normal) - extra);
 	}
 }
 
 // Suelo plano en y = 0 con barreras en x = ±offset: para las pruebas y la maqueta (eje hacia −Z)
 public sealed class FlatCrashGround : ICrashGround
 {
-	public FlatCrashGround(float barrierOffset) => BarrierOffset = barrierOffset;
+	public FlatCrashGround(float barrierOffset, float barrierTop = float.PositiveInfinity)
+	{
+		BarrierOffset = barrierOffset;
+		BarrierTop = barrierTop;
+	}
 
 	public float BarrierOffset { get; }
+	public float BarrierTop { get; }
 
 	public GroundPoint Locate(Vector3 position, float hint) =>
 		new(-position.Z, new Vector3(0f, 0f, position.Z), Vector3.UnitY, Vector3.UnitX, position.X, position.Y);

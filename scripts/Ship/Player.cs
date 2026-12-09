@@ -1041,6 +1041,10 @@ public partial class Player : CharacterBody3D, IContactShip
 	private EngineSynthView _engineSound;
 	private CameraShake _shake;
 	private CockpitCrashFeel _crashFeel;
+	// Piano (spec docs/circuito-suelo-pianos-barrera.md, 8.3): contacto de este paso (lo pone Main), amplitud y reloj
+	private float _kerbHit;
+	private float _kerbAmplitude;
+	private float _kerbTime;
 	private Spaceship _ship;
 	private Cockpit _cockpit;
 	private ChaseCamera _chaseCam;
@@ -1679,13 +1683,22 @@ public partial class Player : CharacterBody3D, IContactShip
 		Rotation = new Vector3(_attitude.Pitch, Dynamics.Yaw, _attitude.Roll);
 	}
 
-	// Inclinación visual por giro y compresión del aterrizaje (solo visual; la cabina también baja)
+	// Inclinación visual por giro y compresión del aterrizaje (solo visual; la cabina también baja). Al pisar el piano, el
+	// casco vibra arriba y abajo (la cabina no: en ella vibra la cámara)
 	private void ApplyShipVisual(float bank)
 	{
 		float drop = _compression.Offset(BuildLandingSettings());
+		float kerb = KerbShake.Hull(_kerbHit, _kerbTime, _kerbAmplitude);
 		_ship.Rotation = new Vector3(0f, 0f, bank);
-		_ship.Position = new Vector3(0f, -drop, 0f);
+		_ship.Position = new Vector3(0f, kerb - drop, 0f);
 		_cockpit.Position = new Vector3(0f, -drop, 0f);
+	}
+
+	// Contacto con el piano de este paso (0–1) y la amplitud de su vibración en m (Track.KerbShakeAmplitude)
+	public void SetKerbHit(float hit, float amplitude)
+	{
+		_kerbHit = hit;
+		_kerbAmplitude = amplitude;
 	}
 
 	// Pintura del casco 3D de un estilo: la guardada al montar la carrera y, en depuración, F5 del panel de ajuste
@@ -2100,13 +2113,20 @@ public partial class Player : CharacterBody3D, IContactShip
 	// La sacudida da los valores de la cámara exterior; en cabina se escalan. Se pasa a las dos
 	// cámaras, así cambiar de vista (C) durante la sacudida sigue con la amplitud de la nueva.
 	// El temblor del roce solo va en cabina, encima de la sacudida.
+	// La vibración del piano va encima, solo en el suelo (con la nave en el aire el contacto es 0): en cabina, al factor
+	// de cabina y con COCKPIT SHAKE.
 	private void UpdateShake(float dt)
 	{
 		_shake.Update(dt);
+		_kerbTime += dt;
 		var offset = new Vector2(_shake.Offset.X, _shake.Offset.Y);
-		_chaseCam.SetShake(offset, _shake.Roll);
+		System.Numerics.Vector2 kerbChase = KerbShake.Camera(_kerbHit, _kerbTime, _kerbAmplitude);
+		System.Numerics.Vector2 kerbCockpit = KerbShake.Camera(_kerbHit, _kerbTime, _kerbAmplitude,
+			CockpitShakeFactor * ActiveSettings.CockpitShake);
+		_chaseCam.SetShake(offset + new Vector2(kerbChase.X, kerbChase.Y), _shake.Roll);
 		System.Numerics.Vector2 rumble = CrashFeel.RumbleOffset(ActiveSettings.CockpitShake);
-		_cockpit.SetShake(offset * CockpitShakeFactor + new Vector2(rumble.X, rumble.Y), _shake.Roll * CockpitShakeFactor);
+		_cockpit.SetShake(offset * CockpitShakeFactor + new Vector2(rumble.X + kerbCockpit.X, rumble.Y + kerbCockpit.Y),
+			_shake.Roll * CockpitShakeFactor);
 		_cockpit.SetCrashLight(CrashFeel.Light(BarrierSide.Left), CrashFeel.Light(BarrierSide.Right), CrashLightEnergy, CrashLightTint,
 			CrashFeel.Light(CrashLightSide.Front), CrashFeel.Light(CrashLightSide.Rear), CrashEndLightEnergy);
 	}

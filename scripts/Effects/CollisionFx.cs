@@ -66,8 +66,8 @@ public sealed class CollisionFx
 
 	// Un aterrizaje (spec docs/efectos-3-aterrizaje.md): chispas desde la panza y polvo a ras de suelo
 	public LandingBurst Land(LandingLevel level, TrackFrame frame, in ShipPose pose, System.Numerics.Vector2 velocity,
-		float halfWidth, float back, float bellyY) =>
-		Landing.Emit(level, frame, pose, velocity, halfWidth, back, bellyY, Quality, Sparks, Smoke);
+		float halfWidth, float back, float bellyY, TrackVisualSurface visual = null) =>
+		Landing.Emit(level, frame, pose, velocity, halfWidth, back, bellyY, Quality, Sparks, Smoke, visual);
 
 	public void Update(float dt, ICrashGround ground)
 	{

@@ -81,7 +81,9 @@ public sealed class SparkField
 	}
 
 	// Suelo: rebota con un 30 % de la velocidad contra la superficie y un 60 % de la otra. Barrera: vuelve al límite y
-	// rebota hacia dentro con un 30 % de la velocidad lateral.
+	// rebota hacia dentro con un 30 % de la velocidad lateral, solo por debajo de su alto; por encima sigue su camino.
+	private const float BarrierThickness = 0.55f;   // m: de la cara al dorso de la barrera del kit
+
 	private void Collide(ref Spark p, ICrashGround ground)
 	{
 		GroundPoint g = ground.Locate(p.Position, p.Hint);
@@ -98,7 +100,8 @@ public sealed class SparkField
 			}
 		}
 		float limit = ground.BarrierOffset;
-		if (MathF.Abs(g.Lateral) > limit)
+		// La que ya ha pasado por encima y cae por detrás (más allá de su grueso) no vuelve dentro
+		if (MathF.Abs(g.Lateral) > limit && MathF.Abs(g.Lateral) < limit + BarrierThickness && height < ground.BarrierTop)
 		{
 			float sign = MathF.Sign(g.Lateral);
 			p.Position -= g.Right * (g.Lateral - sign * limit);

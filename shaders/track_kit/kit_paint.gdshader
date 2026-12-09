@@ -1,7 +1,8 @@
 // KitPaint (spec docs/circuito-kit-base.md, 4.1): paneles lacados. Dieléctrico de rugosidad media; el desgaste (R) deja
 // ver el metal de debajo y la suciedad (G) oscurece y vuelve mate. Los colores los pone TrackKitBuilder desde Palette.
 // Barniz (clearcoat) para los pianos y brillo pintado de las luces de la barrera (circuito-suelo-pianos-barrera, 5.1 y
-// decisión de la etapa 3): glow_amount 0 lo apaga.
+// decisión de la etapa 3): glow_amount 0 lo apaga. Destello de la barrera (8.1): emisión flash_color × flash_amount ×
+// la intensidad, más fuerte abajo y apagada hacia flash_top (la altura por el perfil, UV.x); flash_amount 0 lo apaga.
 shader_type spatial;
 render_mode cull_back;
 
@@ -32,6 +33,10 @@ uniform bool glow_painted_only = false;       // pieza sin luces reales (la barr
 uniform bool detail_on_face = false;
 uniform float dirt_breakup = 0.0;       // 0 la suciedad del color de vértice tal cual; 1 rota en manchas
 uniform float dirt_breakup_scale = 0.9; // m: tamaño de esas manchas
+uniform vec3 flash_color = vec3(1.0, 0.616, 0.196);
+uniform float flash_amount = 0.0;
+uniform float flash_top = 2.96;         // m por el perfil: aquí el destello de la cara ya es 0
+uniform float flash_tint = 1.0;         // cuánto pasa el color del panel a naranja con el destello entero
 
 void fragment() {
 	float wear = COLOR.r;
@@ -54,15 +59,24 @@ void fragment() {
 	rough = mix(rough, dirt_roughness, dirt);
 	float wet = kit_wet(dirt);
 	ALBEDO = kit_wet_albedo(albedo, wet);
+	float h = glow_height_from_uv ? UV.x : 0.0;
+	// Destello: el panel se tiñe de naranja (si no, las luces que ya lo alumbran lo dejan blanco) y además emite
+	float flash = 0.0;
+	if (flash_amount > 0.0)
+		flash = kit_flash(UV2.x, UV2.y) * (1.0 - clamp(h / max(flash_top, 1e-3), 0.0, 1.0));
+	ALBEDO = mix(ALBEDO, flash_color * dot(ALBEDO, vec3(0.333)), clamp(flash * flash_tint, 0.0, 1.0));
 	METALLIC = mix(metallic, 1.0, wear);
 	float fade = kit_detail_fade(fwidth(dc));
 	ROUGHNESS = kit_spec_aa(kit_wet_roughness(kit_detail_roughness(rough, dc, fade), wet), dFdx(NORMAL), dFdy(NORMAL));
 	NORMAL_MAP = kit_detail_normal(dc, fade);
 	CLEARCOAT = clearcoat_amount;
 	CLEARCOAT_ROUGHNESS = clearcoat_roughness_value;
+	vec3 emission = vec3(0.0);
 	if (glow_amount > 0.0) {
-		float h = glow_height_from_uv ? UV.x : 0.0;
-		EMISSION = (ALBEDO + vec3(glow_specular)) * glow_color * glow_amount
-			* kit_barrier_glow_shaped(UV2.x, UV2.y, h, glow_facing, glow_offset, glow_range, glow_shape, glow_painted_only);
+		emission = (ALBEDO + vec3(glow_specular)) * glow_color * glow_amount
+			* kit_barrier_glow_shaped(UV2.x, UV2.y, h, glow_facing, glow_offset, glow_range, glow_shape, glow_painted_only)
+			* (1.0 - clamp(flash * flash_tint, 0.0, 1.0));   // en el destello manda el naranja
 	}
+	emission += flash_color * flash_amount * flash;
+	EMISSION = emission;
 }

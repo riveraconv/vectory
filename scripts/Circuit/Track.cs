@@ -112,6 +112,11 @@ public partial class Track : Node3D
 	[Export] public float StrongFlashDuration = 0.6f;
 	[Export] public float FlashGlow = 1.5f;           // brillo extra del naranja en el punto de impacto (halo más fuerte)
 	[Export] public float FlashAhead = 2f;            // m que se adelanta el destello respecto al centro de la nave
+	// Con la barrera del kit (spec circuito-suelo-pianos-barrera, 8.1): luz real naranja por lado en el impacto
+	[Export] public float FlashLightEnergy = 6f;      // × la intensidad del destello
+	[Export] public float FlashLightRange = 8f;       // m
+	[Export] public float FlashLightHeight = 0.75f;   // m sobre la pista
+	[Export] public float FlashLightGap = 2f;         // m delante de la cara de la barrera (a 0,3 m quemaba un punto blanco)
 
 	[ExportGroup("Kit de circuito")]
 	[Export] public float KitChunkLength = TrackChunker.DefaultChunkLength;   // m de s de cada trozo de malla (descarte por cámara)
@@ -136,6 +141,11 @@ public partial class Track : Node3D
 	[Export] public float KerbMinCurveLength = 40f;
 	[Export] public float KerbMergeGap = 10f;           // huecos más cortos se juntan (si giran al mismo lado)
 	[Export] public float KerbMin = 10f;                // pianos más cortos se descartan
+	// Pisar el piano (spec circuito-suelo-pianos-barrera, 8.3): solo visual, la física no cambia
+	[Export] public float KerbContactLateral = 16.6f;   // m del eje hacia el lado del piano: desde aquí se pisa
+	[Export] public float KerbHitRise = 0.04f;          // s: τ de subida del contacto
+	[Export] public float KerbHitFall = 0.17f;          // s: τ de bajada
+	[Export] public float KerbShakeAmplitude = KerbShake.DefaultAmplitude;   // m de vibración con el contacto entero
 
 	// ---- Datos del circuito actual (salen del TrackDefinition) ----
 	public string CircuitId => Definition?.Id ?? "";
@@ -151,6 +161,19 @@ public partial class Track : Node3D
 	public float BarrierTop(BarrierSide side) =>
 		ReplacedVisuals.Contains(side == BarrierSide.Right ? KitVisuals.BarrierLinesRight : KitVisuals.BarrierLinesLeft)
 			? KitBarrierHeight : BarrierHeight;
+
+	// Pianos para lo que va pegado al suelo (8.4) y para pisarlos (8.3): vacío sin pianos del kit
+	public TrackVisualSurface VisualSurface { get; private set; } = TrackVisualSurface.Empty;
+
+	// Alto de la barrera para las chispas (8.2): con la del kit, su labio; con la de líneas, sin límite (como siempre)
+	public float SparkBarrierTop => HasKitBarrier ? KitBarrierHeight : float.PositiveInfinity;
+
+	private bool HasKitBarrier => ReplacedVisuals.Contains(KitVisuals.BarrierLinesRight) || ReplacedVisuals.Contains(KitVisuals.BarrierLinesLeft);
+
+	public KerbContactSettings KerbContactSettings => new()
+	{
+		Lateral = KerbContactLateral, RiseTime = KerbHitRise, FallTime = KerbHitFall
+	};
 
 	// Longitud de la vuelta medida sobre el eje (m)
 	public float LapLength { get; private set; }
@@ -214,6 +237,7 @@ public partial class Track : Node3D
 	private TrackKitRegistry _kitRegistry;
 	private TrackKitUniforms _kitUniforms;
 	private TrackLightPool _kitLights;
+	private BarrierFlashLights _flashLights;
 
 	// Una cresta dentro de un túnel o a menos de estos metros de su entrada da aviso
 	private const float CrestTunnelMargin = 50f;
@@ -366,6 +390,15 @@ void fragment() {
 				AddChild(_kitLights);
 				_kitLights.Setup(lights, LapLength, row.Spacing);
 			}
+			if (HasKitBarrier)
+			{
+				_flashLights = new BarrierFlashLights
+				{
+					Name = "FlashLights", Track = this, Energy = FlashLightEnergy, Range = FlashLightRange,
+					Height = FlashLightHeight, Gap = FlashLightGap
+				};
+				AddChild(_flashLights);
+			}
 		}
 	}
 
@@ -415,10 +448,11 @@ void fragment() {
 		return null;
 	}
 
-	// Las naves para el kit (uniformes y luces): ranura 0 el jugador, 1–7 los rivales. Sin piezas, nada
-	public void SetKitShip(int slot, float s, float lateral, float speed, bool player)
+	// Las naves para el kit (uniformes y luces): ranura 0 el jugador, 1–7 los rivales, con su contacto con el piano (las
+	// juntas de luz). Sin piezas, nada
+	public void SetKitShip(int slot, float s, float lateral, float speed, bool player, float kerbHit = 0f)
 	{
-		_kitUniforms?.SetShip(slot, s, lateral, speed, player);
+		_kitUniforms?.SetShip(slot, s, lateral, speed, player, kerbHit);
 		if (player)
 		{
 			float blur = KitLightPatterns.SpeedBlur(speed, KitBlurFrom, KitBlurTo);
@@ -460,8 +494,23 @@ void fragment() {
 			replaces.Add((_kitRegistry.Find(p.PieceId)?.Replaces, p.Side));
 		ReplacedVisuals = KitVisuals.Collect(replaces, warnings);
 		KitPlacements = placements;
+		VisualSurface = BuildVisualSurface(placements);
 		foreach (string warning in warnings)
 			GD.PushWarning($"Track: '{Definition.DisplayName}': {warning}");
+	}
+
+	// Los tramos de las piezas de piano (las del planificador de pianos, con Spans o sin ellos), por lado
+	private TrackVisualSurface BuildVisualSurface(List<KitPlacement> placements)
+	{
+		var kerbs = new List<KerbSpan>();
+		foreach (KitPlacement p in placements)
+		{
+			if (_kitRegistry.Find(p.PieceId)?.Planner != KitSpanPlanner.Kerbs)
+				continue;
+			foreach (TrackSpan span in p.Spans)
+				kerbs.Add(new KerbSpan(span.Start, span.End, p.Side));
+		}
+		return kerbs.Count == 0 ? TrackVisualSurface.Empty : new TrackVisualSurface(kerbs, TrackWidth * 0.5f, LapLength);
 	}
 
 	private IReadOnlyList<KerbSpan> PlanKerbs()
@@ -510,21 +559,31 @@ void fragment() {
 	private readonly Vector3[] _leftFlashes = new Vector3[MaxBarrierFlashes];
 	private readonly Vector3[] _rightFlashes = new Vector3[MaxBarrierFlashes];
 
-	public void SetBarrierFlashes(System.Collections.Generic.IEnumerable<BarrierFlash> flashes)
+	// count: cuántas del array valen (sin listas nuevas cada paso). La barrera de líneas pinta las de todas; la del kit, la
+	// más fuerte de cada lado, con su luz real (spec circuito-suelo-pianos-barrera, 8.1)
+	public void SetBarrierFlashes(BarrierFlash[] flashes, int count)
 	{
+		if (_kitUniforms != null || _flashLights != null)
+		{
+			for (int side = 0; side < 2; side++)
+			{
+				var bs = (BarrierSide)side;
+				BarrierFlash.Strongest(flashes, count, bs, out float center, out float radius, out float peak);
+				_kitUniforms?.SetFlash(bs, center, radius, peak);
+				_flashLights?.Set(bs, center, peak);
+			}
+		}
+
 		if (_barrierMaterial == null)
 			return;
 
 		System.Array.Clear(_leftFlashes);
 		System.Array.Clear(_rightFlashes);
-		int i = 0;
-		foreach (BarrierFlash flash in flashes)
+		int n = System.Math.Min(System.Math.Min(count, flashes?.Length ?? 0), MaxBarrierFlashes);
+		for (int i = 0; i < n; i++)
 		{
-			if (i == MaxBarrierFlashes)
-				break;
-			_leftFlashes[i] = FlashUniform(flash, BarrierSide.Left);
-			_rightFlashes[i] = FlashUniform(flash, BarrierSide.Right);
-			i++;
+			_leftFlashes[i] = FlashUniform(flashes[i], BarrierSide.Left);
+			_rightFlashes[i] = FlashUniform(flashes[i], BarrierSide.Right);
 		}
 		_barrierMaterial.SetShaderParameter(SnLeftFlash, _leftFlashes);
 		_barrierMaterial.SetShaderParameter(SnRightFlash, _rightFlashes);

@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Suelo, pianos y barrera
 
-Versión 1.3 · 2026-12-09 · Estado: **aprobada hasta la etapa 3; la sección 15 está pendiente de definir** (v1.1: decisiones tras el inventario, al final de la sección 1; v1.2: cambios de la etapa 3, decididos por el usuario jugando, marcados con **v1.2** y resumidos en la sección 14; v1.3: cambios pedidos tras la etapa 3, en la sección 15)
+Versión 1.5 · 2026-12-09 · Estado: **aprobada hasta la etapa 3; sección 15 definida, lista para implementar** (v1.1: decisiones tras el inventario, al final de la sección 1; v1.2: cambios de la etapa 3, decididos por el usuario jugando, marcados con **v1.2** y resumidos en la sección 14; v1.3: cambios pedidos tras la etapa 3; v1.4: la sección 15 definida en la maqueta, etapas 5 y 6; v1.5: cambios de la etapa 4, marcados con **v1.5** y resumidos en la sección 16)
 
 Segunda spec del catálogo de circuito (`docs/catalogo-circuito.md`, orden de specs, punto 2). Monta las **tres primeras piezas reales** del kit con lo elegido en la maqueta 1:
 
@@ -161,7 +161,7 @@ Perfil, en (x desde el borde, y), con la cara interior en **x = 0,5** (20,5 m de
 
 ### 4.3 Chevrons de curva
 
-Sustituyen a los chevrons de líneas de `elementos-circuito` 8.
+Sustituyen a los chevrons de líneas de `elementos-circuito` 8. **v1.4: pasan a ser hologramas (15.1)**; lo de abajo vale para dónde salen y el barrido.
 
 - Salen en los tramos de **`CurveWarnings`**, en la barrera **exterior** de la curva. El lado se sigue calculando solo por la curvatura (`elementos-circuito` 8.1).
 - Uno cada **6 m**, desde `inicio + 8` hasta `fin − 6`.
@@ -179,7 +179,7 @@ Sustituye al tramo naranja de líneas de `elementos-circuito` 9.3.
 - De **45 m antes a 45 m después** de cada `CrestWarnings`, en los dos lados, la **franja del labio pasa a naranja `#FF9D32`** con latido: intensidad = 2,2 × (1,2 + 0,3 · sen(2π · 0,8 · t)), es decir, de ×0,9 a ×1,5 a 0,8 Hz.
 - Entra y sale con un fundido de **3 m** de `s`.
 - En ese tramo **no** hay ola azul.
-- Las **balizas** de la cresta (`elementos-circuito` 9.2) siguen como están, con la base bajada al labio (1,48 m, v1.1).
+- Las **balizas** de la cresta (`elementos-circuito` 9.2) siguen como están, con la base en el labio (1,48 m en v1.1; **2,96 m** desde v1.2).
 
 ### 4.5 Luces reales
 
@@ -270,16 +270,17 @@ Regla 2 del catálogo: lo que reacciona a la nave se **adapta** a las piezas nue
 
 `barreras-y-colisiones` 5: radios, intensidades, duraciones, un destello por lado y congelado en pausa, **igual**. Se usa la misma clase pura; cambia solo cómo se pinta:
 
-- Uniforme global nuevo **`vectory_barrier_flash`**: por lado, `s` del impacto, radio e intensidad máxima del momento.
+- Uniforme global nuevo **`vectory_barrier_flash`**: por lado, `s` del impacto, radio e intensidad máxima del momento. **v1.5**: son dos, `vectory_barrier_flash_left` y `_right` (no caben en un `vec4`), con el más fuerte de cada lado de las 8 naves.
 - En la barrera de ese lado, con `I` = la intensidad del destello en esa `s`:
   - **franja**: color hacia naranja `#FF9D32` en proporción a `I` e intensidad × (1 + 2·`I`);
   - **cara interior del panel**: emisión naranja × 1,2·`I`, más fuerte abajo (donde roza la nave) y que se apaga hacia el labio;
   - **una luz real naranja** por lado en el punto del impacto, a 0,75 m de alto y 0,3 m delante de la cara: energía 5 × `I`, alcance **8 m**, sin sombras. Fuera del grupo de 4.5.
+  - **v1.5** (con lo de arriba no se veía: la barrera ya va muy iluminada y subir el brillo solo la volvía blanca): el panel **se tiñe de naranja** en proporción a `I` (`flash_tint` 1), se apaga ahí su brillo azul pintado y emite × **2** (no 1,2); franja × (1 + **1** · `I`); luz real de energía **6** a **2 m** de la cara (a 0,3 m quemaba un punto blanco).
 - Para las mismas naves que hoy (inventario, punto 3).
 
 ### 8.2 Chispas, humo y soplido
 
-- **Chispas** (`efectos-1`): rebotan en la barrera **solo por debajo de 1,48 m**. Por encima del labio, siguen su camino (antes la barrera medía 3 m). Contra el suelo, ver 8.4.
+- **Chispas** (`efectos-1`): rebotan en la barrera **solo por debajo de 1,48 m**. Por encima del labio, siguen su camino (antes la barrera medía 3 m). Contra el suelo, ver 8.4. **v1.5**: por debajo de **2,96 m** (el labio de la barrera de dos niveles); las que ya caen por detrás de ella (más de 0,55 m) no vuelven dentro.
 - El punto de contacto (0,75 m) y lo demás de `efectos-1`, igual.
 - **Soplido de muros** (`sonido-10`) y **sonidos de choque** (`sonido-8`): no cambian (la colisión está donde estaba).
 
@@ -289,13 +290,13 @@ Nuevo, pero solo visual: la nave **no sube** al pisar el piano (la física se qu
 
 - **Pisar** (`KerbContact`, puro, por nave): la nave está dentro de un tramo de piano y su posición lateral hacia ese lado es **≥ 16,6 m** (17,2 − 0,6).
 - **Contacto suavizado** `hit` de 0 a 1: sube con τ **0,04 s** y baja con τ **0,17 s** (maqueta: 25 y 6 por segundo).
-- **Junta de luz**: `I += 2,6 · hit · exp(−(ds / 7)²) · (0,7 + 0,3 · sen(60 · t))`, con `ds` la distancia en `s` a la nave que pisa. Vale para **las 8 naves**: `TrackKitUniforms` escribe el `hit` de cada una en una **segunda fila** de `vectory_ships` (pasa a 8 × 2).
+- **Junta de luz**: `I += 2,6 · hit · exp(−(ds / 7)²) · (0,7 + 0,3 · sen(60 · t))` (**v1.5: 8 y 10 m**, `kerb_gain` y `kerb_width` del material; con 2,6 y 7 no se veía y en persecución quedaba bajo la nave), con `ds` la distancia en `s` a la nave que pisa. Vale para **las 8 naves**: `TrackKitUniforms` escribe el `hit` de cada una en una **segunda fila** de `vectory_ships` (pasa a 8 × 2).
 - **Vibración**, solo de **tu** nave y solo en el suelo:
   - cámara: `a = hit × 0,045 m`; arriba `a · sen(83·t)` y de lado `0,6 · a · sen(61·t)`;
   - casco (visual): arriba `0,6 · a · sen(90·t)`; también en los rivales con su `hit`.
   - En **cabina**, como el resto de sacudidas, al **50 %** y con el ajuste **COCKPIT SHAKE** de SETTINGS.
   - En pausa, nada.
-- Sin sonido en esta spec.
+- Sonido: sección 15.2 (v1.4).
 
 ### 8.4 Lo que va pegado al suelo
 
@@ -332,7 +333,9 @@ Meta, checkpoints, semáforo, parrilla y balizas de cresta siguen como están ha
 | **1 · Blender** | Las 5 piezas (secciones 2–5): scripts, `.glb`, manifiestos, fichas y capturas | Comprobación de scripts · Manual 1–3 · Commit `feat:` |
 | **2 · Montaje** | `KerbPlanner`, colocación en los 4 circuitos, `Replaces`, chevrons por `CurveWarnings`, tramos de cresta (sin animar), `kit_probe` fuera | Pruebas 1–7 · Manual 4–8 · Commit `feat:` |
 | **3 · Materiales y luz** | Materiales finales, presets por suelo, luces animadas (7), grupo de luces (4.5), capa de pista (8.6) | Pruebas 8–10 · Manual 9–15 · Commit `feat:` |
-| **4 · Reacciones** | Destello (8.1), chispas (8.2), pianos (8.3), `TrackVisualSurface` (8.4) | Pruebas 11–15 · Manual 16–22 · Commit `feat:` con la subida de versión |
+| **4 · Reacciones** | Destello (8.1), chispas (8.2), pianos (8.3), `TrackVisualSurface` (8.4) | Pruebas 11–15 · Manual 16–22 · Commit `feat:` |
+| **5 · Hologramas y luz naranja** | 15.1, con un inventario corto antes (de dónde salen hoy los chevrons pintados y cómo se pasa el lado a la franja y a la fila) | Pruebas 16–19 · Manual 23–27 · Commit `feat:` |
+| **6 · Sonido de los pianos** | 15.2: tu nave y luego los rivales | Pruebas 20–27 · Manual 28–34 · Commit `feat:` con la subida de versión |
 
 No se empieza una etapa sin validar la anterior. Al cerrar cada una, su apartado corto en `docs/historial.md`.
 
@@ -345,7 +348,10 @@ No se empieza una etapa sin validar la anterior. Al cerrar cada una, su apartado
 - **`TrackVisualSurface`** (puro): altura visual extra (8.4).
 - **`CurveChevronLayout`** (puro): `s` y lado de los chevrons desde `CurveWarnings` (4.3). Sustituye a la disposición de chevrons de `elementos-circuito`.
 - **`CrestStripeSpans`** (puro): tramos naranjas desde `CrestWarnings` (4.4).
-- **`BarrierLightLayout`** (puro): qué puntos de luz enciende el grupo y con qué energía (4.5).
+- **`BarrierLightLayout`** (puro): qué puntos de luz enciende el grupo y con qué energía (4.5); v1.4, también su color (15.1.4).
+- **`CurveOrangeSpans`** (puro, v1.4): tramos naranjas desde `CurveWarnings` y el factor `o` en (`s`, lado) (15.1.4).
+- **`HoloChevronMesh`** (v1.4): malla de los paneles desde `CurveChevronLayout` (15.1.2), sin reglas dentro; shader `kit_holo_chevron` (15.1.3).
+- **`KerbRumbleVoice`** (puro, en `scripts/Audio/`, sin Godot, v1.4): `KerbRumbleVoice(fs, seed)`, `Update(v, top, hit, cabS, fac, volume, pan)`, `Mix(output)` (mono, y `Pan` para tu nave), `Reset()`. Valores de 15.2.2 como constantes.
 - Lo de Godot (`TrackKitBuilder`, `TrackKitUniforms`, `TrackLightPool`, materiales) **sin reglas dentro**.
 - Los sistemas de efectos solo cambian de dónde leen la altura del suelo (8.4) y el límite de rebote (8.2).
 
@@ -363,8 +369,17 @@ No se empieza una etapa sin validar la anterior. Al cerrar cada una, su apartado
 | Vibración del piano | 0,045 m |
 | Chevrons: separación / color | 6 m / naranja (alternativa cian) |
 | Cresta: medio tramo / fundido | 45 m / 3 m |
-| Destello: luz real | energía 5, alcance 8 m |
+| Destello: luz real | energía 6, alcance 8 m, a 2 m de la cara (v1.5) |
 | Presets de cada suelo | Sección 3.4 |
+| Holograma: tamaño / filas (alto, separación) | 1,2 / baja 1,00 m y 1,50 m · alta 2,25 m y 1,50 m (v1.4) |
+| Holograma: color / intensidad / barrido | `#FF8A2A` / 1,2 / 2,2 por s |
+| Holograma: líneas / parpadeo / interferencias / marco | 0,50 / 0,20 / 0,08 / 0,14 |
+| Naranja de curva: qué / color / intensidad / fundido | fila y franja / `#FF9D32` / 1,0 / 3 m |
+| `KerbVolumeChase` / `KerbVolumeCabin` | 0,45 / 0,60 |
+| `KerbStereo` | 0,55 |
+| `KerbCabinBody` (lowshelf 90 Hz) | 4 dB |
+| `KerbMinSpeed` / `KerbFullSpeed` (km/h de VECTOR) | 20 / 180 |
+| Rivales: piano (`rivales.rkerb`) | 100 % |
 
 Colores, perfiles y bases e intensidades de las luces van **con nombre** en las fichas y shaders.
 
@@ -383,10 +398,22 @@ Colores, perfiles y bases e intensidades de las luces van **con nombre** en las 
 9. **Barrido**: con `f` = 0,5, `I` = 2,9; con `f` = 0, `I` ≈ 0,7.
 10. **Luces de barrera**: con la nave en `s` = 100, por lado se encienden las de 84, 96, 108 y 120; energía 0 a `dd` = 1; más energía cerca de `s` + 10.
 11. **Destello**: mismas pruebas 12 y 13 de `barreras-y-colisiones` con la clase de siempre; la luz real vale 5 × `I`.
-12. **Chispas**: una chispa a 1 m de altura contra la barrera rebota; a 1,6 m, pasa.
+12. **Chispas**: una chispa a 1 m de altura contra la barrera rebota; a 3,1 m, pasa (v1.5: el labio está a 2,96).
 13. **`KerbContact`**: a 16,7 m del lado del piano, dentro del tramo → `hit` > 0,9 a los 0,1 s; al salir, < 0,25 a los 0,23 s. En el lado contrario o fuera del tramo, nada. En el aire, nada.
 14. **Vibración**: con `hit` 0, 0; en cabina, la mitad; con la pausa, nada.
 15. **Superficie visual**: una marca de derrape sobre el piano queda 3 cm por encima del perfil, no dentro.
+16. **Paneles** (v1.4): con el tramo de la prueba 4, un panel por chevron y fila (15 + 15), a 19 m del eje en el lado izquierdo y con centro a 1,00 y 2,25 m; sin `CurveWarnings`, ninguno.
+17. **`CurveOrangeSpans`**: tramo de 300 a 400 a la izquierda (`F` 3) → `o` = 0 en 299 y 401, 0,5 en 301,5 y 398,5, 1 en 350; en el lado derecho, 0. Envuelto: un tramo que cruza la meta funciona igual.
+18. **Color de la fila**: una luz en `s` = 350 del lado exterior sale `#FF9D32`; la de enfrente, `#4A7DFF`.
+19. **Barrido del holograma**: con `f` = 0,5, `I` = 3,48 (2,9 × 1,2); con `f` = 0, ≈ 0,84.
+20. **Ritmo**: a 300 km/h, 33,3 golpes por segundo (± 1 en 3 s); con `fac` 1,1, un 10 % más.
+21. **Silencio**: con `hit` 0 desde el principio, salida 0 y la voz no se calcula; por debajo de 20 km/h (VECTOR), 0.
+22. **Pico**: a 150, 300 y 496 km/h con `hit` 1 y `vol` 1, durante 2 s y 20 semillas, sin NaN y por debajo de 2,0 (en la maqueta, ≈ 1,3 a 150, 1,7 a 300 y 1,8 a 496 km/h; con `vol` 0,45, por debajo de 0,85).
+23. **Caída**: tras `hit` de 1 a 0 (τ 0,17 s), el valor eficaz a los 0,5 s es menos de 1/10 del de dentro.
+24. **Lado**: `pan` +0,55 → `R` > `L`; −0,55, al revés.
+25. **Cabina**: con `cabS` 1, el volumen 0,60 y +4 dB por debajo de 90 Hz.
+26. **Semilla**: misma semilla, mismo búfer; VECTOR tuya, 353361.
+27. **Sin basura**: `Mix` no reserva memoria.
 
 ### Comprobación de los scripts de Blender
 
@@ -429,10 +456,30 @@ Colores, perfiles y bases e intensidades de las luces van **con nombre** en las 
 21. Soplido de muros y sonidos de choque como antes.
 22. Rendimiento: FPS antes y después en los sitios del inventario, con los 8 en la salida y dentro del túnel. Si bajan de forma notable, se apunta qué pieza u opción cuesta más.
 
+**Etapa 5 · Hologramas y luz naranja (v1.4)**
+
+23. Curvas con `CurveWarnings`: dos filas de `>` gruesos de holograma a 1,5 m de la barrera exterior, barriendo en el sentido de la marcha; ya no hay chevrons pintados en la cara.
+24. Líneas de barrido, parpadeo y una interferencia leve, como en la maqueta (B · Cortina flotante, `>` grueso). Atravesarlos a la salida de la curva no llena la pantalla.
+25. En el tramo, la fila de luces (reales y pintadas) y la franja de la barrera exterior en naranja, con su parpadeo y su ola; fundido corto al entrar y salir; la barrera de dentro, azul.
+26. En los charcos del suelo A se reflejan los hologramas y las luces naranjas. Cresta de TEST HILLS como antes.
+27. Pausa: hologramas congelados. FPS como en la etapa 4.
+
+**Etapa 6 · Sonido de los pianos (v1.4)**
+
+28. Persecución: pisar un piano suena «brrrr-rrr» sordo por el lado del piano; al salir se apaga solo, sin corte.
+29. A 150, 300 y 396 km/h el traqueteo va más rápido con la velocidad; por debajo de 20 km/h no suena.
+30. Cabina: más apagado por el filtro de cabina, pero con más cuerpo.
+31. RACE: un rival que pisa un piano delante de ti se oye desde fuera, con su Doppler y su lado, y enciende las juntas.
+32. `Circuit_Tunnel-Test`: el piano que entra en la boca del túnel suena con eco.
+33. BLADE y HAMMER: igual, con sus puntas.
+34. Comparar con la maqueta. Si suena distinto, **es un fallo de traducción**: revisar Q, frecuencias, envolventes y suavizados antes de tocar volúmenes. Rendimiento como antes.
+
 ## 13. Fuera de alcance
 
 - Meta, checkpoints, semáforo, parrilla y balizas de cresta nuevos: una spec por pieza.
 - Vibración del mando. (El sonido de los pianos entra: sección 15.2.)
+- Las propuestas A, C y D de holograma y las formas `>>`, `>>>` y flecha (se quedan en la maqueta).
+- Un sonido de piano distinto por nave o por tipo de piano (solo hay pianos A).
 - Que la nave suba o rebote al pisar el piano.
 - Pasar el túnel a material con luz (catálogo: «se repasará»).
 - Puente, paneles de frenada, balizas de vértice, escapatorias, estructura bajo la pista y piezas de ambiente.
@@ -450,20 +497,123 @@ Decididos por el usuario jugando; están también en su sitio de arriba, marcado
 - **Antialiasing**: MSAA 3D 4× en el proyecto, con los reflejos de pantalla (los charcos se quedan); antialiasing especular y detalle que se apaga con la distancia en los shaders del kit, y desgaste metálico que se apaga lejos (con MSAA y SSR daba puntos blancos). La cabina 3D va sin MSAA (doblaba su coste).
 - La llama de las toberas acota su coordenada: con MSAA salía una mancha blanca (NaN en el borde).
 
-## 15. Cambios pedidos tras la etapa 3 (v1.3, pendiente de definir)
+## 15. Chevrons holográficos, luz naranja y sonido de los pianos (v1.3 / v1.4)
 
-Decididos por el usuario el 2026-12-09, después de cerrar la etapa 3. **Todavía no se implementan**: primero se definen sobre una maqueta, y esta sección se completa con los valores. El resto de la etapa 4 (8.1, 8.2, la junta y la vibración de 8.3 y 8.4) puede seguir sin esperar.
+Pedido por el usuario el 2026-12-09, tras cerrar la etapa 3, y **definido** el mismo día sobre la maqueta (v1.4). Entra en las **etapas 5 y 6** (sección 9). El resto de la etapa 4 (8.1, 8.2, la junta y la vibración de 8.3 y 8.4) puede seguir sin esperar.
+
+Maqueta: la misma, **`designs/circuito-suelo-pianos-barrera.html`**, ya con la sección 15 (grupos «15.1» y «15.2»). Sus valores por defecto son los elegidos. Partes que cuentan:
+
+- 15.1: **`HP`** (propuestas; la elegida es la **B**), **`HOLO0`** (valores elegidos), **`holoMat`** (el shader del holograma), **`buildHolo`** (dónde van los paneles), **`ORU`**, **`ORGLSL`** y **`orAt`** (naranja por tramo), y los cambios en `glowMat`, `KGLSL` y `poolRow`.
+- 15.2: **`KerbVoice`** (la voz), **`KS0`** (valores elegidos), **`Biquad`** y **`mkRng`**, y **`audioFrame`** (cómo se le pasan los datos y cómo se mezcla).
+- **No** son parte de la spec: el rival de relleno y su trazada, el motor aproximado (`Core`), el túnel aproximado (en el juego es el de `sonido-9`) y el panel de mandos.
+- **Si algo no cuadra entre la spec y la maqueta, manda la maqueta** y se avisa.
 
 ### 15.1 Chevrons holográficos y luz naranja
 
-- Los **chevrons de curva** dejan de ser geometría emisiva pintada en la cara de la barrera (4.3): pasan a ser **holográficos**.
-- En los tramos con chevrons (los de `CurveWarnings`, en la barrera exterior), **la luz de la barrera es naranja** en vez de azul.
-- Siguen igual: dónde salen (tramos de `CurveWarnings`, barrera exterior, cálculo del lado), que barren en el sentido de la marcha y que no cambian la física.
-- Por definir en la maqueta: forma, tamaño, altura y posición del holograma (sobre la cara o por encima de la barrera), su animación, a qué luces afecta el naranja exactamente (las de la fila de 4.5, la franja de 4.2 o las dos), color e intensidad del naranja, y la transición al entrar y salir del tramo.
+#### 15.1.1 Qué cambia
+
+- Los **chevrons de curva** dejan de ser geometría emisiva pintada en la cara (4.3): pasan a ser **paneles de holograma** paralelos a la barrera exterior, separados de ella **1,5 m** hacia la pista, en **dos filas** (frente al nivel de abajo y frente al de arriba). Propuesta elegida: **B · Cortina flotante**, con la forma **`>` grueso**.
+- En los tramos de `CurveWarnings`, en la barrera **exterior**, **la fila de luces (4.5) y la franja de la junta (4.2) pasan a naranja**.
+- **Igual que antes**: dónde salen (tramos de `CurveWarnings`, barrera exterior, lado calculado por la curvatura con `CurveChevronLayout`), uno cada **6 m** de `inicio + 8` a `fin − 6`, que barren **en el sentido de la marcha** con la misma fórmula, y que **no tocan la física**. La nave los atraviesa (a la salida de la curva, la trazada pasa por ellos): es lo esperado.
+- La geometría de los chevrons pintados de 4.3 **se quita** (de `barrier_panels.py` o de donde se genere; lo dice el inventario de la etapa 5).
+
+#### 15.1.2 Paneles
+
+| Qué | Valor |
+|---|---|
+| Panel | rectángulo plano de **2,40 m** a lo largo × **1,08 m** de alto (base 2 × 0,9 m × tamaño **1,2**), centrado en la `s` del chevron |
+| Fila baja | centro a **1,00 m** de alto; a **1,50 m** de la cara interior → **19,00 m** del eje |
+| Fila alta | centro a **2,25 m** de alto; a **1,50 m** de la cara → **19,00 m** del eje |
+| Orientación | paralelo a la barrera, mirando a la pista; **doblado por la pista** en 4 tramos a lo largo (como `buildHolo`) |
+| Coordenadas | `UV.x` de 0 a 1 en el sentido de la marcha, `UV.y` de 0 (abajo) a 1; atributo con la `s` del chevron (la misma en todo el panel) y un **id** por panel (1, 2, 3… en el orden de `buildHolo`) |
+
+- Se generan **por código** desde `CurveChevronLayout` (una malla por circuito con todos los paneles), sin Blender: son planos. Van con la barrera B (si un circuito no tiene `CurveWarnings`, no hay paneles).
+- Con 40 m de pista y 1,5 m de separación, los paneles quedan sobre el piano exterior (17,2–19,9 m): es lo elegido.
+
+#### 15.1.3 Shader del holograma (`kit_holo_chevron`)
+
+Sin luz, **aditivo**, sin escribir profundidad, sin cara trasera recortada, con `vectory_time`. Es `holoMat` de la maqueta; resumen, en metros del panel base (`p = (UV − 0,5) · (2; 0,9)`):
+
+- **Forma `>` grueso**: distancia a los dos brazos de un `>` con la punta en `x = 0,45`, que van **0,9** hacia atrás y **±0,4** de alto, menos **0,12** (grueso 0,24). Borde suave de **0,022**; halo `0,45 · exp(−d / 0,07)` por fuera.
+- **Barrido**: `f = fract(2,2 · t − s / 45)`; `I = (0,7 + 2,2 · exp(−((f − 0,5) / 0,07)²)) × 1,2`.
+- **Color**: **`#FF8A2A`** × `I`, mezclado hacia blanco como 7.1 (con 0,7 · 1,2 de base).
+- **Líneas de barrido** (0,50): `mix(1, 0,4 + 0,6 · step(0,45, fract(13 · UV.y − 1,6 · t)), 0,5)`, más una **barra** que sube: `0,5 · 0,9 · exp(−((fract(0,7 · t + 0,13 · id) − UV.y) / 0,06)²)`.
+- **Parpadeo** (0,20): `1 − 0,2 · (0,75 · step(0,9, h(⌊18 t⌋ + 1,3 · id)) + 0,25 · h(⌊55 t⌋ + 2,9 · id))`, con `h(x) = fract(sin(12,9898 · x + 0,731) · 43758,5453)`.
+- **Interferencias** (0,08): bandas de 1/9 de alto que se desplazan a lo largo, separación de color rojo y azul de `0,04 · 0,08` y cortes de señal; fórmulas en `holoMat`.
+- **Marco y fondo** (0,14): `0,14 · (0,18 + 1,4 · borde) · (0,6 + 0,4 · UV.y)`.
+- **Distancia**: × (1 − niebla) y × `smoothstep(1, 5, d)` para que no llene la pantalla al atravesarlos.
+- En pausa, congelado. Lo que pasa de 1 entra en el glow.
+
+#### 15.1.4 Luz naranja en el tramo
+
+- **Tramo**: cada `CurveWarnings` **entero** (`inicio` a `fin`), solo en la barrera **exterior** (el lado de los chevrons).
+- **Factor** en la `s` de cada cosa: `o = smoothstep(0, F, q) · (1 − smoothstep(L − F, L, q))`, con `q = s − inicio` (envuelto a la vuelta), `L` el largo del tramo y **`F = 3 m`**; fuera del tramo, 0 (`orAt` / `ORGLSL`). Una clase pura nueva, **`CurveOrangeSpans`**, da los tramos y el factor.
+- **Franja de la junta** (4.2): color `mix(#3B6CFF, #FF9D32, o)` e intensidad base y ola × `mix(1, 1,0, o)`. La **ola** (7.1) sigue, en naranja.
+- **Fila de luces** (4.5), con el factor de la `s` de cada luz y su lado:
+  - **reales**: color `mix(#4A7DFF, #FF9D32, o)`, energía × `mix(1, 1,0, o)`;
+  - **pintadas** (`kit_barrier_glow`, en suelo, pianos y cara de la barrera): cada luz suma con **su** color, `mix(#4A7DFF, #FF9D32 × 1,0, o)`.
+- Parpadeo, difuminado y estela de 4.5, **igual**.
+- Si un tramo de cresta (4.4) coincide con uno de curva, **manda la cresta** (su latido) en la franja. Propuesta: si no te convence, se cambia.
 
 ### 15.2 Sonido de los pianos
 
-- Al pisar un piano, el típico sonido de piano de carreras: un **«brrrr-rrr» sordo**, que **acaba difuminado y sordo** al salir de él.
-- Va ligado a la junta de luz y a la vibración de 8.3 (el mismo `hit`), así que se define en **una sola maqueta unificada** de imagen y sonido.
-- Por definir en la maqueta: la voz (frecuencia del traqueteo según la velocidad y las placas de 2,5 m, timbre, graves), el volumen en persecución y en cabina, el lado (estéreo hacia el piano que pisas), los rivales, el paso por el eco del túnel (`sonido-9`) y cómo se apaga.
-- Sigue las bases de las specs de sonido (`sonido-1` a `sonido-10`): voz pura sin basura en el hilo de audio, semilla por nave y escalado de velocidades con la punta de cada nave.
+#### 15.2.1 Qué es
+
+Al pisar un piano suena un **«brrrr-rrr» sordo**: un golpe por cada placa de 2,5 m, con un cuerpo grave y un retumbo, que sigue al mismo **`hit`** de la junta y la vibración (8.3). Al salir, se apaga con el `hit`.
+
+- Para **tu nave** (estéreo hacia el lado del piano) y para **los rivales** (desde fuera).
+- **Un solo sonido para las tres naves**; cada nave con **su semilla** y los umbrales escalados con **su punta**.
+- Bases de `sonido-1` a `sonido-10`: biquad RBJ con **Q lineal tal cual** y frecuencia limitada a 0,45 · fs; ruido `R() * 2 − 1` con `SynthRandom` y **semilla por nave**; **sin basura** en el hilo de audio. Velocidades de VECTOR (punta 396): `k = top / 396`, `u = min(1, v / top)`.
+
+#### 15.2.2 La voz (`KerbRumbleVoice`)
+
+Es `KerbVoice` de la maqueta. Por bloque recibe `v` (m/s), `hit`, `top`, `fac` (Doppler; 1 en tu nave), `vol` y `pan`. Valores elegidos:
+
+| Qué | Valor |
+|---|---|
+| Ritmo de placas | `fp = v / 2,5 · fac` (33,3 Hz a 300 km/h; 44 Hz a 396) |
+| Golpe por placa | al pasar de placa: `A = (1 ± 0,22) · (1 + 0,5 · (2R − 1))` (acento alterno **0,22**, irregularidad **0,50**); dos envolventes a `A` |
+| Envolvente del golpe | caída de `min(5 ms, 0,5 / fp)` |
+| Envolvente del cuerpo | caída de `min(12,5 ms, 0,8 / fp)` (× 2,5) |
+| Golpe | ruido por paso banda a `560 · fac · (1 + 0,5 · 0,65 · u)` Hz, Q 1,2, × envolvente del golpe × **0,75** × 2,2 |
+| Cuerpo | seno a `140 · fac · (1 + 0,5 · env)` Hz (cae de tono), fase a 0 en cada placa, × envolvente × **0,70** × 0,7 |
+| Retumbo | ruido marrón (`b = (b + 0,02 · w) / 1,02`, × 3,5) por paso bajo de `140 · fac` Hz (Q 0,7), × `(0,5 + 0,5 · cos(2π · fase))²`, × **1,05** × 1,6 |
+| Paso bajo sordo | dos paso bajo en serie (Q 0,7) a `max(120, (600 + 2600 · 0,65 · u) · fac · lift)` Hz |
+| Oscurecer al salir | `lift = 1 − 0 · (1 − min(1, hit / L))` = 1 (**0**: no se oscurece) |
+| Nivel `L` | sube con τ 5 ms y baja con τ **0,05 s**; con esto la caída la marca el `hit` (τ 0,17 s) |
+| Velocidad | `smoothstep(20·k, 180·k, km/h)` |
+| Salida | `paso bajo(golpe + cuerpo + retumbo) × L × velocidad × vol` |
+
+- Coeficientes de los filtros cada **32 muestras**; `hit` y `pan` interpolados en el bloque.
+- Al empezar a sonar (salía de silencio): fase al azar y filtros a cero. Con `hit` y `L` por debajo de 1e-4, la voz **no se calcula**.
+- `vol` = **0,45** en persecución y **0,60** en cabina, mezclado con `cabS`.
+
+#### 15.2.3 Tu nave
+
+- **Lado**: `pan = lado del piano × 0,55` (lado: +1 derecha, −1 izquierda, en el sentido de la marcha; el último piano pisado si no hay ninguno). Reparto de potencia constante, como en `sonido-10` 4.3.
+- **Dónde suena**: como el soplido de `sonido-10` (5): la voz en mono entra en el **envío del túnel** (`sonido-9`), y repartida en L y R se suma a la **salida de tu nave** antes del **filtro de cabina** y del `tanh(m · master)`.
+- **Cabina**: además del filtro de cabina de siempre (en la maqueta, paso bajo a 2200 Hz), el piano lleva **+4 dB de cuerpo** (lowshelf a 90 Hz, `G = 4 dB · cabS`) por el casco.
+
+#### 15.2.4 Rivales
+
+- Cada rival lleva su voz, con su `hit` (8.3), su punta, su semilla y su **`fac` del Doppler** (`sonido-5`).
+- Mono, en el mezclador del rival **antes** de su filtro de distancia, la cabina y la atenuación; el lado lo pone su `AudioStreamPlayer3D`. Volumen: el mismo `vol` × capa **`rivales.rkerb`** (100 %).
+- Por el envío del túnel del rival, como el resto de lo suyo. A más de 400 m, nada.
+
+#### 15.2.5 Semillas
+
+`semilla = id de nave × 16 + puesto`, con id **VECTOR 0x5645**, **BLADE 0x424C**, **HAMMER 0x484D**; puesto **1** para tu nave y **2** para un rival (en el juego, `2 + índice del rival`, para que dos rivales con la misma nave no suenen iguales). Ej.: VECTOR tuya, 353361.
+
+#### 15.2.6 Cuándo no suena
+
+- Fuera del piano (`hit` 0), en el aire y por debajo de 20 km/h (escalado): nada.
+- **Fantasma y naves de prueba (F6)**: nada. **TIME TRIAL**: solo tu nave.
+- **Pausa**: no avanza. **F10**, **RESTART** o salir: voces a reposo. **Recolocación**: sin cortes, se apaga con el `hit`.
+
+## 16. Cambios de la etapa 4 (v1.5)
+
+Decididos por el usuario jugando; están también en su sitio de arriba, marcados **v1.5**:
+
+- **Destello de la barrera** más visible por el color: el panel se tiñe de naranja y pierde ahí el brillo azul, emite × 2, la franja va a naranja sin pasarse de brillo y la luz real (energía 6) va a 2 m de la cara (8.1). Dos uniformes, uno por lado.
+- **Juntas del piano** × 8 y 10 m alrededor de la nave (8.3).
+- **Chispas** contra la barrera por debajo de 2,96 m (8.2, prueba 12).

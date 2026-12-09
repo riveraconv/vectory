@@ -149,6 +149,7 @@ public partial class CollisionEffects : Node3D
 	private readonly Dictionary<int, (float Core, float Halo, NVector3 Point)> _driftFoci = new();
 	private CollisionFxSettings _settings;
 	private ICrashGround _ground;
+	private TrackVisualSurface _visual;   // pianos: lo pegado al suelo va encima (spec circuito-suelo-pianos-barrera, 8.4)
 	private TrackFrame _frame;
 	private float _barrierOffset;
 	private float _quality = -1f;
@@ -179,7 +180,8 @@ public partial class CollisionEffects : Node3D
 	{
 		_frame = track.Frame;
 		_barrierOffset = track.BarrierOffset;
-		_ground = new TrackCrashGround(_frame, _barrierOffset);
+		_visual = track.VisualSurface;
+		_ground = new TrackCrashGround(_frame, _barrierOffset, track.SparkBarrierTop, _visual);
 		_settings = BuildSettings();
 		_fx = new CollisionFx(_settings, new Random());
 		_drift = new DriftMarks(_settings.Drift);
@@ -235,7 +237,7 @@ public partial class CollisionEffects : Node3D
 			_driftFoci.Remove(shipId);
 			return;
 		}
-		(NVector3 left, NVector3 right) = DriftContact.MarkPoints(_frame, position, forward, halfWidth, contact.TipZ, s);
+		(NVector3 left, NVector3 right) = DriftContact.MarkPoints(_frame, position, forward, halfWidth, contact.TipZ, s, _visual);
 		_drift.Update(shipId, state, left, right);
 		float now = _drift.Now;
 		_driftFoci[shipId] = (DriftFocus.Core(state, now, shipId, s), DriftFocus.Halo(state, now, shipId, s),
@@ -255,7 +257,7 @@ public partial class CollisionEffects : Node3D
 			return;
 		Basis b = hull.Basis;
 		var pose = new ShipPose(N(hull.Origin), N(b.X.Normalized()), N(b.Y.Normalized()), N(b.Z.Normalized()));
-		_fx.Land(level, _frame, pose, velocity, visual.CollisionHalfWidth, visual.CollisionBack, visual.BellyY);
+		_fx.Land(level, _frame, pose, velocity, visual.CollisionHalfWidth, visual.CollisionBack, visual.BellyY, _visual);
 	}
 
 	// El humo de daños de una nave en este paso de física (spec docs/efectos-4-humo-danos.md): level, su nivel de daño

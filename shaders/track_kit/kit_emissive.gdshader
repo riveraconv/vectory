@@ -1,8 +1,10 @@
 // KitEmissive (spec docs/circuito-kit-base.md, 4.1): luz incrustada. Donde la máscara B está encendida, el color de
 // Palette por la intensidad (> 1 entra en el glow), con un patrón sobre s; el resto, una base oscura con luz.
 // pattern: 0 fija, 1 pulso que viaja (kit_pulse), 2 parpadeo (kit_flicker), 3 ola que sigue a tu nave (7.1 de
-// circuito-suelo-pianos-barrera: base light_energy, ola wave_amount), 4 barrido de chevrons (7.2: base light_energy).
-// crest: la máscara A pasa al naranja de cresta con latido y sin ola (4.4). El reloj es vectory_time: en pausa se congela.
+// circuito-suelo-pianos-barrera: base light_energy, ola wave_amount), 4 barrido de chevrons (7.2: base light_energy),
+// 5 juntas del piano que se encienden al pisarlas (8.3: base light_energy).
+// crest: la máscara A pasa al naranja de cresta con latido y sin ola (4.4). barrier_flash: el destello de la barrera
+// lleva el color hacia flash_color e intensidad × (1 + flash_boost · I) (8.1). El reloj es vectory_time: en pausa se congela.
 shader_type spatial;
 render_mode cull_back;
 
@@ -22,6 +24,11 @@ uniform float flicker_rate = 6.0;       // Hz
 uniform float wave_amount = 0.0;        // ola de tu nave (pattern 3)
 uniform bool crest = false;
 uniform vec3 crest_color = vec3(1.0, 0.616, 0.196);
+uniform bool barrier_flash = false;
+uniform vec3 flash_color = vec3(1.0, 0.616, 0.196);
+uniform float flash_boost = 2.0;    // intensidad × (1 + esto · I) en el destello
+uniform float kerb_gain = 2.6;      // juntas del piano (pattern 5): cuánto suben al pisarlas
+uniform float kerb_width = 7.0;     // m de s alrededor de la nave
 
 void fragment() {
 	float light = COLOR.b;
@@ -31,6 +38,9 @@ void fragment() {
 		c = kit_glow_color(light_color, i, light_energy);
 	} else if (pattern == 4) {
 		float i = kit_sweep(UV2.x, light_energy);
+		c = kit_glow_color(light_color, i, light_energy);
+	} else if (pattern == 5) {
+		float i = kit_kerb_joint(UV2.x, UV2.y, light_energy, kerb_gain, kerb_width);
 		c = kit_glow_color(light_color, i, light_energy);
 	} else {
 		float k = 1.0;
@@ -42,6 +52,13 @@ void fragment() {
 	}
 	if (crest)
 		c = mix(c, crest_color * kit_crest_beat(), COLOR.a);
+	if (barrier_flash) {
+		float f = kit_flash(UV2.x, UV2.y);
+		if (f > 0.0) {
+			float level = max(max(c.r, c.g), max(c.b, light_energy));
+			c = mix(c, flash_color * level, f) * (1.0 + flash_boost * f);
+		}
+	}
 	ALBEDO = base_color.rgb * (1.0 - light);
 	vec2 dc = kit_coord(UV, UV2);
 	ROUGHNESS = kit_spec_aa(kit_detail_roughness(roughness, dc, kit_detail_fade(fwidth(dc))), dFdx(NORMAL), dFdy(NORMAL));

@@ -141,6 +141,31 @@ public sealed class BarrierFlash
 		return peak * MathF.Max(0f, 1f - d / s.Level.Radius);
 	}
 
+	// De varias naves, el destello más fuerte de un lado ahora mismo (la barrera del kit pinta uno por lado; spec
+	// circuito-suelo-pianos-barrera, 8.1). false si ninguno está encendido.
+	public static bool Strongest(BarrierFlash[] flashes, int count, BarrierSide side, out float center, out float radius,
+		out float peak)
+	{
+		center = radius = peak = 0f;
+		if (flashes == null)
+			return false;
+		count = Math.Min(count, flashes.Length);
+		for (int i = 0; i < count; i++)
+		{
+			BarrierFlash f = flashes[i];
+			if (f == null || !f.IsActive(side))
+				continue;
+			float p = f.Peak(side);
+			if (p > peak)
+			{
+				peak = p;
+				center = f.Center(side);
+				radius = f.Radius(side);
+			}
+		}
+		return peak > 0f;
+	}
+
 	private static float PeakOf(in SideState s)
 	{
 		if (s.Kind == Kind.None || s.Level.Duration <= 0f)

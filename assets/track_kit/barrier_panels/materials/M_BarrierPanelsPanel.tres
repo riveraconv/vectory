@@ -11,6 +11,7 @@ shader_parameter/detail_on_face = true
 shader_parameter/detail_normal = 0.12
 shader_parameter/dirt_breakup = 0.8
 shader_parameter/dirt_darken = 0.55
+shader_parameter/flash_amount = 2.0
 shader_parameter/glow_amount = 0.7
 shader_parameter/glow_specular = 0.03
 shader_parameter/glow_facing = 1.0
@@ -20,6 +21,7 @@ shader_parameter/glow_shape = Vector2(1.3, 3)
 shader_parameter/metallic = 0.1
 shader_parameter/roughness = 0.5
 metadata/palette = {
+"flash_color": "BarrierFlash",
 "glow_color": "KitBarrierGlow",
 "metal_color": "KitWearMetal",
 "paint_color": "KitBarrierPanel"

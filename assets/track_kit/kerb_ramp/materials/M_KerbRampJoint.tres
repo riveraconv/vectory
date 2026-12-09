@@ -6,7 +6,10 @@
 resource_name = "M_KerbRampJoint"
 render_priority = 0
 shader = ExtResource("1_shader")
+shader_parameter/kerb_gain = 8.0
+shader_parameter/kerb_width = 10.0
 shader_parameter/light_energy = 0.9
+shader_parameter/pattern = 5
 metadata/palette = {
 "base_color": "KitKerbGraphite",
 "light_color": "KitKerbJoint"

@@ -113,16 +113,17 @@ public sealed class LandingEmitter
 
 	// Un aterrizaje. pose: la nave que se ve, con su inclinación; velocity: su velocidad en planta (X, Z); halfWidth y
 	// back: su semiancho de colisión y lo que llega su popa desde el centro; bellyY: altura de su panza en sus ejes;
-	// frame: la superficie (null: suelo plano en y = 0). Devuelve lo que ha entrado.
+	// frame: la superficie (null: suelo plano en y = 0); visual: los pianos, que levantan el polvo (spec
+	// circuito-suelo-pianos-barrera, 8.4). Devuelve lo que ha entrado.
 	public LandingBurst Emit(LandingLevel level, TrackFrame frame, in ShipPose pose, Vector2 velocity, float halfWidth,
-		float back, float bellyY, float quality, SparkField sparks, CrashSmoke smoke)
+		float back, float bellyY, float quality, SparkField sparks, CrashSmoke smoke, TrackVisualSurface visual = null)
 	{
 		LandingLevelFx l = _s.LevelOf(level);
 		if (l == null)
 			return default;
 		LandingBurst count = CountFor(level, quality);
 
-		(_, Vector3 normal) = Surface(frame, pose.Origin.X, pose.Origin.Z);
+		(_, Vector3 normal) = Surface(frame, pose.Origin.X, pose.Origin.Z, visual);
 		Vector3 side = OnSurface(pose.Right, normal, Vector3.UnitX);
 		Vector3 shipVelocity = SurfaceVelocity(velocity, normal);
 		Vector3 forward = shipVelocity.LengthSquared() > 1e-4f ? Vector3.Normalize(shipVelocity) : OnSurface(-pose.Back, normal, -Vector3.UnitZ);
@@ -162,7 +163,7 @@ public sealed class LandingEmitter
 			float lateral = sign * Range(_s.DustSideMin, _s.DustSideMax) * scale;
 			float along = Range(-_s.DustAhead, _s.DustBehind);
 			Vector3 plan = pose.Origin + planRight * lateral + planBack * along;
-			(float y, Vector3 n) = Surface(frame, plan.X, plan.Z);
+			(float y, Vector3 n) = Surface(frame, plan.X, plan.Z, visual);
 			Vector3 position = new Vector3(plan.X, y, plan.Z) + n * _s.DustLift;
 			Vector3 v = side * (sign * Range(_s.DustOutMin, _s.DustOutMax))
 				+ n * Range(_s.DustUpMin, _s.DustUpMax)
@@ -186,13 +187,14 @@ public sealed class LandingEmitter
 		return new LandingBurst(sparkCount, emberCount, puffs);
 	}
 
-	// Altura y normal de la superficie en (x, z)
-	private static (float Y, Vector3 Normal) Surface(TrackFrame frame, float x, float z)
+	// Altura (con los pianos) y normal de la superficie en (x, z)
+	private static (float Y, Vector3 Normal) Surface(TrackFrame frame, float x, float z, TrackVisualSurface visual)
 	{
 		if (frame == null)
 			return (0f, Vector3.UnitY);
 		SurfacePoint p = frame.SurfaceUnder(x, z);
-		return (p.SurfaceY, p.Frame.Normal);
+		float extra = visual?.Extra(p.Distance, p.Lateral) ?? 0f;
+		return (p.SurfaceY + extra, p.Frame.Normal);
 	}
 
 	// La velocidad en planta llevada a la superficie: misma planta, con la subida o bajada de la pendiente

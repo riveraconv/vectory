@@ -152,6 +152,8 @@ public partial class Main : Node3D
 
 	// Barreras: destello en el punto de contacto y recolocación automática
 	private BarrierFlash _barrierFlash;
+	private BarrierFlash[] _allFlashes;      // la tuya y las de los rivales, sin listas nuevas cada paso
+	private KerbContact[] _kerbContacts;     // ranura 0 tu nave, 1–7 los rivales (spec circuito-suelo-pianos-barrera, 8.3)
 	private RespawnDetector _respawn;
 
 	// Daños (solo RACE; null en TIME TRIAL)
@@ -369,6 +371,16 @@ public partial class Main : Node3D
 		if (_mode == GameMode.Race)
 			SetupStandings();
 
+		int rivalCount = _rivals == null ? 0 : _rivals.Ships.Count;
+		_allFlashes = new BarrierFlash[1 + rivalCount];
+		_allFlashes[0] = _barrierFlash;
+		for (int ri = 0; ri < rivalCount; ri++)
+			_allFlashes[1 + ri] = _rivals.Ships[ri].Car.Flash;
+		_kerbContacts = new KerbContact[TrackKitUniforms.MaxShips];
+		KerbContactSettings kerbSettings = _track.KerbContactSettings;
+		for (int i = 0; i < _kerbContacts.Length; i++)
+			_kerbContacts[i] = new KerbContact(kerbSettings);
+
 		// Chispas, destellos y humo de los choques (spec docs/efectos-1-choques.md); en la escena, para afinarlos
 		_collisionFx = GetNodeOrNull<CollisionEffects>("CollisionEffects");
 		if (_collisionFx == null)
@@ -436,14 +448,44 @@ public partial class Main : Node3D
 			Mathf.Snapped(p.Z, GridStep));
 	}
 
+	// Contacto con los pianos de cada nave en este paso (spec docs/circuito-suelo-pianos-barrera.md, 8.3): solo visual.
+	// Tu nave vibra (cámara y casco); los rivales, su casco; las juntas de luz las enciende el kit con UpdateKitShips
+	private void UpdateKerbContacts(float dt)
+	{
+		if (_kerbContacts == null)
+			return;
+		TrackVisualSurface kerbs = _track.VisualSurface;
+		KerbContact me = _kerbContacts[0];
+		if (_player.HasTrackDistance)
+			me.Update(kerbs, _player.TrackDistance, _player.TrackLateral, _player.IsAirborne, dt);
+		else
+			me.Update(kerbs, 0f, 0f, true, dt);
+		_player.SetKerbHit(me.Hit, _track.KerbShakeAmplitude);
+
+		int rivals = _rivals == null ? 0 : System.Math.Min(_rivals.Ships.Count, _kerbContacts.Length - 1);
+		for (int ri = 0; ri < rivals; ri++)
+		{
+			RivalShip ship = _rivals.Ships[ri];
+			ShipPhysics physics = ship.Car.Physics;
+			KerbContact k = _kerbContacts[1 + ri];
+			if (physics.HasSurface)
+				k.Update(kerbs, physics.Surface.Frame.Distance, physics.Surface.Lateral, physics.Vertical.Airborne, dt);
+			else
+				k.Update(kerbs, 0f, 0f, true, dt);
+			ship.SetKerbHit(k.Hit, _track.KerbShakeAmplitude);
+		}
+	}
+
 	// Las naves para las piezas del kit (spec docs/circuito-kit-base.md, 4.2 y 4.4): tu nave en la ranura 0 y los rivales
-	// en 1–7, con su s, su lateral y su velocidad. Sin piezas en el circuito, nada
+	// en 1–7, con su s, su lateral, su velocidad y su contacto con el piano. Sin piezas en el circuito, nada
+	private float KerbHit(int slot) => _kerbContacts != null && slot < _kerbContacts.Length ? _kerbContacts[slot].Hit : 0f;
+
 	private void UpdateKitShips()
 	{
 		if (!_track.HasKitPieces)
 			return;
 		if (_player.HasTrackDistance)
-			_track.SetKitShip(0, _player.TrackDistance, _player.TrackLateral, _player.Speed, true);
+			_track.SetKitShip(0, _player.TrackDistance, _player.TrackLateral, _player.Speed, true, KerbHit(0));
 		else
 			_track.ClearKitShip(0);
 		int rivals = _rivals == null ? 0 : System.Math.Min(_rivals.Ships.Count, TrackKitUniforms.MaxShips - 1);
@@ -451,7 +493,8 @@ public partial class Main : Node3D
 		{
 			RivalCar car = _rivals.Ships[ri].Car;
 			if (car.Physics.HasSurface)
-				_track.SetKitShip(1 + ri, car.Physics.Surface.Frame.Distance, car.Physics.Surface.Lateral, car.Dynamics.RealSpeed, false);
+				_track.SetKitShip(1 + ri, car.Physics.Surface.Frame.Distance, car.Physics.Surface.Lateral, car.Dynamics.RealSpeed, false,
+					KerbHit(1 + ri));
 			else
 				_track.ClearKitShip(1 + ri);
 		}
@@ -472,6 +515,7 @@ public partial class Main : Node3D
 		}
 
 		UpdateBarrierContact((float)delta);
+		UpdateKerbContacts((float)delta);
 		UpdateCollisionEffects((float)delta);
 		UpdateCollisionSounds(delta);
 		UpdateTunnelSounds();
@@ -824,7 +868,7 @@ public partial class Main : Node3D
 			}
 		}
 		// El del jugador y los de los rivales
-		_track.SetBarrierFlashes(_rivals == null ? new[] { _barrierFlash } : _rivals.Flashes.Prepend(_barrierFlash));
+		_track.SetBarrierFlashes(_allFlashes, _allFlashes.Length);
 
 		bool canRespawn = _race.CanDrive && _race.State != RaceState.Finished;
 		if (!canRespawn)

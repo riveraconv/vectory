@@ -6,12 +6,15 @@
 resource_name = "M_BarrierPanelsStripe"
 render_priority = 0
 shader = ExtResource("1_shader")
+shader_parameter/barrier_flash = true
 shader_parameter/crest = true
+shader_parameter/flash_boost = 1.0
 shader_parameter/light_energy = 2.2
 shader_parameter/pattern = 3
 shader_parameter/wave_amount = 1.6
 metadata/palette = {
 "base_color": "KitBarrierPanel",
 "crest_color": "KitCrestStripe",
+"flash_color": "BarrierFlash",
 "light_color": "KitBarrierStripe"
 }
