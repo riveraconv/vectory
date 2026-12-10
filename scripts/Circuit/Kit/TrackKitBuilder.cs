@@ -261,6 +261,9 @@ public static class TrackKitBuilder
 		if (cache.TryGetValue(def.Id, out Loaded hit))
 			return hit;
 		cache[def.Id] = null;
+		// Las piezas con escena propia las monta su nodo (TrackPieceDef.Scene)
+		if (def.IsScenePiece)
+			return null;
 
 		KitManifest manifest = KitManifest.Parse(FileAccess.GetFileAsString(def.Manifest) ?? "");
 		if (manifest == null)

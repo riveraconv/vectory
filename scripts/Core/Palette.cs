@@ -132,6 +132,7 @@ public static class Palette
 	public static readonly Color KitBarrierPanel = new Color("808794");         // paneles claros de la barrera
 	public static readonly Color KitBarrierStripe = new Color("3B6CFF");        // franja azul del labio
 	public static readonly Color KitCrestStripe = new Color("FF9D32");          // la franja en el tramo de cresta
+	public static readonly Color KitCrestBand = new Color("FF9D32");            // chevrons de la señal de cresta (circuito-cresta, 4)
 	public static readonly Color KitChevron = new Color("FF8A2A");              // chevrons holográficos de curva (15.1)
 	public static readonly Color KitCurveOrange = new Color("FF9D32");          // franja y fila de luces en los tramos de curva (15.1.4)
 	// Meta, semáforo, parrilla y checkpoints (spec docs/circuito-meta-salida.md, 2.2 y 4.5)

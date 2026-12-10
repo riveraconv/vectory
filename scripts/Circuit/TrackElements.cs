@@ -203,7 +203,9 @@ void fragment() {
 			BuildStartLights(fixedLines);
 		BuildTunnels();
 		BuildChevrons();
-		BuildCrests(fixedLines);
+		// Las balizas de cresta, fuera si las sustituye la franja del kit (spec circuito-cresta, 7)
+		if (!_track.ReplacedVisuals.Contains(KitVisuals.CrestBeaconsLines))
+			BuildCrests(fixedLines);
 		AddMesh("FixedLines", fixedLines, GlowMaterial());
 	}
 

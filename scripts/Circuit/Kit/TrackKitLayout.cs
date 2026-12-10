@@ -177,10 +177,13 @@ public static class KitVisuals
 	public const string StartLights = "start_lights";
 	public const string GridMarks = "grid_marks";
 
+	// Balizas de cresta de líneas, en las dos barreras (spec circuito-cresta, 7)
+	public const string CrestBeaconsLines = "crest_beacons_lines";
+
 	public static readonly string[] Known =
 	{
 		TrackLines, BarrierLinesLeft, BarrierLinesRight, CurveChevronsLeft, CurveChevronsRight, FinishGate, CheckpointGates,
-		StartLights, GridMarks
+		StartLights, GridMarks, CrestBeaconsLines
 	};
 
 	// Los visuales que no hay que construir. items: los Replaces de la ficha de cada colocación con su lado

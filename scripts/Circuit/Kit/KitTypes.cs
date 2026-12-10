@@ -45,13 +45,15 @@ public enum KitSpanPlanner
 }
 
 // Piezas que se colocan solas con los datos del circuito, sin ir en Pieces (spec docs/circuito-meta-salida.md, 7): la
-// meta (s = 0), un pórtico por checkpoint y una por puesto de parrilla
+// meta (s = 0), un pórtico por checkpoint y una por puesto de parrilla; y una franja por cresta (spec
+// docs/circuito-cresta.md, 3.1)
 public enum KitAutoPlace
 {
 	None,
 	Finish,
 	Checkpoints,
-	GridSlots
+	GridSlots,
+	Crests
 }
 
 public static class KitSides

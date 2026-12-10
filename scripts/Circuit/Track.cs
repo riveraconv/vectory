@@ -254,6 +254,7 @@ public partial class Track : Node3D
 
 	private TrackKitRegistry _kitRegistry;
 	private GridForceFields _gridFields;
+	private CrestBands _crestBands;
 	private KitScreens _screens;
 	private StartFinishKit _startFinish;
 	private FinishCheers _cheers;
@@ -415,6 +416,7 @@ void fragment() {
 				_kitLights.Setup(lights, LapLength, row.Spacing, CurveOrange);
 			}
 			BuildScreens(kit);
+			BuildCrestBands();
 			if (HologramPanels.Count > 0)
 			{
 				var holograms = new CurveHolograms { Name = "CurveHolograms" };
@@ -553,6 +555,15 @@ void fragment() {
 			: new List<GridFieldSpot>();
 		bool checkpoints = pieces.Exists(p => p.Auto == KitAutoPlace.Checkpoints);
 		List<KitPlacementInput> auto = StartFinishLayout.Plan(pieces, CheckpointDistances, GridFields);
+		// Señal de cresta (spec circuito-cresta, 3.1): una franja en el labio de cada CrestWarnings
+		bool crestBands = false;
+		foreach ((string id, KitAutoPlace kind) in pieces)
+		{
+			if (kind != KitAutoPlace.Crests)
+				continue;
+			auto.AddRange(CrestBandLayout.Plan(id, CrestWarnings));
+			crestBands = CrestWarnings.Count > 0;
+		}
 
 		var others = new List<(string, float, float)>();
 		foreach (KitPlacementInput p in declared)
@@ -563,7 +574,8 @@ void fragment() {
 		foreach (KitPlacementInput p in auto)
 		{
 			KitAutoPlace kind = _kitRegistry.Find(p.PieceId)?.AutoPlace ?? KitAutoPlace.None;
-			if (kind != KitAutoPlace.Finish)
+			// La franja de cresta tiene sus propios avisos (CrestBandLayout.Check)
+			if (kind != KitAutoPlace.Finish && kind != KitAutoPlace.Crests)
 				others.Add((p.PieceId, p.At, p.Lateral));
 			// Los emisores, verticales sobre la superficie en su lateral (con pendiente lateral no quedan en el aire)
 			if (kind == KitAutoPlace.GridSlots)
@@ -574,6 +586,10 @@ void fragment() {
 		}
 		StartFinishLayout.Check(pieces.Exists(p => p.Auto == KitAutoPlace.Finish),
 			checkpoints ? CheckpointDistances : null, Tunnels, others, LapLength, TrackWidth, warnings);
+		// La meta y los checkpoints cuentan aunque no sean del kit
+		if (crestBands)
+			CrestBandLayout.Check(CrestWarnings, CheckpointDistances, true, Tunnels, s => Frame.At(s).Slope, LapLength,
+				TrackWidth, warnings);
 		return auto;
 	}
 
@@ -726,6 +742,27 @@ void fragment() {
 		};
 		AddChild(_gridFields);
 		_gridFields.Build(Frame, GridFields, playerPosition, sequence);
+	}
+
+	// Señales de cresta (spec circuito-cresta, 3): las colocaciones de las piezas con escena propia que van en las crestas
+	private void BuildCrestBands()
+	{
+		var bands = new List<KitPlacement>();
+		TrackPieceDef def = null;
+		foreach (KitPlacement p in KitPlacements)
+		{
+			TrackPieceDef d = _kitRegistry.Find(p.PieceId);
+			if (d == null || !d.IsScenePiece || d.AutoPlace != KitAutoPlace.Crests)
+				continue;
+			def ??= d;
+			if (d == def)
+				bands.Add(p);
+		}
+		if (bands.Count == 0)
+			return;
+		_crestBands = new CrestBands { Name = "CrestBands" };
+		AddChild(_crestBands);
+		_crestBands.Build(Frame, bands, def);
 	}
 
 	// Chevrons holográficos y tramos naranjas (15.1): en los avisos de curva, en los lados de las piezas que los llevan

@@ -1,0 +1,24 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://shaders/track_kit/crest_band.gdshader" id="1_band"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_band"]
+size = Vector2(40, 1.56)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_band"]
+render_priority = 0
+shader = ExtResource("1_band")
+
+[node name="CrestChevronBand" type="Node3D"]
+
+[node name="LayerFront" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.13, -0.03)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_band")
+material_override = SubResource("ShaderMaterial_band")
+
+[node name="LayerBack" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.13, 0.03)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_band")
+material_override = SubResource("ShaderMaterial_band")

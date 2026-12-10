@@ -44,7 +44,15 @@ public sealed class TrackKitRegistry
 				GD.PushWarning($"TrackKit: {folder}/{name}: empty or repeated Id '{def.Id}'; ignored");
 				continue;
 			}
-			if (!ResourceLoader.Exists(def.Glb) || !FileAccess.FileExists(def.Manifest))
+			if (def.IsScenePiece)
+			{
+				if (!ResourceLoader.Exists(def.Scene))
+				{
+					GD.PushWarning($"TrackKit: piece '{def.Id}': missing {def.Scene}; ignored");
+					continue;
+				}
+			}
+			else if (!ResourceLoader.Exists(def.Glb) || !FileAccess.FileExists(def.Manifest))
 			{
 				GD.PushWarning($"TrackKit: piece '{def.Id}': missing {def.Glb} or {def.Manifest}; ignored");
 				continue;

@@ -41,4 +41,10 @@ public partial class TrackPieceDef : Resource
 	[Export] public KitAutoPlace AutoPlace = KitAutoPlace.None;
 	// Sus puntos L_* encienden luces reales (TrackLightPool). Las de la meta y los checkpoints, de momento no (12)
 	[Export] public bool RealLights = true;
+
+	// Spec docs/circuito-cresta.md, 9: pieza holográfica sin .glb ni manifiesto, con su escena propia. TrackKitBuilder no
+	// la monta: la pone el nodo que la lleva (CrestBands)
+	[Export(PropertyHint.File, "*.tscn")] public string Scene = "";
+
+	public bool IsScenePiece => !string.IsNullOrEmpty(Scene);
 }
