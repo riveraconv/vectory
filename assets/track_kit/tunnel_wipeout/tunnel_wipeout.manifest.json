@@ -1,0 +1,279 @@
+{
+  "blender": "5.2.3 LTS",
+  "exported": "2026-12-11",
+  "piece": "tunnel_wipeout",
+  "anchor": "axis",
+  "referenceHalfWidth": 20.0,
+  "margin": 2.0,
+  "surfaceAnchors": {
+    "M_TunnelBeacon": "edge"
+  },
+  "moduleLength": 24.0,
+  "masks": {
+    "r": "wear",
+    "g": "dirt",
+    "b": "light",
+    "a": "free"
+  },
+  "materials": [
+    "M_TunnelPanel",
+    "M_TunnelPanelSector",
+    "M_TunnelGap",
+    "M_TunnelChannel",
+    "M_TunnelLine",
+    "M_TunnelLineCenter",
+    "M_TunnelOuter",
+    "M_TunnelMouth",
+    "M_TunnelMouthEdge",
+    "M_TunnelSign",
+    "M_TunnelBeacon"
+  ],
+  "objects": [
+    {
+      "name": "TunnelWipeoutModule",
+      "role": "module",
+      "kind": "spans",
+      "triangles": 19940,
+      "surfaces": [
+        {
+          "material": "M_TunnelPanel",
+          "triangles": 12066
+        },
+        {
+          "material": "M_TunnelPanelSector",
+          "triangles": 66
+        },
+        {
+          "material": "M_TunnelGap",
+          "triangles": 3384
+        },
+        {
+          "material": "M_TunnelChannel",
+          "triangles": 556
+        },
+        {
+          "material": "M_TunnelLine",
+          "triangles": 432
+        },
+        {
+          "material": "M_TunnelLineCenter",
+          "triangles": 124
+        },
+        {
+          "material": "M_TunnelOuter",
+          "triangles": 3312
+        }
+      ],
+      "box": {
+        "min": [
+          -22.6,
+          0.0,
+          0.0
+        ],
+        "max": [
+          22.6,
+          15.4,
+          24.0
+        ]
+      }
+    },
+    {
+      "name": "TunnelWipeoutCapIn",
+      "role": "capIn",
+      "kind": "spans",
+      "triangles": 1180,
+      "surfaces": [
+        {
+          "material": "M_TunnelMouth",
+          "triangles": 806
+        },
+        {
+          "material": "M_TunnelMouthEdge",
+          "triangles": 372
+        },
+        {
+          "material": "M_TunnelSign",
+          "triangles": 2
+        }
+      ],
+      "box": {
+        "min": [
+          -23.4,
+          0.0,
+          -0.03
+        ],
+        "max": [
+          23.4,
+          19.6,
+          3.5
+        ]
+      },
+      "length": 3.5
+    },
+    {
+      "name": "TunnelWipeoutCapOut",
+      "role": "capOut",
+      "kind": "spans",
+      "triangles": 990,
+      "surfaces": [
+        {
+          "material": "M_TunnelMouth",
+          "triangles": 618
+        },
+        {
+          "material": "M_TunnelMouthEdge",
+          "triangles": 372
+        }
+      ],
+      "box": {
+        "min": [
+          -23.4,
+          0.0,
+          0.0
+        ],
+        "max": [
+          23.4,
+          16.2,
+          3.53
+        ]
+      },
+      "length": 3.5
+    },
+    {
+      "name": "TunnelWipeoutBeacon",
+      "role": "point",
+      "kind": "point",
+      "triangles": 188,
+      "surfaces": [
+        {
+          "material": "M_TunnelBeacon",
+          "triangles": 188
+        }
+      ],
+      "box": {
+        "min": [
+          0.62,
+          2.97,
+          -0.6
+        ],
+        "max": [
+          0.98,
+          3.14,
+          0.6
+        ]
+      }
+    }
+  ],
+  "lights": [
+    {
+      "name": "L_TunnelLight_R0",
+      "object": "TunnelWipeoutModule",
+      "position": [
+        18.2463,
+        12.1907,
+        4.0
+      ],
+      "color": "TunnelLight",
+      "energy": 6.0,
+      "range": 30.0
+    },
+    {
+      "name": "L_TunnelLight_R1",
+      "object": "TunnelWipeoutModule",
+      "position": [
+        18.2463,
+        12.1907,
+        12.0
+      ],
+      "color": "TunnelLight",
+      "energy": 6.0,
+      "range": 30.0
+    },
+    {
+      "name": "L_TunnelLight_R2",
+      "object": "TunnelWipeoutModule",
+      "position": [
+        18.2463,
+        12.1907,
+        20.0
+      ],
+      "color": "TunnelLight",
+      "energy": 6.0,
+      "range": 30.0
+    },
+    {
+      "name": "L_TunnelLight_L0",
+      "object": "TunnelWipeoutModule",
+      "position": [
+        -18.2463,
+        12.1907,
+        4.0
+      ],
+      "color": "TunnelLight",
+      "energy": 6.0,
+      "range": 30.0
+    },
+    {
+      "name": "L_TunnelLight_L1",
+      "object": "TunnelWipeoutModule",
+      "position": [
+        -18.2463,
+        12.1907,
+        12.0
+      ],
+      "color": "TunnelLight",
+      "energy": 6.0,
+      "range": 30.0
+    },
+    {
+      "name": "L_TunnelLight_L2",
+      "object": "TunnelWipeoutModule",
+      "position": [
+        -18.2463,
+        12.1907,
+        20.0
+      ],
+      "color": "TunnelLight",
+      "energy": 6.0,
+      "range": 30.0
+    }
+  ],
+  "fx": [],
+  "section": {
+    "whole": true,
+    "profileRightHalf": [
+      [
+        22.0,
+        0.0
+      ],
+      [
+        22.0,
+        4.5
+      ],
+      [
+        18.5,
+        12.5
+      ],
+      [
+        8.0,
+        14.8
+      ],
+      [
+        0.0,
+        14.8
+      ]
+    ],
+    "perimeter": 63.962,
+    "edges": [
+      4.5,
+      13.232,
+      23.981,
+      31.981,
+      39.981,
+      50.73,
+      59.462
+    ],
+    "apex": 14.8,
+    "innerWidth": 44.0
+  }
+}

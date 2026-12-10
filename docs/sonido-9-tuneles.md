@@ -1,6 +1,8 @@
 # VECTORY — Spec: Sonido 9 · Túneles
 
-Versión 1.2 · 2026-12-04 · Estado: **definido, listo para implementar**
+Versión 1.3 · 2026-12-10 · Estado: **implementada (0.37.0); la 1.3 cambia solo el alto del techo**
+
+Cambio de la 1.3: el túnel de paneles se sustituye por el **túnel 2.0 · Wipeout blanco** (`circuito-tunel-wipeout`), de sección facetada y **14,8 m** de alto. El eco del techo pasa a leer el alto de la pieza (sección 4.2). Se hace en la etapa 4 de `circuito-tunel-wipeout`. Siguen los ajustes del usuario al validar la 1.2 (historial): **graves +12 dB** y **eco 2×**.
 
 Dentro de un túnel, **todo lo que suena en la pista** suena con **eco y graves reforzados**: variante **B · Catedral**. El túnel no cambia ningún sonido. Es un **efecto de mezcla**, como una sala, por el que pasa lo que suena dentro. Además, cada nave hace un **golpe de aire en la boca** al entrar y al salir.
 
@@ -130,13 +132,13 @@ Factor de cabina: **1** en persecución y **0,55** en cabina, siguiendo `cabS`. 
 
 **Un solo** `TunnelFx` para toda la carrera, creado al montar la carrera y **nunca destruido**. Entra una señal mono (la suma de los envíos) y sale **estéreo**: solo la parte con eco.
 
-**Eco de paredes** (un peine por lado) y **techo** (un eco simple). Los retardos son **fijos por carrera**, con `W` = medio ancho de la pista + 2 m y `H` = 11 m:
+**Eco de paredes** (un peine por lado) y **techo** (un eco simple). Los retardos son **fijos por carrera**, con `W` = medio ancho de la pista + 2 m y `H` = **alto de la sección del túnel**, leído de la pieza (el `apex` del manifiesto de `tunnel_wipeout`: **14,8 m**; con el túnel de paneles era 11 m):
 
-| Retardo | Fórmula | Con medio ancho 12 m |
+| Retardo | Fórmula | Con la pista de 40 m (W = 22) y el túnel Wipeout (H = 14,8) |
 |---|---|---|
-| Pared izquierda `dl` | 2 · (W + 1,5) / 343 | 0,0904 s |
-| Pared derecha `dr` | 2 · (W − 1,5) / 343 | 0,0729 s |
-| Techo `dc` | 2 · H / 343 | 0,0641 s |
+| Pared izquierda `dl` | 2 · (W + 1,5) / 343 | 0,1370 s |
+| Pared derecha `dr` | 2 · (W − 1,5) / 343 | 0,1195 s |
+| Techo `dc` | 2 · H / 343 | **0,0863 s** (antes 0,0641) |
 
 El ±1,5 m es solo para que los dos lados no suenen iguales. **No sigue a la nave.**
 

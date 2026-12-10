@@ -641,6 +641,12 @@ def check_contract(contract, root):
         if obj.data.color_attributes.get("Mask") is None:
             bad.append(f"{name}: sin máscara de color de vértice")
     colors = palette_names()
+    # pending_colors: colores que la spec de la pieza pide y que Palette.cs aún no tiene (los añade la etapa de Godot,
+    # avisando antes); se aceptan con un aviso en consola
+    for name in contract.get("pending_colors", []):
+        if name not in colors:
+            print(f"[Kit:{prefix}] aviso: el color {name} aún no está en Palette.cs (pendiente de la etapa de Godot)")
+            colors.add(name)
     for name, owner in contract.get("lights", {}).items():
         obj = objs.get(name)
         if not name.startswith("L_") or obj is None or obj.type != "EMPTY" or obj.parent is None \
@@ -911,6 +917,8 @@ def write_manifest(path, info, contract, objs, root):
         "lights": lights,
         "fx": fx,
     }
+    # manifest_extra: datos propios de la pieza que el kit de Godot no lee todavía (p. ej. la sección del túnel)
+    manifest.update(info.get("manifest_extra", {}))
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
         f.write("\n")
@@ -1279,7 +1287,7 @@ def sha256(path):
 # info = {"id", "anchor", "module_length", "reference_half_width", "margin", "surface_anchors" (opcional: material →
 # anclaje, para las superficies que no van con el de la pieza), "uv_from_position" (opcional: objeto → uv(p), ver
 # bake_modifiers)}
-def run_piece(info, contract, build, previews, masks=None):
+def run_piece(info, contract, build, previews, masks=None, checks=None):
     out, drop = parse_args()
     piece_id = info["id"]
     if info["anchor"] not in ANCHORS:
@@ -1324,6 +1332,8 @@ def run_piece(info, contract, build, previews, masks=None):
     _, seams = check_glb(glb_path, contract, info.get("module_length") or 0.0)
     if masks:
         check_masks(glb_path, contract, masks)
+    # checks(glb_path) → líneas para la consola: comprobaciones propias de la pieza (fallan con RuntimeError)
+    extra = checks(glb_path) if checks else []
 
     shots = previews(scene, out, objs, mats)
     blend = os.path.join(out, f"{piece_id}.blend")
@@ -1342,6 +1352,8 @@ def run_piece(info, contract, build, previews, masks=None):
     for light in manifest["lights"]:
         print(f"{tag} luz {light['name']} en {light['object']} {light['position']}: {light['color']}, "
               f"{light['energy']}, alcance {light['range']} m")
+    for line in extra:
+        print(f"{tag} {line}")
     for path in shots:
         print(f"{tag} captura {path}")
     print(f"{tag} GLB {os.path.getsize(glb_path)} bytes · sha256 {sha256(glb_path)}")

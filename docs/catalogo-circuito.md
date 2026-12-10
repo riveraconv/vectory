@@ -1,12 +1,14 @@
 # VECTORY — Catálogo de circuito
 
-Estado a 2026-12-10. Índice de todas las piezas que puede llevar un circuito, cada una con su maqueta y su estado. Son **piezas predefinidas**: se diseñan una vez y se montan en cualquier circuito.
+Estado a 2026-12-10 (noche). Índice de todas las piezas que puede llevar un circuito, cada una con su maqueta y su estado. Son **piezas predefinidas**: se diseñan una vez y se montan en cualquier circuito.
 
 - Índice (página): https://claude.ai/artifact/4AWRHSvuUSJcPkRAEMhkb1
 - Maqueta 1 · Suelo, pianos y barrera: https://claude.ai/artifact/2uRhkpM4ksmtCjNh8UeMpT
 - Maqueta 2 · Meta y salida (meta, semáforo, parrilla y checkpoints): https://claude.ai/artifact/UZs3gvc9TnSMshrX8gk8gm
-- Túnel · Paneles (maqueta de `circuito-tunel`): https://claude.ai/artifact/EyLoh1jBFkFrj59hjUL6s2
-- Piezas en 3D: Suelo https://claude.ai/artifact/X8a1rqmhS8Tmn2dsB83JKz · Pianos https://claude.ai/artifact/F6Qk9bnCWfXoC3TTS9zHVa · Barrera https://claude.ai/artifact/598MKGPiMDdzGzHo1DGqn1 · Meta https://claude.ai/artifact/6zY1qNH23RLzXYnhEsLZTA · Semáforo https://claude.ai/artifact/Krg2gpDoKqB4hKN2GBJu1g · Parrilla https://claude.ai/artifact/36vz7ZdEUDer1a1gGYQzNH · Checkpoint https://claude.ai/artifact/ANhbXrouYJKp4UJ4Rs9xQn
+- Maqueta 3 · Señal de cresta: https://claude.ai/artifact/BqGYjfB4BceXe58UvfvExD
+- Maqueta 4 · Túnel 2.0 (5 variantes, con sonido): https://claude.ai/artifact/Jo6Qfd1EeERnzy3WLAYA2M
+- Túnel · Paneles (maqueta vieja de `circuito-tunel`, sustituida): https://claude.ai/artifact/EyLoh1jBFkFrj59hjUL6s2
+- Piezas en 3D: Suelo https://claude.ai/artifact/X8a1rqmhS8Tmn2dsB83JKz · Pianos https://claude.ai/artifact/F6Qk9bnCWfXoC3TTS9zHVa · Barrera https://claude.ai/artifact/598MKGPiMDdzGzHo1DGqn1 · Meta https://claude.ai/artifact/6zY1qNH23RLzXYnhEsLZTA · Semáforo https://claude.ai/artifact/Krg2gpDoKqB4hKN2GBJu1g · Parrilla https://claude.ai/artifact/36vz7ZdEUDer1a1gGYQzNH · Checkpoint https://claude.ai/artifact/ANhbXrouYJKp4UJ4Rs9xQn · Túnel B https://claude.ai/artifact/1f5yULgHjGKfCdmgqn3Z8d
 
 ## Cadena de trabajo (siempre igual)
 
@@ -14,8 +16,10 @@ Para cada pieza o grupo de piezas del catálogo, y **preguntando al usuario ante
 
 1. **Maqueta** nueva (o cambios en una que ya existe), con variantes y, si la pieza suena, el sonido en la misma maqueta.
 2. **Pieza en 3D**: una ficha por pieza con la elegida, el visor (banco y pista) con el acabado previsto en Blender, medidas, alzado acotado, materiales `M_*`, animaciones y sonido, contrato del kit y JSON.
-3. **Spec** con el proceso en Blender detallado, siguiendo la cadena de `circuito-suelo-pianos-barrera`: inventario → Blender → montaje → materiales y luz → reacciones (y sonido).
+3. **Spec** con el proceso en Blender detallado, siguiendo la cadena de `circuito-suelo-pianos-barrera`: inventario → Blender → montaje → materiales y luz → reacciones (y sonido). Desde el túnel 2.0, con el **reparto por subagentes** (Allan, Tresde, Kody, Texter, Quax).
 4. **Catálogo** al día: el índice (página) y esta copia.
+
+Las piezas que son **holograma puro** (sin nada que modelar, como la señal de cresta) se saltan la ficha y la etapa de Blender: sus medidas y su JSON van en la spec.
 
 **Orden de mando** en cada spec del catálogo: **1) la spec**, **2) las fichas «Pieza en 3D»**, **3) la maqueta**. Si algo no cuadra entre ellas, el agente avisa antes de seguir y, mientras, vale lo de más arriba.
 
@@ -26,7 +30,8 @@ Para cada pieza o grupo de piezas del catálogo, y **preguntando al usuario ante
 3. **A medida de la física actual.** Pista de 40 m y cara interior de la barrera a 20,5 m del eje. Mover una colisión es una excepción que se avisa antes. La firma del trazado no cambia: récords y fantasmas siguen valiendo.
 4. **Calidad máxima.** Blender: biseles con weighted normals, trim sheets, desgaste por zonas (máscaras de color de vértice) y luz incrustada en la geometría. Godot: PBR, SSR, SSAO/SSIL, ReflectionProbes, niebla volumétrica y glow. Luces reales solo donde importan (unas pocas OmniLight3D que se recolocan cerca de la nave, semáforo, meta); el resto, emisivo.
 5. **Cada maqueta**: tramo de 40 m con niebla, ciudad y glow como en el juego, variantes para elegir y mezclar, vistas de persecución, cabina y pie de pista, y una nave con sus luces. Si la pieza suena, el sonido va en la misma maqueta.
-6. **Pieza reutilizable**: script de Blender → `.glb` que Godot dobla por el marco de la pista (como el túnel) y que se declara en el `TrackDefinition` de cada circuito (las puntuales de meta, semáforo, parrilla y checkpoints se colocan solas).
+6. **Pieza reutilizable**: script de Blender → `.glb` que Godot dobla por el marco de la pista y que se declara en el `TrackDefinition` de cada circuito (las puntuales de meta, semáforo, parrilla, checkpoints y cresta, y el túnel por la lista `Tunnels`, se colocan solas).
+7. **Colores de luz, los del juego.** Los de las maquetas y fichas son aproximados: en Godot salen de `Palette` y se igualan a lo que ya hay en pista.
 
 ## Decisiones
 
@@ -36,14 +41,13 @@ Para cada pieza o grupo de piezas del catálogo, y **preguntando al usuario ante
 | Pianos | En el juego (`circuito-suelo-pianos-barrera`) | **A · Rampa biselada**: placas de 2,5 m alternas naranja y grafito, con barniz, que suben a 13 cm hacia fuera; junta de luz entre placas que se enciende al pisarlas; vibración suave; sonido brrrr-rrr sordo al pisarlos. **Dentro de la pista, de 17,2 a 19,9 m**. Calculados por curvatura (vértice interior y salida exterior), retocables a mano |
 | Barrera | En el juego (`circuito-suelo-pianos-barrera`) | **B · Paneles claros**, a **dos niveles** (v1.2): 2,96 m con labio superior, juntas cada 4 m con tornillos, franja azul en la junta entre niveles, pintura mate, ola de luz que sigue a la nave. Luces azules cada 24 m por lado, enfrentadas, todas encendidas (reales cerca de la nave, pintadas lejos), con parpadeo propio y estela hacia atrás a alta velocidad |
 | Chevrons de curva | Dentro de la barrera B | Chevrons holográficos en la cara de la barrera exterior, en los tramos de `CurveWarnings`, que barren en el sentido de la marcha; en esos tramos la luz de la barrera es naranja |
-| Meta | Spec hecha (`circuito-meta-salida`), pieza en 3D | **E · Torre voladiza**: torre de control clara a la derecha con ventanal, escalerilla y baliza naranja, y brazo en celosía de 50 m con pasarela que cruza la pista sin apoyo al otro lado, con marcador colgado (vuelta, posición, último tiempo y mejor vuelta). Destella al cruzar y la franja del brazo acompaña a la nave. Sonido **S2 · Arpegio largo** (no suena en la salida) y **soplo al pasar** |
-| Semáforo | Spec hecha (`circuito-meta-salida`), pieza en 3D | **A · F1 clásico** rojo, colgado del brazo de la meta: 5 columnas de 2 luces con lentes, reflector y viseras; en la salida se apagan sin destello. **Cuenta en el marcador** de la meta (READY, 5-4-3-2-1, GO en cian). Sonido **1 · Pitidos** |
-| Parrilla | Spec hecha (`circuito-meta-salida`), pieza en 3D | **F · Campo de fuerza**: barrera holográfica azul (#245BFF) de 5 × 2,2 m y 7 cm delante del morro de cada puesto, **sin número**, con emisor a ras de suelo; en el GO se deshace de arriba abajo y no vuelve. Sonido **3 · Pulso** |
-| Checkpoints | Spec hecha (`circuito-meta-salida`), pieza en 3D | **J · Pórtico de autopista**: columnas en H y celosía con pasarela, tres carteles: nombre del circuito (ajustado al hueco), paso por el checkpoint (quién, sector y BETTER/WORSE con la diferencia) y `LAP n`. Sonido **3 · Telemetría** |
-| Señal de cresta | Parcial | El tramo de barrera pasa a la franja en naranja con latido (spec de la barrera). Las balizas siguen de líneas, apoyadas en el labio de la barrera nueva; las nuevas, idea |
-| Túnel · Paneles | Spec hecha (`circuito-tunel`) | Se repasará para pasarlo a material iluminado |
+| Meta | En el juego (`circuito-meta-salida`), pieza en 3D | **E · Torre voladiza**: torre de control clara a la derecha con ventanal, escalerilla y baliza naranja, y brazo en celosía de 50 m con pasarela que cruza la pista sin apoyo al otro lado, con marcador colgado (vuelta, posición, último tiempo y mejor vuelta). Destella al cruzar y la franja del brazo acompaña a la nave. Sonido **S2 · Arpegio largo** (no suena en la salida) y **soplo al pasar** |
+| Semáforo | En el juego (`circuito-meta-salida`), pieza en 3D | **A · F1 clásico** rojo, colgado del brazo de la meta: 5 columnas de 2 luces con lentes, reflector y viseras; en la salida se apagan sin destello. **Cuenta en el marcador** de la meta (READY, 5-4-3-2-1, GO en cian). Sonido **1 · Pitidos** |
+| Parrilla | En el juego (`circuito-meta-salida`), pieza en 3D | **F · Campo de fuerza**: barrera holográfica azul (#245BFF) de 5 × 2,2 m y 7 cm delante del morro de cada puesto, **sin número**, con emisor a ras de suelo; en el GO se deshace de arriba abajo y no vuelve. Sonido **3 · Pulso** |
+| Checkpoints | En el juego (`circuito-meta-salida`), pieza en 3D | **J · Pórtico de autopista**: columnas en H y celosía con pasarela, tres carteles: nombre del circuito (ajustado al hueco), paso por el checkpoint (quién, sector y BETTER/WORSE con la diferencia) y `LAP n`. Sonido **3 · Telemetría** |
+| Señal de cresta | En el juego (`circuito-cresta`) | **E · Reactiva**: franja holográfica naranja (#FF9D32) de dos filas de chevrons que apuntan hacia arriba, en el **labio** de cada cresta, de lado a lado sin tocar la barrera (de 0,35 a 1,91 m), sin colisión. Seguidilla del centro a las barreras que acelera al acercarte (0,5 → 2,4 barridos/s); al cruzarla cualquier nave, destello y onda desde su punto. Sonido **7 · Stab de sinte** al cruzarla tú. Se queda el tramo naranja con latido de la barrera B. Holograma puro: **sin pieza de Blender ni ficha** «Pieza en 3D». Sustituye a las balizas de líneas |
+| Túnel | Spec hecha (`circuito-tunel-wipeout`), pieza en 3D | **B · Wipeout blanco**: sección facetada de 44 × 14,8 m, paneles blancos lacados con barniz y juntas negras, tapas de registro y placa de sector; líneas de luz cian en las 7 aristas con cometas que corren hacia delante y línea del techo que late; marco negro cada 24 m; boca blanca con collar, filo cian y rótulo («VECTORY T1 · 400 M»); balizas sobre la barrera que corren hacia la boca; 8 luces reales dentro que siguen a la nave, sondas de reflejo y ambiente que baja dentro. Sonido: el de `sonido-9` con el techo a 14,8 m. Sustituye al túnel de paneles. **A · Cuadernas** y **E · Galería**, guardadas en la maqueta para más adelante |
 | Puente | Falta material | Diseño ya probado por el usuario; no está en `VECTORY components` ni en el repo |
-| Balizas de cresta | Idea | Sustituyen a las de líneas de `elementos-circuito` |
 | Paneles de frenada, balizas de vértice, escapatorias, estructura bajo la pista | Idea | — |
 | Drones de TV, pantallas gigantes, gradas, torres de focos, patrocinadores, tráfico aéreo | Idea | Ambiente |
 
@@ -52,6 +56,8 @@ Para cada pieza o grupo de piezas del catálogo, y **preguntando al usuario ante
 1. **Spec base del kit de circuito** (`circuito-kit-base`): cómo se hacen las piezas en Blender, cómo las dobla Godot por la pista, materiales PBR comunes y cómo se declaran en el `TrackDefinition`.
 2. **Spec de suelo + pianos + barrera** (`circuito-suelo-pianos-barrera`) con lo elegido: qué se quita de lo viejo y qué efectos se trasladan.
 3. **Spec de meta, semáforo, parrilla y checkpoints** (`circuito-meta-salida`), con sus sonidos.
-4. El resto de piezas, una spec por elemento.
+4. **Spec de la señal de cresta** (`circuito-cresta`), con su sonido.
+5. **Spec del túnel 2.0** (`circuito-tunel-wipeout`), con el cambio de `sonido-9` (v1.3).
+6. El resto de piezas, una spec por elemento.
 
 Ajustes (SETTINGS) se deja para cuando esté casi todo.

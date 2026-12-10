@@ -1,0 +1,40 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5070
+
+[Probe] cam=cockpit secs=60.0
+RecordsScreen: fecha y nave reducidas a 11 px para que quepan antes del separador.
+[Probe] menu menu_down
+[Probe] menu menu_accept
+[Probe] menu menu_right
+[Probe] menu menu_right
+[Probe] menu menu_right
+[Probe] menu menu_accept
+[Probe] menu menu_accept
+[Probe] race loaded; circuit=circuit_tunnel_test
+[Audio] Engine buffer underrun (12): raise SynthAudioLead
+[Autopilot] On: this race saves no records
+[Audio] Engine buffer underrun (28): raise SynthAudioLead
+[Audio] Engine buffer underrun (32): raise SynthAudioLead
+WARNING: Screen-space reflections are not supported in viewports with a transparent background. Disabling SSR in transparent viewport.
+   at: _render_scene (servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp:1883)
+[Race] GO! (flying start)
+[Race] Lap 1 started
+[Race] Lap 1 - Sector 1/3: 0:06.550 (best sector)
+[Probe] camera=Camera3D paused=false s=798.873413085938 autopilotUsed=true win=(1600, 900) mode=0 vsync=0 maxfps=0
+[Race] Lap 1 - Sector 2/3: 0:06.433 (best sector)
+[Race] Lap 1 - Sector 3/3: 0:06.183 (best sector)
+[Race] Lap 1: 0:19.167 (best lap)
+[Race] Lap 2 - Sector 1/3: 0:06.117 (best sector)
+[Race] Lap 2 - Sector 2/3: 0:06.450
+[Race] Lap 2 - Sector 3/3: 0:06.167 (best sector)
+[Race] Lap 2: 0:18.733 (best lap)
+[Race] Lap 3 - Sector 1/3: 0:06.133
+[Race] Lap 3 - Sector 2/3: 0:06.450
+[Race] Lap 3 - Sector 3/3: 0:06.167
+[Race] Lap 3: 0:18.750
+[Race] Lap 4 - Sector 1/3: 0:06.133
+[Probe] total frames=24932 tunnel passes=4
+[Probe] RESULT cockpit FUERA: frames=18902 mean=2.408 ms p99=4.448 ms worst=11.17 ms (s=2142) slow>16.7=0 [] paused=0
+[Probe] RESULT cockpit DENTRO: frames=6029 mean=2.400 ms p99=3.969 ms worst=5.78 ms (s=1178) slow>16.7=0 [] paused=0
+WARNING: 7 RIDs of type "Texture" were leaked.
+   at: finalize (servers/rendering/rendering_device.cpp:8900)
