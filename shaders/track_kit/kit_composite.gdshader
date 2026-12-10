@@ -30,6 +30,11 @@ uniform float glow_amount = 0.0;
 uniform float glow_specular = 0.0;    // parte que no depende del albedo: el reflejo que dan las reales
 uniform vec2 glow_offset = vec2(0.4, 1.34);
 uniform float glow_range = 16.0;
+// Cristal del ventanal de la meta (spec circuito-meta-salida, 3.7): barniz y luz interior tenue; 0, sin ellos
+uniform float clearcoat_amount = 0.0;
+uniform float clearcoat_roughness_value = 0.05;
+uniform vec4 inner_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float inner_energy = 0.0;
 
 float fbm4(vec2 p) {
 	float v = 0.0;
@@ -69,7 +74,11 @@ void fragment() {
 	float rough = kit_wet_roughness(kit_detail_roughness(mix(roughness, wear_roughness, wear), c, fade), wet);
 	ROUGHNESS = kit_spec_aa(mix(rough, puddle_roughness, puddle), dFdx(NORMAL), dFdy(NORMAL));
 	NORMAL_MAP = mix(kit_detail_normal(c, fade), vec3(0.5, 0.5, 1.0), puddle);
+	CLEARCOAT = clearcoat_amount;
+	CLEARCOAT_ROUGHNESS = clearcoat_roughness_value;
+	vec3 emission = inner_color.rgb * inner_energy;
 	if (glow_amount > 0.0)
-		EMISSION = (ALBEDO + vec3(glow_specular)) * glow_amount
+		emission += (ALBEDO + vec3(glow_specular)) * glow_amount
 			* kit_barrier_glow(UV2.x, UV2.y, 0.0, 0.0, glow_offset, glow_range, glow_color, orange_color);
+	EMISSION = emission;
 }

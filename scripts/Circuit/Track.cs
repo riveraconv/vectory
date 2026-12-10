@@ -249,6 +249,7 @@ public partial class Track : Node3D
 
 	private TrackKitRegistry _kitRegistry;
 	private GridForceFields _gridFields;
+	private KitScreens _screens;
 	private TrackKitUniforms _kitUniforms;
 	private TrackLightPool _kitLights;
 	private BarrierFlashLights _flashLights;
@@ -406,6 +407,7 @@ void fragment() {
 				AddChild(_kitLights);
 				_kitLights.Setup(lights, LapLength, row.Spacing, CurveOrange);
 			}
+			BuildScreens(kit);
 			if (HologramPanels.Count > 0)
 			{
 				var holograms = new CurveHolograms { Name = "CurveHolograms" };
@@ -567,6 +569,59 @@ void fragment() {
 			checkpoints ? CheckpointDistances : null, Tunnels, others, LapLength, TrackWidth, warnings);
 		return auto;
 	}
+
+	// Pantallas del marcador de la meta y de los pórticos (spec circuito-meta-salida, 3.3 y 6.1): sus materiales salen de
+	// las fichas colocadas; el del cartel central se duplica por pórtico (cada uno enseña su checkpoint), en el orden de
+	// las colocaciones, que es el de carrera
+	private void BuildScreens(Node3D kit)
+	{
+		Material board = null, left = null, right = null, center = null;
+		foreach (KitPlacement p in KitPlacements)
+		{
+			TrackPieceDef def = _kitRegistry.Find(p.PieceId);
+			if (def?.Materials == null)
+				continue;
+			board ??= MaterialNamed(def, BoardScreenMaterial);
+			left ??= MaterialNamed(def, GantryScreenLeft);
+			right ??= MaterialNamed(def, GantryScreenRight);
+			center ??= MaterialNamed(def, GantryScreenCenter);
+		}
+		if (board == null && left == null && right == null && center == null)
+			return;
+		var centers = new List<Material>();
+		if (center != null)
+		{
+			foreach (Node child in kit.GetChildren())
+			{
+				if (child is not MeshInstance3D mi || mi.Mesh == null)
+					continue;
+				for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+				{
+					if (mi.Mesh.SurfaceGetMaterial(i) != center)
+						continue;
+					var own = (Material)center.Duplicate();
+					mi.SetSurfaceOverrideMaterial(i, own);
+					centers.Add(own);
+				}
+			}
+		}
+		_screens = new KitScreens { Name = "Screens" };
+		AddChild(_screens);
+		_screens.Build(DisplayName, board, left, right, centers);
+	}
+
+	private const string BoardScreenMaterial = "M_BoardScreen";
+	private const string GantryScreenLeft = "M_GantryScreenL";
+	private const string GantryScreenRight = "M_GantryScreenR";
+	private const string GantryScreenCenter = "M_GantryScreenC";
+
+	private static Material MaterialNamed(TrackPieceDef def, string name) =>
+		def.Materials.TryGetValue(name, out Material m) ? m : null;
+
+	// Datos del jugador para las pantallas del kit, cada frame (sin pantallas, nada). laps ≤ 0: sin límite; position 0:
+	// sin posición
+	public void SetKitPlayer(int lap, int laps, int position, double? last, double? best) =>
+		_screens?.SetPlayer(lap, laps, position, last, best);
 
 	// Campos de fuerza de la parrilla (spec circuito-meta-salida, 5.1): solo en RACE, con el puesto del jugador. Sin la
 	// pieza del emisor, nada

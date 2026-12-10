@@ -975,6 +975,7 @@ public partial class Main : Node3D
 			string lapText = outLap ? "OUT LAP" : $"LAP {tracker.CurrentLap}";
 			_hud.SetLapInfo(lapText, outLap ? 0 : tracker.CurrentLapTime, TimeTrialRecord()?.LapTime);
 			_player.SetCockpitLap(lapText, lapFraction);
+			_track.SetKitPlayer(Math.Max(1, tracker?.CurrentLap ?? 1), 0, 0, tracker?.LastLapTime, TimeTrialRecord()?.LapTime);
 			return;
 		}
 
@@ -986,9 +987,25 @@ public partial class Main : Node3D
 		string text = tracker.HasLapLimit ? $"LAP {lap}/{tracker.TotalLaps}" : $"LAP {lap}";
 		_hud.SetLapInfo(text, tracker.CurrentLapTime, tracker.BestLapTime);
 		_player.SetCockpitLap(text, lapFraction);
+		_track.SetKitPlayer(lap, tracker.HasLapLimit ? tracker.TotalLaps : 0, PlayerPosition(), tracker.LastLapTime,
+			tracker.BestLapTime);
 	}
 
 	private TimeTrialRecord TimeTrialRecord() => _records.Book.GetTimeTrial(_track.CircuitId);
+
+	// Posición del jugador en la clasificación (1..N; 0 sin clasificación). Con un for: va cada frame
+	private int PlayerPosition()
+	{
+		if (_standings == null)
+			return 0;
+		IReadOnlyList<int> order = _standings.Order;
+		for (int i = 0; i < order.Count; i++)
+		{
+			if (order[i] == PlayerStandingsId)
+				return i + 1;
+		}
+		return 0;
+	}
 
 	// Clasificación de RACE (spec docs/rivales-2-clasificacion.md, 3): el jugador y los rivales; ni las naves de prueba
 	// ni el fantasma

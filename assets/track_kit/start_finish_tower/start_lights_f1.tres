@@ -1,6 +1,10 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/start_finish_tower/materials/M_LightsHousing.tres" id="2_m_lightshousing"]
+[ext_resource type="Material" path="res://assets/track_kit/start_finish_tower/materials/M_LightsTrim.tres" id="3_m_lightstrim"]
+[ext_resource type="Material" path="res://assets/track_kit/start_finish_tower/materials/M_LightsReflector.tres" id="4_m_lightsreflector"]
+[ext_resource type="Material" path="res://assets/track_kit/start_finish_tower/materials/M_LightsLamp.tres" id="5_m_lightslamp"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,6 +13,12 @@ Glb = "res://assets/track_kit/start_finish_tower/start_finish_tower.glb"
 Manifest = "res://assets/track_kit/start_finish_tower/start_finish_tower.manifest.json"
 Kind = 2
 Object = "StartLights"
+Materials = Dictionary[String, Material]({
+"M_LightsHousing": ExtResource("2_m_lightshousing"),
+"M_LightsTrim": ExtResource("3_m_lightstrim"),
+"M_LightsReflector": ExtResource("4_m_lightsreflector"),
+"M_LightsLamp": ExtResource("5_m_lightslamp")
+})
 Replaces = PackedStringArray("start_lights")
 AutoPlace = 1
 RealLights = false

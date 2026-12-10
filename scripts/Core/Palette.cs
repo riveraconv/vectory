@@ -134,6 +134,23 @@ public static class Palette
 	public static readonly Color KitCrestStripe = new Color("FF9D32");          // la franja en el tramo de cresta
 	public static readonly Color KitChevron = new Color("FF8A2A");              // chevrons holográficos de curva (15.1)
 	public static readonly Color KitCurveOrange = new Color("FF9D32");          // franja y fila de luces en los tramos de curva (15.1.4)
+	// Meta, semáforo, parrilla y checkpoints (spec docs/circuito-meta-salida.md, 2.2 y 4.5)
+	public static readonly Color KitStructureDark = new Color("1A1E26");        // Oscuro: cordones, cajas, carteles
+	public static readonly Color KitPanelLight = new Color("B4B9C2");           // Claro: paneles de la torre
+	public static readonly Color KitGraphite = new Color("2A2D33");             // Grafito: remates, perfiles, tirantes
+	public static readonly Color KitGlass = new Color("0A1119");                // cristal del ventanal
+	public static readonly Color KitGlassGlow = new Color("0B2A3A");            // su luz interior
+	public static readonly Color KitGrate = new Color("353A42");                // rejilla de las pasarelas
+	public static readonly Color KitReflector = new Color("3B4049");            // reflector cónico del semáforo
+	public static readonly Color KitScreenBase = new Color("05070D");           // fondo apagado de las pantallas
+	public static readonly Color GridField = Blue;                              // campo de fuerza de la parrilla
+	public static readonly Color GridFieldWhite = new Color(0.8f, 0.9f, 1f);    // su canto
+	public static readonly Color ScreenLap = Cyan;                              // LAP n en marcador y cartel
+	public static readonly Color ScreenPosition = Orange;                       // P1…P8 en el marcador
+	public static readonly Color ScreenLabel = BlueGray;                        // LAST, BEST, READY
+	public static readonly Color ScreenTime = White;                            // tiempos del marcador
+	public static readonly Color ScreenHighlight = Orange;                      // LAST recién hecho y nombre del circuito
+	public static readonly Color ScreenStripes = Cyan;                          // rayado del fondo de las pantallas (al 8 %)
 
 	// --- Menú principal ---
 	public static readonly Color MenuTitle = Cyan;                  // VECTORY

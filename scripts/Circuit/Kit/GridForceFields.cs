@@ -8,15 +8,17 @@ namespace Vectory.Circuit;
 // Campos de fuerza de la parrilla (spec docs/circuito-meta-salida.md, 5.1): una placa vertical de 5 × 2,2 m y 7 cm por
 // puesto, encima de su emisor (pieza grid_force_field), en una sola malla. Solo en RACE: la monta Track.ShowGridFields
 // con el puesto del jugador. Sin colisión.
-// Etapa 2 (montaje): material provisional azul aditivo y se ocultan en el GO; el shader de 5.2 y el deshacerse de 5.3
-// llegan en las etapas 3 y 4. Caras grandes con UV de 0 a 1 (u a lo ancho, v de abajo arriba) y COLOR.r = 1 en tu puesto.
+// Shader de 5.2 (force_field.gdshader) con el color de Palette; de momento se ocultan en el GO (el deshacerse de 5.3
+// llega en la etapa 4). Caras grandes con UV de 0 a 1 (u a lo ancho, v de abajo arriba) y COLOR.r = 1 en tu puesto.
 public partial class GridForceFields : Node3D
 {
 	public const float Width = 5f;
 	public const float Bottom = 0.05f;
 	public const float Top = 2.25f;
 	public const float Thickness = 0.07f;
-	private const float ProvisionalAlpha = 0.22f;
+	private const string ShaderPath = "res://shaders/track_kit/force_field.gdshader";
+	private static readonly StringName SnFieldColor = "field_color";
+	private static readonly StringName SnEdgeWhite = "edge_white";
 
 	private StartSequence _sequence;
 	private MeshInstance3D _mesh;
@@ -52,22 +54,19 @@ public partial class GridForceFields : Node3D
 		arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
 		var mesh = new ArrayMesh();
 		mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-		mesh.SurfaceSetMaterial(0, new StandardMaterial3D
-		{
-			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-			Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-			BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-			CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-			DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
-			AlbedoColor = new Color(Palette.Blue, ProvisionalAlpha)
-		});
+		var material = new ShaderMaterial { Shader = GD.Load<Shader>(ShaderPath) };
+		// Colores de luz tal cual (vec3), como los demás del kit
+		Color fc = Palette.GridField, w = Palette.GridFieldWhite;
+		material.SetShaderParameter(SnFieldColor, new Vector3(fc.R, fc.G, fc.B));
+		material.SetShaderParameter(SnEdgeWhite, new Vector3(w.R, w.G, w.B));
+		mesh.SurfaceSetMaterial(0, material);
 		_mesh = new MeshInstance3D { Name = "Fields", Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 		AddChild(_mesh);
 	}
 
 	public override void _Process(double delta)
 	{
-		// Provisional (etapa 2): desde el GO ya no se ven
+		// Hasta la etapa 4 (deshacerse, 5.3): desde el GO ya no se ven
 		double? sinceGo = GridMarksFade.TimeSinceGo(_sequence);
 		if (sinceGo.HasValue && sinceGo.Value >= 0.0)
 		{

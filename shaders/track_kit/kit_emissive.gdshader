@@ -3,6 +3,10 @@
 // pattern: 0 fija, 1 pulso que viaja (kit_pulse), 2 parpadeo (kit_flicker), 3 ola que sigue a tu nave (7.1 de
 // circuito-suelo-pianos-barrera: base light_energy, ola wave_amount), 4 barrido de chevrons (7.2: base light_energy),
 // 5 juntas del piano que se encienden al pisarlas (8.3: base light_energy).
+// Spec circuito-meta-salida (2.2 y 2.3): 6, franjas de la meta y los pórticos: brillo UV.x de cada franja (light_energy
+// lo multiplica) y ola UV.y que sigue a tu nave; 7, lámparas del semáforo: la máscara A es la columna / 4 y se encienden
+// las lamps_on primeras (lamp_on veces light_energy; apagadas, light_energy). alpha_orange: la máscara A pasa de
+// light_color a orange_color (torre: cian / naranja).
 // curve_orange: en los tramos de curva de su lado, light_color pasa a orange_color (15.1.4), con su ola; la cresta manda.
 // crest: la máscara A pasa al naranja de cresta con latido y sin ola (4.4). barrier_flash: el destello de la barrera
 // lleva el color hacia flash_color e intensidad × (1 + flash_boost · I) (8.1). El reloj es vectory_time: en pausa se congela.
@@ -32,12 +36,24 @@ uniform vec3 flash_color = vec3(1.0, 0.616, 0.196);
 uniform float flash_boost = 2.0;    // intensidad × (1 + esto · I) en el destello
 uniform float kerb_gain = 2.6;      // juntas del piano (pattern 5): cuánto suben al pisarlas
 uniform float kerb_width = 7.0;     // m de s alrededor de la nave
+uniform bool alpha_orange = false;
+uniform float lamps_on = 0.0;       // pattern 7: columnas encendidas (0–5)
+uniform float lamp_on = 90.0;       // pattern 7: encendida = light_energy × esto (0,05 → 4,5)
 
 void fragment() {
 	float light = COLOR.b;
 	vec3 lc = curve_orange ? mix(light_color, orange_color, kit_orange(UV2.x, UV2.y)) : light_color;
+	if (alpha_orange)
+		lc = mix(light_color, orange_color, COLOR.a);
 	vec3 c;
-	if (pattern == 3) {
+	if (pattern == 6) {
+		float base_i = UV.x * light_energy;
+		float i = base_i + kit_meta_wave(UV2.x, UV.y) * light_energy;
+		c = kit_glow_color(lc, i, base_i);
+	} else if (pattern == 7) {
+		float column = floor(COLOR.a * 4.0 + 0.5);
+		c = lc * light_energy * (column < lamps_on - 0.5 ? lamp_on : 1.0);
+	} else if (pattern == 3) {
 		float i = kit_ship_wave(UV2.x, light_energy, wave_amount);
 		c = kit_glow_color(lc, i, light_energy);
 	} else if (pattern == 4) {

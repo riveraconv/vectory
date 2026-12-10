@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/track_kit/kit_metal.gdshader" id="1_shader"]
+
+[resource]
+resource_name = "M_GantryStructure"
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/detail_on_uv = true
+shader_parameter/metallic = 0.85
+shader_parameter/roughness = 0.34
+metadata/palette = {
+"metal_color": "KitStructureDark"
+}

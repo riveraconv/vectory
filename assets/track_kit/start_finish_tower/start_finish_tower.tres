@@ -1,6 +1,13 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/start_finish_tower/materials/M_TowerPanel.tres" id="2_m_towerpanel"]
+[ext_resource type="Material" path="res://assets/track_kit/start_finish_tower/materials/M_TowerStructure.tres" id="3_m_towerstructure"]
+[ext_resource type="Material" path="res://assets/track_kit/start_finish_tower/materials/M_TowerTrim.tres" id="4_m_towertrim"]
+[ext_resource type="Material" path="res://assets/track_kit/start_finish_tower/materials/M_TowerGlass.tres" id="5_m_towerglass"]
+[ext_resource type="Material" path="res://assets/track_kit/start_finish_tower/materials/M_TowerGrate.tres" id="6_m_towergrate"]
+[ext_resource type="Material" path="res://assets/track_kit/start_finish_tower/materials/M_TowerLight.tres" id="7_m_towerlight"]
+[ext_resource type="Material" path="res://assets/track_kit/start_finish_tower/materials/M_BoardScreen.tres" id="8_m_boardscreen"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,6 +16,15 @@ Glb = "res://assets/track_kit/start_finish_tower/start_finish_tower.glb"
 Manifest = "res://assets/track_kit/start_finish_tower/start_finish_tower.manifest.json"
 Kind = 2
 Object = "StartFinishTower"
+Materials = Dictionary[String, Material]({
+"M_TowerPanel": ExtResource("2_m_towerpanel"),
+"M_TowerStructure": ExtResource("3_m_towerstructure"),
+"M_TowerTrim": ExtResource("4_m_towertrim"),
+"M_TowerGlass": ExtResource("5_m_towerglass"),
+"M_TowerGrate": ExtResource("6_m_towergrate"),
+"M_TowerLight": ExtResource("7_m_towerlight"),
+"M_BoardScreen": ExtResource("8_m_boardscreen")
+})
 Replaces = PackedStringArray("finish_gate")
 AutoPlace = 1
 RealLights = false

@@ -1,0 +1,35 @@
+// Campo de fuerza de la parrilla (spec docs/circuito-meta-salida.md, 5.2): aditivo, sin escribir profundidad, por las
+// dos caras, con uv de 0 a 1 en la cara (u a lo ancho, v de abajo arriba). Canto, celdas de 22 × 10 con las filas
+// desplazadas, barrido que sube, onda y parpadeo. Brillo 1 en los rivales y player_brightness en tu puesto (COLOR.r).
+// El reloj es vectory_time: en pausa se congela.
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+
+global uniform float vectory_time;
+
+uniform vec3 field_color = vec3(0.141, 0.357, 1.0);   // Palette.GridField, tal cual como las líneas
+uniform vec3 edge_white = vec3(0.8, 0.9, 1.0);
+uniform float color_gain = 1.5;
+uniform float player_brightness = 1.35;
+
+void fragment() {
+	float t = vectory_time;
+	float u = UV.x;
+	float v = UV.y;
+	float ex = 1.0 - abs(2.0 * u - 1.0);
+	float ey = 1.0 - abs(2.0 * v - 1.0);
+	float edge = 1.0 - smoothstep(0.0, 0.035, min(ex, 2.27 * ey));
+	float row = floor(v * 10.0);
+	vec2 q = vec2(u * 22.0 + mod(row, 2.0) * 0.5, v * 10.0);
+	vec2 f = abs(fract(q) - 0.5);
+	float cells = smoothstep(0.43, 0.5, max(f.x, f.y));
+	float sv = (v - fract(0.4 * t)) / 0.025;
+	float sweep = exp(-sv * sv);
+	float wave = 0.5 + 0.5 * sin(38.0 * u - 5.0 * t + 2.0 * sin(11.0 * v + 1.3 * t));
+	float flicker = 0.92 + 0.08 * sin(41.0 * t + 7.0 * v);
+	float brightness = mix(1.0, player_brightness, COLOR.r);
+	float opacity = (0.06 + 0.12 * cells + 0.05 * wave + 0.25 * sweep + 0.9 * edge) * brightness * flicker;
+	vec3 c = mix(field_color * color_gain, edge_white, 0.2 * edge);
+	ALBEDO = c * opacity;
+	ALPHA = 1.0;
+}

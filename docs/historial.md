@@ -1507,6 +1507,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido: ningún aviso en los cuatro circuitos (pórticos: 3, Tunnel-Test 2). `circuit_01`, TIME TRIAL con el piloto, sin vsync, 1600×900, 40 s: 2,40 ms de media, p99 3,2–3,5, peor 7,4–13,5; el commit anterior 2,39–2,45, p99 3,4–3,8, peor 6,7–23,2. Sin frames lentos nuevos.
 - Trampas: los puntos de luz de cualquier pieza puntual entraban en `BarrierLightLayout` como si fueran de la barrera.
 
+## Meta y salida: etapa 3, materiales y luz
+
+(spec `docs/circuito-meta-salida.md` v1.5): hecha, validada por el usuario jugando (manual 7–12).
+
+- Materiales de las cuatro piezas en `materials/` de cada una, con colores nuevos en `Palette` (`KitStructureDark`, `KitPanelLight`, `KitGraphite`, `KitGlass`, `KitGrate`, `KitReflector`, `Screen*`, `GridField`…). `kit_emissive` gana el patrón 6 (franjas: brillo UV.x, ola UV.y con `kit_meta_wave`, `alpha_orange` para cian / naranja por la máscara A) y el 7 (lámparas por columna, `lamps_on`, apagadas hasta la etapa 4); `kit_composite`, barniz y luz interior del cristal. Shaders nuevos `kit_grate` (rejilla recortada por las dos caras, de lejos entera y oscurecida para no centellear), `kit_screen` (textura × brillo, varias muestras de lejos porque el `SubViewport` no tiene mipmaps) y `force_field` (5.2, con `vectory_time`: se congela en pausa).
+- Pantallas: puros `TextFit` (6.2), `StartFinishBoardModel` (3.3) y `CheckpointBoardModel` (6.2–6.4); Godot `KitScreens` + `KitScreenCanvas`, un `SubViewport` 2D por pantalla que solo se repinta al cambiar lo que enseña. El cartel central se duplica por pórtico; los laterales son comunes. `Main` pasa vuelta, posición y tiempos con `Track.SetKitPlayer` (en TIME TRIAL, sin posición y con el récord como BEST).
+- Se aparta de la spec: la punta naranja del brazo queda con su brillo 2,2 aunque en captura deslumbra (el usuario la da por buena).
+- Medido: `circuit_01`, TIME TRIAL con el piloto, sin vsync, 1600×900: 2,21–2,30 ms de media, p99 2,9–3,3; el commit anterior 2,17, p99 3,1. Peores frames sueltos de 15–19 ms en los dos.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -1,6 +1,13 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/checkpoint_gantry/materials/M_GantryStructure.tres" id="2_m_gantrystructure"]
+[ext_resource type="Material" path="res://assets/track_kit/checkpoint_gantry/materials/M_GantryTrim.tres" id="3_m_gantrytrim"]
+[ext_resource type="Material" path="res://assets/track_kit/checkpoint_gantry/materials/M_GantryGrate.tres" id="4_m_gantrygrate"]
+[ext_resource type="Material" path="res://assets/track_kit/checkpoint_gantry/materials/M_GantryLight.tres" id="5_m_gantrylight"]
+[ext_resource type="Material" path="res://assets/track_kit/checkpoint_gantry/materials/M_GantryScreenL.tres" id="6_m_gantryscreenl"]
+[ext_resource type="Material" path="res://assets/track_kit/checkpoint_gantry/materials/M_GantryScreenC.tres" id="7_m_gantryscreenc"]
+[ext_resource type="Material" path="res://assets/track_kit/checkpoint_gantry/materials/M_GantryScreenR.tres" id="8_m_gantryscreenr"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,6 +16,15 @@ Glb = "res://assets/track_kit/checkpoint_gantry/checkpoint_gantry.glb"
 Manifest = "res://assets/track_kit/checkpoint_gantry/checkpoint_gantry.manifest.json"
 Kind = 2
 Object = "CheckpointGantry"
+Materials = Dictionary[String, Material]({
+"M_GantryStructure": ExtResource("2_m_gantrystructure"),
+"M_GantryTrim": ExtResource("3_m_gantrytrim"),
+"M_GantryGrate": ExtResource("4_m_gantrygrate"),
+"M_GantryLight": ExtResource("5_m_gantrylight"),
+"M_GantryScreenL": ExtResource("6_m_gantryscreenl"),
+"M_GantryScreenC": ExtResource("7_m_gantryscreenc"),
+"M_GantryScreenR": ExtResource("8_m_gantryscreenr")
+})
 Replaces = PackedStringArray("checkpoint_gates")
 AutoPlace = 2
 RealLights = false

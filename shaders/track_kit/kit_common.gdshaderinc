@@ -150,6 +150,15 @@ float kit_ship_wave(float s, float base_i, float wave) {
 	return base_i + wave * exp(-x * x);
 }
 
+// Ola de las franjas de la meta (spec circuito-meta-salida, 2.3): ola · exp(−((s − s_nave − 4) / 7)²), con la s de la
+// pieza (UV2.x) y la de tu nave
+float kit_meta_wave(float s, float wave) {
+	if (vectory_player.w <= 0.0 || wave <= 0.0)
+		return 0.0;
+	float x = (kit_wrap(s - vectory_player.x, vectory_player.y) - 4.0) / 7.0;
+	return wave * exp(-x * x);
+}
+
 // 7.1: el color C · I, hacia blanco cuanto más pasa de su base
 vec3 kit_glow_color(vec3 c, float i, float base_i) {
 	return mix(c * i, c * 0.4 + vec3(0.6), clamp((i - base_i) / 6.0, 0.0, 0.5));

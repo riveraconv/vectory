@@ -1,6 +1,8 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/grid_force_field/materials/M_EmitterBody.tres" id="2_m_emitterbody"]
+[ext_resource type="Material" path="res://assets/track_kit/grid_force_field/materials/M_EmitterLight.tres" id="3_m_emitterlight"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -9,6 +11,10 @@ Glb = "res://assets/track_kit/grid_force_field/grid_force_field.glb"
 Manifest = "res://assets/track_kit/grid_force_field/grid_force_field.manifest.json"
 Kind = 2
 Object = "GridEmitter"
+Materials = Dictionary[String, Material]({
+"M_EmitterBody": ExtResource("2_m_emitterbody"),
+"M_EmitterLight": ExtResource("3_m_emitterlight")
+})
 Replaces = PackedStringArray("grid_marks")
 AutoPlace = 3
 RealLights = false
