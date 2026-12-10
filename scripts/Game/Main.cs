@@ -2,6 +2,7 @@ using System;
 using Godot;
 using System.Collections.Generic;
 using System.Linq;
+using Vectory.Audio;
 using Vectory.Circuit;
 using Vectory.Contact;
 using Vectory.Core;
@@ -133,7 +134,22 @@ public partial class Main : Node3D
 	[Export] public float OutsideTrackMargin = RespawnSettings.DefaultOutsideMargin;  // metros más allá de la barrera para considerarla fuera de la pista
 	[Export] public float PassableAfterRespawn = PassableState.DefaultRespawnTime;   // segundos sin chocar con otras naves tras recolocarla
 
+	// Sonidos de la meta, el semáforo, la parrilla y los checkpoints (spec circuito-meta-salida, 9): volumen de cada uno
+	// sobre el de la maqueta; × 4 (+12 dB) tras probarlos, porque con el motor no se oían
+	[ExportGroup("Meta y salida (sonido)")]
+	[Export(PropertyHint.Range, "0,10,0.1")] public float ArpeggioVolume = 4f;
+	[Export(PropertyHint.Range, "0,10,0.1")] public float WhooshVolume = 4f;
+	[Export(PropertyHint.Range, "0,10,0.1")] public float StartBeepsVolume = 4f;
+	[Export(PropertyHint.Range, "0,10,0.1")] public float GridPulseVolume = 4f;
+	[Export(PropertyHint.Range, "0,20,0.1")] public float TelemetryVolume = 10f;   // la maqueta la tiene mucho más baja
+
 	private Player _player;
+	// Meta, semáforo, parrilla y checkpoints del kit (spec circuito-meta-salida): sus sonidos y lo que hay que disparar
+	private TrackSfxBank _sfxBank;
+	private TrackSfxPlayer _sfx;
+	private readonly FinishCrossCue _finishCue = new();
+	private bool _telemetryCue, _humStarted, _goBeepPlayed;
+	private int _beepLights;
 	private Track _track;
 	private Vectory.Audio.TunnelHearing _tunnelHearing;   // túneles del sonido (sonido-9): u y cruces de las bocas; null sin túneles
 	private readonly int[] _tunnelRespawns = new int[16];  // recolocaciones de cada rival ya vistas por la escucha (plaza 1 + índice)
@@ -303,6 +319,11 @@ public partial class Main : Node3D
 		_race.FinishLineCrossed += _track.Elements.FlashFinish;
 		_race.CheckpointLineCrossed += _track.Elements.FlashCheckpoint;
 		_race.SectorTimed += OnSectorTimed;
+		// Kit de la meta y los checkpoints (spec circuito-meta-salida): destellos al cruzar, semáforo y cuenta, y sonidos
+		_track.SetKitStartSequence(_race.StartSequence);
+		_race.FinishLineCrossed += OnKitFinishCrossed;
+		_race.CheckpointLineCrossed += OnKitCheckpointCrossed;
+		SetupTrackSfx();
 
 		_barrierFlash = new BarrierFlash(_track.LapLength, _track.BarrierFlashSettings);
 		_respawn = new RespawnDetector(BuildRespawnSettings());
@@ -373,6 +394,8 @@ public partial class Main : Node3D
 			SetupStandings();
 
 		int rivalCount = _rivals == null ? 0 : _rivals.Ships.Count;
+		for (int ri = 0; ri < rivalCount; ri++)
+			WatchRivalForKit(_rivals.Ships[ri].Car);
 		_allFlashes = new BarrierFlash[1 + rivalCount];
 		_allFlashes[0] = _barrierFlash;
 		for (int ri = 0; ri < rivalCount; ri++)
@@ -422,11 +445,11 @@ public partial class Main : Node3D
 			_hud.SetSpeed(_player.Speed, _player.BoostedTopSpeed);
 			_hud.SetBoostCharges(_player.BoostCharges, _player.BoostMaxCharges, _player.BoostCooldownActive, _player.BoostBlocked);
 			_hud.SetSlipstream(_player.Slipstream.Strength);
-			_hud.SetStartSequence(_race.StartSequence);
 			_hud.SetReadySequence(_race.ReadySequence);
 			UpdateLapInfo();
 			UpdateStandings((float)delta);
 			UpdateGhost();
+			UpdateTrackSfx();
 			UpdateKitShips();
 			_radar.Update((float)delta, ToNumerics(_player.GlobalPosition), _player.PlanForward, _raceShips.Ships);
 			var self = new System.Numerics.Vector2(_player.GlobalPosition.X, _player.GlobalPosition.Z);
@@ -975,7 +998,8 @@ public partial class Main : Node3D
 			string lapText = outLap ? "OUT LAP" : $"LAP {tracker.CurrentLap}";
 			_hud.SetLapInfo(lapText, outLap ? 0 : tracker.CurrentLapTime, TimeTrialRecord()?.LapTime);
 			_player.SetCockpitLap(lapText, lapFraction);
-			_track.SetKitPlayer(Math.Max(1, tracker?.CurrentLap ?? 1), 0, 0, tracker?.LastLapTime, TimeTrialRecord()?.LapTime);
+			_track.SetKitPlayer(Math.Max(1, tracker?.CurrentLap ?? 1), 0, 0, tracker?.LastLapTime, TimeTrialRecord()?.LapTime,
+				outLap ? 0 : tracker.CurrentLapTime, TrackLapRecord());
 			return;
 		}
 
@@ -988,10 +1012,20 @@ public partial class Main : Node3D
 		_hud.SetLapInfo(text, tracker.CurrentLapTime, tracker.BestLapTime);
 		_player.SetCockpitLap(text, lapFraction);
 		_track.SetKitPlayer(lap, tracker.HasLapLimit ? tracker.TotalLaps : 0, PlayerPosition(), tracker.LastLapTime,
-			tracker.BestLapTime);
+			tracker.BestLapTime, tracker.State == RaceState.PreStart ? 0 : tracker.CurrentLapTime, TrackLapRecord());
 	}
 
 	private TimeTrialRecord TimeTrialRecord() => _records.Book.GetTimeTrial(_track.CircuitId);
+
+	// Récord de vuelta de la pista (el de los pórticos): la mejor vuelta guardada, de TIME TRIAL o de RACE
+	private double? TrackLapRecord()
+	{
+		double? tt = TimeTrialRecord()?.LapTime;
+		double? race = _records.Book.GetRace(_track.CircuitId)?.BestLap?.Time;
+		if (tt.HasValue && race.HasValue)
+			return Math.Min(tt.Value, race.Value);
+		return tt ?? race;
+	}
 
 	// Posición del jugador en la clasificación (1..N; 0 sin clasificación). Con un for: va cada frame
 	private int PlayerPosition()
@@ -1155,13 +1189,102 @@ public partial class Main : Node3D
 
 	private const string NoTimeText = "--:--.---";
 
+	// ---------- Meta, semáforo, parrilla y checkpoints del kit (spec circuito-meta-salida, etapa 4) ----------
+
+	// Tu nave cruza la meta: soplo (3.6); el destello naranja y el arpegio, solo si completa vuelta (OnLapCompleted)
+	private void OnKitFinishCrossed()
+	{
+		_finishCue.LineCrossed();
+	}
+
+	// Tu nave cruza un pórtico: destello (6.3) y telemetría (6.5)
+	private void OnKitCheckpointCrossed(int index)
+	{
+		_track.FlashKitCheckpoint(index);
+		_telemetryCue = true;
+	}
+
+	// Un rival: ánimo y destello de la meta al completar vuelta (no al salir de la parrilla), destello del pórtico al
+	// cruzarlo y su paso por el cartel central al cerrar sector; sin sonido. Una vez al montar
+	private void WatchRivalForKit(RivalCar car)
+	{
+		string nickname = car.Entry.Pilot.Nickname;
+		car.Tracker.LapCompleted += (_, _, _) => _track.CheerKitFinish();
+		car.CheckpointCrossed += (_, index) => _track.FlashKitCheckpoint(index);
+		car.Tracker.SectorCompleted += (_, sector, time, _) =>
+		{
+			if (sector < _track.CheckpointIndices.Count)
+				_track.ShowKitCheckpointPass(sector, false, nickname, sector, time, car.Tracker.LastSectorPreviousBest);
+		};
+	}
+
+	// Los sonidos se calculan en su hilo al montar la carrera; suenan con lo de fuera de tu nave
+	private void SetupTrackSfx()
+	{
+		var volumes = new TrackSfxVolumes
+		{
+			Arpeggio = ArpeggioVolume,
+			Whoosh = WhooshVolume,
+			Beeps = StartBeepsVolume,
+			Pulse = GridPulseVolume,
+			Telemetry = TelemetryVolume
+		};
+		StartSequence seq = _race.StartSequence;
+		double rate = AudioServer.GetMixRate();
+		_sfxBank = new TrackSfxBank(rate, volumes, seq != null, seq?.GoTime ?? 0, System.Random.Shared.Next());
+		_sfx = new TrackSfxPlayer(rate);
+		_player.SetTrackSfx(_sfx);
+	}
+
+	// Cada frame: lo que toca disparar (cruces de este frame, luces que se encienden, GO)
+	private void UpdateTrackSfx()
+	{
+		if (_sfx == null)
+			return;
+		_finishCue.Take(out bool whoosh, out bool arpeggio);
+		if (whoosh && _sfxBank.TryGet(TrackSfxKind.Whoosh, out TrackSfxSound w))
+			_sfx.Play(w);
+		if (arpeggio && _sfxBank.TryGet(TrackSfxKind.Arpeggio, out TrackSfxSound a))
+			_sfx.Play(a, whoosh ? FinishCrossCue.ArpeggioDelay : 0);
+		if (_telemetryCue && _sfxBank.TryGet(TrackSfxKind.Telemetry, out TrackSfxSound t))
+			_sfx.Play(t);
+		_telemetryCue = false;
+		StartSequence seq = _race?.StartSequence;
+		if (seq == null)
+			return;
+		// El pulso, desde que te colocas (si aún no está calculado, empieza por donde vaya la previa)
+		if (!_humStarted && !seq.HasStarted && _sfxBank.TryGet(TrackSfxKind.GridHum, out TrackSfxSound hum))
+		{
+			_sfx.Play(hum, 0, seq.Elapsed);
+			_humStarted = true;
+		}
+		if (seq.LightsOn > _beepLights && _sfxBank.TryGet(TrackSfxKind.LightBeep, out TrackSfxSound beep))
+			_sfx.Play(beep);
+		_beepLights = seq.LightsOn;
+		if (seq.HasStarted && !_goBeepPlayed)
+		{
+			_goBeepPlayed = true;
+			if (_sfxBank.TryGet(TrackSfxKind.GoBeep, out TrackSfxSound go))
+				_sfx.Play(go);
+		}
+	}
+
+	public override void _ExitTree()
+	{
+		_sfxBank?.Dispose();
+		_sfxBank = null;
+	}
+
 	// Sector cerrado: tiempo y diferencia con el mejor anterior de la nave, en el panel del checkpoint (si el sector
 	// termina en uno; el último termina en la meta) y en el HUD
 	private void OnSectorTimed(int sector, double time, double? previousBest)
 	{
 		SectorTimeText text = SectorTimeText.Build(sector, time, previousBest);
 		if (sector < _track.CheckpointIndices.Count)
+		{
 			_track.Elements.ShowCheckpointTime(sector, text);
+			_track.ShowKitCheckpointPass(sector, true, null, sector, time, previousBest);
+		}
 		_hud.ShowSectorTime(text);
 	}
 
@@ -1184,6 +1307,8 @@ public partial class Main : Node3D
 	// y se muestra la franja de fin de vuelta
 	private void OnLapCompleted(int lap, double lapTime, IReadOnlyList<double> splits)
 	{
+		_finishCue.LapCompleted();
+		_track.FlashKitFinishPlayer();
 		if (_mode != GameMode.TimeTrial)
 			return;
 

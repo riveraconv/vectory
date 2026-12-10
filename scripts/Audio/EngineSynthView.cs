@@ -62,6 +62,9 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	private LowShelf _kerbShelfL, _kerbShelfR;
 	private float _kerbHit;
 	private int _kerbSide = 1;
+	// Meta, semáforo, parrilla y checkpoints (circuito-meta-salida 2.4): sus trozos ya calculados, sumados con lo de fuera
+	// (por la cabina y el envío del túnel)
+	private TrackSfxPlayer _trackSfx;
 
 	// Adelanto del sonido sobre el reproductor, s (GeneratorLead): el Player lo pasa del Inspector cada frame
 	public float Lead = GeneratorLead.DefaultSeconds;
@@ -128,6 +131,9 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	}
 
 	public KerbRumbleVoice Kerb => _kerb;
+
+	// Lo que suena de la meta, el semáforo, la parrilla y los checkpoints (null, nada)
+	public void SetTrackSfx(TrackSfxPlayer player) => _trackSfx = player;
 
 	// Ajustes de soltar gas y frenar (sonido-2, 8): el mismo objeto del Player, que lo rellena del Inspector
 	public void SetGasBrake(GasBrakeSettings settings)
@@ -396,6 +402,9 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 				_kerbShelfL.Clear();
 				_kerbShelfR.Clear();
 			}
+			// Meta, semáforo, parrilla y checkpoints: con lo de fuera
+			if (_trackSfx != null && _trackSfx.Mix(_wallL, _wallR, Chunk))
+				wall = true;
 			_synths[0].WallActive = wall;
 			_synths[1].WallActive = wall;
 			_synths[0].Mix(_left, Chunk);

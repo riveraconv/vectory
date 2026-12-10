@@ -53,6 +53,10 @@ public sealed class RivalCar : IContactShip
 	public DamageModel Damage { get; }
 	public BarrierFlash Flash { get; }
 
+	// Cruces de cada checkpoint (por la geometría, cuente o no para la carrera; spec circuito-meta-salida, 6.3: destellos
+	// de los pórticos). La meta reacciona al completar vuelta (Tracker.LapCompleted)
+	public event System.Action<RivalCar, int> CheckpointCrossed;
+
 	public int Contacts { get; private set; }   // veces que ha empezado a tocar la barrera
 	public int Respawns { get; private set; }
 
@@ -175,6 +179,10 @@ public sealed class RivalCar : IContactShip
 		LastInput = canDrive ? command.Input : default;
 
 		_detector.Update(_context.Frame.NearestIndex(_position.X, _position.Z));
+		if (CheckpointCrossed != null)
+			for (int i = 0; i < _context.CheckpointIndices.Count; i++)
+				if (_detector.Crossed(_context.CheckpointIndices[i]))
+					CheckpointCrossed(this, i);
 		if (Tracker.State == RaceState.Running)
 		{
 			Tracker.Advance(_detector, _context.CheckpointIndices, Track.FinishIndex, dt);

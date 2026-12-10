@@ -37,6 +37,14 @@ uniform float flash_boost = 2.0;    // intensidad × (1 + esto · I) en el deste
 uniform float kerb_gain = 2.6;      // juntas del piano (pattern 5): cuánto suben al pisarlas
 uniform float kerb_width = 7.0;     // m de s alrededor de la nave
 uniform bool alpha_orange = false;
+// Destello de la pieza (spec circuito-meta-salida, 3.4 y 6.3): piece_flash (f, 0–1) lo pone cada pieza puntual en su
+// instancia; la luz × (1 + flash_gain · f) y hacia flash_white_color al flash_white · f. Con flash_gain 0, nada
+instance uniform float piece_flash = 0.0;
+// Tinte del destello por instancia (la meta: el color del ánimo o tu naranja); con a = 0, flash_white_color
+instance uniform vec4 piece_flash_tint = vec4(0.0);
+uniform float flash_gain = 0.0;
+uniform float flash_white = 0.0;
+uniform vec3 flash_white_color = vec3(1.0, 0.94, 0.86);
 uniform float lamps_on = 0.0;       // pattern 7: columnas encendidas (0–5)
 uniform float lamp_on = 90.0;       // pattern 7: encendida = light_energy × esto (0,05 → 4,5)
 
@@ -82,5 +90,10 @@ void fragment() {
 	ALBEDO = base_color.rgb * (1.0 - light);
 	vec2 dc = kit_coord(UV, UV2);
 	ROUGHNESS = kit_spec_aa(kit_detail_roughness(roughness, dc, kit_detail_fade(fwidth(dc))), dFdx(NORMAL), dFdy(NORMAL));
+	if (flash_gain > 0.0 && piece_flash > 0.0) {
+		c *= 1.0 + flash_gain * piece_flash;
+		vec3 tint = piece_flash_tint.a > 0.0 ? piece_flash_tint.rgb : flash_white_color;
+		c = mix(c, tint * max(c.r, max(c.g, c.b)), flash_white * piece_flash);
+	}
 	EMISSION = c * light;
 }

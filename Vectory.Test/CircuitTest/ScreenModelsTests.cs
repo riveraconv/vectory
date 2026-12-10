@@ -60,7 +60,6 @@ public class ScreenModelsTests
         Assert.True(model.UpdateLap(7, 0));
         Assert.Equal("LAP 7", model.LapText);
         Assert.Equal("NEON RING", model.CircuitName);
-        Assert.Equal("CHECKPOINT 2", CheckpointBoardModel.IdleText(2));
     }
 
     [Fact]

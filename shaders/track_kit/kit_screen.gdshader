@@ -8,6 +8,13 @@ uniform sampler2D screen : source_color, filter_linear, repeat_disable;
 uniform float brightness = 1.5;
 uniform vec4 base_color : source_color = vec4(0.02, 0.025, 0.035, 1.0);
 uniform float roughness = 0.12;
+// Destello de la pieza (3.3 y 6.3): brillo + flash_add · f y un velo flash_veil · f del color veil_color encima
+instance uniform float piece_flash = 0.0;
+uniform float flash_add = 0.0;
+uniform float flash_veil = 0.0;
+uniform vec3 veil_color = vec3(1.0, 0.957, 0.882);
+// Tinte del velo por instancia (la meta); con a = 0, veil_color
+instance uniform vec4 piece_flash_tint = vec4(0.0);
 
 vec3 sample_screen(vec2 uv) {
 	vec2 size = vec2(textureSize(screen, 0));
@@ -32,5 +39,8 @@ void fragment() {
 	METALLIC = 0.0;
 	ROUGHNESS = roughness;
 	SPECULAR = 0.5;
-	EMISSION = sample_screen(UV) * brightness;
+	float f = piece_flash;
+	vec3 veil = piece_flash_tint.a > 0.0 ? piece_flash_tint.rgb : veil_color;
+	vec3 tex = mix(sample_screen(UV), veil, flash_veil * f);
+	EMISSION = tex * (brightness + flash_add * f);
 }

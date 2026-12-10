@@ -7,6 +7,7 @@ resource_name = "M_GantryScreenC"
 render_priority = 0
 shader = ExtResource("1_shader")
 shader_parameter/brightness = 1.4
+shader_parameter/flash_add = 2.2
 metadata/palette = {
 "base_color": "KitScreenBase"
 }

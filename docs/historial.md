@@ -1516,6 +1516,21 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Se aparta de la spec: la punta naranja del brazo queda con su brillo 2,2 aunque en captura deslumbra (el usuario la da por buena).
 - Medido: `circuit_01`, TIME TRIAL con el piloto, sin vsync, 1600×900: 2,21–2,30 ms de media, p99 2,9–3,3; el commit anterior 2,17, p99 3,1. Peores frames sueltos de 15–19 ms en los dos.
 
+## Meta y salida: etapa 4, reacciones y sonido (cierre, 0.41.0)
+
+(spec `docs/circuito-meta-salida.md` v1.5): hecha, validada por el usuario jugando (manual 13–16). Cierra la spec.
+
+- Puros en `StartFinishReactions.cs`: `KitFlash` (f = (1 − t/d)²), `BoardCountdown` (READY, 5…1, GO), `GridFieldGo` (5.3), `CheckpointPassModel` (6.3), `FinishCrossCue` (soplo y arpegio) y `FinishCheerModel`; `CheckpointIdleModel` en `ScreenModels.cs`. Godot: `StartFinishKit` (`piece_flash` y `piece_flash_tint` por instancia en las mallas de la torre y los pórticos, `lamps_on` del semáforo), `FinishCheers` (panel holográfico bajo el brazo, shader `kit_holo_cheer`, mensajes en una textura dibujada una vez). Sonido en `Audio/TrackSfx.cs`: se calcula una vez en un hilo al montar (~0,7 s, reverb por convolución FFT como `ConvolverNode`) y se mezcla en la entrada de lo de fuera de `EngineSynthView` (filtro de cabina y túneles). Los rivales avisan de cada pórtico con `RivalCar.CheckpointCrossed`.
+- Se aparta de la spec (decisiones del usuario):
+  - **Meta sin destello blanco**: al completar vuelta un rival sale un ánimo holográfico grande bajo el brazo (LET'S GO!!, FASTER!!, GO GO GO!!, CHEER UP, DON'T GIVE UP!; nunca el mismo dos veces seguidas; cada vuelta lo sustituye, 2,5 s) y la torre destella en su color. Tu vuelta: destello naranja suave (0,35), sin mensaje. Nada al salir de la parrilla.
+  - Paso por el pórtico, **5 s**. En reposo, en lugar de CHECKPOINT n, **LAP con el cronómetro de tu vuelta** (a la décima: se repinta ≤ 10 veces por segundo) y **RECORD** (la mejor vuelta guardada del circuito, de TIME TRIAL o RACE).
+  - Volúmenes sobre la maqueta: × 4, la telemetría × 10 (su nivel medio es una quinta parte del de los demás).
+  - **Fuera la cuenta atrás del HUD en RACE** (`Hud.SetStartSequence`): la hacen el semáforo y el marcador. En TIME TRIAL sigue READY?/GO!.
+- Medido: `circuit_01`, 1600×900, sin vsync, RACE: 4,9–5,6 ms de media, frames de más de 9 ms 37–155; el commit anterior 5,3–5,6 y 124–178 (ruido entre pasadas). TIME TRIAL ~2,4 ms; los picos sueltos salen igual sin el cronómetro ni el panel de ánimos.
+- Trampas:
+  - Los cantos del campo de fuerza tenían UV (0, 0) y quedaban como contorno tras el corte del GO: UV por la posición en la placa.
+  - Sumar 0,1 s sesenta veces da 5,999…: los tests de tiempos avanzan con un solo `Update`.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

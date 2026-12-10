@@ -49,6 +49,8 @@ public partial class Track : Node3D
 	[Export] public float FinishSpacing = 4f;         // separación entre los dos arcos, sobre el eje
 	[Export] public float FinishClearance = 2f;       // holgura de los pilares por fuera del borde de la pista
 	[Export] public float FinishFlashDuration = 0.6f; // segundos del destello al cruzar
+	[Export] public float FinishCheerTime = 2.5f;     // segundos con el ánimo holográfico de un rival a la vista
+	[Export(PropertyHint.Range, "0,1,0.05")] public float PlayerFinishFlashStrength = 0.35f; // tu destello naranja, suave
 
 	[ExportGroup("Checkpoints")]
 	[Export] public float CheckpointHeight = 9f;
@@ -56,7 +58,7 @@ public partial class Track : Node3D
 	[Export] public float CheckpointClearance = 2f;
 	[Export(PropertyHint.Range, "0,2,0.01")] public float CheckpointIdleBrightness = 0.5f;
 	[Export] public float CheckpointFlashDuration = 0.45f;
-	[Export] public float CheckpointPanelTime = 2f;    // segundos con el tiempo del sector visible en el panel
+	[Export] public float CheckpointPanelTime = 5f;    // segundos con el tiempo del sector visible en el panel
 
 	[ExportGroup("Parrilla")]
 	[Export] public int GridSlots = DefaultGridSlots;   // participantes de una carrera (una marca por cada uno)
@@ -71,9 +73,12 @@ public partial class Track : Node3D
 	// morro de referencia (VECTOR, el de la maqueta); así queda a la misma distancia del morro de todas
 	[Export] public float GridFieldAhead = 4.4f;
 	[Export] public float GridFieldReferenceNose = 4f;
+	[Export] public float GridFieldDissolveTime = 0.35f;   // en el GO, s en deshacerse de arriba abajo (5.3)
+	[Export] public float GridEmitterFadeTime = 0.6f;     // en el GO, s en apagarse la línea de los emisores (5.3)
 
 	[ExportGroup("Semáforo")]
-	[Export] public float StartLightsFlashDuration = 0.7f;   // destello cian de la salida
+	[Export] public float StartLightsFlashDuration = 0.7f;   // destello cian de la salida (y el GO en el marcador del kit)
+	[Export] public float BoardLastHighlightTime = StartFinishBoardModel.DefaultHighlightTime;   // LAST en naranja tras cruzar (3.3)
 
 	[ExportGroup("Túneles")]
 	[Export] public float TunnelBeatSpeed = TunnelBeat.DefaultSpeed;           // m/s que avanza el latido
@@ -250,6 +255,8 @@ public partial class Track : Node3D
 	private TrackKitRegistry _kitRegistry;
 	private GridForceFields _gridFields;
 	private KitScreens _screens;
+	private StartFinishKit _startFinish;
+	private FinishCheers _cheers;
 	private TrackKitUniforms _kitUniforms;
 	private TrackLightPool _kitLights;
 	private BarrierFlashLights _flashLights;
@@ -586,6 +593,7 @@ void fragment() {
 			right ??= MaterialNamed(def, GantryScreenRight);
 			center ??= MaterialNamed(def, GantryScreenCenter);
 		}
+		BuildStartFinishKit(kit);
 		if (board == null && left == null && right == null && center == null)
 			return;
 		var centers = new List<Material>();
@@ -605,10 +613,89 @@ void fragment() {
 				}
 			}
 		}
-		_screens = new KitScreens { Name = "Screens" };
+		_screens = new KitScreens(BoardLastHighlightTime)
+		{
+			Name = "Screens",
+			CountdownGoTime = StartLightsFlashDuration,
+			PassTime = CheckpointPanelTime
+		};
 		AddChild(_screens);
 		_screens.Build(DisplayName, board, left, right, centers);
 	}
+
+	// Destellos de la torre y los pórticos y columnas del semáforo (spec circuito-meta-salida, 3.4, 4.2 y 6.3): las mallas
+	// de las piezas puntuales se llaman Kit_<pieza>_point<n> y van en el orden de las colocaciones (el de carrera)
+	private void BuildStartFinishKit(Node3D kit)
+	{
+		var tower = new List<GeometryInstance3D>();
+		var gantries = new List<GeometryInstance3D>();
+		ShaderMaterial lamps = null;
+		foreach (Node child in kit.GetChildren())
+		{
+			if (child is not MeshInstance3D mi)
+				continue;
+			string name = mi.Name;
+			if (name.StartsWith(PointMeshPrefix(TowerPiece)))
+				tower.Add(mi);
+			else if (name.StartsWith(PointMeshPrefix(GantryPiece)))
+				gantries.Add(mi);
+		}
+		TrackPieceDef lights = _kitRegistry.Find(LightsPiece);
+		if (lights?.Materials != null)
+			lamps = MaterialNamed(lights, LampsMaterial) as ShaderMaterial;
+		if (tower.Count == 0 && gantries.Count == 0 && lamps == null)
+			return;
+		_startFinish = new StartFinishKit
+		{
+			Name = "StartFinishKit",
+			FinishFlashTime = FinishFlashDuration,
+			CheckpointFlashTime = CheckpointFlashDuration
+		};
+		AddChild(_startFinish);
+		_startFinish.Build(tower, gantries, lamps);
+		if (tower.Count > 0)
+		{
+			_cheers = new FinishCheers(FinishCheerTime) { Name = "FinishCheers" };
+			AddChild(_cheers);
+			_cheers.Build(Frame);
+		}
+	}
+
+	private const string TowerPiece = "start_finish_tower";
+	private const string GantryPiece = "checkpoint_gantry";
+	private const string LightsPiece = "start_lights_f1";
+	private const string EmitterPiece = "grid_force_field";
+	private const string LampsMaterial = "M_LightsLamp";
+	private const string EmitterLightMaterial = "M_EmitterLight";
+
+	private static string PointMeshPrefix(string pieceId) => $"Kit_{pieceId}_point";
+
+	// Salida (RACE): el semáforo y la cuenta del marcador siguen la secuencia; sin llamar (TIME TRIAL), apagados
+	public void SetKitStartSequence(StartSequence sequence)
+	{
+		_startFinish?.SetStartSequence(sequence);
+		_screens?.SetStartSequence(sequence);
+	}
+
+	// Cruzas tú la meta: destello naranja suave (decisión del usuario, en lugar del blanco de 3.4)
+	public void FlashKitFinishPlayer() => _startFinish?.FlashFinish(Palette.FinishFlashPlayer, PlayerFinishFlashStrength);
+
+	// Cruza un rival la meta: ánimo holográfico nuevo bajo el brazo y destello de su color
+	public void CheerKitFinish()
+	{
+		if (_cheers == null)
+			return;
+		_cheers.Cross();
+		_startFinish?.FlashFinish(FinishCheers.ColorOf(_cheers.LastColor), 1f);
+	}
+
+	// Una nave cruza el pórtico index (6.3): destello de la pieza
+
+	public void FlashKitCheckpoint(int index) => _startFinish?.FlashCheckpoint(index);
+
+	// Una nave cierra el sector del pórtico index (6.3): su paso en el cartel central
+	public void ShowKitCheckpointPass(int index, bool isPlayer, string nickname, int sectorIndex, double time,
+		double? previousBest) => _screens?.ShowPass(index, isPlayer, nickname, sectorIndex, time, previousBest);
 
 	private const string BoardScreenMaterial = "M_BoardScreen";
 	private const string GantryScreenLeft = "M_GantryScreenL";
@@ -619,9 +706,9 @@ void fragment() {
 		def.Materials.TryGetValue(name, out Material m) ? m : null;
 
 	// Datos del jugador para las pantallas del kit, cada frame (sin pantallas, nada). laps ≤ 0: sin límite; position 0:
-	// sin posición
-	public void SetKitPlayer(int lap, int laps, int position, double? last, double? best) =>
-		_screens?.SetPlayer(lap, laps, position, last, best);
+	// sin posición; lapTime: tu vuelta en curso; record: el de la pista
+	public void SetKitPlayer(int lap, int laps, int position, double? last, double? best, double lapTime, double? record) =>
+		_screens?.SetPlayer(lap, laps, position, last, best, lapTime, record);
 
 	// Campos de fuerza de la parrilla (spec circuito-meta-salida, 5.1): solo en RACE, con el puesto del jugador. Sin la
 	// pieza del emisor, nada
@@ -629,7 +716,14 @@ void fragment() {
 	{
 		if (GridFields.Count == 0 || _gridFields != null)
 			return;
-		_gridFields = new GridForceFields { Name = "GridForceFields" };
+		TrackPieceDef emitter = _kitRegistry?.Find(EmitterPiece);
+		_gridFields = new GridForceFields
+		{
+			Name = "GridForceFields",
+			DissolveTime = GridFieldDissolveTime,
+			EmitterFadeTime = GridEmitterFadeTime,
+			EmitterLight = emitter?.Materials != null ? MaterialNamed(emitter, EmitterLightMaterial) as ShaderMaterial : null
+		};
 		AddChild(_gridFields);
 		_gridFields.Build(Frame, GridFields, playerPosition, sequence);
 	}

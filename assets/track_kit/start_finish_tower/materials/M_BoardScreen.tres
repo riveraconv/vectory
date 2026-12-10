@@ -7,6 +7,8 @@ resource_name = "M_BoardScreen"
 render_priority = 0
 shader = ExtResource("1_shader")
 shader_parameter/brightness = 1.5
+shader_parameter/flash_add = 1.5
+shader_parameter/flash_veil = 0.4
 metadata/palette = {
 "base_color": "KitScreenBase"
 }

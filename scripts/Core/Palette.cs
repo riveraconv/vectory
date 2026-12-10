@@ -151,6 +151,13 @@ public static class Palette
 	public static readonly Color ScreenTime = White;                            // tiempos del marcador
 	public static readonly Color ScreenHighlight = Orange;                      // LAST recién hecho y nombre del circuito
 	public static readonly Color ScreenStripes = Cyan;                          // rayado del fondo de las pantallas (al 8 %)
+	public static readonly Color FinishFlashPlayer = Orange;                    // destello de la torre al cruzar tú la meta
+	public static readonly Color FinishCheerCyan = Cyan;                        // ánimos holográficos de la meta y su destello
+	public static readonly Color FinishCheerOrange = Orange;
+	public static readonly Color FinishCheerMagenta = Magenta;
+	public static readonly Color FinishCheerBlue = Blue;
+	public static readonly Color HoloAtlasInk = White;                          // letras de las texturas de hologramas (se tiñen en el shader)
+	public static readonly Color HoloAtlasBlank = new Color(0f, 0f, 0f);        // su fondo
 
 	// --- Menú principal ---
 	public static readonly Color MenuTitle = Cyan;                  // VECTORY

@@ -1287,6 +1287,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_engineSound.Setup(_engineRecipe, CoreCatalog.For(Definition.Id), System.Random.Shared.Next(), KerbRumbleVoice.SeedFor(Definition.Id, 1));
 		BuildGasBrakeSettings();
 		_engineSound.SetGasBrake(_gasBrakeSettings);
+		_engineSound.SetTrackSfx(_trackSfx);
 		_gasBrakeRng = new SynthRandom(System.Random.Shared.Next());
 		AddChild(_engineSound);
 
@@ -1720,6 +1721,15 @@ public partial class Player : CharacterBody3D, IContactShip
 		_kerbAmplitude = amplitude;
 		_engineSound?.SetKerb(hit, side);
 	}
+
+	// Sonidos de la meta, el semáforo, la parrilla y los checkpoints (spec circuito-meta-salida, 2.4): con los de fuera
+	public void SetTrackSfx(TrackSfxPlayer player)
+	{
+		_trackSfx = player;
+		_engineSound?.SetTrackSfx(player);
+	}
+
+	private TrackSfxPlayer _trackSfx;
 
 	// Pintura del casco 3D de un estilo: la guardada al montar la carrera y, en depuración, F5 del panel de ajuste
 	public void SetHullPaint(HullStyle style, int combination)

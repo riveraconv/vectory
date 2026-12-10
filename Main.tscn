@@ -16,6 +16,9 @@ GrazeFlashIntensity = 1.0
 
 [node name="Player" type="CharacterBody3D" parent="." unique_id=414314590]
 script = ExtResource("3_cm0pq")
+ThrusterHeat = 0.06
+SonicConeVisibleFrom = 0.4
+SonicConeVisibleFull = 0.5
 
 [node name="PauseMenu" type="CanvasLayer" parent="." unique_id=1844954761]
 script = ExtResource("4_pause")

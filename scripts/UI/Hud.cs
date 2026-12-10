@@ -253,23 +253,8 @@ public partial class Hud : CanvasLayer
 			_sectorElapsed = -1f;
 	}
 
-	// RACE: cuenta atrás y GO!, hasta que la salida se ha dado y el GO! ha desaparecido. El semáforo ya no está en
-	// el HUD sino en la meta (spec docs/elementos-circuito.md, 6): el texto queda en el mismo sitio, sin luces.
-	public void SetStartSequence(StartSequence start)
-	{
-		if (start == null)
-			return;
-
-		bool visible = !start.HasStarted || start.ShowGo;
-		_startLights.Visible = visible;
-		if (visible)
-		{
-			string text = start.ShowGo ? GoText : start.CountdownNumber?.ToString() ?? "";
-			_startLights.SetState(0, 0, text, start.ShowGo);
-		}
-	}
-
-	// TIME TRIAL: READY? hasta la salida y GO! justo después, sin semáforo, en el mismo sitio
+	// TIME TRIAL: READY? hasta la salida y GO! justo después, sin semáforo. En RACE el HUD no tiene cuenta atrás: la
+	// hacen el semáforo y el marcador de la meta (decisión del usuario, spec circuito-meta-salida, 4.3)
 	public void SetReadySequence(ReadySequence ready)
 	{
 		if (ready == null)

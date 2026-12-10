@@ -11,6 +11,11 @@ uniform vec3 field_color = vec3(0.141, 0.357, 1.0);   // Palette.GridField, tal 
 uniform vec3 edge_white = vec3(0.8, 0.9, 1.0);
 uniform float color_gain = 1.5;
 uniform float player_brightness = 1.35;
+// GO (5.3): solo se ve donde v < cut, con una línea brillante en el corte que tira a blanco (go_line 1 mientras se
+// deshace) y el brillo × boost los primeros instantes; lo pone GridForceFields con GridFieldGo
+uniform float cut = 1.0;
+uniform float go_line = 0.0;
+uniform float boost = 1.0;
 
 void fragment() {
 	float t = vectory_time;
@@ -30,6 +35,11 @@ void fragment() {
 	float brightness = mix(1.0, player_brightness, COLOR.r);
 	float opacity = (0.06 + 0.12 * cells + 0.05 * wave + 0.25 * sweep + 0.9 * edge) * brightness * flicker;
 	vec3 c = mix(field_color * color_gain, edge_white, 0.2 * edge);
-	ALBEDO = c * opacity;
+	if (v >= cut)
+		discard;
+	float lv = (v - cut) / 0.02;
+	float line = go_line * 2.5 * exp(-lv * lv);
+	c = mix(c, edge_white, 0.6 * min(1.0, line));
+	ALBEDO = c * (opacity * boost + line);
 	ALPHA = 1.0;
 }

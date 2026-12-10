@@ -109,8 +109,8 @@ public sealed class StartFinishBoardModel
 	private static long Ms(double? t) => t.HasValue ? (long)Math.Round(t.Value * 1000.0) : -1;
 }
 
-// Contenido de los carteles del pórtico de checkpoint (6.1, 6.2 y 6.4): nombre del circuito (izquierda), CHECKPOINT n
-// en reposo (centro) y LAP n con la vuelta del jugador (derecha). LAP solo se rehace cuando cambia.
+// Contenido de los carteles laterales del pórtico de checkpoint (6.1, 6.2 y 6.4): nombre del circuito (izquierda) y
+// LAP n con la vuelta del jugador (derecha); el central, en CheckpointIdleModel y CheckpointPassModel. LAP solo se rehace cuando cambia.
 public sealed class CheckpointBoardModel
 {
 	private int _lap = -1;
@@ -123,8 +123,6 @@ public sealed class CheckpointBoardModel
 		CircuitName = (circuitName ?? "").ToUpperInvariant();
 	}
 
-	public static string IdleText(int checkpoint) => $"CHECKPOINT {checkpoint}";
-
 	// lap: la vuelta del jugador (antes de salir, 1); laps: el total (≤ 0, sin límite). Devuelve true si cambia
 	public bool UpdateLap(int lap, int laps)
 	{
@@ -134,5 +132,46 @@ public sealed class CheckpointBoardModel
 		_lap = l;
 		LapText = $"LAP {l}";
 		return true;
+	}
+}
+
+// Reposo del cartel central del pórtico (decisión del usuario, en lugar de CHECKPOINT n de 6.3): el cronómetro de tu
+// vuelta en curso, a la décima (m:ss.d, para repintar como mucho diez veces por segundo), y el récord de la pista
+// (m:ss.mmm, o NoTime sin récord). Los textos solo se rehacen cuando cambian.
+public sealed class CheckpointIdleModel
+{
+	public const string NoTime = "-:--.---";
+
+	private long _tenths = -1;
+	private long _recordMs = -2;
+
+	public string LapClock { get; private set; } = "";
+	public string RecordText { get; private set; } = "";
+
+	// lapTime: segundos de la vuelta en curso (antes de salir, 0); record: el de la pista (null sin él). True si cambia
+	public bool Update(double lapTime, double? record)
+	{
+		bool changed = false;
+		long tenths = (long)Math.Floor(Math.Max(0.0, lapTime) * 10.0 + 1e-6);
+		if (tenths != _tenths)
+		{
+			_tenths = tenths;
+			LapClock = Tenths(tenths);
+			changed = true;
+		}
+		long ms = record.HasValue ? (long)Math.Round(record.Value * 1000.0) : -1;
+		if (ms != _recordMs)
+		{
+			_recordMs = ms;
+			RecordText = record.HasValue ? TimeFormat.Format(record.Value) : NoTime;
+			changed = true;
+		}
+		return changed;
+	}
+
+	public static string Tenths(long tenths)
+	{
+		long minutes = tenths / 600, seconds = tenths / 10 % 60, d = tenths % 10;
+		return $"{minutes}:{seconds:00}.{d}";
 	}
 }
