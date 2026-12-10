@@ -1,6 +1,7 @@
 // Franja de la señal de cresta (spec docs/circuito-cresta.md, 4; bandMat de la maqueta con uV = 4, E · Reactiva): dos
 // filas de chevrons ^ con halo, los dos filos, fondo tenue, seguidilla del centro hacia las barreras con la fase de la
-// franja (phase, que acumula CrestBands con CrestBandModel), fundido de los extremos, líneas de barrido y parpadeo.
+// franja (phase, que acumula CrestBands con CrestBandModel), destello y onda al cruzarla una nave (4.4), fundido de los
+// extremos, líneas de barrido y parpadeo.
 // Aditivo, sin escribir profundidad, por las dos caras y sin luz; sin niebla, como los hologramas del kit (en carrera no
 // hay niebla de profundidad). uv del QuadMesh: x de 0 (izquierda, x = −20 m) a 1; y de 0 arriba a 1 abajo, así que la
 // altura es (1 − UV.y) · alto. El reloj es vectory_time: en pausa se congela.
@@ -11,6 +12,11 @@ global uniform float vectory_time;
 
 // Fase Φ de la seguidilla de esta franja (4.3), en [0, 1)
 instance uniform float phase = 0.0;
+// Cruce (4.4): destello f, radio y fuerza de la onda y lateral por donde cruzó la nave
+instance uniform float flash = 0.0;
+instance uniform float ripple_radius = 0.0;
+instance uniform float ripple_fade = 0.0;
+instance uniform float ripple_x = 0.0;
 
 uniform vec3 band_color = vec3(1.0, 0.616, 0.196);   // Palette.KitCrestBand (lo pone CrestBands)
 uniform vec3 warm_white = vec3(1.0, 0.93, 0.8);      // Palette.KitCrestBandWhite
@@ -22,6 +28,7 @@ uniform float stroke = 0.12;
 uniform float pulse_width = 0.09;
 uniform float brightness = 1.0;
 uniform float layer_gain = 0.55;                     // dos capas aditivas (4.5)
+uniform float ripple_width = 2.2;
 
 float seg(vec2 p, vec2 a, vec2 b) {
 	vec2 pa = p - a;
@@ -55,7 +62,11 @@ void fragment() {
 		float ph = abs(xc) / 20.0 * 0.55 + row * 0.1;
 		float f = fract(phase - ph) - 0.5;
 		pul = exp(-f * f / (pulse_width * pulse_width));
-		I = (0.3 + 2.3 * pul) * st + ha * (0.16 + 0.5 * pul);
+		if (ripple_fade > 0.0) {
+			float q = (abs(xc - ripple_x) - ripple_radius) / ripple_width;
+			pul = max(pul, exp(-q * q) * ripple_fade);
+		}
+		I = (0.3 + 2.3 * pul) * st + ha * (0.16 + 0.5 * pul) + flash * (2.6 * st + 0.25 * ha);
 		// Las celdas que no caben enteras no se dibujan
 		if (abs(xc) + 0.4 * cell_width > 19.9) {
 			I = 0.0;
@@ -63,9 +74,9 @@ void fragment() {
 	}
 	float y1 = y / 0.02;
 	float y2 = (y - height) / 0.02;
-	I += (exp(-y1 * y1) + exp(-y2 * y2)) * 0.35 + 0.025;
+	I += (exp(-y1 * y1) + exp(-y2 * y2)) * (0.35 + flash) + 0.025 * (1.0 + 4.0 * flash);
 	I *= ends * (0.86 + 0.14 * sin(y * 90.0 - t * 7.0)) * (0.94 + 0.06 * sin(t * 37.0));
-	vec3 col = mix(band_color, warm_white, clamp(pul * 0.3, 0.0, 0.6)) * I;
+	vec3 col = mix(band_color, warm_white, clamp(pul * 0.3 + flash * 0.5, 0.0, 0.6)) * I;
 	ALBEDO = col * layer_gain * brightness;
 	ALPHA = 1.0;
 }

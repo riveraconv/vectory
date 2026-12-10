@@ -7,8 +7,8 @@ namespace Vectory.Circuit;
 
 // Señales de cresta del kit (spec docs/circuito-cresta.md, 3 y 4): una escena crest_chevron_band por colocación, en el
 // labio, con el marco de la pista (gira en planta y se ladea con el peralte, sin inclinarse con la pendiente). Sin
-// colisión: solo dibuja. Cada franja lleva su seguidilla (CrestBandModel) con tu distancia al labio; su fase va al
-// shader como parámetro de instancia. El reloj es el de los elementos de la pista: en pausa se congela. Las reglas de la
+// colisión: solo dibuja. Cada franja lleva su seguidilla (CrestBandModel) con tu distancia al labio, y su destello y su
+// onda cuando la cruza una nave (Cross, desde Track.CrossKitCrest); van al shader como parámetros de instancia. El reloj es el de los elementos de la pista: en pausa se congela. Las reglas de la
 // colocación están en CrestBandLayout.
 public partial class CrestBands : Node3D
 {
@@ -21,6 +21,11 @@ public partial class CrestBands : Node3D
 	private static readonly StringName SnPulseWidth = "pulse_width";
 	private static readonly StringName SnBrightness = "brightness";
 	private static readonly StringName SnPhase = "phase";
+	private static readonly StringName SnFlash = "flash";
+	private static readonly StringName SnRippleRadius = "ripple_radius";
+	private static readonly StringName SnRippleFade = "ripple_fade";
+	private static readonly StringName SnRippleX = "ripple_x";
+	private static readonly StringName SnRippleWidth = "ripple_width";
 
 	// Ajustes (los pone Track, grupo Cresta del Inspector)
 	public float Bottom = CrestBandLayout.Bottom;
@@ -33,10 +38,15 @@ public partial class CrestBands : Node3D
 	public float RateFar = CrestBandModel.DefaultRateFar;
 	public float RateNear = CrestBandModel.DefaultRateNear;
 	public float NearDistance = CrestBandModel.DefaultNearDistance;
+	public float FlashDuration = CrestBandModel.DefaultFlashDuration;
+	public float RippleDuration = CrestBandModel.DefaultRippleDuration;
+	public float RippleSpeed = CrestBandModel.DefaultRippleSpeed;
+	public float RippleWidth = 2.2f;
 
 	private Track _track;
 	private float _lapLength;
 	private float[] _lips = System.Array.Empty<float>();
+	private bool[] _reacting = System.Array.Empty<bool>();   // con destello u onda el fotograma anterior
 	private CrestBandModel[] _models = System.Array.Empty<CrestBandModel>();
 	private MeshInstance3D[] _layers = System.Array.Empty<MeshInstance3D>();   // 2 por franja, en orden
 	private float _playerS;
@@ -53,6 +63,7 @@ public partial class CrestBands : Node3D
 		_lapLength = track.LapLength;
 		_lips = new float[placements.Count];
 		_models = new CrestBandModel[placements.Count];
+		_reacting = new bool[placements.Count];
 		var layers = new List<MeshInstance3D>();
 		bool shared = false;
 		for (int i = 0; i < placements.Count; i++)
@@ -66,7 +77,11 @@ public partial class CrestBands : Node3D
 			band.Transform = new Transform3D(new Basis(G(right), G(up), -G(forward)), G(f.Position));
 			AddChild(band);
 			_lips[i] = p.At;
-			_models[i] = new CrestBandModel { RateFar = RateFar, RateNear = RateNear, NearDistance = NearDistance };
+			_models[i] = new CrestBandModel
+			{
+				RateFar = RateFar, RateNear = RateNear, NearDistance = NearDistance, FlashDuration = FlashDuration,
+				RippleDuration = RippleDuration, RippleSpeed = RippleSpeed
+			};
 			foreach (Node child in band.GetChildren())
 			{
 				if (child is not MeshInstance3D mesh)
@@ -98,6 +113,14 @@ public partial class CrestBands : Node3D
 		m.SetShaderParameter(SnStroke, Stroke);
 		m.SetShaderParameter(SnPulseWidth, PulseWidth);
 		m.SetShaderParameter(SnBrightness, Brightness);
+		m.SetShaderParameter(SnRippleWidth, RippleWidth);
+	}
+
+	// Una nave cruza la franja "band" por "lateral" (m, + a la derecha)
+	public void Cross(int band, float lateral)
+	{
+		if (band >= 0 && band < _models.Length)
+			_models[band].Cross(lateral);
 	}
 
 	// Tu nave: su s sobre la vuelta (la pasa Track con SetKitShip)
@@ -118,13 +141,23 @@ public partial class CrestBands : Node3D
 		for (int i = 0; i < _models.Length; i++)
 		{
 			float ahead = _hasPlayer ? CrestBandModel.AheadDistance(_playerS, _lips[i], _lapLength) : _lapLength;
-			_models[i].Advance(dt, ahead);
-			float phase = _models[i].Phase;
-			int k = 2 * i;
-			if (k < _layers.Length)
-				_layers[k].SetInstanceShaderParameter(SnPhase, phase);
-			if (k + 1 < _layers.Length)
-				_layers[k + 1].SetInstanceShaderParameter(SnPhase, phase);
+			CrestBandModel model = _models[i];
+			model.Advance(dt, ahead);
+			// Destello y onda solo mientras duran (y una vez más, a 0, al acabar)
+			bool reacting = model.Flash > 0f || model.RippleActive;
+			bool upload = reacting || _reacting[i];
+			_reacting[i] = reacting;
+			for (int k = 2 * i; k < 2 * i + 2 && k < _layers.Length; k++)
+			{
+				MeshInstance3D layer = _layers[k];
+				layer.SetInstanceShaderParameter(SnPhase, model.Phase);
+				if (!upload)
+					continue;
+				layer.SetInstanceShaderParameter(SnFlash, model.Flash);
+				layer.SetInstanceShaderParameter(SnRippleRadius, model.RippleRadius);
+				layer.SetInstanceShaderParameter(SnRippleFade, model.RippleFade);
+				layer.SetInstanceShaderParameter(SnRippleX, model.CrossX);
+			}
 		}
 	}
 

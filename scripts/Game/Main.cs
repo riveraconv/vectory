@@ -142,13 +142,15 @@ public partial class Main : Node3D
 	[Export(PropertyHint.Range, "0,10,0.1")] public float StartBeepsVolume = 4f;
 	[Export(PropertyHint.Range, "0,10,0.1")] public float GridPulseVolume = 4f;
 	[Export(PropertyHint.Range, "0,20,0.1")] public float TelemetryVolume = 10f;   // la maqueta la tiene mucho más baja
+	// Stab de la franja de cresta (spec circuito-cresta, 5), con el mismo × 4 de partida
+	[Export(PropertyHint.Range, "0,10,0.1")] public float CrestStabVolume = 4f;
 
 	private Player _player;
 	// Meta, semáforo, parrilla y checkpoints del kit (spec circuito-meta-salida): sus sonidos y lo que hay que disparar
 	private TrackSfxBank _sfxBank;
 	private TrackSfxPlayer _sfx;
 	private readonly FinishCrossCue _finishCue = new();
-	private bool _telemetryCue, _humStarted, _goBeepPlayed;
+	private bool _telemetryCue, _humStarted, _goBeepPlayed, _stabCue;
 	private int _beepLights;
 	private Track _track;
 	private Vectory.Audio.TunnelHearing _tunnelHearing;   // túneles del sonido (sonido-9): u y cruces de las bocas; null sin túneles
@@ -323,6 +325,7 @@ public partial class Main : Node3D
 		_track.SetKitStartSequence(_race.StartSequence);
 		_race.FinishLineCrossed += OnKitFinishCrossed;
 		_race.CheckpointLineCrossed += OnKitCheckpointCrossed;
+		_race.CrestLineCrossed += OnKitCrestCrossed;
 		SetupTrackSfx();
 
 		_barrierFlash = new BarrierFlash(_track.LapLength, _track.BarrierFlashSettings);
@@ -1197,6 +1200,13 @@ public partial class Main : Node3D
 		_finishCue.LineCrossed();
 	}
 
+	// Tu nave cruza una franja de cresta (spec circuito-cresta, 4.4 y 5): destello, onda desde tu lateral y stab
+	private void OnKitCrestCrossed(int band)
+	{
+		_track.CrossKitCrest(band, _player.TrackLateral);
+		_stabCue = true;
+	}
+
 	// Tu nave cruza un pórtico: destello (6.3) y telemetría (6.5)
 	private void OnKitCheckpointCrossed(int index)
 	{
@@ -1211,6 +1221,7 @@ public partial class Main : Node3D
 		string nickname = car.Entry.Pilot.Nickname;
 		car.Tracker.LapCompleted += (_, _, _) => _track.CheerKitFinish();
 		car.CheckpointCrossed += (_, index) => _track.FlashKitCheckpoint(index);
+		car.CrestCrossed += (c, band) => _track.CrossKitCrest(band, c.Physics.Surface.Lateral);
 		car.Tracker.SectorCompleted += (_, sector, time, _) =>
 		{
 			if (sector < _track.CheckpointIndices.Count)
@@ -1227,7 +1238,8 @@ public partial class Main : Node3D
 			Whoosh = WhooshVolume,
 			Beeps = StartBeepsVolume,
 			Pulse = GridPulseVolume,
-			Telemetry = TelemetryVolume
+			Telemetry = TelemetryVolume,
+			Stab = CrestStabVolume
 		};
 		StartSequence seq = _race.StartSequence;
 		double rate = AudioServer.GetMixRate();
@@ -1249,6 +1261,9 @@ public partial class Main : Node3D
 		if (_telemetryCue && _sfxBank.TryGet(TrackSfxKind.Telemetry, out TrackSfxSound t))
 			_sfx.Play(t);
 		_telemetryCue = false;
+		if (_stabCue && _sfxBank.TryGet(TrackSfxKind.Stab, out TrackSfxSound stab))
+			_sfx.Play(stab);
+		_stabCue = false;
 		StartSequence seq = _race?.StartSequence;
 		if (seq == null)
 			return;
@@ -1439,6 +1454,7 @@ public partial class Main : Node3D
 			BarrierOffset = _track.BarrierOffset,
 			LapLength = _track.LapLength,
 			CheckpointIndices = _track.CheckpointIndices,
+			CrestBandIndices = _track.CrestBandIndices,
 			Laps = RaceSession.LapsFor(_track.Definition),
 			Grid = _track.GridSettings,
 			Hover = Track.ShipHover,

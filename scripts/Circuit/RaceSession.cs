@@ -47,6 +47,8 @@ public sealed class RaceSession
 	// Solo para iluminarlos: no cuentan vueltas.
 	public event Action FinishLineCrossed;
 	public event Action<int> CheckpointLineCrossed;
+	// Cruza el labio de una franja de cresta del kit (spec circuito-cresta, 4.4 y 5): su índice en Track.CrestBandIndices
+	public event Action<int> CrestLineCrossed;
 
 	// Al cerrar un sector: índice del sector (base 0; el último es el de la meta), su tiempo y el mejor tiempo
 	// que tenía antes ese sector en esta carrera (null si es el primero)
@@ -131,6 +133,12 @@ public sealed class RaceSession
 		}
 		if (_detector.Crossed(Track.FinishIndex))
 			FinishLineCrossed?.Invoke();
+		IReadOnlyList<int> crests = _track.CrestBandIndices;
+		for (int i = 0; i < crests.Count; i++)
+		{
+			if (_detector.Crossed(crests[i]))
+				CrestLineCrossed?.Invoke(i);
+		}
 
 		// Salida lanzada: el cronómetro arranca al cruzar la meta hacia delante
 		if (_flyingStart && _tracker.State == RaceState.PreStart)

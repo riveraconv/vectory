@@ -8,7 +8,7 @@ namespace Vectory.Audio;
 // Cada uno es un trozo fijo: se calcula entero, con su reverb, fuera de la mezcla (TrackSfxBank, en su hilo) y al
 // dispararlo solo se suma (TrackSfxPlayer). El zumbido de la parrilla se calcula entero desde que te colocas hasta
 // después del GO, con su «fump» (la previa dura siempre lo mismo); en pausa se para con el reproductor. Lógica pura.
-public enum TrackSfxKind { Arpeggio, Whoosh, LightBeep, GoBeep, GridHum, Telemetry }
+public enum TrackSfxKind { Arpeggio, Whoosh, LightBeep, GoBeep, GridHum, Telemetry, Stab }
 
 public sealed class TrackSfxSound
 {
@@ -31,6 +31,7 @@ public sealed class TrackSfxVolumes
 	public float Beeps = 1f;
 	public float Pulse = 1f;
 	public float Telemetry = 1f;
+	public float Stab = 1f;   // franja de cresta (spec circuito-cresta, 5)
 }
 
 // Transformada de Fourier compleja de base 2, en su sitio (re, im de longitud potencia de 2). inverse: sin dividir por N
@@ -319,6 +320,53 @@ public static class TrackSfxSynth
 		return Finish(c, rev, volume);
 	}
 
+	// Stab de sinte de la franja de cresta (spec docs/circuito-cresta.md, 5; WARN[1] de la maqueta): La menor (220; 329,63;
+	// 493,88 Hz), dos sierras por nota a −9 y +9 cents, 0,22 s → paso bajo 4.200 → 500 Hz en 0,15 s (Q 4) → env 3 ms /
+	// 0,05 / 0,16. Eco de lado a lado desde la envolvente: dos retardos de 0,14 s en serie (izquierda → derecha, −0,8 y
+	// +0,8) con realimentación 0,32 y mezcla 0,3. Bus × 0,5, rev 0,25
+	public static TrackSfxSound Stab(TrackSfxReverb rev, double volume)
+	{
+		double sr = rev.SampleRate;
+		var c = new Canvas(sr, 2.6);
+		const double bus = 0.5, rv = 0.25;
+		double[] chord = { 220, 329.63, 493.88 };
+		var phases = new double[chord.Length * 2];
+		var lp = new Biquad();
+		int end = (int)((0.22 + 0.05) * sr);
+		int d = (int)Math.Round(0.14 * sr);
+		var dl = new double[d];
+		var dr = new double[d];
+		int di = 0;
+		double panL = Math.Cos(0.1 * Math.PI / 2), panLr = Math.Sin(0.1 * Math.PI / 2);
+		for (int i = 0; i < c.N; i++)
+		{
+			double t = i / sr;
+			double x = 0;
+			if (i < end)
+			{
+				if ((i % Step) == 0)
+					lp.Set(BiquadType.LowPass, ExpRamp(t, 0, 4200, 0.15, 500), 4, 0, sr);
+				// Las sierras suenan 0,22 s más los 0,05 de margen de la maqueta (osc.stop)
+				double saws = 0;
+				for (int k = 0; k < chord.Length; k++)
+				{
+					saws += Saw(ref phases[2 * k], chord[k] * Cents(-9), sr);
+					saws += Saw(ref phases[2 * k + 1], chord[k] * Cents(9), sr);
+				}
+				x = lp.Process(saws) * Env(t, 0, 0.003, 0.05, 0.16);
+			}
+			// Eco de lado a lado: dL recibe la envolvente y lo que vuelve de dR
+			double outL = dl[di], outR = dr[di];
+			dr[di] = outL;
+			dl[di] = x + 0.32 * outR;
+			di = (di + 1) % d;
+			double echoL = 0.3 * (outL * panL + outR * panLr);
+			double echoR = 0.3 * (outL * panLr + outR * panL);
+			c.Add(i, x + echoL, x + echoR, bus, rv);
+		}
+		return Finish(c, rev, volume);
+	}
+
 	// 3.6 · Soplo al pasar: ruido → paso banda (Q 0,9) 600 → 2.200 Hz en 0,22 s → 450 Hz en 0,7 s → env 0,2 / 0,5 /
 	// 0,55. Bus × 0,9, rev 0,25
 	public static TrackSfxSound Whoosh(TrackSfxReverb rev, double volume, int seed)
@@ -478,7 +526,7 @@ public sealed class TrackSfxBank : IDisposable
 	private readonly TrackSfxVolumes _volumes;
 	private readonly double _goAt;
 	private readonly bool _grid;
-	private readonly TrackSfxSound[] _sounds = new TrackSfxSound[6];
+	private readonly TrackSfxSound[] _sounds = new TrackSfxSound[7];
 	private readonly object _lock = new();
 	private readonly AutoResetEvent _wake;
 	private readonly Thread _thread;
@@ -579,6 +627,9 @@ public sealed class TrackSfxBank : IDisposable
 		if (_disposed)
 			return;
 		Publish(TrackSfxKind.Arpeggio, TrackSfxSynth.Arpeggio(_reverb, _volumes.Arpeggio));
+		if (_disposed)
+			return;
+		Publish(TrackSfxKind.Stab, TrackSfxSynth.Stab(_reverb, _volumes.Stab));
 	}
 
 	private void RenderTelemetry()

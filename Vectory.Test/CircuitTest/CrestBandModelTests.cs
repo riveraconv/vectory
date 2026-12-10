@@ -62,3 +62,90 @@ public class CrestBandModelTests
         Assert.Equal(frozen, model.Phase);
     }
 }
+
+// Cruce de una nave por la señal de cresta (spec docs/circuito-cresta.md, 11, pruebas 3 y 4)
+public class CrestBandCrossTests
+{
+    private static void Run(CrestBandModel model, float seconds)
+    {
+        // Un solo paso con todo el tiempo (sumar pasos pequeños acumula error)
+        model.Advance(seconds, 1000f);
+    }
+
+    // ---- 3. Destello ----
+
+    [Fact]
+    public void Flash_IsOneAtTheCrossAndZeroFromHalfASecond()
+    {
+        var model = new CrestBandModel();
+        Assert.Equal(0f, model.Flash);
+
+        model.Cross(0f);
+        Assert.Equal(1f, model.Flash, 5);
+        Run(model, 0.25f);
+        Assert.Equal(0.25f, model.Flash, 4);
+        Run(model, 0.25f);
+        Assert.Equal(0f, model.Flash);
+        Run(model, 3f);
+        Assert.Equal(0f, model.Flash);
+    }
+
+    [Fact]
+    public void Flash_ACrossInTheMiddleStartsItAgain()
+    {
+        var model = new CrestBandModel();
+        model.Cross(0f);
+        Run(model, 0.4f);
+
+        model.Cross(5f);
+
+        Assert.Equal(1f, model.Flash, 5);
+    }
+
+    // ---- 4. Onda ----
+
+    [Fact]
+    public void Ripple_GrowsAt26MetersPerSecondAndEndsAt1_5Seconds()
+    {
+        var model = new CrestBandModel();
+        Assert.False(model.RippleActive);
+
+        model.Cross(-6f);
+        Run(model, 0.5f);
+        Assert.True(model.RippleActive);
+        Assert.Equal(13f, model.RippleRadius, 3);
+        Assert.Equal(2f / 3f, model.RippleFade, 4);
+        Assert.Equal(-6f, model.CrossX);
+
+        Run(model, 1f);
+        Assert.False(model.RippleActive);
+        Assert.Equal(0f, model.RippleFade);
+    }
+
+    [Fact]
+    public void Ripple_AnotherShipStartsItFromItsLateral()
+    {
+        var model = new CrestBandModel();
+        model.Cross(-6f);
+        Run(model, 1f);
+
+        model.Cross(12f);
+
+        Assert.Equal(12f, model.CrossX);
+        Assert.Equal(0f, model.RippleRadius);
+        Assert.Equal(1f, model.RippleFade);
+    }
+
+    [Fact]
+    public void Cross_FrozenInPause()
+    {
+        var model = new CrestBandModel();
+        model.Cross(0f);
+        Run(model, 0.2f);
+        float flash = model.Flash;
+
+        model.Advance(0f, 1000f);
+
+        Assert.Equal(flash, model.Flash);
+    }
+}

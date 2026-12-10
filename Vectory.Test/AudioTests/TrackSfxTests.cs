@@ -56,6 +56,26 @@ public class TrackSfxTests
         Assert.InRange(rev.Scale, 0.0057, 0.0059);
     }
 
+    // Stab de la franja de cresta (spec docs/circuito-cresta.md, 5): el eco va primero a la izquierda (0,14 s) y luego a
+    // la derecha (0,28 s)
+    [Fact]
+    public void The_crest_stab_echo_goes_left_then_right()
+    {
+        var rev = new TrackSfxReverb(Rate, 5);
+        TrackSfxSound s = TrackSfxSynth.Stab(rev, 1.0);
+
+        static double Energy(float[] x, double from, double to)
+        {
+            double e = 0;
+            for (int i = (int)(from * Rate); i < (int)(to * Rate); i++)
+                e += x[i] * x[i];
+            return e;
+        }
+
+        Assert.True(Energy(s.Left, 0.17, 0.26) > 4 * Energy(s.Right, 0.17, 0.26));
+        Assert.True(Energy(s.Right, 0.31, 0.40) > 4 * Energy(s.Left, 0.31, 0.40));
+    }
+
     [Fact]
     public void Every_sound_renders_finite_audible_and_with_its_reverb_tail()
     {

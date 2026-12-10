@@ -106,6 +106,10 @@ public partial class Track : Node3D
 	[Export] public float CrestBandRateNear = CrestBandModel.DefaultRateNear;  // en el labio
 	[Export] public float CrestBandNearDistance = CrestBandModel.DefaultNearDistance;   // m a los que empieza a acelerar
 	[Export] public float CrestBandBrightness = 1f;
+	[Export] public float CrestBandFlashTime = CrestBandModel.DefaultFlashDuration;      // s
+	[Export] public float CrestBandRippleTime = CrestBandModel.DefaultRippleDuration;    // s
+	[Export] public float CrestBandRippleSpeed = CrestBandModel.DefaultRippleSpeed;     // m/s
+	[Export] public float CrestBandRippleWidth = 2.2f;                                  // m
 
 	[ExportGroup("Barrera")]
 	[Export] public float BarrierGap = BarrierGeometry.DefaultGap;   // separación de la barrera respecto al borde de la pista
@@ -266,6 +270,8 @@ public partial class Track : Node3D
 	private TrackKitRegistry _kitRegistry;
 	private GridForceFields _gridFields;
 	private CrestBands _crestBands;
+	// Muestra del eje del labio de cada franja de cresta, en el orden de CrestBands (para los detectores de cruce)
+	public IReadOnlyList<int> CrestBandIndices { get; private set; } = new List<int>();
 	private KitScreens _screens;
 	private StartFinishKit _startFinish;
 	private FinishCheers _cheers;
@@ -738,6 +744,9 @@ void fragment() {
 	public void SetKitPlayer(int lap, int laps, int position, double? last, double? best, double lapTime, double? record) =>
 		_screens?.SetPlayer(lap, laps, position, last, best, lapTime, record);
 
+	// Una nave cruza la franja de cresta "band" por "lateral" (spec circuito-cresta, 4.4)
+	public void CrossKitCrest(int band, float lateral) => _crestBands?.Cross(band, lateral);
+
 	// Campos de fuerza de la parrilla (spec circuito-meta-salida, 5.1): solo en RACE, con el puesto del jugador. Sin la
 	// pieza del emisor, nada
 	public void ShowGridFields(int playerPosition, StartSequence sequence)
@@ -772,12 +781,17 @@ void fragment() {
 		}
 		if (bands.Count == 0)
 			return;
+		var indices = new List<int>(bands.Count);
+		foreach (KitPlacement p in bands)
+			indices.Add(CrestBandLayout.LipIndex(_cumulative, Centerline.Count, p.At));
+		CrestBandIndices = indices;
 		_crestBands = new CrestBands
 		{
 			Name = "CrestBands", Bottom = CrestBandBottom, CellWidth = CrestBandCellWidth, RowHeight = CrestBandRowHeight,
 			RowGap = CrestBandRowGap, Stroke = CrestBandStroke, PulseWidth = CrestBandPulseWidth,
 			Brightness = CrestBandBrightness, RateFar = CrestBandRateFar, RateNear = CrestBandRateNear,
-			NearDistance = CrestBandNearDistance
+			NearDistance = CrestBandNearDistance, FlashDuration = CrestBandFlashTime, RippleDuration = CrestBandRippleTime,
+			RippleSpeed = CrestBandRippleSpeed, RippleWidth = CrestBandRippleWidth
 		};
 		AddChild(_crestBands);
 		_crestBands.Build(this, bands, def);

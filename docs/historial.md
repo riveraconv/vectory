@@ -1542,11 +1542,20 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 
 ## Señal de cresta: etapa 2, material
 
-(spec `docs/circuito-cresta.md` v1.0): hecha, pendiente de validar por el usuario jugando (manual 4–7).
+(spec `docs/circuito-cresta.md` v1.0): hecha, validada por el usuario jugando (manual 4–7).
 
 - Shader `crest_band` (variante E de la maqueta) y el puro `CrestBandModel` (fase acumulada, ritmo de 0,5 a 2,4). La fase de cada franja va como `instance uniform` en sus dos capas; el paso de tiempo sale de `TrackElements.Time`, así que se congela en pausa. Tu `s` llega por `Track.SetKitShip`.
 - Se aparta de la spec: **sin niebla** (`fog_disabled`), como los hologramas del kit: en carrera no hay niebla de profundidad.
 - Medido (capturas con sonda): desde 200 m antes la franja no se ve, porque la parte final convexa de la subida la tapa; aparece hacia los 60 m.
+
+## Señal de cresta: etapa 3, reacciones y sonido (cierre, 0.42.0)
+
+(spec `docs/circuito-cresta.md` v1.0): hecha, pendiente de validar por el usuario jugando (manual 8–11). Cierra la spec.
+
+- `CrestBandModel` gana el destello y la onda (4.4); `CrestBands` los pasa como `instance uniform` solo mientras duran. Los cruces salen del detector de siempre por la muestra del labio (`Track.CrestBandIndices`): `RaceSession.CrestLineCrossed` para tu nave y `RivalCar.CrestCrossed` para los rivales; los fantasmas, nada.
+- Stab: `TrackSfxSynth.Stab` (`TrackSfxKind.Stab`), calculado en el banco con los demás y mezclado con lo de fuera de tu nave. Volumen de partida `Main.CrestStabVolume` = 4, el mismo × 4 de los sonidos de meta; **pendiente de ajustar de oído** (decisión del usuario: se ajusta jugando).
+- Medido: con una sonda en RACE en TEST HILLS (piloto, 8 naves), el destello sale al cruzar. El rendimiento, sin conclusión: entre pasadas, con la franja oculta o visible, la media va de 5,9 a 9,2 ms y los frames de más de 9 ms de 115 a 2.092; lo mide el usuario en la cresta.
+- Trampas: `KerbRumbleTests.Mix_does_not_allocate` falló una vez en la pasada completa y luego pasa siempre (inestable, ajeno a esta spec).
 
 ## Pendiente
 

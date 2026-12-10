@@ -15,6 +15,7 @@ public sealed class RivalRaceContext
 	public float BarrierOffset { get; init; }
 	public float LapLength { get; init; }
 	public IReadOnlyList<int> CheckpointIndices { get; init; }
+	public IReadOnlyList<int> CrestBandIndices { get; init; } = System.Array.Empty<int>();   // labios de las franjas de cresta
 	public int Laps { get; init; } = 3;
 	public GridSettings Grid { get; init; } = GridSettings.Default;
 	public float Hover { get; init; } = 2f;
@@ -56,6 +57,8 @@ public sealed class RivalCar : IContactShip
 	// Cruces de cada checkpoint (por la geometría, cuente o no para la carrera; spec circuito-meta-salida, 6.3: destellos
 	// de los pórticos). La meta reacciona al completar vuelta (Tracker.LapCompleted)
 	public event System.Action<RivalCar, int> CheckpointCrossed;
+	// Cruza el labio de una franja de cresta (spec circuito-cresta, 4.4): índice de la franja
+	public event System.Action<RivalCar, int> CrestCrossed;
 
 	public int Contacts { get; private set; }   // veces que ha empezado a tocar la barrera
 	public int Respawns { get; private set; }
@@ -183,6 +186,10 @@ public sealed class RivalCar : IContactShip
 			for (int i = 0; i < _context.CheckpointIndices.Count; i++)
 				if (_detector.Crossed(_context.CheckpointIndices[i]))
 					CheckpointCrossed(this, i);
+		if (CrestCrossed != null)
+			for (int i = 0; i < _context.CrestBandIndices.Count; i++)
+				if (_detector.Crossed(_context.CrestBandIndices[i]))
+					CrestCrossed(this, i);
 		if (Tracker.State == RaceState.Running)
 		{
 			Tracker.Advance(_detector, _context.CheckpointIndices, Track.FinishIndex, dt);
