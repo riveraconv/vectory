@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+
+[resource]
+script = ExtResource("1_piecedef")
+Id = "grid_force_field"
+Glb = "res://assets/track_kit/grid_force_field/grid_force_field.glb"
+Manifest = "res://assets/track_kit/grid_force_field/grid_force_field.manifest.json"
+Kind = 2
+Object = "GridEmitter"
+Replaces = PackedStringArray("grid_marks")
+AutoPlace = 3
+RealLights = false

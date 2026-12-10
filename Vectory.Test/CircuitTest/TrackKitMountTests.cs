@@ -194,7 +194,7 @@ public class TrackKitMountTests
 
     // ---- 6. Replaces de las fichas ----
 
-    private static string[] FichaReplaces(string folder, string id)
+    internal static string[] FichaReplaces(string folder, string id)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null && !File.Exists(System.IO.Path.Combine(dir.FullName, "project.godot")))
@@ -219,7 +219,11 @@ public class TrackKitMountTests
         HashSet<string> removed = KitVisuals.Collect(items, warnings);
 
         Assert.Empty(warnings);
-        Assert.Equal(new HashSet<string>(KitVisuals.Known), removed);
+        Assert.Equal(new HashSet<string>
+        {
+            KitVisuals.TrackLines, KitVisuals.BarrierLinesLeft, KitVisuals.BarrierLinesRight, KitVisuals.CurveChevronsLeft,
+            KitVisuals.CurveChevronsRight
+        }, removed);
         Assert.Equal(new[] { KitVisuals.TrackLines }, FichaReplaces("floor_wipeout", "floor_wipeout"));
     }
 

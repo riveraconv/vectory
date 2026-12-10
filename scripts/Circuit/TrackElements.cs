@@ -192,10 +192,15 @@ void fragment() {
 		_glowShader = new Shader { Code = GlowShaderCode };
 		_font = new FontVariation { BaseFont = MenuFonts.Mono ?? ThemeDB.FallbackFont, VariationEmbolden = 0.7f };
 
+		// La meta, los checkpoints, el semáforo y la parrilla de líneas no se hacen si los sustituye el kit (spec
+		// circuito-meta-salida, 7)
 		var fixedLines = new LineBatch();
-		BuildFinish();
-		BuildCheckpoints();
-		BuildStartLights(fixedLines);
+		if (!_track.ReplacedVisuals.Contains(KitVisuals.FinishGate))
+			BuildFinish();
+		if (!_track.ReplacedVisuals.Contains(KitVisuals.CheckpointGates))
+			BuildCheckpoints();
+		if (!_track.ReplacedVisuals.Contains(KitVisuals.StartLights))
+			BuildStartLights(fixedLines);
 		BuildTunnels();
 		BuildChevrons();
 		BuildCrests(fixedLines);
@@ -236,7 +241,7 @@ void fragment() {
 	// RACE: marcos de parrilla con su número; el puesto del jugador en blanco. En TIME TRIAL no se llama.
 	public void ShowGrid(int playerPosition, float noseDistance)
 	{
-		if (_grid != null)
+		if (_grid != null || _track.ReplacedVisuals.Contains(KitVisuals.GridMarks))
 			return;
 
 		_grid = new Node3D { Name = "Grid" };
@@ -292,8 +297,11 @@ void fragment() {
 		float dt = (float)delta;
 		_time += dt;
 
-		_finishFlash.Update(dt);
-		SetGlow(_finishMaterial, _finishFlash.Brightness, _finishFlash.WhiteMix);
+		if (_finishFlash != null)
+		{
+			_finishFlash.Update(dt);
+			SetGlow(_finishMaterial, _finishFlash.Brightness, _finishFlash.WhiteMix);
+		}
 
 		foreach (CheckpointGate gate in _checkpoints)
 		{
@@ -306,9 +314,12 @@ void fragment() {
 			}
 		}
 
-		StartLightsState lights = StartLightsState.From(_startSequence, _track.StartLightsFlashDuration);
-		_lightsMaterial.SetShaderParameter(SnLightsOn, (float)lights.LightsOn);
-		_lightsMaterial.SetShaderParameter(SnGoFlash, lights.GoFlash);
+		if (_lightsMaterial != null)
+		{
+			StartLightsState lights = StartLightsState.From(_startSequence, _track.StartLightsFlashDuration);
+			_lightsMaterial.SetShaderParameter(SnLightsOn, (float)lights.LightsOn);
+			_lightsMaterial.SetShaderParameter(SnGoFlash, lights.GoFlash);
+		}
 
 		UpdateGrid();
 

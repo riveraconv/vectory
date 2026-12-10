@@ -67,6 +67,10 @@ public partial class Track : Node3D
 	[Export] public float GridFrameWidth = 3.6f;     // marco de luz de cada puesto (m)
 	[Export] public float GridFrameLength = 6.4f;
 	[Export] public float GridFadeTime = 0.5f;       // segundos en apagarse desde el GO
+	// Campo de fuerza del kit (spec circuito-meta-salida, 5.1): m por delante del centro de la nave en el puesto, con el
+	// morro de referencia (VECTOR, el de la maqueta); así queda a la misma distancia del morro de todas
+	[Export] public float GridFieldAhead = 4.4f;
+	[Export] public float GridFieldReferenceNose = 4f;
 
 	[ExportGroup("Semáforo")]
 	[Export] public float StartLightsFlashDuration = 0.7f;   // destello cian de la salida
@@ -240,8 +244,11 @@ public partial class Track : Node3D
 	public IReadOnlyList<KitPlacement> KitPlacements { get; private set; } = new List<KitPlacement>();
 	public IReadOnlySet<string> ReplacedVisuals { get; private set; } = new HashSet<string>();
 	public FloorStyle FloorStyle { get; private set; }
+	// Campos de fuerza de la parrilla del kit, uno por puesto (spec circuito-meta-salida, 5.1); vacío sin la pieza
+	public IReadOnlyList<GridFieldSpot> GridFields { get; private set; } = new List<GridFieldSpot>();
 
 	private TrackKitRegistry _kitRegistry;
+	private GridForceFields _gridFields;
 	private TrackKitUniforms _kitUniforms;
 	private TrackLightPool _kitLights;
 	private BarrierFlashLights _flashLights;
@@ -346,10 +353,11 @@ void fragment() {
 			_samples[i] = Frame.At(_cumulative[i]);
 
 		ValidateElements();
+		// Antes del kit: los pórticos de checkpoint se colocan en ellos (spec circuito-meta-salida, 7)
+		FindCheckpoints();
 		ValidateKit();
 		if (!ReplacedVisuals.Contains(KitVisuals.TrackLines))
 			BuildTrackLines();
-		FindCheckpoints();
 
 		// Sin líneas (las sustituye una pieza del kit) no hay superficie: Godot no admite una vacía
 		if (_verts.Count > 0)
@@ -483,22 +491,27 @@ void fragment() {
 	// assets/track_kit y nada cambia. El suelo se sortea aquí, una vez por carrera: solo queda el suelo sorteado. Las
 	// piezas con planificador sin Spans (pianos) toman sus tramos de la curvatura y la barrera que lleva hologramas los
 	// pone en los avisos de curva (spec circuito-suelo-pianos-barrera, 2 y 15.1). Va después de ValidateElements.
+	// La meta, el semáforo, los pórticos de checkpoint y los emisores de parrilla se colocan solos en todos los circuitos
+	// (spec circuito-meta-salida, 7): van detrás de las de Pieces. Va después de FindCheckpoints.
 	private void ValidateKit()
 	{
 		FloorStyle = new FloorStyleResolver(Definition.FloorStyle, new System.Random()).Style;
-		if (Definition.Pieces == null || Definition.Pieces.Count == 0)
-			return;
-
 		_kitRegistry = TrackKitRegistry.Load();
 		var raw = new List<KitPlacementInput>();
-		foreach (TrackPiecePlacement p in Definition.Pieces)
+		if (Definition.Pieces != null)
 		{
-			if (p != null)
-				raw.Add(p.ToInput());
+			foreach (TrackPiecePlacement p in Definition.Pieces)
+			{
+				if (p != null)
+					raw.Add(p.ToInput());
+			}
 		}
 		raw = TrackKitPlanning.KeepFloor(raw, id => _kitRegistry.Find(id)?.Floor ?? FloorStyle.Random, FloorStyle);
 		raw = TrackKitPlanning.ExpandPlanned(raw, id => _kitRegistry.Find(id)?.Planner ?? KitSpanPlanner.None, PlanKerbs);
 		var warnings = new List<string>();
+		raw.AddRange(PlanAutoPieces(raw, warnings));
+		if (raw.Count == 0)
+			return;
 		List<KitPlacement> placements = TrackKitLayout.Validate(raw, _kitRegistry.KindOf, LapLength, warnings);
 		var replaces = new List<(IReadOnlyList<string>, KitSide)>();
 		foreach (KitPlacement p in placements)
@@ -509,6 +522,61 @@ void fragment() {
 		BuildCurveHolograms(placements);
 		foreach (string warning in warnings)
 			GD.PushWarning($"Track: '{Definition.DisplayName}': {warning}");
+	}
+
+	// Las colocaciones de las piezas que van solas (ordenadas por Id: el mismo resultado en cada carrera) y sus avisos
+	private List<KitPlacementInput> PlanAutoPieces(List<KitPlacementInput> declared, List<string> warnings)
+	{
+		var pieces = new List<(string Id, KitAutoPlace Auto)>();
+		foreach (TrackPieceDef def in _kitRegistry.Defs.Values)
+		{
+			if (def.AutoPlace != KitAutoPlace.None && def.Kind == KitPieceKind.Point)
+				pieces.Add((def.Id, def.AutoPlace));
+		}
+		pieces.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+		if (pieces.Count == 0)
+			return new List<KitPlacementInput>();
+
+		bool grid = pieces.Exists(p => p.Auto == KitAutoPlace.GridSlots);
+		GridFields = grid
+			? StartFinishLayout.GridFields(GridSlots, TrackWidth, GridSettings, LapLength, GridFieldAhead,
+				GridFieldReferenceNose, TrackPlacement.NoseGap)
+			: new List<GridFieldSpot>();
+		bool checkpoints = pieces.Exists(p => p.Auto == KitAutoPlace.Checkpoints);
+		List<KitPlacementInput> auto = StartFinishLayout.Plan(pieces, CheckpointDistances, GridFields);
+
+		var others = new List<(string, float, float)>();
+		foreach (KitPlacementInput p in declared)
+		{
+			if (_kitRegistry.Find(p.PieceId)?.Kind == KitPieceKind.Point)
+				others.Add((p.PieceId, p.At, p.Lateral));
+		}
+		foreach (KitPlacementInput p in auto)
+		{
+			KitAutoPlace kind = _kitRegistry.Find(p.PieceId)?.AutoPlace ?? KitAutoPlace.None;
+			if (kind != KitAutoPlace.Finish)
+				others.Add((p.PieceId, p.At, p.Lateral));
+			// Los emisores, verticales sobre la superficie en su lateral (con pendiente lateral no quedan en el aire)
+			if (kind == KitAutoPlace.GridSlots)
+			{
+				FramePoint f = Frame.At(p.At);
+				p.Height = Frame.PointAt(p.At, p.Lateral, 0f).Y - (f.Position.Y + f.PlanRight.Y * p.Lateral);
+			}
+		}
+		StartFinishLayout.Check(pieces.Exists(p => p.Auto == KitAutoPlace.Finish),
+			checkpoints ? CheckpointDistances : null, Tunnels, others, LapLength, TrackWidth, warnings);
+		return auto;
+	}
+
+	// Campos de fuerza de la parrilla (spec circuito-meta-salida, 5.1): solo en RACE, con el puesto del jugador. Sin la
+	// pieza del emisor, nada
+	public void ShowGridFields(int playerPosition, StartSequence sequence)
+	{
+		if (GridFields.Count == 0 || _gridFields != null)
+			return;
+		_gridFields = new GridForceFields { Name = "GridForceFields" };
+		AddChild(_gridFields);
+		_gridFields.Build(Frame, GridFields, playerPosition, sequence);
 	}
 
 	// Chevrons holográficos y tramos naranjas (15.1): en los avisos de curva, en los lados de las piezas que los llevan

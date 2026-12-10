@@ -36,4 +36,9 @@ public partial class TrackPieceDef : Resource
 	// Sin las luces reales de la barrera (TrackLightPool): sus materiales pintan el brillo de todas (la barrera, para que
 	// en su cara la luz quede alargada en horizontal y no suba y baje por todo el alto)
 	[Export] public bool PaintedLightsOnly = false;
+
+	// Spec docs/circuito-meta-salida.md, 7: se coloca sola (meta, checkpoints o puestos de parrilla), sin ir en Pieces
+	[Export] public KitAutoPlace AutoPlace = KitAutoPlace.None;
+	// Sus puntos L_* encienden luces reales (TrackLightPool). Las de la meta y los checkpoints, de momento no (12)
+	[Export] public bool RealLights = true;
 }

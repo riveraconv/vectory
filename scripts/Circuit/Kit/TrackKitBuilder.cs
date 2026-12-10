@@ -239,6 +239,8 @@ public static class TrackKitBuilder
 		});
 
 		// Sus luces: un punto (px, py, pz) de la pieza sin reflejar queda en origen − x·px + y·py + z·pz
+		if (!piece.Def.RealLights)
+			return;
 		foreach (KitManifestLight l in piece.Manifest.Lights)
 		{
 			if (l.Object != piece.Def.Object || l.Position.Length < 3)

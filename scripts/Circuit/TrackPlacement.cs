@@ -8,13 +8,14 @@ namespace Vectory.Circuit;
 // nave sin escena. Lógica pura: no depende de Godot.
 public static class TrackPlacement
 {
+	// Hueco entre el morro de la nave y la marca de su puesto
+	public const float NoseGap = 0.5f;
+
 	// Marca de la posición 1..N: centrada en ella, con el morro (a noseDistance del origen de la nave) justo detrás
 	// de la línea transversal, mirando en el sentido de la marcha, a la altura de vuelo sobre la superficie.
 	public static void GridStart(TrackFrame frame, int position, float noseDistance, float trackWidth, in GridSettings grid,
 		float hover, out Vector3 shipPosition, out float yaw)
 	{
-		const float NoseGap = 0.5f;
-
 		GridSlot slot = GridLayout.Slot(position, trackWidth, grid);
 		PointBehindFinish(frame, slot.Distance, out Vector3 point, out Vector3 forward);
 		Vector3 right = Normalized(Vector3.Cross(forward, Vector3.UnitY));

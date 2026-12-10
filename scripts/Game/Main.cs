@@ -293,6 +293,7 @@ public partial class Main : Node3D
 			string shipName = ShipCatalog.Find(_player.Definition.Id)?.Name ?? "";
 			_race = RaceSession.ForRace(_track, BuildStartSettings(), participants, shipName);
 			_track.Elements.ShowGrid(gridOrder[0], noseDistance);
+			_track.ShowGridFields(gridOrder[0], _race.StartSequence);
 		}
 		_player.SetRaceSession(_race);
 

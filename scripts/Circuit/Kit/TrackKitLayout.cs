@@ -171,7 +171,17 @@ public static class KitVisuals
 	public const string CurveChevronsLeft = "curve_chevrons_left";
 	public const string CurveChevronsRight = "curve_chevrons_right";
 
-	public static readonly string[] Known = { TrackLines, BarrierLinesLeft, BarrierLinesRight, CurveChevronsLeft, CurveChevronsRight };
+	// Meta, checkpoints, semáforo y marcas de parrilla de líneas (spec circuito-meta-salida, 7)
+	public const string FinishGate = "finish_gate";
+	public const string CheckpointGates = "checkpoint_gates";
+	public const string StartLights = "start_lights";
+	public const string GridMarks = "grid_marks";
+
+	public static readonly string[] Known =
+	{
+		TrackLines, BarrierLinesLeft, BarrierLinesRight, CurveChevronsLeft, CurveChevronsRight, FinishGate, CheckpointGates,
+		StartLights, GridMarks
+	};
 
 	// Los visuales que no hay que construir. items: los Replaces de la ficha de cada colocación con su lado
 	public static HashSet<string> Collect(IReadOnlyList<(IReadOnlyList<string> Replaces, KitSide Side)> items,

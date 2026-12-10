@@ -1495,6 +1495,18 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - Los pernos dentro de las cartelas biseladas duplicaban los triángulos del pórtico (68.000): van en una malla sin bisel.
   - La rejilla de la pasarela es un plano con recorte: en Godot (etapa 3) necesita material sin culling.
 
+## Meta y salida: etapa 2, montaje
+
+(spec `docs/circuito-meta-salida.md` v1.5): hecha, validada por el usuario jugando (manual 4–6).
+
+- Las cuatro fichas (`start_finish_tower`, `start_lights_f1`, `checkpoint_gantry`, `grid_force_field`) llevan `AutoPlace` (`KitAutoPlace`: meta, checkpoints o puestos) y se colocan solas en todos los circuitos, detrás de las de `Pieces`, verticales; `Track.FindCheckpoints` va ahora antes de `ValidateKit`. Puro nuevo `StartFinishLayout` (cordón del brazo, plan, campos y avisos); Godot `GridForceFields` (placa de cada puesto, solo en RACE, `Track.ShowGridFields`). `KitVisuals` gana `finish_gate`, `checkpoint_gates`, `start_lights` y `grid_marks`; `TrackElements` no hace lo sustituido.
+- Se aparta de la spec:
+  - El campo va a 4,4 m del centro de una VECTOR en su puesto (`GridFieldReferenceNose` = 4): 0,4 m delante del morro de todas, porque todas dejan el morro en el mismo sitio. Los emisores toman la altura de la superficie en su lateral.
+  - `TrackPieceDef.RealLights = false` en las cuatro: sus `L_*` no encienden luces reales (spec 12), y si no, se mezclaban con la fila de la barrera en `TrackLightPool`.
+  - Hasta la etapa 4: campo provisional azul aditivo que se oculta en el GO; semáforo nuevo apagado y sin paneles de tiempo en los pórticos (la cuenta y el sector, en el HUD).
+- Medido: ningún aviso en los cuatro circuitos (pórticos: 3, Tunnel-Test 2). `circuit_01`, TIME TRIAL con el piloto, sin vsync, 1600×900, 40 s: 2,40 ms de media, p99 3,2–3,5, peor 7,4–13,5; el commit anterior 2,39–2,45, p99 3,4–3,8, peor 6,7–23,2. Sin frames lentos nuevos.
+- Trampas: los puntos de luz de cualquier pieza puntual entraban en `BarrierLightLayout` como si fueran de la barrera.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

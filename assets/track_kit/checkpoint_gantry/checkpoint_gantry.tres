@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+
+[resource]
+script = ExtResource("1_piecedef")
+Id = "checkpoint_gantry"
+Glb = "res://assets/track_kit/checkpoint_gantry/checkpoint_gantry.glb"
+Manifest = "res://assets/track_kit/checkpoint_gantry/checkpoint_gantry.manifest.json"
+Kind = 2
+Object = "CheckpointGantry"
+Replaces = PackedStringArray("checkpoint_gates")
+AutoPlace = 2
+RealLights = false
