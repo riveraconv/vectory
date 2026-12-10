@@ -95,6 +95,17 @@ public partial class Track : Node3D
 	[Export] public float CrestBarrierHalfLength = 45f;                   // barrera naranja: m antes y después
 	[Export] public float CrestBarrierRaise = 0.35f;                      // segunda línea de remate, por encima de la barrera
 	[Export] public float CrestStripeFade = CrestStripe.DefaultFade;       // m de fundido del tramo de cresta de la barrera del kit
+	// Señal de cresta del kit (spec circuito-cresta, 10)
+	[Export] public float CrestBandBottom = CrestBandLayout.Bottom;            // m sobre la pista (el alto sale de las filas)
+	[Export] public float CrestBandCellWidth = CrestBandLayout.CellWidth;
+	[Export] public float CrestBandRowHeight = 0.72f;
+	[Export] public float CrestBandRowGap = 0.12f;
+	[Export] public float CrestBandStroke = 0.12f;
+	[Export] public float CrestBandPulseWidth = 0.09f;                        // ancho de la onda de la seguidilla
+	[Export] public float CrestBandRateFar = CrestBandModel.DefaultRateFar;    // barridos por segundo, lejos
+	[Export] public float CrestBandRateNear = CrestBandModel.DefaultRateNear;  // en el labio
+	[Export] public float CrestBandNearDistance = CrestBandModel.DefaultNearDistance;   // m a los que empieza a acelerar
+	[Export] public float CrestBandBrightness = 1f;
 
 	[ExportGroup("Barrera")]
 	[Export] public float BarrierGap = BarrierGeometry.DefaultGap;   // separación de la barrera respecto al borde de la pista
@@ -488,6 +499,7 @@ void fragment() {
 		_kitUniforms?.SetShip(slot, s, lateral, speed, player, kerbHit);
 		if (player)
 		{
+			_crestBands?.SetPlayer(s);
 			float blur = KitLightPatterns.SpeedBlur(speed, KitBlurFrom, KitBlurTo);
 			_kitUniforms?.SetBlur(blur);
 			_kitLights?.SetPlayer(s, blur);
@@ -760,9 +772,15 @@ void fragment() {
 		}
 		if (bands.Count == 0)
 			return;
-		_crestBands = new CrestBands { Name = "CrestBands" };
+		_crestBands = new CrestBands
+		{
+			Name = "CrestBands", Bottom = CrestBandBottom, CellWidth = CrestBandCellWidth, RowHeight = CrestBandRowHeight,
+			RowGap = CrestBandRowGap, Stroke = CrestBandStroke, PulseWidth = CrestBandPulseWidth,
+			Brightness = CrestBandBrightness, RateFar = CrestBandRateFar, RateNear = CrestBandRateNear,
+			NearDistance = CrestBandNearDistance
+		};
 		AddChild(_crestBands);
-		_crestBands.Build(Frame, bands, def);
+		_crestBands.Build(this, bands, def);
 	}
 
 	// Chevrons holográficos y tramos naranjas (15.1): en los avisos de curva, en los lados de las piezas que los llevan

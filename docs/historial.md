@@ -1531,6 +1531,23 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - Los cantos del campo de fuerza tenían UV (0, 0) y quedaban como contorno tras el corte del GO: UV por la posición en la placa.
   - Sumar 0,1 s sesenta veces da 5,999…: los tests de tiempos avanzan con un solo `Update`.
 
+## Señal de cresta: etapas 0 y 1, inventario y montaje
+
+(spec `docs/circuito-cresta.md` v1.0, rama `feature/circuit-crest-band`): hecha, validada por el usuario jugando (manual 1–3).
+
+- Inventario: solo TEST HILLS tiene `CrestWarnings` (996,3), y esa `s` es la cima del perfil (20 m, pendiente ~0°, sin peralte): el labio. El tramo naranja de la barrera y el cruce no cambian: `LineCrossingDetector` va por la muestra más cercana en planta, así que cuenta también en el aire.
+- Primera pieza del kit **sin `.glb`**: `TrackPieceDef.Scene` (escena propia; el registro la acepta sin manifiesto y `TrackKitBuilder` no la monta). Se coloca sola con `KitAutoPlace.Crests` y la monta `CrestBands` (hijo de `Track`); la orientación, las celdas y los avisos están en el puro `CrestBandLayout`. Su `Replaces` es la clave nueva `crest_beacons_lines`.
+- Los avisos de la franja cuentan la meta y los checkpoints aunque no sean del kit; la franja no entra en los de `StartFinishLayout.Check`.
+- Trampas: en `unshaded` Godot pinta con `ALBEDO`; `EMISSION` no sale.
+
+## Señal de cresta: etapa 2, material
+
+(spec `docs/circuito-cresta.md` v1.0): hecha, pendiente de validar por el usuario jugando (manual 4–7).
+
+- Shader `crest_band` (variante E de la maqueta) y el puro `CrestBandModel` (fase acumulada, ritmo de 0,5 a 2,4). La fase de cada franja va como `instance uniform` en sus dos capas; el paso de tiempo sale de `TrackElements.Time`, así que se congela en pausa. Tu `s` llega por `Track.SetKitShip`.
+- Se aparta de la spec: **sin niebla** (`fog_disabled`), como los hologramas del kit: en carrera no hay niebla de profundidad.
+- Medido (capturas con sonda): desde 200 m antes la franja no se ve, porque la parte final convexa de la subida la tapa; aparece hacia los 60 m.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -1,24 +1,71 @@
-// Franja de la señal de cresta (spec docs/circuito-cresta.md, 4). PROVISIONAL de la etapa 1 (montaje): solo los dos
-// filos, el fondo y una marca por celda, para ver dónde queda; los chevrons y la seguidilla llegan en la etapa 2.
-// Aditivo, sin escribir profundidad, por las dos caras y sin luz. uv del QuadMesh: x de 0 (izquierda, x = −20 m) a 1;
-// y de 0 arriba a 1 abajo, así que la altura es 1 − UV.y.
+// Franja de la señal de cresta (spec docs/circuito-cresta.md, 4; bandMat de la maqueta con uV = 4, E · Reactiva): dos
+// filas de chevrons ^ con halo, los dos filos, fondo tenue, seguidilla del centro hacia las barreras con la fase de la
+// franja (phase, que acumula CrestBands con CrestBandModel), fundido de los extremos, líneas de barrido y parpadeo.
+// Aditivo, sin escribir profundidad, por las dos caras y sin luz; sin niebla, como los hologramas del kit (en carrera no
+// hay niebla de profundidad). uv del QuadMesh: x de 0 (izquierda, x = −20 m) a 1; y de 0 arriba a 1 abajo, así que la
+// altura es (1 − UV.y) · alto. El reloj es vectory_time: en pausa se congela.
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+
+global uniform float vectory_time;
+
+// Fase Φ de la seguidilla de esta franja (4.3), en [0, 1)
+instance uniform float phase = 0.0;
 
 uniform vec3 band_color = vec3(1.0, 0.616, 0.196);   // Palette.KitCrestBand (lo pone CrestBands)
-uniform float layer_gain = 0.55;                     // dos capas aditivas (4.5)
+uniform vec3 warm_white = vec3(1.0, 0.93, 0.8);      // Palette.KitCrestBandWhite
 uniform float band_width = 40.0;
-uniform float band_height = 1.56;
 uniform float cell_width = 1.6;
+uniform float row_height = 0.72;
+uniform float row_gap = 0.12;
+uniform float stroke = 0.12;
+uniform float pulse_width = 0.09;
+uniform float brightness = 1.0;
+uniform float layer_gain = 0.55;                     // dos capas aditivas (4.5)
+
+float seg(vec2 p, vec2 a, vec2 b) {
+	vec2 pa = p - a;
+	vec2 ba = b - a;
+	float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+	return length(pa - ba * h);
+}
 
 void fragment() {
+	float t = vectory_time;
+	float height = 2.0 * row_height + row_gap;
 	float x = (UV.x - 0.5) * band_width;
-	float y = (1.0 - UV.y) * band_height;
-	float edges = exp(-pow(y / 0.02, 2.0)) + exp(-pow((y - band_height) / 0.02, 2.0));
-	float xi = x / cell_width + 0.5;
-	float tick = (1.0 - smoothstep(0.03, 0.06, abs(fract(xi) - 0.5) * cell_width)) * step(abs(floor(xi) * cell_width) + 0.64, 19.9);
-	float fade = 1.0 - smoothstep(19.4, 19.95, abs(x));
-	float i = (0.35 * edges + 0.025 + 0.6 * tick) * fade * layer_gain;
-	ALBEDO = band_color * i;
+	float y = (1.0 - UV.y) * height;
+	float row = y < row_height ? 0.0 : (y > row_height + row_gap ? 1.0 : -1.0);
+	float ends = 1.0 - smoothstep(19.4, 19.95, abs(x));
+	float I = 0.0;
+	float pul = 0.0;
+	if (row > -0.5) {
+		float yl = row < 0.5 ? y : y - row_height - row_gap;
+		float xi = x / cell_width + 0.5;
+		float xc = floor(xi) * cell_width;
+		vec2 p = vec2((fract(xi) - 0.5) * cell_width, yl - row_height * 0.5);
+		vec2 a = vec2(-0.4 * cell_width, -0.3 * row_height);
+		vec2 b = vec2(0.0, 0.3 * row_height);
+		vec2 c = vec2(0.4 * cell_width, -0.3 * row_height);
+		float d = min(seg(p, a, b), seg(p, b, c));
+		float h = stroke * 0.5;
+		float st = 1.0 - smoothstep(h, h + 0.025, d);
+		float ha = 1.0 - smoothstep(h, h + 0.4, d);
+		// Del centro hacia las barreras; la fila de arriba, un pelín después
+		float ph = abs(xc) / 20.0 * 0.55 + row * 0.1;
+		float f = fract(phase - ph) - 0.5;
+		pul = exp(-f * f / (pulse_width * pulse_width));
+		I = (0.3 + 2.3 * pul) * st + ha * (0.16 + 0.5 * pul);
+		// Las celdas que no caben enteras no se dibujan
+		if (abs(xc) + 0.4 * cell_width > 19.9) {
+			I = 0.0;
+		}
+	}
+	float y1 = y / 0.02;
+	float y2 = (y - height) / 0.02;
+	I += (exp(-y1 * y1) + exp(-y2 * y2)) * 0.35 + 0.025;
+	I *= ends * (0.86 + 0.14 * sin(y * 90.0 - t * 7.0)) * (0.94 + 0.06 * sin(t * 37.0));
+	vec3 col = mix(band_color, warm_white, clamp(pul * 0.3, 0.0, 0.6)) * I;
+	ALBEDO = col * layer_gain * brightness;
 	ALPHA = 1.0;
 }
