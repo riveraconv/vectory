@@ -87,3 +87,30 @@ Justo antes de que toque el commit, pídeme permiso para apuntarla y:
 1. Añade su apartado al final de `docs/historial.md`, **corto**: qué se hizo, en qué se aparta de la spec (decisiones del usuario), lo medido y las trampas nuevas. No repitas lo que ya dice la spec.
 2. Si entra una clase o una carpeta nueva, una línea en `docs/arquitectura.md`.
 3. En este archivo, solo si cambia algo general: la versión y la última spec en **Estado**, una regla nueva en **Reglas que no se pueden romper** o un comando. Este archivo tiene que seguir siendo corto.
+
+## Subagentes
+
+Hay subagentes en `.claude/agents/`. El agente principal reparte el trabajo y, al acabar cada uno, anota en este CLAUDE.md lo que se ha hecho (los subagentes no lo editan).
+
+- **Tresde** (Blender): modelado y exportación .glb vía Blender MCP, siguiendo la spec. Blender tiene que estar abierto con el addon MCP conectado.
+- **Kody** (código): implementación C#/Godot de una spec o un paso de ella.
+- **Allan** (investigador): dudas técnicas; devuelve opciones, no decide.
+- **Texter** (test de código): build, pruebas unitarias y revisión del cambio contra la spec.
+- **Quax** (test del juego): arranca el juego en segundo plano y analiza logs.
+
+Flujo normal de una spec: Kody → Texter → Quax. Si falla algo, vuelve a Kody con el informe.
+Las piezas 3D: Tresde exporta → Kody las integra → Quax comprueba que cargan.
+Las maquetas y las decisiones de diseño se hacen fuera (chat de Claude), no aquí.
+Nadie hace commits: git lo lleva el usuario a mano.
+
+### Material nuevo
+Claude (chat) deja lo nuevo en C:\Users\Endeavour\Desktop\VECTORY components:
+- Specs/ → specs (.md). Pasan a docs/ del repo.
+- Designs/ → maquetas y fichas (.html). Pasan a designs/ del repo.
+- Sound/ → material de audio.
+- Tracks/ → referencias de circuitos.
+Antes de trabajar una spec, comprueba si hay versión nueva ahí. Copia lo nuevo al repo y luego reparte a quien toque.
+
+### Datos para los testers
+- Ejecutable de Godot (.NET): <"D:\Programas\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe">
+- Escena principal: <"res://scenes/MainMenu.tscn">
