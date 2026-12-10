@@ -1557,6 +1557,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido: con una sonda en RACE en TEST HILLS (piloto, 8 naves), el destello sale al cruzar. El rendimiento, sin conclusión: entre pasadas, con la franja oculta o visible, la media va de 5,9 a 9,2 ms y los frames de más de 9 ms de 115 a 2.092; lo mide el usuario en la cresta.
 - Trampas: `KerbRumbleTests.Mix_does_not_allocate` falló una vez en la pasada completa y luego pasa siempre (inestable, ajeno a esta spec).
 
+## Túnel 2.0: etapas 0 y 1, inventario y Blender
+
+(spec `docs/circuito-tunel-wipeout.md` v2.0, rama `feature/circuit-tunnel-wipeout`): hechas; la 1, validada por el usuario con capturas.
+
+- Inventario (lo que la spec suponía y no es así): `KitAutoPlace` solo coloca puntuales; `TrackKitBuilder` mete los `L_*` de las piezas por tramos en la fila de la barrera, y esas luces solo alumbran `RealLitLayer` (ni barrera ni naves); el fundido de 0,25 s ya no existe (la ventana `w` de `BarrierLightLayout`); ningún shader del kit lee texturas (trim sheet, rótulo) ni tiene latido o respiración; `H` = 11 está en `EngineSynthView.TunnelHeight`; la validación de `Tunnels` vive en `Track.ValidateElements`, no en `TunnelData`; el túnel de Circuit_Tunnel-Test cae en 5 trozos del kit, no en 4; `Palette.TunnelOuter` ya existe con otro valor. Quedan 10 dudas para las etapas 2 y 3.
+- Tiempos de referencia del túnel viejo (Circuit_Tunnel-Test, piloto, sin vsync): a 1600×900, 0 frames de más de 16,7 ms en cabina y persecución, dentro y fuera, peor frame ~11 ms en la meta; a 2560×1440, 3 frames lentos en persecución fuera del túnel (19–24 ms en s 345, 477 y 1425), ninguno dentro.
+- Se aparta de la spec (decisiones del usuario): **sección entera** en el `.glb` (no media sección reflejada), para que la placa de sector, las tapas de registro y el rótulo no salgan en espejo; el montaje la coloca una vez y el lado de cada luz sale de su x. La **placa de sector** sube a la primera fila de la cara inclinada derecha (en la pared la tapaba la barrera); su texto, de pie y con los «›››» hacia −z, como la maqueta.
+- El manifiesto lleva `section` (5 puntos, perímetro 63,962, aristas, `whole`) y `apex` 14,8, que el C# aún no lee. `kit_lib` gana `manifest_extra`, `pending_colors` (`TunnelLight` aún no está en `Palette`) y `checks` por pieza, opcionales.
+- Medido: módulo 19.940 triángulos, bocas 1.180 y 990, baliza 188 (límite 200); juntas < 1e-4 m; dos ejecuciones, mismo `.glb`.
+- Trampas: regenerar otra pieza del kit cambia la fecha `exported` de su manifiesto; si no cambia nada más, se devuelve.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
