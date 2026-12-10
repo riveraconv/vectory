@@ -1,0 +1,177 @@
+{
+  "blender": "5.2.3 LTS",
+  "exported": "2026-12-10",
+  "piece": "start_finish_tower",
+  "anchor": "axis",
+  "referenceHalfWidth": 20.0,
+  "margin": 0.0,
+  "surfaceAnchors": {},
+  "moduleLength": null,
+  "masks": {
+    "r": "wear",
+    "g": "dirt",
+    "b": "light",
+    "a": "free"
+  },
+  "materials": [
+    "M_TowerPanel",
+    "M_TowerStructure",
+    "M_TowerTrim",
+    "M_TowerGlass",
+    "M_TowerGrate",
+    "M_TowerLight",
+    "M_BoardScreen",
+    "M_LightsHousing",
+    "M_LightsTrim",
+    "M_LightsReflector",
+    "M_LightsLamp"
+  ],
+  "objects": [
+    {
+      "name": "StartFinishTower",
+      "role": "point",
+      "kind": "point",
+      "triangles": 35492,
+      "surfaces": [
+        {
+          "material": "M_TowerPanel",
+          "triangles": 5724
+        },
+        {
+          "material": "M_TowerStructure",
+          "triangles": 2440
+        },
+        {
+          "material": "M_TowerTrim",
+          "triangles": 27132
+        },
+        {
+          "material": "M_TowerGlass",
+          "triangles": 24
+        },
+        {
+          "material": "M_TowerGrate",
+          "triangles": 2
+        },
+        {
+          "material": "M_TowerLight",
+          "triangles": 166
+        },
+        {
+          "material": "M_BoardScreen",
+          "triangles": 4
+        }
+      ],
+      "box": {
+        "min": [
+          -23.9,
+          -14.0,
+          -3.3
+        ],
+        "max": [
+          33.756,
+          22.0,
+          3.3
+        ]
+      }
+    },
+    {
+      "name": "StartLights",
+      "role": "point",
+      "kind": "point",
+      "triangles": 11952,
+      "surfaces": [
+        {
+          "material": "M_LightsHousing",
+          "triangles": 3008
+        },
+        {
+          "material": "M_LightsTrim",
+          "triangles": 5144
+        },
+        {
+          "material": "M_LightsReflector",
+          "triangles": 1400
+        },
+        {
+          "material": "M_LightsLamp",
+          "triangles": 2400
+        }
+      ],
+      "box": {
+        "min": [
+          -14.655,
+          9.0,
+          -0.86
+        ],
+        "max": [
+          -3.345,
+          12.795,
+          0.86
+        ]
+      }
+    }
+  ],
+  "lights": [
+    {
+      "name": "L_beacon",
+      "object": "StartFinishTower",
+      "position": [
+        30.0,
+        22.6,
+        0.0
+      ],
+      "color": "Orange",
+      "energy": 6.0,
+      "range": 25.0
+    },
+    {
+      "name": "L_tip",
+      "object": "StartFinishTower",
+      "position": [
+        -24.3,
+        13.6,
+        0.0
+      ],
+      "color": "Orange",
+      "energy": 6.0,
+      "range": 20.0
+    },
+    {
+      "name": "L_towerface",
+      "object": "StartFinishTower",
+      "position": [
+        26.4,
+        8.0,
+        0.0
+      ],
+      "color": "Cyan",
+      "energy": 4.0,
+      "range": 18.0
+    },
+    {
+      "name": "L_lights",
+      "object": "StartLights",
+      "position": [
+        -9.0,
+        10.3,
+        -1.2
+      ],
+      "color": "StartLightsRed",
+      "energy": 4.0,
+      "range": 14.0
+    }
+  ],
+  "fx": [
+    {
+      "name": "FX_cross_center",
+      "object": "StartFinishTower",
+      "position": [
+        0.0,
+        13.948,
+        0.0
+      ],
+      "data": {}
+    }
+  ]
+}

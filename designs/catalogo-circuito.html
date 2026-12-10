@@ -60,7 +60,7 @@ footer{color:#6f7f99;font-size:14px;margin-top:36px;border-top:1px solid var(--l
     <div class="rule"><b>2 · La física se queda</b><p>Colisión, lógica (vueltas, sectores, salida) y eventos no se tocan. Las reacciones a la nave (chispas, marcas, destellos, sonidos) se trasladan y se adaptan a la pieza nueva.</p></div>
     <div class="rule"><b>3 · A medida de la física actual</b><p>Pista de 40 m y cara interior de la barrera a 20,5 m del eje. Mover una colisión es una excepción que se avisa antes. La firma del trazado no cambia: récords y fantasmas siguen valiendo.</p></div>
     <div class="rule"><b>4 · Calidad máxima</b><p>Blender: biseles con weighted normals, trim sheets, desgaste por zonas y luz incrustada. Godot: PBR, SSR, SSAO/SSIL, ReflectionProbes, niebla volumétrica y glow. Luces reales solo donde importan; el resto, emisivo.</p></div>
-    <div class="rule"><b>5 · Cómo es cada maqueta</b><p>Tramo de pista de 40 m con niebla, ciudad y glow como en el juego, variantes para elegir y mezclar, vistas de persecución, cabina y pie de pista, y una nave con sus luces.</p></div>
+    <div class="rule"><b>5 · Cómo es cada maqueta</b><p>Tramo de pista de 40 m con niebla, ciudad y glow como en el juego, variantes para elegir y mezclar, vistas de persecución, cabina y pie de pista, y una nave con sus luces. Si la pieza suena, el sonido va en la misma maqueta.</p></div>
     <div class="rule"><b>6 · Pieza reutilizable</b><p>Script de Blender → .glb que Godot dobla por el marco de la pista (como el túnel) y que se declara en el TrackDefinition de cada circuito.</p></div>
   </section>
 
@@ -74,11 +74,11 @@ footer{color:#6f7f99;font-size:14px;margin-top:36px;border-top:1px solid var(--l
   </div>
 
   <div id="groups"></div>
-  <footer>Actualizado el 7 de diciembre de 2026. Las maquetas son páginas aparte; esta solo las ordena.</footer>
+  <footer>Actualizado el 10 de diciembre de 2026. Las maquetas son páginas aparte; esta solo las ordena.</footer>
 </main>
 <script>
 {
-const M1='https://claude.ai/artifact/2uRhkpM4ksmtCjNh8UeMpT',TUN='https://claude.ai/artifact/EyLoh1jBFkFrj59hjUL6s2',V_SUELO='https://claude.ai/artifact/X8a1rqmhS8Tmn2dsB83JKz',V_PIANOS='https://claude.ai/artifact/F6Qk9bnCWfXoC3TTS9zHVa',V_BARRERA='https://claude.ai/artifact/598MKGPiMDdzGzHo1DGqn1';
+const M1='https://claude.ai/artifact/2uRhkpM4ksmtCjNh8UeMpT',M2='https://claude.ai/artifact/UZs3gvc9TnSMshrX8gk8gm',V_META='https://claude.ai/artifact/6zY1qNH23RLzXYnhEsLZTA',V_SEM='https://claude.ai/artifact/Krg2gpDoKqB4hKN2GBJu1g',V_GRID='https://claude.ai/artifact/36vz7ZdEUDer1a1gGYQzNH',V_CP='https://claude.ai/artifact/ANhbXrouYJKp4UJ4Rs9xQn',TUN='https://claude.ai/artifact/EyLoh1jBFkFrj59hjUL6s2',V_SUELO='https://claude.ai/artifact/X8a1rqmhS8Tmn2dsB83JKz',V_PIANOS='https://claude.ai/artifact/F6Qk9bnCWfXoC3TTS9zHVa',V_BARRERA='https://claude.ai/artifact/598MKGPiMDdzGzHo1DGqn1';
 const ST={idea:['s-idea','IDEA'],pend:['s-pend','FALTA MATERIAL'],maq:['s-maq','EN MAQUETA'],ele:['s-ele','ELEGIDO'],spec:['s-spec','SPEC HECHA'],game:['s-game','EN EL JUEGO']};
 const G=[
  {t:'Base de la pista',items:[
@@ -88,10 +88,10 @@ const G=[
   {n:'Estructura bajo la pista',st:'idea',d:'Vigas, soportes y anclajes visibles en crestas y puentes: el circuito flota sobre la ciudad.'},
   {n:'Escapatorias',st:'idea',d:'Zona de rejilla magnética fuera de la pista en las curvas rápidas.'}]},
  {t:'Salida y meta',items:[
-  {n:'Meta',st:'idea',d:'Estructura gorda con pantallas reales, focos barriendo la niebla y destello que ilumina las naves al cruzar.',old:'Sustituye al pórtico doble de líneas.'},
-  {n:'Semáforo',st:'idea',d:'Pórtico con lentes grandes y luz real que baña la parrilla en naranja y en cian al GO.',old:'Sustituye al semáforo de líneas.'},
-  {n:'Parrilla',st:'idea',d:'Marcos enrasados que iluminan los bajos de cada nave antes de la salida.',old:'Sustituye a los marcos de luz en el suelo.'},
-  {n:'Checkpoints',st:'idea',d:'Misma familia que la meta, en ligero, con el panel de tiempo como pantalla de verdad.',old:'Sustituye al pórtico rectangular de líneas.'}]},
+  {n:'Meta',st:'spec',d:'E · Torre voladiza: torre de control clara a la derecha, con baliza naranja, y brazo en celosía de 50 m que cruza la pista sin apoyo al otro lado; marcador colgado con vuelta, posición, último tiempo y mejor vuelta. Destella al cruzar y la franja del brazo acompaña a la nave. Sonido S2 · Arpegio largo (no suena en la salida) y soplo al pasar. Spec circuito-meta-salida.',old:'Sustituye al pórtico doble de líneas.',url:M2,v3:V_META},
+  {n:'Semáforo',st:'spec',d:'A · F1 clásico rojo, colgado del brazo de la meta: 5 columnas de 2 luces con viseras; en la salida se apagan sin destello. La cuenta va en el marcador de la meta (READY, 5-4-3-2-1, GO en cian). Sonido 1 · Pitidos.',old:'Sustituye al semáforo de octógonos de líneas.',url:M2,v3:V_SEM},
+  {n:'Parrilla',st:'spec',d:'F · Campo de fuerza: barrera holográfica azul (#245BFF) de 5 × 2,2 m y 7 cm delante del morro de cada puesto, sin número, con emisor a ras de suelo; en el GO se deshace de arriba abajo y no vuelve. Sonido 3 · Pulso.',old:'Sustituye a los marcos de luz en el suelo.',url:M2,v3:V_GRID},
+  {n:'Checkpoints',st:'spec',d:'J · Pórtico de autopista: celosía sobre dos columnas con tres carteles: nombre del circuito (ajustado al hueco), paso por el checkpoint (quién, sector y BETTER/WORSE con la diferencia) y LAP n. Sonido 3 · Telemetría.',old:'Sustituye al pórtico rectangular de líneas.',url:M2,v3:V_CP}]},
  {t:'Señalización',items:[
   {n:'Paneles de frenada',st:'idea',d:'300 / 200 / 100 antes de las curvas, en la barrera exterior.'},
   {n:'Balizas de vértice',st:'idea',d:'Poste de luz en el apex de cada curva para leer la trazada.'},
@@ -108,7 +108,7 @@ const G=[
   {n:'Patrocinadores y equipos',st:'idea',d:'Arcos y vallas con marcas inventadas.'},
   {n:'Tráfico aéreo',st:'idea',d:'Naves cruzando a lo lejos sobre la ciudad.'}]}];
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-document.getElementById('groups').innerHTML=G.map(g=>`<section><h2>${esc(g.t)}</h2><div class="grid">${g.items.map(i=>`<article class="card"><div class="top"><h3>${esc(i.n)}</h3><span class="chip ${ST[i.st][0]}">${ST[i.st][1]}</span></div><p>${esc(i.d)}</p>${i.old?`<p class="old">${esc(i.old)}</p>`:''}${i.url||i.v3?`<div class="links">${i.url?`<a class="go" href="${i.url}">Abrir maqueta</a>`:''}${i.v3?`<a class="go" href="${i.v3}">Pieza en 3D</a>`:''}</div>`:''}</article>`).join('')}</div></section>`).join('');
+document.getElementById('groups').innerHTML=G.map(g=>`<section><h2>${esc(g.t)}</h2><div class="grid">${g.items.map(i=>`<article class="card"><div class="top"><h3>${esc(i.n)}</h3><span class="chip ${ST[i.st][0]}">${ST[i.st][1]}</span></div><p>${esc(i.d)}</p>${i.old?`<p class="old">${esc(i.old)}</p>`:''}${i.url||i.v3?`<div class="links">${i.url?`<a class="go" href="${i.url}" target="_blank" rel="noopener">Abrir maqueta</a>`:''}${i.v3?`<a class="go" href="${i.v3}" target="_blank" rel="noopener">Pieza en 3D</a>`:''}</div>`:''}</article>`).join('')}</div></section>`).join('');
 }
 </script>
 </body>

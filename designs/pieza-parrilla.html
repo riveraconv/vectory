@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTORY · Parrilla</title>
+<meta name="claude:search" content="Ficha técnica y visor 3D de la parrilla de VECTORY: campo de fuerza holográfico azul delante de cada nave con su emisor, con el acabado previsto en Blender. Banco de pruebas o pista, salida con sonido de campo, medidas, alzado, materiales y JSON.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: visor técnico del catálogo de circuito · IDEA: banco de pruebas de una pieza de pista
+   PICTURE: el tramo 3D con la meta · COLOUR: paleta VECTORY · TYPE: Orbitron + Rajdhani · LAYOUT: visor arriba, mandos debajo */
+:root{color-scheme:dark;--bg:#05070D;--cy:#36E7FF;--bl:#245BFF;--or:#FF9D32;--mu:#A6B8D8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#e8f6ff;font:16px/1.5 Rajdhani,system-ui,sans-serif;overflow-x:clip}
+header{padding:18px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 26px/1.1 Orbitron,sans-serif;color:var(--cy);margin:0;letter-spacing:.04em}
+header p{margin:0;color:var(--mu)}
+.fig{position:relative;height:clamp(320px,62vh,680px);margin:8px max(4vw,16px);border:1px solid #16304a;border-radius:6px;overflow:hidden;background:#120b07}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:14px;top:10px;font:600 15px Rajdhani,sans-serif;color:var(--mu);pointer-events:none;text-shadow:0 1px 3px #000}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mu);font:600 16px Orbitron,sans-serif;pointer-events:none}
+.err{position:absolute;inset:0;display:none;place-items:center;color:var(--or);padding:20px;text-align:center}
+.ctl{padding:6px max(4vw,16px) 28px;display:grid;gap:6px}
+.grp{display:grid;gap:8px;padding:12px 0;border-top:1px solid #16304a}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>b{font:500 13px Orbitron,sans-serif;color:var(--mu);width:120px}
+button.b{min-height:44px;padding:8px 14px;background:#0a1220;color:#cfe9ff;border:1px solid #23405f;border-radius:4px;font:600 16px Rajdhani,sans-serif;cursor:pointer}
+button.b:hover{border-color:var(--cy)}
+button.b:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button.b.on{background:#0b2a38;border-color:var(--cy);color:var(--cy)}
+button.b.hot{border-color:var(--or);color:var(--or)}
+button.b small{color:var(--mu);font-size:13px;margin-left:6px}
+input[type=range]{width:160px;accent-color:var(--cy)}
+.desc{color:var(--mu);margin:0;max-width:980px}
+.desc b{color:#cfe9ff;font-weight:600}
+.note{color:#6f7f99;font-size:14px;margin:0;max-width:980px}
+@media(max-width:600px){.row>b{width:100%}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="h1">VECTORY · Pieza</h1>
+  <p id="sub"></p>
+</header>
+<div class="fig" id="fig"><div class="hud" id="hud"></div><div class="tag ele" id="tag">ELEGIDO · SPEC HECHA</div><div class="load" id="load">Generando materiales…</div><div class="err" id="err">No se ha podido cargar la vista 3D (WebGL).</div></div>
+
+<section class="ctl">
+  <div class="grp">
+    <p class="desc" id="desc"></p>
+  </div>
+  <div class="grp">
+    <div class="row"><b>VISTA</b>
+      <button class="b on" data-v="iso">Aislada<small>orbita con el ratón</small></button>
+      <button class="b" data-v="trk">En pista</button>
+    </div>
+    <div class="row" id="rowCam"><b>CÁMARA</b>
+      <button class="b" data-c="0">Persecución<small>V</small></button><button class="b" data-c="1">Cabina</button><button class="b" data-c="2">Pie de pista</button><button class="b" data-c="3">Órbita</button>
+    </div>
+    <div class="row" id="rowIso"><b>BANCO</b>
+      <button class="b on" id="bRot">Girar sola</button>
+      <button class="b on" id="bShip">Nave</button>
+      <button class="b" id="bWire">Aristas</button>
+      <button class="b" id="bPts">Puntos L_* y FX_*</button>
+    </div>
+    <div class="row"><b>LUZ</b>
+      <button class="b on" data-l="0">Noche</button><button class="b" data-l="1">Día</button>
+    </div>
+    <div class="row"><b>VELOCIDAD</b>
+      <button class="b" data-s="150">150 km/h</button><button class="b on" data-s="300">300</button><button class="b" data-s="396">396</button><button class="b" data-s="496">496 · boost</button>
+      <button class="b" id="bP">Pausa<small>espacio</small></button>
+    </div>
+    <div class="row" id="rowAct"><b>PROBAR</b></div>
+    <div class="row" id="rowName" style="display:none"><b>NOMBRE</b><label>Circuito <input type="text" id="cname" value="CIRCUIT 01" maxlength="48" style="min-height:44px;font:600 16px Rajdhani,sans-serif;background:#0a1220;color:#cfe9ff;border:1px solid #23405f;border-radius:4px;padding:6px 10px;width:min(360px,70vw)"></label>
+      <button class="b" data-n="CIRCUIT 01">Corto</button><button class="b" data-n="NEO-KYOTO SKYWAY">Medio</button><button class="b" data-n="MEGACITY ORBITAL NIGHT CIRCUIT EXTENDED">Largo</button></div>
+    <div class="row"><b>AUDIO</b>
+      <button class="b hot" id="bA">Activar sonido</button>
+      <label>Efectos <input type="range" id="vol" min="0" max="100" value="70"></label>
+      <label>Motor <input type="range" id="volE" min="0" max="100" value="60"></label>
+    </div>
+    <p class="note" id="note"></p>
+  </div>
+</section>
+
+<style>
+.tag{position:absolute;right:14px;top:10px;font:700 13px Orbitron,sans-serif;padding:4px 8px;border-radius:3px;border:1px solid;pointer-events:none}
+.tag.ele{color:#9fb8ff;border-color:#2a4aa8;background:#060c1e}
+.fig canvas{touch-action:none}
+.ficha{padding:4px max(4vw,16px) 48px;display:grid;gap:14px;max-width:1320px}
+.ficha h2{font:700 17px/1.2 Orbitron,sans-serif;color:#cfe9ff;margin:22px 0 4px;letter-spacing:.03em}
+.ficha h2 small{font:600 14px Rajdhani,sans-serif;color:var(--mu);margin-left:8px;letter-spacing:0}
+.two{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.card{background:#0a1220;border:1px solid #16304a;border-radius:6px;padding:12px 14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #12263b;vertical-align:top}
+th{font:600 12px Orbitron,sans-serif;color:var(--mu)}
+td:first-child{color:#cfe9ff;font-weight:600}
+.sec{position:relative;height:clamp(260px,40vw,420px)}.sec svg{position:absolute;inset:0;width:100%;height:100%}
+pre{background:#060b14;border:1px solid #16304a;border-radius:6px;padding:12px;overflow:auto;max-height:340px;font-size:13px;color:#b6c6de;margin:0}
+.copy{justify-self:start}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid #12263b}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mu);font-weight:500}}
+</style>
+<section class="ficha" aria-label="Ficha técnica">
+  <h2>Ficha · <span id="fName"></span><small id="fId"></small></h2>
+  <div class="two">
+    <div class="card"><table class="stack"><thead><tr><th>Medida</th><th>Valor</th></tr></thead><tbody id="tMed"></tbody></table></div>
+    <div class="card"><div class="sec" id="sec"></div><p class="note" id="secNote"></p></div>
+  </div>
+  <h2>Acabado en Blender <small>lo que añade el script sobre la forma de la maqueta (spec circuito-meta-salida, 2.5 y su apartado)</small></h2>
+  <div class="card"><table class="stack"><thead><tr><th>Parte</th><th>Detalle</th></tr></thead><tbody id="tBl"></tbody></table></div>
+  <h2>Materiales <small>nombre en Blender → material del kit (circuito-kit-base, 4.1)</small></h2>
+  <div class="card"><table class="stack"><thead><tr><th>Superficie</th><th>Kit</th><th>Color</th><th>Valores</th></tr></thead><tbody id="tMat"></tbody></table></div>
+  <h2>Luz, animaciones y sonido <small>fórmulas tal cual están en esta página</small></h2>
+  <div class="card"><table class="stack"><thead><tr><th>Efecto</th><th>Qué hace</th><th>Fórmula / valores</th></tr></thead><tbody id="tAni"></tbody></table></div>
+  <h2>Contrato para el kit</h2>
+  <div class="card"><table class="stack"><thead><tr><th>Campo</th><th>Valor</th></tr></thead><tbody id="tCon"></tbody></table></div>
+  <h2>Datos en JSON <small>todo lo de arriba, para el agente</small></h2>
+  <button class="b copy" id="bCopy">Copiar JSON</button>
+  <pre id="json"></pre>
+  <p class="note">Cotas en metros. Coordenadas de la pieza: x lateral (+ a la derecha de la marcha), y altura sobre la pista, z a lo largo con z+ hacia atrás (el lado por el que llega la nave), como la spec. Colores en sRGB. La nave, la ciudad y los rivales son de relleno. Orden de mando: 1) la spec circuito-meta-salida, 2) esta ficha, 3) la maqueta 2. Si algo no cuadra, se avisa antes de seguir y vale lo de más arriba.</p>
+</section>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const PAGE='grid';
+const V3=THREE.Vector3;
+/* ================= circuito (igual que la maqueta 1) ================= */
+const L=420,R=120,PC=Math.PI*R,TOT=2*L+2*PC,BAR=20.5,SLAB=21.6,S=210;
+function P(s){s=((s%TOT)+TOT)%TOT;
+ if(s<L)return new V3(R,0,-s);s-=L;
+ if(s<PC){const t=s/R;return new V3(R*Math.cos(t),0,-L-R*Math.sin(t))}s-=PC;
+ if(s<L)return new V3(-R,0,-L+s);s-=L;
+ const t=Math.PI+s/R;return new V3(R*Math.cos(t),0,-R*Math.sin(t))}
+const UP=new V3(0,1,0);
+function T(s){return P(s+.25).sub(P(s-.25)).normalize()}
+function RT(s){return new V3().crossVectors(T(s),UP).normalize()}
+function W(s,x,y){const c=P(s),r=RT(s);return new V3(c.x+r.x*x,y,c.z+r.z*x)}
+const wrap=x=>((x%TOT)+TOT)%TOT;
+const CURVES=[{a:L,len:PC,c:new V3(0,0,-L)},{a:2*L+PC,len:PC,c:new V3(0,0,0)}];
+for(const cv of CURVES){const m=cv.a+cv.len/2;cv.ins=Math.sign(cv.c.clone().sub(P(m)).dot(RT(m)))}
+const KERBS=[];for(const cv of CURVES){KERBS.push({s0:cv.a+.28*cv.len,s1:cv.a+.72*cv.len,side:cv.ins});KERBS.push({s0:cv.a+.8*cv.len,s1:cv.a+cv.len+60,side:-cv.ins})}
+const K0=17.2,K1=19.9;
+const ease=(a,b,x)=>{const t=Math.min(1,Math.max(0,x));return a+(b-a)*t*t*(3-2*t)};
+function lineX(s){for(const cv of CURVES){let q=wrap(s-cv.a);if(q>TOT/2)q-=TOT;const n=cv.len;let d=null;
+  if(q>=-240&&q<-70)d=ease(0,13,(q+240)/170);else if(q>=-70&&q<.5*n)d=ease(13,-18.4,(q+70)/(.5*n+70));
+  else if(q>=.5*n&&q<.6*n)d=-18.4;else if(q>=.6*n&&q<n+15)d=ease(-18.4,18.4,(q-.6*n)/(.4*n+15));
+  else if(q>=n+15&&q<n+45)d=18.4;else if(q>=n+45&&q<n+170)d=ease(18.4,0,(q-n-45)/125);
+  if(d!==null)return -cv.ins*d}return 0}
+
+/* ================= texturas ================= */
+function rng(seed){let s=seed>>>0||1;return()=>(s=(s*16807)%2147483647)/2147483647}
+function vnoise(w,h,cell,seed){const gw=Math.max(1,Math.round(w/cell)),gh=Math.max(1,Math.round(h/cell)),r=rng(seed),g=new Float32Array(gw*gh);for(let i=0;i<g.length;i++)g[i]=r();
+ const o=new Float32Array(w*h),cx=w/gw,cy=h/gh;
+ for(let y=0;y<h;y++){const fy=y/cy,iy=Math.floor(fy),ty=fy-iy,sy=ty*ty*(3-2*ty),y0=iy%gh,y1=(iy+1)%gh;
+  for(let x=0;x<w;x++){const fx=x/cx,ix=Math.floor(fx),tx=fx-ix,sx=tx*tx*(3-2*tx),x0=ix%gw,x1=(ix+1)%gw;
+   const a=g[x0+y0*gw],b=g[x1+y0*gw],c=g[x0+y1*gw],d=g[x1+y1*gw];o[x+y*w]=(a+(b-a)*sx)+((c+(d-c)*sx)-(a+(b-a)*sx))*sy}}return o}
+function fbm(w,h,cell,oct,seed){const o=new Float32Array(w*h);let amp=1,tot=0;for(let k=0;k<oct;k++){const n=vnoise(w,h,Math.max(2,cell/2**k),seed+k*101);for(let i=0;i<o.length;i++)o[i]+=n[i]*amp;tot+=amp;amp*=.5}for(let i=0;i<o.length;i++)o[i]/=tot;return o}
+function toTex(w,h,fill,srgb){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d'),im=cx.createImageData(w,h);fill(im.data);cx.putImageData(im,0,0);
+ const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=8;return t}
+function normalTex(hgt,w,h,str){return toTex(w,h,d=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++){const H=(i,j)=>hgt[((i+w)%w)+((j+h)%h)*w];
+ const dx=(H(x+1,y-1)+2*H(x+1,y)+H(x+1,y+1))-(H(x-1,y-1)+2*H(x-1,y)+H(x-1,y+1)),dy=(H(x-1,y+1)+2*H(x,y+1)+H(x+1,y+1))-(H(x-1,y-1)+2*H(x,y-1)+H(x+1,y-1));
+ let nx=-dx*str,ny=-dy*str,nz=1;const l=Math.hypot(nx,ny,nz);const i=4*(x+y*w);d[i]=(nx/l*.5+.5)*255;d[i+1]=(-ny/l*.5+.5)*255;d[i+2]=(nz/l*.5+.5)*255;d[i+3]=255}})}
+function grayTex(v,w,h){return toTex(w,h,d=>{for(let i=0;i<w*h;i++){const g=Math.max(0,Math.min(255,v[i]*255));d[4*i]=d[4*i+1]=d[4*i+2]=g;d[4*i+3]=255}})}
+function colTex(r,g,b,w,h){return toTex(w,h,d=>{for(let i=0;i<w*h;i++){d[4*i]=Math.min(255,r[i]*255);d[4*i+1]=Math.min(255,g[i]*255);d[4*i+2]=Math.min(255,b[i]*255);d[4*i+3]=255}},true)}
+const groove=(dist,wd,bev)=>dist<wd?-1:dist<wd+bev?-1+(dist-wd)/bev:0;
+const cyc=(v,p)=>{const m=((v%p)+p)%p;return Math.min(m,p-m)};
+const TEXC={};
+function floorTex(k){if(TEXC['f'+k])return TEXC['f'+k];const N=512;let tile;const H=new Float32Array(N*N),Rf=new Float32Array(N*N),cr=new Float32Array(N*N),cg=new Float32Array(N*N),cb=new Float32Array(N*N);
+ const grain=fbm(N,N,8,3,11+k),big=fbm(N,N,128,3,23+k);
+ if(k===0){tile=10;const pud=fbm(N,N,96,4,51);
+  for(let i=0;i<N*N;i++){const p=.75*Math.min(1,Math.max(0,(pud[i]-.52)*7));
+   H[i]=(grain[i]-.5)*.4*(1-p);Rf[i]=(.5+(grain[i]-.5)*.44)*(1-p)+.05*p;
+   const v=.85+(big[i]-.5)*.35-.12*p;cr[i]=.086*v;cg[i]=.102*v;cb[i]=.129*v}}
+ else{tile=8;const g6=fbm(N,N,6,3,71);
+  for(let i=0;i<N*N;i++){H[i]=(g6[i]-.5)*.3;Rf[i]=.55+(g6[i]-.5)*.4;const v=.9+(big[i]-.5)*.18;cr[i]=.24*v;cg[i]=.26*v;cb[i]=.30*v}}
+ return TEXC['f'+k]={tile,map:colTex(cr,cg,cb,N,N),normal:normalTex(H,N,N,1.6),rough:grayTex(Rf,N,N)}}
+function wallTex(){if(TEXC.w)return TEXC.w;const w=256,h=512;const H=new Float32Array(w*h),Rf=new Float32Array(w*h),cr=new Float32Array(w*h),cg=new Float32Array(w*h),cb=new Float32Array(w*h);
+ const big=fbm(w,h,96,3,6);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=x+y*w,sy=cyc(y,h);let hh=groove(sy,1,2);const v=.85+(big[i]-.5)*.3;
+  let bt=0;for(const u of[.31,1.13,1.82,2.55]){const rr=Math.hypot((x-u*64)*2,sy-10);if(rr<5)bt=Math.max(bt,Math.sqrt(1-(rr/5)**2))}hh+=.8*bt;
+  const dirt=x<10?(1-x/10)*Math.min(1,Math.max(0,(big[i]-.42)*4)):0;Rf[i]=.5+(big[i]-.5)*.1+dirt*.3;const vv=v*(1-.45*dirt);cr[i]=.50*vv;cg[i]=.53*vv;cb[i]=.58*vv;
+  if(sy<2.5){cr[i]*=.5;cg[i]*=.5;cb[i]*=.5}H[i]=hh}
+ return TEXC.w={map:colTex(cr,cg,cb,w,h),normal:normalTex(H,w,h,1.4),rough:grayTex(Rf,w,h)}}
+
+/* ================= geometría ================= */
+class GB{constructor(){this.p=[];this.n=[];this.uv=[];this.s=[];this.i=[]}
+ quad(a,b,c,d,ref,uv,ss){const n=new V3().subVectors(b,a).cross(new V3().subVectors(d,a));if(n.lengthSq()<1e-12)n.copy(ref);n.normalize();const flip=n.dot(ref)<0;if(flip)n.negate();
+  const o=this.p.length/3;[a,b,c,d].forEach((q,k)=>{this.p.push(q.x,q.y,q.z);this.n.push(n.x,n.y,n.z);this.uv.push(uv[2*k],uv[2*k+1]);this.s.push(ss[k])});
+  if(flip)this.i.push(o,o+2,o+1,o,o+3,o+2);else this.i.push(o,o+1,o+2,o,o+2,o+3)}
+ geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));g.setAttribute('aS',new THREE.Float32BufferAttribute(this.s,1));g.setIndex(this.i);return g}}
+function samples(s0,s1,step){const n=Math.max(1,Math.ceil((s1-s0)/step)),o=[];for(let k=0;k<=n;k++)o.push(s0+(s1-s0)*k/n);return o}
+function sweep(gb,prof,side,s0,s1,step,o={}){const cx=prof.reduce((a,p)=>a+p[0],0)/prof.length,cy=prof.reduce((a,p)=>a+p[1],0)/prof.length,oy=o.dy||0;
+ const cum=[0];for(let j=1;j<prof.length;j++)cum.push(cum[j-1]+Math.hypot(prof[j][0]-prof[j-1][0],prof[j][1]-prof[j-1][1]));
+ const ss=samples(s0,s1,step);
+ for(let j=0;j<prof.length-1;j++){const p0=prof[j],p1=prof[j+1];if(!o.keepBottom&&p0[1]<=1e-4&&p1[1]<=1e-4)continue;
+  let nd=p1[1]-p0[1],ny=-(p1[0]-p0[0]);const l=Math.hypot(nd,ny)||1;nd/=l;ny/=l;
+  if(o.n){nd=o.n[0];ny=o.n[1]}else if(o.ccw){nd=-nd;ny=-ny}else{const mx=(p0[0]+p1[0])/2-cx,my=(p0[1]+p1[1])/2-cy;if(nd*mx+ny*my<0){nd=-nd;ny=-ny}}
+  for(let k=0;k<ss.length-1;k++){const sa=ss[k],sb=ss[k+1],sm=(sa+sb)/2,r=RT(sm),ref=new V3(r.x*side*nd,ny,r.z*side*nd);
+   gb.quad(W(sa,side*p0[0],p0[1]+oy),W(sa,side*p1[0],p1[1]+oy),W(sb,side*p1[0],p1[1]+oy),W(sb,side*p0[0],p0[1]+oy),ref,[cum[j],sa,cum[j+1],sa,cum[j+1],sb,cum[j],sb],[sa,sa,sb,sb])}}}
+
+/* ================= materiales ================= */
+const FOGC=new THREE.Color(0x1D120A),FOG0=150,FOG1=2300;
+const GU={uT:{value:0},uShip:{value:0},uTot:{value:TOT},uHit:{value:0},uFog:{value:FOGC},uFogN:{value:FOG0},uFogF:{value:FOG1}};
+function glowMat(hex,base,o={}){return new THREE.ShaderMaterial({uniforms:{...GU,uC:{value:new THREE.Color(hex)},uB:{value:base},uW:{value:o.wave||0},uK:{value:o.kerb||0},uM:{value:o.mode||0}},side:THREE.DoubleSide,
+ vertexShader:`attribute float aS;varying float vS;varying vec3 vW;void main(){vS=aS;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`uniform float uT,uShip,uTot,uHit,uB,uW,uK,uM,uFogN,uFogF;uniform vec3 uC,uFog;varying float vS;varying vec3 vW;
+ float wr(float x){return mod(x+uTot*.5,uTot)-uTot*.5;}
+ void main(){float ds=wr(vS-uShip);float I=uB;
+  I+=uW*exp(-pow((ds-10.)/26.,2.));
+  I+=uK*uHit*exp(-pow(ds/7.,2.))*(.7+.3*sin(uT*60.));
+  if(uM==1.){float f=fract(uT*2.2-vS/45.);I+=2.2*exp(-pow((f-.5)/.07,2.));}
+  vec3 c=uC*I;c=mix(c,uC*.4+vec3(1.)*.6,clamp((I-uB)/6.,0.,.5));
+  float d=length(vW-cameraPosition);c=mix(c,uFog,smoothstep(uFogN,uFogF,d));gl_FragColor=vec4(c,1.);}`})}
+
+/* fila de luces de la barrera B (como en el juego) */
+const LMAX=72,LROW={sp:24,first:2,n:0,lap:0},BLINK={per:1.6,duty:.72,fade:.18,low:0},LCOL=new THREE.Color(0x4a7dff);
+const LU={uLP:{value:Array.from({length:2*LMAX},()=>new V3())},uLN:{value:0},uLSp:{value:24},uLF:{value:2},uLap:{value:0},uLE:{value:8},
+ uBlur:{value:0},uStr:{value:1},uPl:{value:0},uPlOn:{value:0},uRowOn:{value:0},uLC:{value:LCOL},uBlk:{value:new THREE.Vector4(BLINK.per,BLINK.duty,BLINK.fade,BLINK.low)}};
+function setLightRow(s0,s1){const n0=Math.max(1,Math.round((s1-s0)/24)),sp=(s1-s0)/n0,first=s0+2*sp/24,n=Math.min(n0,LMAX);
+ for(let j=0;j<n;j++){const ls=first+j*sp;LU.uLP.value[j].copy(W(ls,20.4,1.34));LU.uLP.value[LMAX+j].copy(W(ls,-20.4,1.34))}
+ Object.assign(LROW,{sp,first,n,lap:s1-s0});LU.uLN.value=n;LU.uLSp.value=sp;LU.uLF.value=first;LU.uLap.value=LROW.lap}
+const wrapD=(d,lap)=>lap>0?d-Math.floor(d/lap+.5)*lap:d;
+const sstep=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+function blinkAt(time,j,left){const per=BLINK.per,f=Math.min(.5,BLINK.fade/per),du=Math.min(1-f,Math.max(f,BLINK.duty));
+ const ph=(j*.618034+(left?.5:0))%1,u=((time/per+ph)%1+1)%1,on=sstep(0,f,u)*(1-sstep(du,du+f,u));return BLINK.low+(1-BLINK.low)*on}
+function setLightMotion(v,sShip){const b=sstep(70,110,Math.abs(v));LU.uBlur.value=b;LU.uStr.value=1+b;LU.uPl.value=sShip;LU.uPlOn.value=1;LU.uRowOn.value=1}
+const pool=[];
+function poolRow(time,sc){pool.forEach(l=>l.intensity=0);const R=LROW;if(!R.n)return;const real=1-LU.uBlur.value;let li=0;
+ for(const sd of[1,-1]){const idx=Math.floor((sc-R.first)/R.sp);for(let k=-1;k<3;k++){const j=(((idx+k)%R.n)+R.n)%R.n;
+  const l=pool[li++];if(!l)return;const ls=R.first+j*R.sp,dp=wrapD(ls-sc,R.lap),dd=Math.abs(dp)/(2*R.sp),w=Math.max(0,1-dd*dd);
+  l.position.copy(LU.uLP.value[(sd>0?0:LMAX)+j]);l.color.copy(LCOL);l.distance=16;l.decay=2;
+  l.intensity=8*w*real*(1+.6*Math.exp(-(((dp-10)/26)**2)))*blinkAt(time,j,sd<0)}}}
+const KGLSL=`uniform vec3 uLP[${2*LMAX}];uniform float uLN,uLSp,uLF,uLap,uLE,uBlur,uStr,uPl,uPlOn,uRowOn,uGA,uGF,uGP,uKT;uniform vec2 uGS;uniform vec4 uBlk;uniform vec3 uLC;
+varying float vKS;varying vec3 vKW;
+float kbW(float d){return uLap>0.?d-floor(d/uLap+.5)*uLap:d;}
+float kbBlink(float j,float left){float per=max(uBlk.x,.05);float f=clamp(uBlk.z/per,1e-4,.5);float du=clamp(uBlk.y,f,1.-f);
+ float u=fract(uKT/per+fract(j*.618034+left*.5));float on=smoothstep(0.,f,u)*(1.-smoothstep(du,du+f,u));return mix(uBlk.w,1.,on);}
+float kbGlow(){if(uRowOn<.5||uLN<1.)return 0.;
+ float j0=floor((vKS-uLF)/uLSp+.5);float jj=uLap>0.?mod(j0,uLN):clamp(j0,0.,uLN-1.);
+ float off=distance(vKW,uLP[int(jj)])<=distance(vKW,uLP[${LMAX}+int(jj)])?0.:${LMAX}.;float left=off>0.?1.:0.;float tot=0.;
+ for(int k=-3;k<=3;k++){float j=j0+float(k);if(uLap>0.)j=mod(j,uLN);else if(j<0.||j>uLN-1.)continue;
+  float ls=uLF+j*uLSp;float dsr=kbW(vKS-ls);float ds=dsr/uGS.x;if(ds<0.)ds/=uStr;
+  vec3 v=vKW-uLP[int(j+off)];float dy=v.y;float perp2=max(dot(v,v)-dsr*dsr-dy*dy,0.);float dh=dy*uGS.y;
+  float d=sqrt(ds*ds+perp2+dh*dh);float win=clamp(1.-pow(d/16.,4.),0.,1.);win*=win;float att=win/max(d*d,.01);
+  float ndl=mix(clamp(-dy/max(d,1e-3),0.,1.),1.,uGF);float sh=1.,bo=1.;
+  if(uPlOn>.5){float dp=kbW(ls-uPl);float dd=abs(dp)/(2.*uLSp);sh=uGP>.5?1.:1.-max(0.,1.-dd*dd)*(1.-uBlur);float x=(dp-10.)/26.;bo=1.+.6*exp(-x*x);}
+  tot+=att*ndl*sh*bo*kbBlink(j,left);}
+ return tot*uLE*inversesqrt(.5+.5*uStr);}`;
+function kitGlow(m,o){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);
+ Object.assign(sh.uniforms,LU,{uKT:GU.uT,uGA:{value:o.amount},uGF:{value:o.facing||0},uGS:{value:new THREE.Vector2(...(o.shape||[1,1]))},uGP:{value:o.painted?1:0}});
+ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aS;varying float vKS;varying vec3 vKW;').replace('#include <project_vertex>','#include <project_vertex>\nvKS=aS;vKW=(modelMatrix*vec4(transformed,1.)).xyz;');
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+KGLSL).replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.rgb+=(material.diffuseColor*RECIPROCAL_PI+.015)*uLC*uGA*kbGlow();');
+ if(o.noPoint)sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )','#if 0'))};
+ m.customProgramCacheKey=()=>'kg'+JSON.stringify(o)+(prev?'m':'');return m}
+const MIR={tex:{value:null},mat:{value:new THREE.Matrix4()}};
+function addMirror(m,refl,f0){m.onBeforeCompile=sh=>{sh.uniforms.uMir=MIR.tex;sh.uniforms.uMirM=MIR.mat;sh.uniforms.uRefl={value:refl};sh.uniforms.uF0={value:f0};
+ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMW;').replace('#include <project_vertex>','#include <project_vertex>\nvMW=(modelMatrix*vec4(transformed,1.)).xyz;');
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMW;uniform sampler2D uMir;uniform mat4 uMirM;uniform float uRefl,uF0;')
+  .replace('#include <opaque_fragment>',`#include <opaque_fragment>
+  {vec4 mp=uMirM*vec4(vMW,1.);vec2 mu=mp.xy/mp.w+normal.xy*.035;float rg=roughnessFactor;float bl=.002+rg*.02;
+   vec3 m=texture2D(uMir,mu).rgb*.36+(texture2D(uMir,mu+vec2(bl,0.)).rgb+texture2D(uMir,mu-vec2(bl,0.)).rgb+texture2D(uMir,mu+vec2(0.,bl*1.6)).rgb+texture2D(uMir,mu-vec2(0.,bl*1.6)).rgb)*.16;
+   float ndv=clamp(dot(normalize(vViewPosition),normal),0.,1.);float fr=uF0+(1.-uF0)*pow(1.-ndv,5.);
+   gl_FragColor.rgb+=m*uRefl*fr*clamp(1.-rg*1.4,0.,1.);}`)}}
+
+/* ---- materiales de la meta: luz con destello, ola al pasar y luz que gira ---- */
+const MF={value:0};
+function mGlow(hex,base,o={}){return new THREE.ShaderMaterial({uniforms:{uT:GU.uT,uShip:GU.uShip,uFog:GU.uFog,uFogN:GU.uFogN,uFogF:GU.uFogF,uF:MF,uC:{value:new THREE.Color(hex)},uB:{value:base},uSeq:{value:o.seq||0},uRing:{value:o.ring||0},uFk:{value:o.fk??1}},side:THREE.DoubleSide,
+ vertexShader:`varying vec3 vW;varying vec2 vU;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`uniform float uT,uShip,uF,uB,uSeq,uRing,uFk,uFogN,uFogF;uniform vec3 uC,uFog;varying vec3 vW;varying vec2 vU;
+ void main(){float I=uB;float s=-vW.z;I+=uSeq*exp(-pow((s-uShip-4.)/7.,2.));
+  if(uRing>0.){float a=fract(vU.x-uT*.35);I+=uRing*(exp(-pow((a-.5)/.025,2.))+exp(-pow((fract(a+.5)-.5)/.025,2.)));}
+  float f=uF*uFk;vec3 c=uC*I*(1.+2.5*f);c=mix(c,vec3(1.,.94,.86)*max(I,1.)*3.,.7*f);
+  float d=length(vW-cameraPosition);c=mix(c,uFog,smoothstep(uFogN,uFogF,d));gl_FragColor=vec4(c,1.);}`})}
+function curtainMat(hex){return new THREE.ShaderMaterial({uniforms:{uT:GU.uT,uF:MF,uC:{value:new THREE.Color(hex)}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+ vertexShader:`varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float uT,uF;uniform vec3 uC;varying vec2 vU;
+ void main(){float ln=smoothstep(.82,1.,fract(vU.x*46.));float sc=exp(-pow((vU.y-fract(-uT*.45))/.025,2.));
+  float edge=smoothstep(0.,.06,vU.y)*smoothstep(1.,.9,vU.y);float a=(.05*ln+.1*sc*ln+.02)*edge;a+=uF*(.55*ln+.25)*edge;
+  gl_FragColor=vec4(mix(uC,vec3(1.),uF*.6)*a*1.8,1.);}`})}
+const M_DARK=new THREE.MeshStandardMaterial({color:0x1a1e26,metalness:.85,roughness:.34,envMapIntensity:1});
+const M_LIGHT=new THREE.MeshStandardMaterial({color:0xb4b9c2,metalness:.12,roughness:.55,envMapIntensity:.9});
+const M_GRAPH=new THREE.MeshStandardMaterial({color:0x2a2d33,metalness:.6,roughness:.45});
+
+/* ================= escena ================= */
+const fig=document.getElementById('fig');let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){document.getElementById('err').style.display='grid';throw e}
+renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;fig.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x140c07);scene.fog=new THREE.Fog(FOGC,FOG0,FOG1);
+const cam=new THREE.PerspectiveCamera(70,1,.1,5000);
+const comp=new EffectComposer(renderer);comp.addPass(new RenderPass(scene,cam));
+comp.addPass(new UnrealBloomPass(new THREE.Vector2(256,256),.75,.5,.9));comp.addPass(new OutputPass());
+const mirRT=new THREE.WebGLRenderTarget(512,512,{type:THREE.HalfFloatType});MIR.tex.value=mirRT.texture;
+function size(){const w=fig.clientWidth,h=fig.clientHeight,pr=renderer.getPixelRatio();renderer.setSize(w,h,false);comp.setSize(w,h);mirRT.setSize(Math.round(w*pr*.5),Math.round(h*pr*.5));cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(fig);
+{const es=new THREE.Scene();es.add(new THREE.Mesh(new THREE.SphereGeometry(100,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,
+  vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.012,.016,.03),hz=vec3(.16,.085,.04),lo=vec3(.03,.02,.015);
+   vec3 c=h>0.?mix(hz,top,pow(clamp(h,0.,1.),.45)):mix(hz,lo,clamp(-h*4.,0.,1.));gl_FragColor=vec4(c,1.);}`})));
+ const r=rng(3);for(let k=0;k<40;k++){const a=r()*6.283,m=new THREE.Mesh(new THREE.PlaneGeometry(4+r()*10,1+r()*8),new THREE.MeshBasicMaterial({color:new THREE.Color(k%3?0xff9d32:0x36e7ff).multiplyScalar(.6+r()*1.4),side:THREE.DoubleSide}));
+  m.position.set(Math.cos(a)*80,-5+r()*25,Math.sin(a)*80);m.lookAt(0,m.position.y,0);es.add(m)}
+ scene.environment=new THREE.PMREMGenerator(renderer).fromScene(es,.03).texture}
+scene.add(new THREE.HemisphereLight(0x2a3550,0x1a0f08,.35));
+{const d=new THREE.DirectionalLight(0x8fa6d8,.35);d.position.set(-300,400,200);scene.add(d)}
+{const N=256,cv=document.createElement('canvas');cv.width=cv.height=N;const cx=cv.getContext('2d');cx.fillStyle='#04060a';cx.fillRect(0,0,N,N);const r=rng(17);
+ for(let y=0;y<64;y++)for(let x=0;x<16;x++){if(r()<.2){const c=r();cx.fillStyle=c<.6?`rgba(255,${150+r()*60|0},${60+r()*40|0},${.5+r()*.5})`:c<.85?`rgba(80,220,255,${.5+r()*.5})`:`rgba(200,210,255,${.4+r()*.4})`;cx.fillRect(x*16+3,y*4+1,10,2)}}
+ const wt=new THREE.CanvasTexture(cv);wt.colorSpace=THREE.SRGBColorSpace;wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(2,4);
+ const n=260,m=new THREE.MeshStandardMaterial({color:0x07090d,roughness:.7,metalness:.3,emissive:0xffffff,emissiveMap:wt,emissiveIntensity:.6});
+ const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),m,n),o=new THREE.Object3D(),rr=rng(29);
+ for(let k=0;k<n;k++){const a=rr()*Math.PI*2,d=560+rr()*1500,w=30+rr()*80,h=200+rr()*700;o.position.set(Math.cos(a)*d,-320+h/2,-L/2+Math.sin(a)*d*1.15);o.scale.set(w,h,w*(.6+rr()*.8));o.updateMatrix();im.setMatrixAt(k,o.matrix)}
+ scene.add(im)}
+const slab=new THREE.Group();scene.add(slab);
+{const gb=new GB();for(const sd of[1,-1])sweep(gb,[[SLAB,0],[SLAB,-1.5],[SLAB-3,-2.1],[0,-2.1]],sd,0,TOT,3,{keepBottom:true});
+ slab.add(new THREE.Mesh(gb.geo(),new THREE.MeshStandardMaterial({color:0x0b0d11,roughness:.55,metalness:.7})));
+ const gl=new GB();for(const sd of[1,-1])sweep(gl,[[SLAB+.01,-.55],[SLAB+.01,-.7]],sd,0,TOT,3,{n:[1,0],keepBottom:true});slab.add(new THREE.Mesh(gl.geo(),glowMat(0xff9d32,1.4)))}
+setLightRow(0,TOT);
+
+/* ================= suelo, pianos A, barrera B ================= */
+const FLOOR=[];
+function buildFloor(k){const t=floorTex(k),g=new THREE.Group(),gb=new GB();
+ for(const s of samples(0,TOT,2).slice(0,-1)){const sb=Math.min(TOT,s+2);gb.quad(W(s,-SLAB,0),W(s,SLAB,0),W(sb,SLAB,0),W(sb,-SLAB,0),UP,[-SLAB,s,SLAB,s,SLAB,sb,-SLAB,sb],[s,s,sb,sb])}
+ for(const tx of[t.map,t.normal,t.rough])tx.repeat.set(1/t.tile,1/t.tile);
+ const P0=[{refl:1.25,f0:.09,ns:1.1},{refl:.5,f0:.05,ns:.8}][k];
+ const m=new THREE.MeshStandardMaterial({map:t.map,normalMap:t.normal,normalScale:new THREE.Vector2(P0.ns,P0.ns),roughnessMap:t.rough,roughness:1,metalness:k?.15:.3,envMapIntensity:k?.7:.5});
+ addMirror(m,P0.refl,P0.f0);kitGlow(m,{amount:1});g.add(new THREE.Mesh(gb.geo(),m));
+ const ge=new GB();for(const sd of[1,-1])sweep(ge,[[19.82,0],[19.98,0]],sd,0,TOT,3,{dy:.006,n:[0,1],keepBottom:true});
+ g.add(new THREE.Mesh(ge.geo(),glowMat(k?0xcfe4ff:0x36e7ff,k?1.7:2.4,{wave:k?1:1.5})));
+ if(k===0){const gl=new GB();for(const x of[-6.67,6.67])for(let s=0;s<TOT-5;s+=10)sweep(gl,[[x-.09,0],[x+.09,0]],1,s,s+5,5,{dy:.006,n:[0,1],keepBottom:true});g.add(new THREE.Mesh(gl.geo(),glowMat(0x245bff,1.6,{wave:2})))}
+ return g}
+{const KP=[[K0,0],[K0+.12,.07],[K1-.28,.13],[K1,0]],ga=new GB(),gb2=new GB(),gs=new GB();
+ for(const z of KERBS){const bl=samples(z.s0,z.s1,2.5);for(let b=0;b<bl.length-1;b++){sweep(b%2?gb2:ga,KP,z.side,bl[b],bl[b+1],1.25);sweep(gs,KP,z.side,bl[b+1]-.07,bl[b+1]+.07,.14,{dy:.006})}}
+ const mA=kitGlow(new THREE.MeshPhysicalMaterial({color:0xff6a10,roughness:.35,metalness:.05,clearcoat:1,clearcoatRoughness:.12}),{amount:1});
+ const mB=kitGlow(new THREE.MeshPhysicalMaterial({color:0x1b1e24,roughness:.4,metalness:.5,clearcoat:1,clearcoatRoughness:.15}),{amount:1});
+ scene.add(new THREE.Mesh(ga.geo(),mA),new THREE.Mesh(gb2.geo(),mB),new THREE.Mesh(gs.geo(),glowMat(0xff9d32,.9,{kerb:2.6})))}
+{const WP=[[BAR,0],[BAR,1.25],[BAR+.08,1.42],[BAR+.08,1.5],[BAR,1.56],[BAR,2.66],[BAR+.08,2.8],[BAR+.08,2.88],[BAR,2.92],[BAR+.03,2.95],[BAR+.45,2.96],[BAR+.55,2.88],[BAR+.55,0]];
+ const t=wallTex(),gb=new GB();for(const sd of[1,-1])sweep(gb,WP,sd,0,TOT,2,{ccw:true});
+ for(const tx of[t.map,t.normal,t.rough])tx.repeat.set(1/4,1/4);
+ const m=kitGlow(new THREE.MeshStandardMaterial({map:t.map,normalMap:t.normal,roughnessMap:t.rough,roughness:1,metalness:.1,envMapIntensity:.9}),{amount:.35,facing:1,shape:[1.3,3],painted:1,noPoint:1});
+ scene.add(new THREE.Mesh(gb.geo(),m));
+ const gl=new GB();for(const sd of[1,-1])sweep(gl,[[BAR+.04,1.3],[BAR+.075,1.38]],sd,0,TOT,2,{n:[-.9,.4]});scene.add(new THREE.Mesh(gl.geo(),glowMat(0x3b6cff,2.2,{wave:1.6})));
+ const gc=new GB();for(const cv of CURVES){const sd=-cv.ins;for(let s=cv.a+8;s<cv.a+cv.len-6;s+=6){for(const off of[-.45,.45]){
+  const arm=(z0,y0,z1,y1)=>{const th=.13,dz=z1-z0,dy=y1-y0,l=Math.hypot(dz,dy),pz=-dy/l*th,py=dz/l*th,X=sd*(BAR-.015);
+   gc.quad(W(s+off+z0-pz,X,y0-py),W(s+off+z1-pz,X,y1-py),W(s+off+z1+pz,X,y1+py),W(s+off+z0+pz,X,y0+py),new V3(-RT(s).x*sd,0,-RT(s).z*sd),[0,0,0,0,0,0,0,0],[s,s,s,s])};
+  arm(-.45,1.02,.25,.66);arm(.25,.66,-.45,.30)}}}
+ scene.add(new THREE.Mesh(gc.geo(),glowMat(0xff8a2a,.7,{mode:1})))}
+for(let i=0;i<8;i++){const l=new THREE.PointLight(0xffffff,0,16,2);scene.add(l);pool.push(l)}
+
+/* ================= META =================
+   Coordenadas locales: x lateral (derecha +), y altura, z a lo largo (z+ = lado por el que llega la nave).
+   En la recta 1 el marco de la pista coincide con el del mundo, así que s = −z del mundo. */
+const MG=new THREE.Group();MG.position.copy(P(S));scene.add(MG);
+function box(g,x,y,z,sx,sy,sz,m){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);g.add(o);return o}
+function beam(g,a,b,sx,sy,m,up){const d=b.clone().sub(a),l=d.length(),o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,l),m);o.position.copy(a).add(b).multiplyScalar(.5);
+ o.up.copy(up||(Math.abs(d.clone().normalize().z)>.9?new V3(0,1,0):new V3(0,0,1)));o.lookAt(b);g.add(o);return o}
+function screenTex(w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return{cv,cx:cv.getContext('2d'),t}}
+const SCREENS=[];
+function screen(g,w,h,x,y,z,ry,kind,pxw){const st=screenTex(pxw,Math.round(pxw*h/w));const m=new THREE.MeshBasicMaterial({map:st.t,color:new THREE.Color(1.5,1.5,1.5),toneMapped:true});
+ const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.position.set(x,y,z);o.rotation.y=ry;g.add(o);SCREENS.push({...st,m,kind,g});return o}
+
+const METAS=[];
+/* A · Puente pantalla */
+METAS[0]=()=>{const g=new THREE.Group();
+ for(const sx of[-1,1]){box(g,sx*25.6,-6.5,0,3.4,47,3.4,M_DARK);
+  for(const z of[-1.1,1.1])box(g,sx*23.88,8,z,.06,16,.22,mGlow(0x36e7ff,1.6,{seq:2}));
+  box(g,sx*25.6,16.6,0,3.8,.25,3.8,mGlow(0xff9d32,1.6))}
+ box(g,0,13.3,0,54.6,5.6,4.4,M_DARK);
+ box(g,0,10.46,1.7,48,.08,.25,mGlow(0x36e7ff,1.5,{seq:3}));box(g,0,10.46,-1.7,48,.08,.25,mGlow(0x36e7ff,1.5,{seq:3}));
+ box(g,0,16.14,2.15,54.6,.18,.12,mGlow(0xff9d32,1.8));box(g,0,16.14,-2.15,54.6,.18,.12,mGlow(0xff9d32,1.8));
+ screen(g,46,4.4,0,13.3,2.21,0,'wide',1024);screen(g,46,4.4,0,13.3,-2.21,Math.PI,'wide',1024);
+ return g};
+/* B · Anillo doble */
+let shock=null;
+METAS[1]=()=>{const g=new THREE.Group(),RR=28,CY=6;
+ for(const z of[-2.6,2.6]){const r=new THREE.Mesh(new THREE.TorusGeometry(RR,1.05,14,120),M_DARK);r.position.set(0,CY,z);g.add(r);
+  const gl=new THREE.Mesh(new THREE.TorusGeometry(RR-1.08,.16,8,160),mGlow(0x36e7ff,1.3,{ring:3}));gl.position.set(0,CY,z);g.add(gl);
+  const go=new THREE.Mesh(new THREE.TorusGeometry(RR+1.06,.1,6,160),mGlow(0x245bff,1.4));go.position.set(0,CY,z);g.add(go)}
+ for(let k=0;k<16;k++){const a=k/16*Math.PI*2,x=Math.cos(a)*RR,y=CY+Math.sin(a)*RR;box(g,x,y,0,1.2,1.2,5.2,M_GRAPH);
+  if(k%2===0){const n=box(g,x*.955,CY+(y-CY)*.955,0,.5,.5,1.2,mGlow(0xff9d32,1.8));n.rotation.z=a}}
+ beam(g,new V3(0,CY-RR,0),new V3(0,-70,0),2.4,2.4,M_DARK);
+ shock=new THREE.Mesh(new THREE.TorusGeometry(RR-1.2,.35,6,140),new THREE.MeshBasicMaterial({color:new THREE.Color(.6,1.6,2),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+ shock.position.set(0,CY,0);g.add(shock);return g};
+/* C · Monolitos y cortina */
+METAS[2]=()=>{const g=new THREE.Group();
+ for(const sx of[-1,1]){const a=new V3(sx*27,-12,0),b=new V3(sx*18.5,20,0),d=b.clone().sub(a).normalize(),nin=new V3(-d.y*sx,d.x*sx,0);if(nin.x*sx>0)nin.negate();
+  beam(g,a,b,2.3,6.2,M_LIGHT,new V3(0,0,1));
+  const o=nin.clone().multiplyScalar(1.17);beam(g,a.clone().add(o),b.clone().add(o),.08,.3,mGlow(0x36e7ff,2,{seq:2}),new V3(0,0,1));
+  for(const z of[-2.6,2.6]){const oz=new V3(0,0,z);beam(g,a.clone().add(oz).add(nin.clone().multiplyScalar(1.12)),b.clone().add(oz).add(nin.clone().multiplyScalar(1.12)),.06,.12,mGlow(0xff9d32,1.4),new V3(0,0,1))}
+  box(g,sx*18.5,20.3,0,3,.6,6.6,M_GRAPH)}
+ box(g,0,19.2,0,37,.9,1.2,M_DARK);
+ for(let i=0;i<24;i++){const x=-17.25+i*1.5;box(g,x,19.2,.62,1.35,.7,.06,i%2?mGlow(0xffffff,1.9):M_GRAPH);box(g,x,19.2,-.62,1.35,.7,.06,i%2?M_GRAPH:mGlow(0xffffff,1.9))}
+ const c=new THREE.Mesh(new THREE.PlaneGeometry(37,18.6),curtainMat(0x36e7ff));c.position.set(0,9.6,0);g.add(c);
+ return g};
+/* D · Galería de costillas */
+METAS[3]=()=>{const g=new THREE.Group(),Wd=24.5,pr=[[-Wd,-9],[-Wd,7],[-.55*Wd,13],[.55*Wd,13],[Wd,7],[Wd,-9]];
+ const zs=[-12,-8,-4,0,4,8,12];
+ for(const z of zs){const mid=z===0;for(let i=0;i<pr.length-1;i++){const a=new V3(pr[i][0],pr[i][1],z),b=new V3(pr[i+1][0],pr[i+1][1],z);beam(g,a,b,mid?1.3:.9,1.4,mid?M_DARK:M_LIGHT,new V3(0,0,1));
+   const sh=v=>{const c=new V3(0,4,z),dd=c.sub(v);dd.z=0;return v.clone().add(dd.normalize().multiplyScalar(.75))};
+   const ai=sh(a),bi=sh(b);if(Math.max(a.y,b.y)>2.9)beam(g,new V3(ai.x,Math.max(ai.y,3),z),new V3(bi.x,Math.max(bi.y,3),z),.1,mid?.35:.2,mGlow(mid?0xff9d32:0x36e7ff,mid?1.8:.7,{seq:mid?1:3.5}),new V3(0,0,1))}}
+ for(const p of[pr[2],pr[3],pr[1],pr[4]])beam(g,new V3(p[0],p[1]+.6,-12.6),new V3(p[0],p[1]+.6,12.6),.6,.6,M_GRAPH);
+ for(const p of[pr[2],pr[3]])beam(g,new V3(p[0],p[1]+.95,-12.6),new V3(p[0],p[1]+.95,12.6),.12,.08,mGlow(0x245bff,1.6,{seq:2}));
+ return g};
+/* E · Torre voladiza */
+METAS[4]=()=>{const g=new THREE.Group();
+ box(g,30,3,0,6,34,6,M_LIGHT);box(g,30,20.4,0,6.6,.8,6.6,M_GRAPH);
+ for(const z of[-3.02,3.02])for(const x of[27.5,32.5])box(g,x,6,z,.25,26,.05,mGlow(0x36e7ff,1.5,{seq:1.5}));
+ box(g,27.02,8,0,.05,20,.4,mGlow(0x36e7ff,1.8,{seq:2}));
+ const bc=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,1.2,12),mGlow(0xff9d32,2.6));bc.position.set(30,21.4,0);g.add(bc);
+ const x0=27,x1=-23,top=y=>15.6,bot=x=>11+2.4*(x0-x)/(x0-x1);
+ for(const z of[-1.7,1.7]){beam(g,new V3(x0,top(),z),new V3(x1,top(),z),.55,.55,M_DARK);beam(g,new V3(x0,bot(x0),z),new V3(x1,bot(x1),z),.55,.55,M_DARK);
+  for(let x=x0,k=0;x>x1;x-=5,k++){const xn=Math.max(x1,x-5);beam(g,new V3(x,bot(x),z),new V3(x,top(),z),.3,.3,M_GRAPH);beam(g,new V3(x,k%2?bot(x):top(),z),new V3(xn,k%2?top():bot(xn),z),.25,.25,M_GRAPH)}}
+ for(let x=x0;x>=x1;x-=5){beam(g,new V3(x,top(),-1.7),new V3(x,top(),1.7),.3,.3,M_GRAPH)}
+ box(g,(x0+x1)/2,15.95,0,50,.12,3.2,M_GRAPH);
+ beam(g,new V3(x0,bot(x0)-.32,0),new V3(x1,bot(x1)-.32,0),.18,.08,mGlow(0x36e7ff,1.5,{seq:3}));
+ box(g,x1-.4,13.6,0,.8,4.8,4,mGlow(0xff9d32,2.2));
+ box(g,11.5,8.3,0,17,5,.6,M_DARK);for(const x of[4.5,18.5]){beam(g,new V3(x,bot(x),-1.7),new V3(x,bot(x),1.7),.25,.25,M_GRAPH);for(const z of[-.22,.22])beam(g,new V3(x,10.8,z),new V3(x,bot(x)-.125,z),.08,.08,M_GRAPH)}
+ screen(g,16.2,4.4,11.5,8.3,.31,0,'board',512);screen(g,16.2,4.4,11.5,8.3,-.31,Math.PI,'board',512);
+ return g};
+
+const DESC_M=['<b>A · Puente pantalla.</b> Dos torres oscuras de 3,4 m, por fuera de la barrera (a 25,6 m del eje), que bajan hasta perderse bajo la pista, y un puente de 54 m a 10,5–16 m de altura. Por las dos caras lleva una pantalla de 46 × 4,4 m: muestra VECTORY y, al cruzar, la vuelta y el tiempo. Franjas cian en las caras de dentro de las torres y bajo el puente que se encienden al pasar la nave; cantos naranja arriba. El semáforo colgaría bajo el puente.',
+ '<b>B · Anillo doble.</b> Dos anillos de metal oscuro de 28 m de radio, separados 5,2 m, centrados a 6 m de altura: la pista pasa por dentro y la parte de abajo se hunde bajo la losa, sujeta por un pilar que baja al vacío. Por dentro, un aro de luz cian con dos chispas que dan vueltas sin parar; por fuera, un fino aro azul y 8 nodos naranja. Al cruzar, una onda de luz sale del anillo y se abre. El semáforo iría en lo alto del anillo.',
+ '<b>C · Monolitos y cortina.</b> Dos hojas de panel claro (como la barrera B) que salen de debajo de la pista a 27 m y se inclinan hacia dentro hasta 18,5 m a 20 m de altura, unidas por un travesaño con una fila de luces en ajedrez blanco y negro (la bandera de cuadros, sin pintar nada en el suelo). Entre ellas, una cortina de láser cian muy tenue que barre de arriba abajo y que destella entera al cruzarla. El semáforo iría en el travesaño.',
+ '<b>D · Galería de costillas.</b> Siete costillas de perfil hexagonal cada 4 m, en paneles claros, que forman un pasillo de 24 m; la del centro es oscura y naranja y marca la línea. Por dentro de cada costilla corre una franja de luz que se enciende al paso de la nave, así que se ve una ola que te acompaña; por arriba, largueros con luz azul. El semáforo iría en la costilla de entrada.',
+ '<b>E · Torre voladiza.</b> Una torre de control clara a la derecha (6 m de lado, 21 m de alto, con baliza naranja) y un brazo en celosía de 50 m que cruza la pista en voladizo, sin apoyo al otro lado, y acaba en una luz naranja. Del brazo cuelga un marcador de 16 × 4,4 m por las dos caras con la vuelta, el último tiempo y la mejor vuelta. Franja cian bajo el brazo que se enciende al pasar. El semáforo colgaría del brazo, junto al marcador.'];
+const DESC_A=['<b>0 · Actual.</b> El synthwave que elegiste: acorde de sintes con el filtro que se abre, arpegio corto con eco y golpe grave. Queda para comparar.',
+ '<b>S1 · Fanfarria.</b> Tres golpes de metales sintéticos que suben (Fa, Sol y La mayor) y una caja con la reverb cortada de los 80 en el último. Triunfal, de cruzar la meta.',
+ '<b>S2 · Arpegio largo (elegido).</b> Volumen rebajado un 35 % y con las notas altas del arpegio algo más suaves; además hay un limitador en la salida para que ningún cruce dé picos. Un pad de La menor por debajo y un arpegio de 8 notas que sube dos octavas muy rápido, con eco que salta de un oído al otro.',
+ '<b>S3 · Pad y campana.</b> Un pad ancho que crece, dos notas de campana agudas y un brillo muy alto, con mucha reverb. El más suave y atmosférico.',
+ '<b>S4 · Drive.</b> Bombo, bajo en octavas, un golpe de acorde brillante con eco y la caja cortada. El más corto y con más pegada, estilo outrun.',
+ '<b>S5 · Lead que sube.</b> Una melodía de sintetizador que se desliza de Mi a La con vibrato y eco de lado a lado, sobre un acorde corto. La más «de himno».'];
+
+/* ================= SEMÁFOROS (cuelgan del brazo de la torre E, centrados en x = −9) ================= */
+const SX=-9,armBot=x=>11+2.4*(27-x)/50,OR=new THREE.Color(0xff9d32),CY=new THREE.Color(0x36e7ff),RED=new THREE.Color(0xff2a14);
+const lampMat=()=>new THREE.MeshBasicMaterial({color:0x000000,side:THREE.DoubleSide});
+function hang(g,x,yTop){beam(g,new V3(x,yTop,0),new V3(x,armBot(x)+.05,0),.14,.14,M_GRAPH)}
+const SEMS=[
+ /* A · F1 clásico: caja negra con viseras, 5 columnas de 2 luces rojas; salida = se apagan */
+ ()=>{const g=new THREE.Group(),L=[];box(g,SX,10.3,0,11.2,2.6,.7,M_DARK);for(const x of[SX-4,SX+4]){beam(g,new V3(x,armBot(x),-1.7),new V3(x,armBot(x),1.7),.25,.25,M_GRAPH);for(const z of[-.22,.22])beam(g,new V3(x,11.6,z),new V3(x,armBot(x)-.125,z),.08,.08,M_GRAPH)}
+  for(let i=0;i<5;i++){const x=SX+(i-2)*2.1;box(g,x,10.3,.42,1.7,2.3,.06,M_GRAPH);
+   for(const y of[10.85,9.75]){const m=lampMat();for(const z of[.46,-.46]){const o=new THREE.Mesh(new THREE.CircleGeometry(.4,24),m);o.position.set(x,y,z);if(z<0)o.rotation.y=Math.PI;g.add(o)}
+    box(g,x,y+.48,.62,.95,.06,.45,M_DARK);L.push([m,i])}}
+  g.userData.upd=(n,gf)=>{for(const [m,i] of L)m.color.copy(RED).multiplyScalar(i<n?4.5:.05)};return g},
+ /* B · Octógonos: los de la spec, ya con material: marco grafito, 5 octógonos naranja con aros; salida = destello cian */
+ ()=>{const g=new THREE.Group(),L=[];box(g,SX,10.3,0,11.6,2.5,.5,M_GRAPH);hang(g,SX-4.5,11.55);hang(g,SX+4.5,11.55);
+  const fr=new THREE.Mesh(new THREE.EdgesGeometry(new THREE.BoxGeometry(11.7,2.6,.56)),new THREE.LineBasicMaterial({color:new THREE.Color(0x36e7ff).multiplyScalar(.9)}));fr.position.set(SX,10.3,0);g.add(fr);
+  for(let i=0;i<5;i++){const x=SX+(i-2)*2.15,m=lampMat(),r=lampMat();for(const z of[.27,-.27]){const o=new THREE.Mesh(new THREE.CircleGeometry(.78,8),m);o.position.set(x,10.3,z);o.rotation.z=Math.PI/8;if(z<0)o.rotation.y=Math.PI;g.add(o);
+    for(const k of[.55,.3]){const q=new THREE.Mesh(new THREE.RingGeometry(.78*k-.05,.78*k,8),r);q.position.set(x,10.3,z+(z>0?.01:-.01));q.rotation.z=Math.PI/8;if(z<0)q.rotation.y=Math.PI;g.add(q)}}L.push([m,r,i])}
+  g.userData.upd=(n,gf)=>{for(const [m,r,i] of L){if(gf>0){m.color.copy(CY).multiplyScalar(.3+4.5*gf);r.color.setScalar(.3+5*gf)}else if(i<n){m.color.copy(OR).multiplyScalar(3.2);r.color.setRGB(4,3.2,2.2)}else{m.color.copy(OR).multiplyScalar(.12);r.color.copy(OR).multiplyScalar(.06)}}};return g},
+ /* C · Barra LED: barra fina de 16 m con 5 tramos de 6 LED que se llenan; salida = toda cian con un barrido del centro hacia fuera */
+ ()=>{const g=new THREE.Group(),L=[];box(g,SX,11.1,0,16.6,.9,.45,M_DARK);hang(g,SX-6,11.55);hang(g,SX+6,11.55);
+  for(let i=0;i<30;i++){const x=SX-7.9+i*(15.8/29),m=lampMat();for(const z of[.235,-.235]){const o=new THREE.Mesh(new THREE.PlaneGeometry(.4,.5),m);o.position.set(x,11.1,z);if(z<0)o.rotation.y=Math.PI;g.add(o)}L.push([m,Math.floor(i/6),Math.abs(x-SX)/8])}
+  g.userData.upd=(n,gf,tg)=>{for(const [m,sg,dx] of L){if(gf>0){const w=Math.exp(-(((dx-tg*2.2)/.18)**2));m.color.copy(CY).multiplyScalar(.4+3.5*gf+4*w)}else m.color.copy(OR).multiplyScalar(sg<n?3.6:.08)}};return g},
+ /* D · Aros: 5 aros colgados de cables; se encienden en naranja; salida = destello cian y un latido de tamaño */
+ ()=>{const g=new THREE.Group(),L=[];beam(g,new V3(SX-5,11.9,0),new V3(SX+5,11.9,0),.25,.25,M_GRAPH);hang(g,SX-4.5,12);hang(g,SX+4.5,12);
+  for(let i=0;i<5;i++){const x=SX+(i-2)*2.3,m=lampMat(),o=new THREE.Group();o.position.set(x,10.2,0);
+   o.add(new THREE.Mesh(new THREE.TorusGeometry(.9,.16,10,40),M_DARK));const gl=new THREE.Mesh(new THREE.TorusGeometry(.9,.09,8,40),m);gl.position.z=.09;o.add(gl);const gb=gl.clone();gb.position.z=-.09;o.add(gb);g.add(o);
+   beam(g,new V3(x,11.1,0),new V3(x,11.9,0),.05,.05,M_GRAPH);L.push([m,i,o])}
+  g.userData.upd=(n,gf)=>{for(const [m,i,o] of L){if(gf>0){m.color.copy(CY).multiplyScalar(.3+5*gf);o.scale.setScalar(1+.25*gf)}else{o.scale.setScalar(1);m.color.copy(OR).multiplyScalar(i<n?4:.07)}}};return g},
+ /* E · Cuenta en el marcador: 5 pilotos cuadrados y el marcador de la meta hace la cuenta 5-4-3-2-1 y GO */
+ ()=>{const g=new THREE.Group(),L=[];box(g,SX,11.2,0,8.6,1.3,.45,M_DARK);hang(g,SX-3,11.85);hang(g,SX+3,11.85);
+  for(let i=0;i<5;i++){const x=SX+(i-2)*1.6,m=lampMat();for(const z of[.235,-.235]){const o=new THREE.Mesh(new THREE.PlaneGeometry(.95,.95),m);o.position.set(x,11.2,z);if(z<0)o.rotation.y=Math.PI;g.add(o)}L.push([m,i])}
+  g.userData.upd=(n,gf)=>{for(const [m,i] of L)m.color.copy(gf>0?CY:OR).multiplyScalar(gf>0?.3+4.5*gf:i<n?3.6:.08)};return g}];
+const DESC_L=['<b>A · F1 clásico (elegido).</b> Caja negra de 11 × 2,6 m con 5 columnas de 2 luces rojas redondas y viseras, como las de F1. Se encienden por columnas y, en la salida, simplemente se apagan: sin destello. Con la cuenta en el marcador de la E: READY, 5-4-3-2-1 y GO en cian.',
+ '<b>B · Octógonos.</b> El de la spec, ya con material: marco grafito con canto cian, 5 octógonos naranja con dos aros dentro. En la salida, destello cian de 0,7 s.',
+ '<b>C · Barra LED.</b> Una barra fina de 16,6 m con 30 LED en 5 tramos que se van llenando en naranja. En la salida se pone cian entera y un barrido sale del centro hacia los lados.',
+ '<b>D · Aros.</b> Cinco aros de metal oscuro colgados de cables, con luz por dentro. Se encienden en naranja; en la salida destellan en cian y laten un poco más grandes.',
+ '<b>E · Cuenta en el marcador.</b> Cinco pilotos cuadrados pequeños y, sobre todo, el marcador de la meta hace la cuenta: READY, 5, 4, 3, 2, 1 y GO en cian.'];
+const DESC_O=['<b>1 · Pitidos.</b> El clásico de juego arcade: un pitido corto por luz y uno largo y más agudo en la salida.',
+ '<b>2 · Synth grave.</b> Cada luz es un golpe de sintetizador grave con el filtro que se abre; la salida, un acorde de La menor con barrido y un grave que retumba.',
+ '<b>3 · Relé eléctrico.</b> Cada luz es un clac de relé con zumbido eléctrico; la salida, un zap con descarga y chisporroteo en estéreo.',
+ '<b>4 · Latido.</b> Golpes graves que suben un poco de tono y de fuerza en cada luz, con una subida de tensión por debajo; la salida, un impacto de cine.',
+ '<b>5 · Arpegio.</b> Cada luz toca la siguiente nota de La menor (La, Do, Mi, Sol, La) con eco de lado a lado; la salida, el arpegio entero hacia arriba con su acorde, de la familia del sonido de meta.'];
+
+/* ================= PARRILLAS: 8 puestos, impares a la izquierda (x −10) y pares a la derecha (x +10), de 12 a 68 m detrás de la meta ================= */
+const SLOTS=[...Array(8)].map((_,i)=>({n:i+1,d:12+8*i,x:i%2?10:-10}));
+function numTex(n,col,bg){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');if(bg){x.fillStyle=bg;x.fillRect(0,0,128,128)}x.fillStyle=col;x.font='900 104px Orbitron, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(n),64,70);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+const addM=(c)=>new THREE.MeshBasicMaterial({color:c,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+function floorNum(g,n,x,z,w,y){const m=addM(0xffffff);m.map=numTex(n,'#fff');const o=new THREE.Mesh(new THREE.PlaneGeometry(w,w),m);o.rotation.x=-Math.PI/2;o.position.set(x,y||.02,z);g.add(o);return m}
+function frameRect(g,x,z,w,l,th,y,m){for(const [px,pz,sx,sz] of[[x,z-l/2,w,th],[x,z+l/2,w,th],[x-w/2,z,th,l],[x+w/2,z,th,l]]){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,.01,sz),m);o.position.set(px,y,pz);g.add(o)}}
+const CYC=new THREE.Color(0x36e7ff),WH=new THREE.Color(1,1,1),ORC=new THREE.Color(0xff9d32);
+const fadeOut=(tg,dur)=>tg<0?1:Math.max(0,1-tg/dur);
+const GRIDS=[
+ /* A · Marcos de luz (spec actual): marco de 4,6 × 7,4 m y número en el suelo; el tuyo en blanco; se apagan en 0,5 s */
+ ()=>{const g=new THREE.Group(),S_=[];for(const sl of SLOTS){const fm=addM(0),nm=floorNum(g,sl.n,sl.x,sl.d-5.1,2.2);frameRect(g,sl.x,sl.d,4.6,7.4,.14,.02,fm);
+   const nose=new THREE.Mesh(new THREE.BoxGeometry(4.6,.01,.35),fm);nose.position.set(sl.x,.02,sl.d-3.7);g.add(nose);S_.push({sl,fm,nm})}
+  g.userData.upd=(tg,ps)=>{const k=fadeOut(tg,.5);for(const o of S_){const c=o.sl.n===ps?WH:CYC,b=(o.sl.n===ps?1.6:1.1)*k;o.fm.color.copy(c).multiplyScalar(b);o.nm.color.copy(c).multiplyScalar(b*.9)}};return g},
+ /* B · Plataformas: losa grafito de 4,8 × 7,8 m y 7 cm con canto de luz y número; en el GO destella y se hunde a ras del suelo */
+ ()=>{const g=new THREE.Group(),S_=[];for(const sl of SLOTS){const p=new THREE.Group();p.position.set(sl.x,0,sl.d);g.add(p);
+   const slab=new THREE.Mesh(new THREE.BoxGeometry(4.8,.07,7.8),M_GRAPH);slab.position.y=.035;p.add(slab);const rm=addM(0);
+   for(const [px,pz,sx,sz] of[[0,-3.9,4.8,.08],[0,3.9,4.8,.08],[-2.4,0,.08,7.8],[2.4,0,.08,7.8]]){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,.03,sz),rm);o.position.set(px,.06,pz);p.add(o)}
+   const tip=new THREE.Mesh(new THREE.BoxGeometry(1.4,.02,.5),rm);tip.position.set(0,.075,-3.4);p.add(tip);
+   const nm=floorNum(p,sl.n,0,2.4,1.6,.075);S_.push({sl,p,rm,nm})}
+  g.userData.upd=(tg,ps)=>{for(const o of S_){const me=o.sl.n===ps,c=me?WH:CYC;let b=me?1.5:1,y=0;
+    if(tg>=0){const fl=tg<.15?1+3*(1-tg/.15):0;b=tg<.15?b*fl:b*Math.max(0,1-(tg-.15)/.45);y=-.072*Math.min(1,tg/.4)}
+    o.p.position.y=y;o.rm.color.copy(c).multiplyScalar(b);o.nm.color.copy(c).multiplyScalar(b*.8)}};return g},
+ /* C · Pinzas: dos brazos que salen del suelo y sujetan la nave por los lados con imanes naranja; en el GO se abren y se esconden */
+ ()=>{const g=new THREE.Group(),S_=[];for(const sl of SLOTS){const arms=[];const mm=addM(0);
+   for(const sd of[-1,1]){const a=new THREE.Group();a.position.set(sl.x+sd*2.75,0,sl.d);g.add(a);const piv=new THREE.Group();a.add(piv);
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.35,1,.5),M_DARK);post.position.y=.5;piv.add(post);
+    const pad=new THREE.Mesh(new THREE.BoxGeometry(.7,.28,1.8),M_LIGHT);pad.position.set(-sd*.4,.75,0);piv.add(pad);
+    const mg=new THREE.Mesh(new THREE.BoxGeometry(.04,.16,1.5),mm);mg.position.set(-sd*.76,.75,0);piv.add(mg);
+    const base=new THREE.Mesh(new THREE.BoxGeometry(.9,.03,2.2),M_GRAPH);base.position.y=.015;a.add(base);arms.push({piv,sd})}
+   const nm=floorNum(g,sl.n,sl.x,sl.d-5,1.8);S_.push({sl,arms,mm,nm})}
+  g.userData.upd=(tg,ps)=>{for(const o of S_){const me=o.sl.n===ps;let b=me?1.8:1.2,c=me?WH:ORC,k=0;
+    if(tg>=0){k=Math.min(1,tg/.35);b=tg<.12?3.5:b*Math.max(0,1-(tg-.12)/.3);c=CYC}
+    for(const a of o.arms){a.piv.rotation.z=a.sd*k*.9;a.piv.position.y=-1.05*k*k;a.piv.visible=k<1}
+    o.mm.color.copy(c).multiplyScalar(b);o.nm.color.copy(me?WH:ORC).multiplyScalar(fadeOut(tg,.5)*(me?1.3:.9))}};return g},
+ /* D · Láser y holograma: línea láser a 40 cm delante del morro entre dos emisores a ras de suelo y número holográfico flotando; en el GO el láser cae y el holograma se deshace */
+ ()=>{const g=new THREE.Group(),S_=[];for(const sl of SLOTS){const lm=addM(0),hm=addM(0);hm.map=numTex(sl.n,'#fff');
+   for(const sd of[-1,1]){const e=new THREE.Mesh(new THREE.BoxGeometry(.3,.5,.3),M_DARK);e.position.set(sl.x+sd*2.6,.25,sl.d-4.2);g.add(e);const el=new THREE.Mesh(new THREE.BoxGeometry(.05,.1,.05),lm);el.position.set(sl.x+sd*2.44,.42,sl.d-4.2);g.add(el)}
+   const ls=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,5,6),lm);ls.rotation.z=Math.PI/2;ls.position.set(sl.x,.42,sl.d-4.2);g.add(ls);
+   const ho=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1.6),hm);ho.position.set(sl.x,2.6,sl.d-4.4);g.add(ho);S_.push({sl,lm,hm,ls,ho})}
+  g.userData.upd=(tg,ps,t)=>{for(const o of S_){const me=o.sl.n===ps,c=me?WH:CYC;let b=(me?1.6:1.1),fl=.85+.15*Math.sin(t*23+o.sl.n*1.7);
+    if(tg>=0){const k=Math.min(1,tg/.3);o.ls.position.y=.42*(1-k);b*=tg<.1?2.5:Math.max(0,1-tg/.35);o.ho.scale.set(1+tg*3,Math.max(.01,1-tg*3),1);fl=Math.random()<.5?1:.3}else{o.ls.position.y=.42;o.ho.scale.set(1,1,1)}
+    o.lm.color.copy(me?WH:new THREE.Color(0xff5a2a)).multiplyScalar(b*1.6);o.hm.color.copy(c).multiplyScalar(b*fl*.9);o.ho.visible=b>0.01}};return g},
+ /* E · Números en la barrera: panel con el número en la cara interior de la barrera a la altura de cada puesto y una línea de salida corta en el suelo; en el GO pasan a cian y se apagan en ola */
+ ()=>{const g=new THREE.Group(),S_=[];for(const sl of SLOTS){const sd=Math.sign(sl.x),pm=addM(0),lm=addM(0);pm.map=numTex(sl.n,'#fff');
+   const back=new THREE.Mesh(new THREE.BoxGeometry(.06,2.1,2.6),M_DARK);back.position.set(sd*20.47,1.6,sl.d-1);g.add(back);
+   const pn=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.8),pm);pn.position.set(sd*20.43,1.6,sl.d-1);pn.rotation.y=-sd*Math.PI/2;g.add(pn);
+   const ar=new THREE.Mesh(new THREE.PlaneGeometry(.7,.25),lm);ar.position.set(sd*20.43,.45,sl.d-1);ar.rotation.y=-sd*Math.PI/2;g.add(ar);
+   const ln=new THREE.Mesh(new THREE.BoxGeometry(4.6,.01,.22),lm);ln.position.set(sl.x,.02,sl.d-3.8);g.add(ln);S_.push({sl,pm,lm})}
+  g.userData.upd=(tg,ps)=>{for(const o of S_){const me=o.sl.n===ps;let c=me?WH:ORC,b=me?1.5:1.1;
+    if(tg>=0){const dl=tg-(o.sl.d-12)/120;c=CYC;b=dl<0?b:dl<.12?2.6:Math.max(0,1-(dl-.12)/.4)}
+    o.pm.color.copy(c).multiplyScalar(b);o.lm.color.copy(c).multiplyScalar(b)}};return g}];
+function fieldMat(numT,bright){return new THREE.ShaderMaterial({uniforms:{uT:GU.uT,uK:{value:0},uB:{value:bright},uHas:{value:1},uN:{value:numT},uC:{value:new THREE.Color(0x245bff)}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+ vertexShader:`varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float uT,uK,uB,uHas;uniform vec3 uC;uniform sampler2D uN;varying vec2 vU;
+ void main(){vec2 p=vU;float ex=1.-abs(p.x*2.-1.),ey=1.-abs(p.y*2.-1.);float edge=1.-smoothstep(0.,.035,min(ex,ey*2.27));
+  vec2 q=vec2(p.x*22.,p.y*10.);q.x+=mod(floor(q.y),2.)*.5;vec2 f=abs(fract(q)-.5);float cell=smoothstep(.43,.5,max(f.x,f.y));
+  float scan=exp(-pow((p.y-fract(uT*.4))/.025,2.));float rip=.5+.5*sin(p.x*38.-uT*5.+sin(p.y*11.+uT*1.3)*2.);
+  float a=.06+.12*cell+.05*rip+.25*scan+.9*edge;
+  if(uHas>.5){vec2 n=vec2((p.x-.5)*5./1.5+.5,(p.y-.5)*2.2/1.5+.5);if(n.x>0.&&n.x<1.&&n.y>0.&&n.y<1.)a+=texture2D(uN,n).r*.75;}
+  float cut=1.-uK,line=(uK>.001&&uK<.999)?exp(-pow((p.y-cut)/.02,2.)):0.;a=a*step(p.y,cut)+line*2.5;
+  a*=uB*(.92+.08*sin(uT*41.+p.y*7.));gl_FragColor=vec4(mix(uC*1.5,vec3(.8,.9,1.),clamp(line*.6+edge*.2,0.,1.))*a,1.);}`})}
+let numOn=false;
+GRIDS.push(()=>{const g=new THREE.Group(),S_=[];for(const sl of SLOTS){const m=fieldMat(numTex(sl.n,'#fff'),1);
+  const f=new THREE.Mesh(new THREE.BoxGeometry(5,2.2,.07),m);f.position.set(sl.x,1.15,sl.d-4.4);g.add(f);
+  const em=new THREE.Mesh(new THREE.BoxGeometry(5.3,.06,.25),M_GRAPH);em.position.set(sl.x,.03,sl.d-4.4);g.add(em);
+  const el=addM(0);const eo=new THREE.Mesh(new THREE.BoxGeometry(5.1,.01,.06),el);el.color.set(0x245bff);eo.position.set(sl.x,.065,sl.d-4.4);g.add(eo);S_.push({sl,m,el,f})}
+ g.userData.upd=(tg,ps)=>{for(const o of S_){const me=o.sl.n===ps;let b=me?1.35:1,k=0;if(tg>=0){k=Math.min(1,tg/.35);b*=tg<.08?2.3:1}
+  o.m.uniforms.uK.value=k;o.m.uniforms.uB.value=b;o.m.uniforms.uHas.value=numOn?1:0;o.f.visible=k<1;o.el.color.set(0x245bff).multiplyScalar(2.2*b*(tg<0?1:Math.max(0,1-tg/.6)))}};return g});
+const DESC_Q=['<b>1 · Zumbido de campo.</b> Al levantarse, un zumbido grave y eléctrico que se queda bajito durante la cuenta. En el GO, el zumbido cae de tono hasta apagarse con unos chispazos.',
+ '<b>2 · Cristal.</b> Al levantarse, un tono agudo y limpio, como de cristal, que se queda vibrando. En el GO, se rompe en un puñado de destellos agudos repartidos en estéreo.',
+ '<b>3 · Pulso (elegido).</b> Al levantarse, un zumbido que late 6 veces por segundo. En el GO, el campo implosiona: aspira y suelta un «fump» grave.',
+ '<b>4 · Escudo.</b> Al levantarse, el «vuuuim» de escudo de ciencia ficción que sube y se queda zumbando. En el GO, un zap que baja y un grave que cae.',
+ '<b>5 · Desgarro.</b> Al levantarse, un rumor áspero de energía. En el GO, el campo se rasga de izquierda a derecha.'];
+const DESC_G=['<b>A · Marcos de luz.</b> La parrilla de la spec, con luz de verdad: un marco de 4,6 × 7,4 m por puesto, una barra donde va el morro y el número en el suelo delante. Cian, y el tuyo en blanco. Se apagan en 0,5 s desde el GO.',
+ '<b>B · Plataformas.</b> Una losa grafito de 4,8 × 7,8 m y 7 cm por puesto, con canto de luz, tope delante y el número encima. En el GO destellan y se hunden a ras del suelo mientras se apagan, así que no estorban en la carrera.',
+ '<b>C · Pinzas.</b> Dos brazos por puesto que salen del suelo y sujetan la nave por los costados con imanes naranja. En el GO destellan en cian, se abren hacia fuera y se esconden en el suelo; el número, en naranja delante.',
+ '<b>D · Láser y holograma.</b> Una línea láser a 40 cm, delante del morro, entre dos emisores bajos, y el número flotando en holograma a 2,6 m. En el GO el láser cae al suelo y el holograma se deshace con un parpadeo.',
+ '<b>E · Números en la barrera.</b> Nada en el centro de la pista: cada puesto tiene su número en un panel de la cara interior de la barrera y una línea corta en el suelo donde va el morro. En el GO todo pasa a cian y se apaga en ola, de delante hacia atrás.',
+ '<b>F · Campo de fuerza (elegido).</b> Delante del morro de cada nave, una barrera holográfica plana de 5 × 2,2 m y 7 cm de grosor, en el azul de la paleta (#245BFF): canto brillante, celdas finas, una onda que la recorre y un barrido de luz de abajo arriba. Sale de un emisor grafito a ras de suelo. El tuyo brilla un poco más. Sin número (elegido); el botón «Número en el campo» lo enseña para comparar. En el GO destella y se deshace de arriba abajo en 0,35 s, con la línea del corte brillando.'];
+const DESC_Q_OLD=['<b>1 · Anclaje magnético.</b> Al colocarte: un clac con un zumbido que sube (la nave queda anclada). En el GO: chasquido y un «chuum» magnético que suelta, con un poco de aire.',
+ '<b>2 · Hidráulico.</b> Al colocarte: siseo corto y un golpe sordo. En el GO: un siseo neumático largo que baja y el golpe del cierre.',
+ '<b>3 · Descarga.</b> Al colocarte: zumbido eléctrico que se carga. En el GO: chasquido, chisporroteo y el zumbido que se cae.',
+ '<b>4 · Encendido y apagado.</b> Al colocarte: un «vuiii» de encendido. En el GO: un «vuuum» de apagado que baja hasta el grave.',
+ '<b>5 · Ninguno.</b> Solo los pitidos del semáforo.'];
+
+/* ================= CHECKPOINTS: dos en la recta contraria; el grupo gira 180° para que x sea la derecha y la nave llegue por z+ ================= */
+const CPS=[{s:880},{s:1130}],BND=[S,880,1130];
+for(const c of CPS){c.g=new THREE.Group();c.g.position.copy(P(c.s));c.g.rotation.y=Math.PI;scene.add(c.g);
+ c.cv=document.createElement('canvas');c.cv.width=1024;c.cv.height=192;c.cx=c.cv.getContext('2d');c.tx=new THREE.CanvasTexture(c.cv);c.tx.colorSpace=THREE.SRGBColorSpace;c.tx.anisotropy=8;c.tx.wrapS=THREE.RepeatWrapping;
+ c.info=null;c.ft=-99;c.cache=[];c.cur=null}
+const SEG={'0':0x3f,'1':0x06,'2':0x5b,'3':0x4f,'4':0x66,'5':0x6d,'6':0x7d,'7':0x07,'8':0x7f,'9':0x6f,'-':0x40,'+':0x40,'S':0x6d,' ':0};
+function seg7(cx,str,x,y,dh,col,ghost){const w=dh*.52,th=dh*.12,hh=dh/2;
+ const segs=[[0,0,1,0],[1,0,1,1],[1,1,1,2],[0,2,1,2],[0,1,0,2],[0,0,0,1],[0,1,1,1]];
+ for(const ch of str){if(ch==='.'){cx.fillStyle=col;cx.beginPath();cx.arc(x+th*.6,y+dh-th*.5,th*.6,0,7);cx.fill();x+=th*2;continue}
+  const m=SEG[ch]??0;segs.forEach((sg,k)=>{const on=m>>k&1;if(!on&&!ghost)return;cx.strokeStyle=on?col:ghost;cx.lineWidth=th;cx.lineCap='round';cx.beginPath();cx.moveTo(x+sg[0]*w,y+sg[1]*hh);cx.lineTo(x+sg[2]*w,y+sg[3]*hh);cx.stroke()});
+  if(ch==='+'){cx.strokeStyle=col;cx.beginPath();cx.moveTo(x+w/2,y+hh*.55);cx.lineTo(x+w/2,y+hh*1.45);cx.stroke()}x+=w+dh*.3}return x}
+const fmtS=x=>x.toFixed(3);
+function drawCP(c,style,idx){const {cx,cv}=c,w=cv.width,h=cv.height,I=c.info,age=I?t-I.t0:99,al=age<.1?age/.1:age<1.7?1:age<2?(2-age)/.3:0;
+ cx.globalAlpha=1;cx.fillStyle=style==='panel'?'#02040a':'#000';cx.fillRect(0,0,w,h);
+ if(style==='panel'){cx.strokeStyle='rgba(54,231,255,.08)';for(let x=0;x<w;x+=4){cx.beginPath();cx.moveTo(x+.5,0);cx.lineTo(x+.5,h);cx.stroke()}}
+ if(style==='seg'){seg7(cx,'S8 88.888',40,30,130,'rgba(54,231,255,.14)',null)}
+ if(al<=0){if(style!=='seg'){cx.globalAlpha=style==='glow'?.35:.6;cx.font='700 54px Orbitron';cx.fillStyle='#36E7FF';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('CHECKPOINT '+(idx+1),w/2,h/2)}c.tx.needsUpdate=true;return}
+ cx.globalAlpha=al;const tc=I.me?'#ffffff':'#FF43D0',dc=I.diff==null?null:I.diff<0?'#36E7FF':'#FF9D32';
+ if(style==='diff'){cx.textBaseline='middle';cx.textAlign='left';cx.font='700 34px Orbitron';cx.fillStyle=tc;cx.fillText(I.label,36,h*.24);cx.fillStyle='#FF9D32';cx.font='900 60px Orbitron';cx.fillText('S'+I.sec,36,h*.66);
+  if(dc){fitText(cx,(I.diff<0?'−':'+')+Math.abs(I.diff).toFixed(3),w*.6,h*.55,w*.68,110,'900',dc);cx.font='700 30px Orbitron';cx.fillStyle=dc;cx.textAlign='right';cx.fillText(I.diff<0?'BETTER':'WORSE',w-30,h*.2)}
+  else fitText(cx,fmtS(I.time),w*.6,h*.55,w*.68,104,'900',tc);cx.globalAlpha=1;c.tx.needsUpdate=true;return}
+ if(style==='seg'){let x=seg7(cx,'S'+I.sec+' '+fmtS(I.time).padStart(6,' '),40,30,130,tc,'rgba(54,231,255,.07)');if(dc)seg7(cx,(I.diff<0?'-':'+')+Math.abs(I.diff).toFixed(3),x+30,70,80,dc,null)}
+ else{cx.textBaseline='middle';cx.textAlign='left';cx.font='700 40px Orbitron';cx.fillStyle=tc;cx.fillText(I.label,40,h*.28);cx.fillStyle='#FF9D32';cx.fillText('S'+I.sec,40,h*.7);
+  cx.font='900 104px Orbitron';cx.fillStyle=tc;cx.fillText(fmtS(I.time),180,h*.56);
+  if(dc){cx.textAlign='right';cx.font='900 76px Orbitron';cx.fillStyle=dc;cx.fillText((I.diff<0?'−':'+')+Math.abs(I.diff).toFixed(3),w-40,h*.56)}}
+ cx.globalAlpha=1;c.tx.needsUpdate=true}
+function fitText(cx,txt,cxp,cy,maxW,maxH,font,col){let sz=maxH;cx.font=font+' '+sz+'px Orbitron, sans-serif';let w=cx.measureText(txt).width;
+ while(w>maxW&&sz>maxH*.55){sz-=2;cx.font=font+' '+sz+'px Orbitron, sans-serif';w=cx.measureText(txt).width}
+ cx.save();cx.translate(cxp,cy);if(w>maxW)cx.scale(maxW/w,1);cx.fillStyle=col;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(txt,0,0);cx.restore()}
+function dynTex(w,hh){const cv=document.createElement('canvas');cv.width=w;cv.height=hh;const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=8;return{cv,cx:cv.getContext('2d'),tx,key:null}}
+function boardBg(cx,w,hh){cx.fillStyle='#02040a';cx.fillRect(0,0,w,hh);cx.strokeStyle='rgba(54,231,255,.08)';for(let x=0;x<w;x+=4){cx.beginPath();cx.moveTo(x+.5,0);cx.lineTo(x+.5,hh);cx.stroke()}}
+function holoMat(tx){return new THREE.ShaderMaterial({uniforms:{uT:GU.uT,uF:{value:0},uM:{value:tx}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+ vertexShader:`varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float uT,uF;uniform sampler2D uM;varying vec2 vU;void main(){vec2 p=vU;float gl=step(.985,fract(sin(floor(p.y*40.)+floor(uT*20.))*437.5))*.02*(1.+8.*uF);p.x+=gl;
+  vec3 m=texture2D(uM,p).rgb;float sl=.75+.25*sin(p.y*260.-uT*8.);float ed=smoothstep(0.,.05,p.y)*smoothstep(1.,.95,p.y);float band=(.05+.06*smoothstep(.97,1.,fract(p.y*8.+uT*.5)))*ed;
+  vec3 c=(m*1.7*sl+vec3(.21,.9,1.)*band)*(1.+2.*uF)*(.93+.07*sin(uT*31.));gl_FragColor=vec4(c,1.);}`})}
+const cyM=b=>{const m=new THREE.MeshBasicMaterial({color:0x36e7ff});m.userData.b=b;return m};
+function arcRibbon(R,Ry,r0,r1,a0,a1,n,uRep,z){const p=[],uv=[],ix=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n,c=Math.cos(a),s=Math.sin(a);
+  for(const [k,r] of [[0,r0],[1,r1]]){p.push((R+r)*c,(Ry+r)*s,z);uv.push((1-i/n)*uRep,k)}if(i<n){const b=2*i;ix.push(b,b+2,b+1,b+1,b+2,b+3)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g}
+function curtainMatCP(){return new THREE.ShaderMaterial({uniforms:{uT:GU.uT,uF:{value:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+ vertexShader:`varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float uT,uF;varying vec2 vU;float hs(float x){return fract(sin(x*91.7)*4375.3);}
+ void main(){float col=floor(vU.x*160.);float sp=.5+hs(col)*1.2;float y=fract(vU.y*1.6+uT*sp+hs(col+7.));float st=smoothstep(.0,.25,y)*(1.-smoothstep(.25,.32,y));
+  float ln=smoothstep(.35,.5,1.-abs(fract(vU.x*160.)-.5)*2.);float ed=smoothstep(0.,.08,vU.y)*smoothstep(1.,.9,vU.y);float a=(.03+.22*st*ln+.04*ln)*ed*(1.+3.*uF);
+  gl_FragColor=vec4(mix(vec3(.21,.9,1.),vec3(1.),uF*.5)*a*1.6,1.);}`})}
+const scrMat=tx=>new THREE.MeshBasicMaterial({map:tx,color:new THREE.Color(1.4,1.4,1.4)});
+function staticTex(draw){const cv=document.createElement('canvas');cv.width=512;cv.height=136;const x=cv.getContext('2d');x.fillStyle='#02040a';x.fillRect(0,0,512,136);draw(x);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return t}
+const CPV=[
+ /* F · Cortina de luz: una viga fina sobre dos postes y una cortina de rayas de luz que caen; el tiempo, en una placa colgada */
+ {style:'panel',build:(c)=>{const g=new THREE.Group(),gl=[];for(const sx of[-1,1]){box(g,sx*22,4,0,.5,13,.5,M_GRAPH);const m=cyM(1.2);gl.push(m);box(g,sx*21.7,10.4,0,.2,.2,.7,m)}
+   box(g,0,10.45,0,44.5,.5,.7,M_DARK);const cm=curtainMatCP();const cu=new THREE.Mesh(new THREE.PlaneGeometry(42.5,10),cm);cu.position.set(0,5.2,0);g.add(cu);gl.push({curtain:cm});
+   box(g,0,9.1,0,9.4,1.9,.3,M_DARK);beam(g,new V3(-3,10,0),new V3(-3,10.2,0),.06,.06,M_GRAPH);for(const z of[.16,-.16]){const sc=new THREE.Mesh(new THREE.PlaneGeometry(9,1.6),scrMat(c.tx));sc.position.set(0,9.1,z);if(z<0)sc.rotation.y=Math.PI;g.add(sc);gl.push({sc})}
+   return{g,gl}}},
+ /* G · Arco de pantalla: un arco elíptico de 48 × 14 m cuya cara es una pantalla curva; el tiempo se repite tres veces a lo largo del arco */
+ {style:'glow',build:(c)=>{const g=new THREE.Group(),gl=[],a0=-.14,a1=Math.PI+.14,MD=M_DARK.clone();MD.side=THREE.DoubleSide;
+   for(const z of[-.25,.25])g.add(new THREE.Mesh(arcRibbon(24,14,-1.6,1.6,a0,a1,90,1,z),MD));
+   const sm=addM(0xffffff);sm.map=c.tx;for(const z of[.27,-.27]){const s=new THREE.Mesh(arcRibbon(24,14,-1.3,1.3,a0,a1,90,3,z),sm);g.add(s)}gl.push({seg:sm});
+   const em=cyM(1.3);em.side=THREE.DoubleSide;gl.push(em);for(const z of[.28,-.28])for(const r of[-1.5,1.5])g.add(new THREE.Mesh(arcRibbon(24,14,r-.07,r+.07,a0,a1,90,1,z),em));
+   return{g,gl}}},
+ /* H · Cinta entre torres: dos torres finas con franjas de luz y una cinta de 46 m arriba por la que corre el tiempo como un teletipo */
+ {style:'glow',tick:true,build:(c)=>{const g=new THREE.Group(),gl=[];for(const sx of[-1,1]){box(g,sx*23,5,0,1.6,22,1.6,M_LIGHT);const m=cyM(1.1);gl.push(m);for(const z of[-.5,.5])box(g,sx*22.18,6,z,.05,16,.14,m);box(g,sx*23,16.1,0,2,.3,2,cyM(1.6))}
+   box(g,0,12.6,0,44.4,2.4,.5,M_DARK);const tm=addM(0xffffff);tm.map=c.tx;for(const z of[.27,-.27]){const geo=new THREE.PlaneGeometry(44,2);const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*3.6);const o=new THREE.Mesh(geo,tm);o.position.set(0,12.6,z);if(z<0)o.rotation.y=Math.PI;g.add(o)}gl.push({seg:tm});
+   const lm=cyM(1.4);gl.push(lm);for(const y of[11.35,13.85])box(g,0,y,0,44.4,.1,.56,lm);return{g,gl}}},
+ /* I · Drones: tres drones que flotan sobre la pista con una pantalla colgada cada uno; al pasar se inclinan y destellan */
+ {style:'panel',build:(c)=>{const g=new THREE.Group(),gl=[],dr=[];for(const x of[-12,0,12]){const d=new THREE.Group();d.position.set(x,8,0);g.add(d);
+    box(d,0,0,0,1.8,.45,1.8,M_DARK);for(const [ax,az] of[[1,1],[1,-1],[-1,1],[-1,-1]]){beam(d,new V3(0,0,0),new V3(ax*1.5,.1,az*1.5),.14,.14,M_GRAPH);const r=new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,.02,20),new THREE.MeshBasicMaterial({color:0x2a3a50,transparent:true,opacity:.35,depthWrite:false}));r.position.set(ax*1.5,.2,az*1.5);d.add(r)}
+    const m=cyM(1.5);gl.push(m);box(d,0,-.25,0,1.2,.05,1.2,m);beam(d,new V3(-1.4,-.2,0),new V3(-1.4,-1.1,0),.05,.05,M_GRAPH);beam(d,new V3(1.4,-.2,0),new V3(1.4,-1.1,0),.05,.05,M_GRAPH);
+    box(d,0,-1.85,0,5.4,1.5,.2,M_DARK);for(const z of[.11,-.11]){const sc=new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.3),scrMat(c.tx));sc.position.set(0,-1.85,z);if(z<0)sc.rotation.y=Math.PI;d.add(sc);gl.push({sc})}dr.push({d,x,ph:Math.random()*6})}
+   gl.push({drones:dr});return{g,gl}}},
+ /* J · Pórtico de autopista: celosía sobre dos columnas con tres carteles: nombre del circuito, mejora o empeora en el sector y vuelta actual */
+ {style:'diff',build:(c)=>{const g=new THREE.Group(),gl=[];for(const sx of[-1,1]){box(g,sx*23,3.5,0,1.2,20,1.2,M_GRAPH)}
+   for(const z of[-1.1,1.1]){beam(g,new V3(-23,13.2,z),new V3(23,13.2,z),.35,.35,M_DARK);beam(g,new V3(-23,11.4,z),new V3(23,11.4,z),.35,.35,M_DARK);for(let x=-22;x<22;x+=2.75)beam(g,new V3(x,11.4,z),new V3(x+2.75,13.2,z),.14,.14,M_GRAPH)}
+   for(let x=-22;x<=22;x+=5.5)beam(g,new V3(x,11.4,-1.1),new V3(x,11.4,1.1),.14,.14,M_GRAPH);
+   c.L=dynTex(704,180);c.R=dynTex(704,180);
+   for(const [bx,bw,tx] of[[-14.5,11,c.L.tx],[0,14,c.tx],[14.5,11,c.R.tx]]){box(g,bx,9.6,0,bw+.4,3.2,.4,M_DARK);beam(g,new V3(bx-bw/3,11.2,0),new V3(bx-bw/3,11.4,0),.1,.1,M_GRAPH);beam(g,new V3(bx+bw/3,11.2,0),new V3(bx+bw/3,11.4,0),.1,.1,M_GRAPH);
+    for(const z of[.21,-.21]){const sc=new THREE.Mesh(new THREE.PlaneGeometry(bw,2.8),scrMat(tx));sc.position.set(bx,9.6,z);if(z<0)sc.rotation.y=Math.PI;g.add(sc);gl.push({sc})}}
+   const m=cyM(1);gl.push(m);box(g,0,11.25,1.32,46,.08,.06,m);gl.push({jside:c});return{g,gl}}},
+ /* C · Holograma flotante (de la tanda anterior) */
+ {style:'glow',build:(c)=>{const g=new THREE.Group(),gl=[];const hm=holoMat(c.tx);for(const sx of[-1,1]){box(g,sx*21.2,4.6,0,.45,3.4,.45,M_DARK);const m=cyM(1.4);gl.push(m);box(g,sx*21.05,6.5,0,.25,.5,.5,m)}
+   const pl=new THREE.Mesh(new THREE.PlaneGeometry(40,7.5),hm);pl.position.set(0,6.6,0);g.add(pl);gl.push({holo:hm});return{g,gl}}}];
+function cpUpd(c){const tf=t-c.ft,f=tf<.45?(1-tf/.45)**2:0,V=CPV[sel.k];c.tx.offset.x=V.tick?(t*.12)%1:0;drawCP(c,V.style,c.idx??CPS.indexOf(c));
+ for(const x of c.cur.gl){if(x.isMaterial)x.color.set(0x36e7ff).multiplyScalar(x.userData.b*(1+3*f)).lerp(new THREE.Color(3,3,3),.4*f);
+  else if(x.sc)x.sc.material.color.setScalar(1.4+2.2*f);else if(x.holo)x.holo.uniforms.uF.value=f;else if(x.seg)x.seg.color.setScalar(1.3+2*f);
+  else if(x.jside){const L=c.L,Rr=c.R;if(L.key!==cName){L.key=cName;boardBg(L.cx,704,180);fitText(L.cx,cName,352,92,650,96,'900','#FF9D32');L.tx.needsUpdate=true}
+   const lp=Math.max(1,lapN);if(Rr.key!==lp){Rr.key=lp;boardBg(Rr.cx,704,180);fitText(Rr.cx,'LAP '+lp,352,92,650,110,'900','#36E7FF');Rr.tx.needsUpdate=true}}
+  else if(x.curtain)x.curtain.uniforms.uF.value=f;else if(x.drones){for(const d of x.drones){d.d.position.y=8+.25*Math.sin(t*1.3+d.ph);d.d.rotation.z=.04*Math.sin(t*.9+d.ph)+(tf<1.2?.35*Math.sin(Math.min(1,tf/1.2)*Math.PI)*Math.sign(d.x||1):0);d.d.rotation.x=tf<1.2?-.25*Math.sin(Math.min(1,tf/1.2)*Math.PI):0}}
+  else if(x.beams)for(const b of x.beams){const br=tf<.15?Math.max(.02,1-tf/.15):tf<.65?(tf-.15)/.5:1;b.l.scale.y=tf<.65?br:1;b.m.color.set(0x36e7ff).multiplyScalar((1.4+3*f)*(.9+.1*Math.sin(t*40+b.l.position.y)))}}}
+const DESC_K=['<b>F · Cortina de luz.</b> Una viga fina sobre dos postes y, colgando de ella, una cortina de rayas de luz cian que caen como lluvia, de lado a lado de la pista. La atraviesas; al pasar se ilumina entera. El tiempo va en una placa pequeña colgada en el centro.',
+ '<b>G · Arco de pantalla.</b> Un arco elíptico de 48 m de ancho y 14 de alto, por fuera de la barrera, cuya cara entera es una pantalla curva con el tiempo repetido tres veces a lo largo del arco y cantos cian. Muy de estadio.',
+ '<b>H · Cinta entre torres.</b> Dos torres finas de panel claro con franjas de luz y, arriba, una cinta de 44 m por la que corre el tiempo sin parar, como un teletipo de estación, entre dos filos de luz.',
+ '<b>I · Drones.</b> Sin estructura: tres drones flotan sobre la pista a 8 m, balanceándose, cada uno con una pantalla colgada. Al pasar la nave se inclinan hacia los lados (como apartándose) y destellan. Encaja con la idea de drones de TV del catálogo.',
+ '<b>J · Pórtico de autopista (elegido).</b> Una celosía sobre dos columnas con tres carteles como los de una autopista. Izquierda: el nombre del circuito, que ajusta el tamaño de la letra al hueco (si es muy largo, la estrecha para que quepa). Centro: al pasar, quién es, el sector y si ha mejorado (BETTER, en cian) o empeorado (WORSE, en naranja) respecto a su mejor sector; si aún no hay mejor, su tiempo. Derecha: «LAP N» con tu vuelta actual.',
+ '<b>C · Holograma flotante (de la tanda anterior).</b> Dos emisores bajos sobre las barreras proyectan una banda holográfica de 40 m a 6,6 m de altura, con el tiempo enorme, líneas de barrido y algún fallo de señal. Al cruzar, brilla y se distorsiona.'];
+const DESC_U=['<b>1 · Clic de sector.</b> Dos toques cortos y limpios, como de instrumento. Igual siempre.',
+ '<b>2 · Barrido.</b> Un soplo corto que sube y un «ding» suave. Igual siempre.',
+ '<b>3 · Telemetría (elegido).</b> Una ráfaga rápida de pitidos de datos y un clic al final, como si se enviara el tiempo. Igual siempre.',
+ '<b>4 · Mejora o empeora.</b> Campana de dos notas: sube si mejoras tu mejor sector, baja si empeoras, y una sola nota si aún no hay mejor.',
+ '<b>5 · Arpegio corto.</b> Tres notas de La menor de la familia del sonido de meta: hacia arriba si mejoras, hacia abajo si empeoras.'];
+
+/* marcadores: VECTORY en reposo; vuelta y tiempo al cruzar */
+const fmt=x=>{const m=Math.floor(x/60),s=x-m*60;return m+':'+(s<10?'0':'')+s.toFixed(3)};
+function drawScreens(){for(const sc of SCREENS){if(!sc.g.parent)continue;const {cx,cv}=sc,w=cv.width,h=cv.height,tf=t-crossT,show=tf<4&&lapN>0;
+ cx.fillStyle='#02040a';cx.fillRect(0,0,w,h);
+ cx.strokeStyle='rgba(54,231,255,.10)';cx.lineWidth=1;for(let x=0;x<w;x+=4){cx.beginPath();cx.moveTo(x+.5,0);cx.lineTo(x+.5,h);cx.stroke()}
+ if(sc.kind==='wide'){cx.textBaseline='middle';
+  if(show){cx.font='900 '+(h*.62|0)+'px Orbitron';cx.fillStyle='#36E7FF';cx.textAlign='left';cx.fillText('LAP '+lapN+'/3',w*.04,h*.54);
+   cx.fillStyle='#FF9D32';cx.textAlign='right';cx.fillText(lastLap?fmt(lastLap):'—',w*.96,h*.54)}
+  else{const off=(t*60)%80;cx.fillStyle='rgba(255,157,50,.55)';cx.font='900 '+(h*.5|0)+'px Orbitron';cx.textAlign='left';for(let x=-80+off;x<w*.2;x+=80)cx.fillText('›',x,h*.52);cx.textAlign='right';for(let x=w+80-off;x>w*.8;x-=80)cx.fillText('‹',x,h*.52);
+   cx.font='900 '+(h*.64|0)+'px Orbitron';cx.textAlign='center';cx.fillStyle='#36E7FF';cx.fillText('VECTORY',w/2,h*.54)}}
+ else if((sel.l===4||sel.l===0)&&(mode==='grid'||goF>0)){cx.textAlign='center';cx.textBaseline='middle';
+  if(mode==='grid'){const d=semN?String(6-semN):'';cx.font='900 '+(h*.8|0)+'px Orbitron';cx.fillStyle='#FF9D32';cx.fillText(d,w/2,h*.55);
+   cx.font='900 '+(h*.34|0)+'px Orbitron';cx.fillStyle='#A6B8D8';cx.fillText(semN?'':'READY',w/2,h*.5)}
+  else{cx.fillStyle=`rgba(54,231,255,${.25+.75*goF})`;cx.fillRect(0,0,w,h);cx.font='900 '+(h*.7|0)+'px Orbitron';cx.fillStyle='#02040a';cx.fillText('GO',w/2,h*.55)}}
+ else{cx.textAlign='left';cx.textBaseline='alphabetic';cx.font='900 '+(h*.26|0)+'px Orbitron';cx.fillStyle='#36E7FF';cx.fillText('LAP '+Math.max(1,lapN)+'/3',w*.05,h*.3);
+  cx.font='700 '+(h*.17|0)+'px Orbitron';cx.fillStyle='#A6B8D8';cx.fillText('LAST',w*.05,h*.6);cx.fillText('BEST',w*.05,h*.86);
+  cx.textAlign='right';cx.fillStyle=show?'#FF9D32':'#e8f6ff';cx.font='700 '+(h*.2|0)+'px Orbitron';cx.fillText(lastLap?fmt(lastLap):'—',w*.95,h*.6);cx.fillStyle='#e8f6ff';cx.fillText(bestLap?fmt(bestLap):'—',w*.95,h*.86);
+  cx.textAlign='right';cx.font='900 '+(h*.26|0)+'px Orbitron';cx.fillStyle='#FF9D32';cx.fillText('P1',w*.95,h*.3)}
+ const f=MF.value;if(f>0){cx.fillStyle=`rgba(255,244,225,${.85*f})`;cx.fillRect(0,0,w,h)}
+ sc.t.needsUpdate=true;sc.m.color.setScalar(1.5+2.5*f)}}
+
+/* ================= nave de relleno ================= */
+const ship=new THREE.Group(),shipBody=new THREE.Group();ship.add(shipBody);const thr=[];
+{const v=[[0,.35,-4.2],[1.9,.15,1.8],[-1.9,.15,1.8],[0,.95,.8],[1.1,0,1.8],[-1.1,0,1.8],[0,.05,-3.6]],f=[[0,3,1],[0,2,3],[3,2,5],[3,4,1],[3,5,4],[0,1,6],[0,6,2],[6,1,4],[6,5,2],[6,4,5]];
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(f.flat().flatMap(i=>v[i]),3));g.computeVertexNormals();
+ shipBody.add(new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({color:0x1a2433,metalness:.7,roughness:.32,clearcoat:1,clearcoatRoughness:.1,flatShading:true})));
+ shipBody.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:new THREE.Color(0x36e7ff).multiplyScalar(2.2)})));
+ for(const x of[-.55,.55]){const t=new THREE.Mesh(new THREE.CircleGeometry(.3,12),new THREE.MeshBasicMaterial({color:new THREE.Color(0xff9d32).multiplyScalar(3)}));t.position.set(x,.38,1.86);shipBody.add(t);thr.push(t)}
+ const sp=new THREE.SpotLight(0xe6f4ff,900,160,.42,.55,1.6);sp.position.set(0,.5,-3.8);const tg=new THREE.Object3D();tg.position.set(0,-1.6,-40);shipBody.add(sp,tg);sp.target=tg;
+ const rl=new THREE.PointLight(0xff6a2a,3,7,2);rl.position.set(0,.4,2.6);shipBody.add(rl)}
+const shadowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(0,0,0,.85)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(5.5,8.5),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.renderOrder=1;scene.add(shadow);
+scene.add(ship);
+
+/* rivales de relleno: misma silueta, cantos magenta, sin luces */
+const RIV=[];{const geo=shipBody.children[0].geometry,body=new THREE.MeshPhysicalMaterial({color:0x2a1830,metalness:.7,roughness:.32,clearcoat:1,flatShading:true}),edge=new THREE.LineBasicMaterial({color:new THREE.Color(0xff43d0).multiplyScalar(2)});
+ for(let i=0;i<7;i++){const o=new THREE.Group(),b=new THREE.Group();o.add(b);b.add(new THREE.Mesh(geo,body),new THREE.LineSegments(new THREE.EdgesGeometry(geo),edge));
+  for(const x of[-.55,.55]){const t=new THREE.Mesh(new THREE.CircleGeometry(.3,12),new THREE.MeshBasicMaterial({color:new THREE.Color(0xff9d32).multiplyScalar(2.5)}));t.position.set(x,.38,1.86);b.add(t)}
+  o.visible=false;scene.add(o);RIV.push({o,b,s:0,v:0,off:0,lane:0,acc:0,top:0})}}
+
+/* ================= reflejo ================= */
+const mirCam=new THREE.PerspectiveCamera(),clip=[new THREE.Plane(new V3(0,1,0),0)],BIAS=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
+function renderMirror(){mirCam.copy(cam);mirCam.position.set(cam.position.x,-cam.position.y,cam.position.z);
+ const look=new V3(0,0,-1).applyQuaternion(cam.quaternion).add(cam.position);look.y=-look.y;const up=new V3(0,1,0).applyQuaternion(cam.quaternion);up.y=-up.y;
+ mirCam.up.copy(up);mirCam.lookAt(look);mirCam.updateMatrixWorld();mirCam.projectionMatrix.copy(cam.projectionMatrix);
+ MIR.mat.value.copy(BIAS).multiply(mirCam.projectionMatrix).multiply(mirCam.matrixWorldInverse);
+ const hid=[shadow,slab];if(fGroup)hid.push(fGroup.children[0]);hid.forEach(o=>o.visible=false);
+ renderer.clippingPlanes=clip;renderer.setRenderTarget(mirRT);renderer.clear();renderer.render(scene,mirCam);renderer.setRenderTarget(null);renderer.clippingPlanes=[];hid.forEach(o=>o.visible=true)}
+
+/* ================= sonido (síntesis WebAudio) ================= */
+let AC=null,MS=null,RV=null,NB=null,LIM=null,VOL=.7,VOLE=.6,soundOn=false,whoosh=true,ENG=null;
+function ac(){if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();MS=AC.createGain();MS.gain.value=VOL;LIM=AC.createDynamicsCompressor();LIM.threshold.value=-14;LIM.knee.value=6;LIM.ratio.value=8;LIM.attack.value=.003;LIM.release.value=.2;MS.connect(LIM);LIM.connect(AC.destination);
+  RV=AC.createConvolver();const n=AC.sampleRate*2.6|0,b=AC.createBuffer(2,n,AC.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}RV.buffer=b;RV.connect(MS);
+  NB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ if(AC.state==='suspended')AC.resume();return AC}
+function bus(g,rv){const o=AC.createGain();o.gain.value=g;o.connect(MS);if(rv){const r=AC.createGain();r.gain.value=rv;o.connect(r);r.connect(RV)}return o}
+function env(p,t0,a,pk,dec){p.setValueAtTime(0.0001,t0);p.linearRampToValueAtTime(pk,t0+a);p.exponentialRampToValueAtTime(.0001,t0+a+dec)}
+function osc(type,f,t0,dur,dest){const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t0);o.connect(dest);o.start(t0);o.stop(t0+dur+.05);return o}
+function noise(t0,dur,dest){const s=AC.createBufferSource();s.buffer=NB;s.loop=true;s.connect(dest);s.start(t0);s.stop(t0+dur+.05);return s}
+function bell(f,t0,lv,out){const g=AC.createGain();env(g.gain,t0,.004,lv,1.7);g.connect(out);const c=osc('sine',f,t0,1.8,g),m=AC.createGain();m.gain.setValueAtTime(f*2.2,t0);m.gain.exponentialRampToValueAtTime(f*.05,t0+1);m.connect(c.frequency);osc('sine',f*3.5,t0,1.8,m)}
+function pan(dest,p0,t0,p1,dur){const s=AC.createStereoPanner();s.pan.setValueAtTime(p0,t0);if(p1!==undefined)s.pan.linearRampToValueAtTime(p1,t0+dur);s.connect(dest);return s}
+function filt(type,f,q,dest){const b=AC.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.connect(dest);return b}
+function shaper(dest,k){const w=AC.createWaveShaper(),n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.tanh(k*x)/Math.tanh(k)}w.curve=c;w.connect(dest);return w}
+function gainEnv(dest,t0,a,pk,dec){const g=AC.createGain();env(g.gain,t0,a,pk,dec);g.connect(dest);return g}
+function ppDelay(o,dt,fb,wet){const inp=AC.createGain(),dL=AC.createDelay(1),dR=AC.createDelay(1),f=AC.createGain(),w=AC.createGain();dL.delayTime.value=dt;dR.delayTime.value=dt;f.gain.value=fb;w.gain.value=wet;
+ inp.connect(dL);dL.connect(dR);dR.connect(f);f.connect(dL);const pl=AC.createStereoPanner(),pr=AC.createStereoPanner();pl.pan.value=-.8;pr.pan.value=.8;dL.connect(pl);dR.connect(pr);pl.connect(w);pr.connect(w);w.connect(o);return inp}
+/* caja con reverb cortada (gated), la de los 80 */
+function gatedSnare(o,t,lv){noise(t,.08,filt('bandpass',1800,.6,gainEnv(o,t,.001,.45*lv,.06)));
+ const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.3*lv,t+.004);g.gain.setValueAtTime(.26*lv,t+.2);g.gain.linearRampToValueAtTime(.0001,t+.23);g.connect(o);
+ const r=AC.createGain();r.gain.value=.6;g.connect(r);r.connect(RV);noise(t,.26,filt('highpass',600,.5,g));
+ const s=osc('sine',200,t,.15,gainEnv(o,t,.001,.4*lv,.1));s.frequency.exponentialRampToValueAtTime(160,t+.1)}
+function saws(dest,fs,t,dur,det,type){fs.forEach(f=>det.forEach(d=>{const x=osc(type||'sawtooth',f,t,dur,dest);x.detune.value=d}))}
+const SND=[
+ /* 0 · Actual (synthwave de la tanda 2): acorde de sierras desafinadas con filtro que se abre, arpegio con eco y golpe grave */
+ (t0,lv)=>{const o=bus(lv*.8,.45),d=AC.createDelay(1),fb=AC.createGain(),wet=AC.createGain();d.delayTime.value=.19;fb.gain.value=.38;wet.gain.value=.35;d.connect(fb);fb.connect(d);d.connect(wet);wet.connect(o);
+  const g=gainEnv(o,t0,.01,.16,1.2),lp=filt('lowpass',300,6,g);lp.connect(d);lp.frequency.setValueAtTime(300,t0);lp.frequency.exponentialRampToValueAtTime(4200,t0+.05);lp.frequency.exponentialRampToValueAtTime(900,t0+.9);
+  [220,261.63,329.63,392,493.88].forEach(f=>{for(const dt of[-8,8]){const x=osc('sawtooth',f,t0,1.4,lp);x.detune.value=dt}});
+  [659.25,783.99,987.77,1318.5].forEach((f,i)=>{const st=t0+.1+i*.075,ga=gainEnv(o,st,.004,.09,.2);ga.connect(d);osc('triangle',f,st,.3,ga)});
+  osc('sine',110,t0,.6,gainEnv(o,t0,.005,.5,.45))},
+ /* S1 · Fanfarria: tres golpes de metales sintéticos (Fa, Sol y La mayor), caja con reverb cortada y grave */
+ (t0,lv)=>{const o=bus(lv*.8,.45);
+  [[[174.61,220,261.63,349.23],0,.15],[[196,246.94,293.66,392],.16,.15],[[220,277.18,329.63,440],.32,1.1]].forEach(([ch,dt,du])=>{const t=t0+dt,g=AC.createGain();
+   g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.12,t+.02);g.gain.setValueAtTime(.12,t+du*.6);g.gain.exponentialRampToValueAtTime(.0001,t+du+.25);g.connect(o);
+   const lp=filt('lowpass',500,2,g);lp.frequency.setValueAtTime(500,t);lp.frequency.exponentialRampToValueAtTime(3200,t+.05);lp.frequency.exponentialRampToValueAtTime(1300,t+.4);saws(lp,ch,t,du+.3,[-7,7])});
+  gatedSnare(o,t0+.32,1);osc('sine',110,t0+.32,.8,gainEnv(o,t0+.32,.005,.5,.6))},
+ /* S2 · Arpegio largo: pad de La menor con 9.ª y arpegio de 8 notas que sube dos octavas con eco de lado a lado */
+ (t0,lv)=>{const o=bus(lv*.55,.45),pp=ppDelay(o,.165,.42,.3);
+  saws(filt('lowpass',1200,1,gainEnv(o,t0,.15,.05,1.6)),[220,261.63,329.63,392,493.88],t0,1.9,[-10,10]);
+  [440,523.25,659.25,783.99,880,1046.5,1318.5,1760].forEach((f,i)=>{const t=t0+i*.055,g=gainEnv(o,t,.003,.055-.002*i,.13);g.connect(pp);const lp=filt('lowpass',4000,3,g);lp.frequency.setValueAtTime(4000,t);lp.frequency.exponentialRampToValueAtTime(600,t+.12);osc('square',f,t,.2,lp)});
+  osc('sine',110,t0,.5,gainEnv(o,t0,.005,.3,.4))},
+ /* S3 · Pad y campana: pad ancho que crece, dos notas de campana (Mi y La agudos) y un brillo muy alto; el más suave */
+ (t0,lv)=>{const o=bus(lv*.9,.8);
+  saws(filt('lowpass',1800,.7,gainEnv(o,t0,.25,.05,2.5)),[220,329.63,392,493.88,659.25],t0,2.9,[-12,0,12]);
+  const b=bus(lv,.7);bell(1318.5,t0,.18,b);bell(1760,t0+.22,.16,b);
+  osc('sine',2637,t0+.2,1.5,gainEnv(o,t0+.2,.3,.015,1.2))},
+ /* S4 · Drive: bombo, bajo en octavas de La, golpe de acorde brillante con eco y caja cortada; el más rápido y con más pegada */
+ (t0,lv)=>{const o=bus(lv*.85,.35),pp=ppDelay(o,.15,.35,.35);
+  const k=osc('sine',150,t0,.3,gainEnv(o,t0,.002,.8,.22));k.frequency.exponentialRampToValueAtTime(45,t0+.18);
+  [55,110,55,110].forEach((f,i)=>{const t=t0+i*.1,lp=filt('lowpass',900,4,gainEnv(o,t,.003,.3,.09));lp.frequency.setValueAtTime(900,t);lp.frequency.exponentialRampToValueAtTime(200,t+.09);osc('sawtooth',f,t,.15,lp)});
+  const g=gainEnv(o,t0,.005,.13,.28);g.connect(pp);const lp=filt('lowpass',5000,1,g);saws(lp,[440,523.25,659.25],t0,.4,[-8,8]);saws(lp,[880],t0,.4,[0],'square');
+  gatedSnare(o,t0+.2,.9)},
+ /* S5 · Lead que sube: lead de sierra y cuadrada que se desliza de Mi a La, con vibrato y eco de lado a lado, sobre un acorde corto */
+ (t0,lv)=>{const o=bus(lv*.85,.45),pp=ppDelay(o,.19,.4,.45);
+  const g=AC.createGain();g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(.12,t0+.01);g.gain.setValueAtTime(.12,t0+.7);g.gain.exponentialRampToValueAtTime(.0001,t0+1.15);g.connect(o);g.connect(pp);
+  const lp=filt('lowpass',3500,1.5,g),vib=AC.createOscillator(),vd=AC.createGain();vib.frequency.value=5.5;vd.gain.setValueAtTime(0,t0);vd.gain.linearRampToValueAtTime(9,t0+.55);vib.connect(vd);vib.start(t0);vib.stop(t0+1.3);
+  [['sawtooth',-6],['square',6]].forEach(([ty,d])=>{const x=osc(ty,659.25,t0,1.25,lp);x.detune.value=d;x.frequency.setValueAtTime(659.25,t0+.04);x.frequency.exponentialRampToValueAtTime(880,t0+.16);vd.connect(x.frequency)});
+  saws(filt('lowpass',1400,1,gainEnv(o,t0,.03,.06,.8)),[220,261.63,329.63],t0,1,[-9,9]);
+  osc('sine',110,t0,.6,gainEnv(o,t0,.005,.45,.45))}];
+function playWhoosh(t0,lv){const o=bus(lv,.25),f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=.9;f.frequency.setValueAtTime(600,t0);f.frequency.exponentialRampToValueAtTime(2200,t0+.22);f.frequency.exponentialRampToValueAtTime(450,t0+.7);
+ const g=AC.createGain();env(g.gain,t0,.2,.5,.55);f.connect(g);g.connect(o);noise(t0,.8,f)}
+/* ---- sonidos del semáforo: k = 'light' (i = 0..4) o 'go' ---- */
+const SEMSND=[
+ (k,i,t0)=>{const o=bus(.8,.15),lp=filt('lowpass',3000,.7,o);if(k==='light')osc('square',880,t0,.13,gainEnv(lp,t0,.004,.12,.11));else osc('square',1760,t0,.6,gainEnv(lp,t0,.004,.14,.55))},
+ (k,i,t0)=>{const o=bus(.8,.35);if(k==='light'){const lp=filt('lowpass',200,5,gainEnv(o,t0,.005,.2,.32));lp.frequency.setValueAtTime(200,t0);lp.frequency.exponentialRampToValueAtTime(1500,t0+.04);lp.frequency.exponentialRampToValueAtTime(260,t0+.3);saws(lp,[110],t0,.4,[-8,8]);osc('sine',55,t0,.35,gainEnv(o,t0,.005,.35,.28))}
+  else{const lp=filt('lowpass',300,6,gainEnv(o,t0,.01,.18,1.3));lp.frequency.setValueAtTime(300,t0);lp.frequency.exponentialRampToValueAtTime(5000,t0+.08);lp.frequency.exponentialRampToValueAtTime(900,t0+1.1);saws(lp,[110,220,261.63,329.63,440],t0,1.5,[-9,9]);
+   const s=osc('sine',70,t0,1.2,gainEnv(o,t0,.005,.7,1));s.frequency.exponentialRampToValueAtTime(38,t0+.9)}},
+ (k,i,t0)=>{const o=bus(.8,.3);if(k==='light'){noise(t0,.04,filt('bandpass',1200,1.5,gainEnv(o,t0,.001,.5,.03)));osc('sine',90,t0,.12,gainEnv(o,t0,.001,.4,.09));
+   const sh=shaper(filt('bandpass',900,1,gainEnv(o,t0+.01,.02,.06,.35)),5);osc('sawtooth',100,t0,.45,sh)}
+  else{const z=osc('sine',3200,t0,.2,gainEnv(o,t0,.002,.25,.15));z.frequency.exponentialRampToValueAtTime(250,t0+.15);const sh=shaper(filt('bandpass',1400,.8,gainEnv(o,t0,.01,.25,.7)),6);osc('sawtooth',100,t0,.9,sh);osc('sawtooth',151,t0,.9,sh);
+   for(let n=0;n<45;n++){const st=t0+Math.pow(Math.random(),1.5)*.8,du=.004+Math.random()*.012;noise(st,du,filt('highpass',2500,.7,gainEnv(pan(o,Math.random()*1.8-.9,st),st,.001,.2+Math.random()*.3,du)))}
+   const s=osc('sine',60,t0,1,gainEnv(o,t0,.005,.6,.8));s.frequency.exponentialRampToValueAtTime(32,t0+.8)}},
+ (k,i,t0)=>{const o=bus(.8,.3);if(k==='light'){const f=58*Math.pow(1.06,i),s=osc('sine',f*1.8,t0,.4,gainEnv(o,t0,.003,.45+.08*i,.3));s.frequency.exponentialRampToValueAtTime(f,t0+.12);
+   const bp=filt('bandpass',400+250*i,1.2,gainEnv(o,t0,.4,.03+.015*i,.5));noise(t0,1,bp)}
+  else{const s=osc('sine',62,t0,1.6,gainEnv(o,t0,.005,1,1.5));s.frequency.exponentialRampToValueAtTime(34,t0+1.2);const lp=filt('lowpass',1300,1.2,gainEnv(o,t0,.003,.4,.7));lp.frequency.exponentialRampToValueAtTime(180,t0+.6);const sh=shaper(lp,3);osc('sawtooth',74,t0,.9,sh);osc('sawtooth',74.9,t0,.9,sh);
+   noise(t0,.12,filt('highpass',1800,.7,gainEnv(o,t0,.001,.55,.07)));noise(t0,1.4,filt('bandpass',900,.7,gainEnv(pan(o,-.6,t0,.6,1.1),t0,.05,.15,1.2)))}},
+ (k,i,t0)=>{const o=bus(.6,.45),pp=ppDelay(o,.165,.4,.3);if(k==='light'){const f=[220,261.63,329.63,392,440][i],g=gainEnv(o,t0,.003,.09,.22);g.connect(pp);const lp=filt('lowpass',4000,3,g);lp.frequency.exponentialRampToValueAtTime(700,t0+.2);osc('square',f,t0,.3,lp);osc('sine',f/2,t0,.3,gainEnv(o,t0,.005,.12,.25))}
+  else{saws(filt('lowpass',1500,1,gainEnv(o,t0,.05,.06,1.4)),[220,261.63,329.63,392,493.88],t0,1.7,[-10,10]);
+   [440,523.25,659.25,783.99,880,1046.5,1318.5,1760,2093].forEach((f,n)=>{const t=t0+n*.045,g=gainEnv(o,t,.003,.06-.003*n,.13);g.connect(pp);const lp=filt('lowpass',4500,3,g);lp.frequency.exponentialRampToValueAtTime(700,t+.12);osc('square',f,t,.2,lp)});
+   osc('sine',110,t0,.6,gainEnv(o,t0,.005,.35,.5))}}];
+/* sonidos del campo de fuerza: lock = se levanta y queda zumbando (bajito) durante la cuenta; rel = cae en el GO */
+const GRIDSND=[
+ {lock:(t0,g)=>{const lp=filt('lowpass',420,1.5,g),a=osc('sawtooth',60,t0,15,susEnv(lp,t0,.3,.09)),b=osc('sawtooth',60.7,t0,15,susEnv(lp,t0,.3,.09)),c=osc('sine',120,t0,15,susEnv(g,t0,.3,.04));return[a,b,c]},
+  rel:(t0,o)=>{const lp=filt('lowpass',800,2,gainEnv(o,t0,.005,.28,.45));lp.frequency.exponentialRampToValueAtTime(90,t0+.4);const s=osc('sawtooth',60,t0,.5,lp);s.frequency.exponentialRampToValueAtTime(24,t0+.4);
+   for(let n=0;n<14;n++){const st=t0+Math.random()*.3,du=.004+Math.random()*.008;noise(st,du,filt('highpass',3000,.7,gainEnv(pan(o,Math.random()*1.4-.7,st),st,.001,.12+Math.random()*.15,du)))}}},
+ {lock:(t0,g)=>{const r=[];[[1180,.016],[1187,.016],[1771,.01]].forEach(([f,a])=>r.push(osc('sine',f,t0,15,susEnv(g,t0,.5,a))));const c=osc('sine',880,t0,.6,gainEnv(g,t0,.01,.04,.5));c.frequency.exponentialRampToValueAtTime(1180,t0+.3);return r},
+  rel:(t0,o)=>{for(let n=0;n<34;n++){const st=t0+Math.pow(Math.random(),1.4)*.35,f=2200+Math.random()*4200;osc('sine',f,st,.2,gainEnv(pan(o,Math.random()*1.6-.8,st),st,.001,.03+Math.random()*.03,.14))}
+   const bp=filt('bandpass',6000,.8,gainEnv(o,t0,.02,.08,.4));bp.frequency.exponentialRampToValueAtTime(1500,t0+.4);noise(t0,.5,bp)}},
+ {lock:(t0,g)=>{const am=AC.createGain();am.gain.value=.5;am.connect(g);const l=AC.createOscillator(),ld=AC.createGain();l.frequency.value=6;ld.gain.value=.45;l.connect(ld);ld.connect(am.gain);l.start(t0);l.stop(t0+15);
+   const a=osc('sawtooth',90,t0,15,filt('bandpass',500,1.5,susEnv(am,t0,.3,.12)));return[a,l]},
+  rel:(t0,o)=>{const bp=filt('bandpass',300,.8,gainEnv(o,t0,.12,.3,.15));bp.frequency.exponentialRampToValueAtTime(1800,t0+.12);noise(t0,.3,bp);
+   const s=osc('sine',85,t0+.12,.5,gainEnv(o,t0+.12,.004,.6,.35));s.frequency.exponentialRampToValueAtTime(34,t0+.45)}},
+ {lock:(t0,g)=>{const s=osc('sine',200,t0,15,susEnv(g,t0,.05,.05));s.frequency.exponentialRampToValueAtTime(800,t0+.45);const s2=osc('sine',803,t0+.45,15,susEnv(g,t0+.45,.2,.025));
+   const n=noise(t0,15,filt('bandpass',2400,4,susEnv(g,t0,.4,.04)));return[s,s2,n]},
+  rel:(t0,o)=>{const lp=filt('lowpass',4000,2,gainEnv(o,t0,.003,.18,.35));lp.frequency.exponentialRampToValueAtTime(300,t0+.3);const z=osc('sawtooth',1300,t0,.4,lp);z.frequency.exponentialRampToValueAtTime(80,t0+.3);
+   const s=osc('sine',70,t0+.05,.6,gainEnv(o,t0+.05,.01,.45,.45));s.frequency.exponentialRampToValueAtTime(30,t0+.5)}},
+ {lock:(t0,g)=>{const n=noise(t0,15,filt('bandpass',300,3,susEnv(g,t0,.4,.12)));const sh=shaper(filt('lowpass',600,1,susEnv(g,t0,.4,.04)),4);const a=osc('sawtooth',45,t0,15,sh);return[n,a]},
+  rel:(t0,o)=>{const p=pan(o,-.9,t0,.9,.5),bp=filt('bandpass',200,2,gainEnv(p,t0,.02,.4,.5));bp.frequency.exponentialRampToValueAtTime(6000,t0+.45);noise(t0,.6,shaper(bp,3));
+   noise(t0,.04,filt('highpass',2500,.7,gainEnv(o,t0,.001,.4,.03)))}}];
+function susEnv(dest,t0,a,pk){const g=AC.createGain();g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(pk,t0+a);g.connect(dest);return g}
+let HUM=null;
+function stopHum(t0){if(!HUM)return;HUM.g.gain.setTargetAtTime(0,t0,.05);for(const s of HUM.src){try{s.stop(t0+.4)}catch(e){}}HUM=null}
+function playGrid(k){if(!soundOn||!AC)return;const t0=AC.currentTime+.01,V=GRIDSND[sel.q];
+ if(k==='lock'){stopHum(t0);const o=bus(.7,.25),g=AC.createGain();g.gain.value=1;g.connect(o);HUM={g,src:V.lock(t0,g)}}
+ else{stopHum(t0);V.rel(t0,bus(.7,.3))}}
+const CPSND=[
+ (t0,d)=>{const o=bus(.6,.2);osc('sine',1568,t0,.08,gainEnv(o,t0,.002,.12,.06));osc('sine',2093,t0+.06,.1,gainEnv(o,t0+.06,.002,.12,.08))},
+ (t0,d)=>{const o=bus(.6,.3),bp=filt('bandpass',400,1,gainEnv(o,t0,.12,.2,.25));bp.frequency.exponentialRampToValueAtTime(3000,t0+.3);noise(t0,.4,bp);const b=bus(.6,.4);bell(1318.5,t0+.12,.1,b)},
+ (t0,d)=>{const o=bus(.5,.15),bp=filt('bandpass',2000,1.2,o);for(let n=0;n<7;n++){const f=1000+Math.random()*2200,st=t0+n*.028;osc('square',f,st,.03,gainEnv(bp,st,.002,.06,.02))}noise(t0+.22,.02,filt('highpass',3000,.7,gainEnv(o,t0+.22,.001,.3,.015)))},
+ (t0,d)=>{const b=bus(.6,.45);bell(880,t0,.13,b);if(d!=null)bell(d<0?1318.5:659.25,t0+.13,.13,b)},
+ (t0,d)=>{const o=bus(.55,.4),pp=ppDelay(o,.15,.35,.28),ns=d==null?[440,659.25]:d<0?[440,523.25,659.25]:[659.25,523.25,440];
+  ns.forEach((f,i)=>{const t=t0+i*.065,g=gainEnv(o,t,.003,.07,.16);g.connect(pp);const lp=filt('lowpass',4000,3,g);lp.frequency.exponentialRampToValueAtTime(700,t+.15);osc('square',f,t,.25,lp)})}];
+function playCP(d){if(!soundOn||!AC)return;CPSND[sel.u](AC.currentTime+.01,d)}
+function playSem(k,i){if(!soundOn||!AC)return;SEMSND[sel.o](k,i,AC.currentTime+.01)}
+
+/* ---- motor aproximado de VECTOR: soplo VE2 + bamboleo, núcleo 2 K1 y firma V2 (valores de las specs sonido-3 y sonido-4) ---- */
+const VE2={f0:270,bands:[[1,1,10],[2,.5,8],[.5,.35,6]],body:.6,lpb:1800};
+function blowVoice(dest,src,brown){const sr=AC.sampleRate,bps=[];for(const [r,a,q] of VE2.bands){const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=VE2.f0*r*.81;bp.Q.value=q;
+  const g=AC.createGain();g.gain.value=a*.13/(.29*Math.sqrt((VE2.f0*r/q)/(sr/2)));src.connect(bp);bp.connect(g);g.connect(dest);bps.push([bp,r])}
+ const lp=AC.createBiquadFilter();lp.type='lowpass';lp.Q.value=1.08;lp.frequency.value=.6*VE2.f0*.81;const g=AC.createGain();g.gain.value=VE2.body;brown.connect(lp);lp.connect(g);g.connect(dest);return{bps,lp}}
+function buildEngine(){const sr=AC.sampleRate,E={};E.out=AC.createGain();E.out.gain.value=0;E.out.connect(LIM);
+ const mk=(seed)=>{const s=AC.createBufferSource();s.buffer=NB;s.loop=true;s.start(0,seed);return s};
+ const br=AC.createBuffer(1,sr*2,sr),bd=br.getChannelData(0);let last=0;for(let i=0;i<bd.length;i++){last=(last+.02*(Math.random()*2-1))/1.02;bd[i]=last*3.5}
+ const mkB=(seed)=>{const s=AC.createBufferSource();s.buffer=br;s.loop=true;s.start(0,seed);return s};
+ /* núcleo */
+ const sum=AC.createGain();E.core=blowVoice(sum,mk(0),mkB(0));E.lp=AC.createBiquadFilter();E.lp.type='lowpass';E.lp.Q.value=1.07;sum.connect(E.lp);
+ E.wob=AC.createGain();E.wob.gain.value=1;E.lp.connect(E.wob);E.wl=AC.createOscillator();E.wl.frequency.value=3.6;E.wd=AC.createGain();E.wd.gain.value=.1;E.wl.connect(E.wd);E.wd.connect(E.wob.gain);E.wl.start();
+ E.cg=AC.createGain();E.cg.gain.value=0;E.wob.connect(E.cg);E.cg.connect(E.out);
+ /* núcleo 2: misma voz una octava abajo, oscilación ((1+cos)/2)^2 con profundidad 0,9 (am = 0,4375 + 0,45·cos + 0,1125·cos2) */
+ const s2=AC.createGain();E.n2=blowVoice(s2,mk(.7),mkB(.9));E.lp2=AC.createBiquadFilter();E.lp2.type='lowpass';E.lp2.Q.value=1.14;s2.connect(E.lp2);
+ E.am=AC.createGain();E.am.gain.value=.4375;E.lp2.connect(E.am);E.ao=AC.createOscillator();E.ao.setPeriodicWave(AC.createPeriodicWave(new Float32Array([0,.45,.1125]),new Float32Array(3),{disableNormalization:true}));E.ao.frequency.value=2;E.ao.connect(E.am.gain);E.ao.start();
+ const wow=AC.createGain();wow.gain.value=25/.9;E.ao.connect(wow);for(const [bp] of E.n2.bps)wow.connect(bp.detune);
+ E.g2=AC.createGain();E.g2.gain.value=0;E.am.connect(E.g2);E.g2.connect(E.out);
+ /* firma V2 · brillo de flujo */
+ E.sg=AC.createGain();E.sg.gain.value=0;E.sg.connect(E.out);E.fb=AC.createBiquadFilter();E.fb.type='bandpass';E.fb.Q.value=22;const fg=AC.createGain();fg.gain.value=2.4*.5;mk(1.3).connect(E.fb);E.fb.connect(fg);fg.connect(E.sg);
+ E.fs=AC.createOscillator();const fsg=AC.createGain();fsg.gain.value=.07;E.fs.connect(fsg);fsg.connect(E.sg);const vb=AC.createOscillator(),vbg=AC.createGain();vb.frequency.value=3;vbg.gain.value=5;vb.connect(vbg);vbg.connect(E.fs.detune);vb.start();E.fs.start();
+ E.inn=0;return E}
+const smooth01=x=>{const t=Math.min(1,Math.max(0,x));return t*t*(3-2*t)};
+function engUpdate(vk,g,b,cab,att){if(!ENG)return;const now=AC.currentTime,E=ENG,TOP=396,tg=(p,x,tau)=>p.setTargetAtTime(x,now,tau);
+ const sN=(1-Math.exp(-vk/140))/(1-Math.exp(-TOP/140)),rate=(1+.18*Math.min(1.15,sN)+.05*g+.06*b)/1.23,u=Math.min(1,vk/TOP);
+ for(const [bp,r] of E.core.bps)tg(bp.frequency,VE2.f0*r*rate,.09);tg(E.core.lp.frequency,.6*VE2.f0*rate,.09);
+ tg(E.lp.frequency,VE2.lpb+.7*5200*g+1500*b-(cab?300:0),.05);
+ const wr=3.6+(2.2-3.6)*Math.min(1,vk/200),wd=1+.6*Math.min(1,Math.max(0,(vk-200)/(TOP-200)));tg(E.wl.frequency,wr,.1);tg(E.wd.gain,.12*wd,.1);
+ const hiF=1-(1-40/75)*smooth01((vk-370)/26);tg(E.cg.gain,hiF*(.5+.5*g+.15*b)*(cab?.9:1),.03);
+ /* núcleo 2 */
+ const rate2=rate*.5;for(const [bp,r] of E.n2.bps)tg(bp.frequency,VE2.f0*r*rate2,.09);tg(E.n2.lp.frequency,.6*VE2.f0*rate2,.09);
+ tg(E.lp2.frequency,800+.6*2600*g+700*u-(cab?200:0),.06);
+ const from=TOP-40,ar=vk<=200?2+4.5*smooth01(vk/200):6.5+10.5*smooth01((vk-200)/Math.max(1,from-200));tg(E.ao.frequency,ar,.25);
+ E.inn+=(smooth01(vk/40)-E.inn)*.08;const bg=.35,fadeTop=1-smooth01((vk-from)/40);
+ tg(E.g2.gain,2.8*(.55+.45*Math.min(1,vk/200))*(bg+(1-bg)*g)*fadeTop*E.inn*(cab?.9:1),.06);
+ /* firma */
+ const fs=VE2.f0*rate;tg(E.fb.frequency,fs*4*(1+.15*u),.1);tg(E.fs.frequency,fs*2*(1+.1*u),.1);tg(E.sg.gain,.9*(.45+.55*Math.min(1,vk/150))*(.5+.5*g)*1.12,.08);
+ tg(E.out.gain,VOLE*.22*att,.05)}
+
+function playCross(){if(!soundOn||!AC)return;const d=cam.position.distanceTo(MG.position.clone().add(new V3(0,8,0))),lv=view<2?1:Math.min(1,Math.max(.12,35/d));const t0=AC.currentTime+.01;
+ SND[sel.a](t0,lv);if(whoosh&&view<2)playWhoosh(t0-.05,lv*.9)}
+
+/* ================= ACABADO TIPO BLENDER (spec circuito-meta-salida 2.5, 3.7, 4.5, 5.5, 6.6) ================= */
+const M_BOLT=new THREE.MeshStandardMaterial({color:0x3b4049,metalness:.9,roughness:.32});
+const M_SEAM=new THREE.MeshStandardMaterial({color:0x0b0d12,metalness:.4,roughness:.8});
+const M_GLASS=new THREE.MeshPhysicalMaterial({color:0x0a1119,metalness:.3,roughness:.05,clearcoat:1,clearcoatRoughness:.05,emissive:0x0b2a3a,emissiveIntensity:.7});
+const M_CABLE=new THREE.MeshStandardMaterial({color:0x111318,metalness:.2,roughness:.7});
+const GRATE_T=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,64,64);x.fillStyle='#fff';for(let i=0;i<64;i+=16){x.fillRect(i,0,4,64);x.fillRect(0,i,64,4)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t})();
+const M_GRATE=new THREE.MeshStandardMaterial({color:0x353a42,metalness:.75,roughness:.45,alphaMap:GRATE_T,alphaTest:.5,side:THREE.DoubleSide});
+function rbox(g,x,y,z,sx,sy,sz,m,r){const rr=Math.min(r??.03,Math.min(sx,sy,sz)/2.2);const o=new THREE.Mesh(new RoundedBoxGeometry(sx,sy,sz,2,rr),m);o.position.set(x,y,z);g.add(o);return o}
+function place(o,a,b,up){const d=b.clone().sub(a),l=d.length();o.position.copy(a).add(b).multiplyScalar(.5);o.up.copy(up||(Math.abs(d.y/l)>.9?new V3(0,0,1):new V3(0,1,0)));o.lookAt(b);return l}
+class BoltSet{constructor(){this.m=[]}
+ add(p,n){const q=new THREE.Quaternion().setFromUnitVectors(new V3(0,1,0),n.clone().normalize());this.m.push(new THREE.Matrix4().compose(p.clone().addScaledVector(n,.01),q,new V3(1,1,1)))}
+ flush(g){if(!this.m.length)return;const im=new THREE.InstancedMesh(new THREE.CylinderGeometry(.028,.028,.02,6),M_BOLT,this.m.length);this.m.forEach((m,i)=>im.setMatrixAt(i,m));g.add(im)}}
+/* tubo rectangular hueco (pared t): el alto h va en vertical en las piezas horizontales; w es el ancho fuera del plano */
+function tube(g,a,b,w,h,t,m,up){const G=new THREE.Group(),l=place(G,a,b,up);
+ for(const [x,y,sx,sy] of[[0,h/2-t/2,w,t],[0,-h/2+t/2,w,t],[w/2-t/2,0,t,h-2*t],[-w/2+t/2,0,t,h-2*t]]){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,l),m);o.position.set(x,y,0);G.add(o)}g.add(G);return G}
+/* perfil en H: alas perpendiculares a x y alma */
+function hbeam(g,a,b,W,t,m,up){const G=new THREE.Group(),l=place(G,a,b,up);
+ for(const sx of[-1,1]){const o=new THREE.Mesh(new RoundedBoxGeometry(t,W,l,1,t/2.2),m);o.position.x=sx*(W/2-t/2);G.add(o)}
+ G.add(new THREE.Mesh(new THREE.BoxGeometry(W-2*t,t*.8,l),m));g.add(G);return G}
+/* cartela con 4 tornillos en un plano de normal ±z */
+function gusset(g,bs,x,y,z,nz,size,m){box(g,x,y,z,size,size,.016,m);for(const [dx,dy] of[[-1,-1],[1,-1],[-1,1],[1,1]])bs.add(new V3(x+dx*size*.3,y+dy*size*.3,z+nz*.008),new V3(0,0,nz))}
+/* cable tensor con tensor y horquillas */
+function cable(g,a,b){const G=new THREE.Group(),l=place(G,a,b);const c=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,l,6).rotateX(Math.PI/2),M_BOLT);G.add(c);
+ const tb=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.35,8).rotateX(Math.PI/2),M_BOLT);G.add(tb);
+ for(const s of[-1,1]){const h=new THREE.Mesh(new THREE.BoxGeometry(.1,.06,.14),M_BOLT);h.position.z=s*(l/2-.07);G.add(h)}g.add(G)}
+function rodX(g,x0,x1,y,z,r,m){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,Math.abs(x1-x0),6),m);o.rotation.z=Math.PI/2;o.position.set((x0+x1)/2,y,z);g.add(o)}
+function railing(g,x0,x1,y,z){for(let x=x0;x<=x1+1e-6;x+=2.5){const p=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.1,6),M_GRAPH);p.position.set(x,y+.55,z);g.add(p)}
+ rodX(g,x0,x1,y+1.1,z,.03,M_GRAPH);rodX(g,x0,x1,y+.55,z,.02,M_GRAPH);box(g,(x0+x1)/2,y+.06,z,x1-x0,.12,.012,M_GRAPH)}
+function grate(g,x,y,z,w,l){const geo=new THREE.PlaneGeometry(w,l);const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/.25,uv.getY(i)*l/.25);const o=new THREE.Mesh(geo,M_GRATE);o.rotation.x=-Math.PI/2;o.position.set(x,y,z);g.add(o);return o}
+/* escalerilla vertical en una cara de normal ±x, con quitamiedos */
+function ladder(g,x,z,y0,y1,nx){const L=y1-y0;for(const dz of[-.25,.25])box(g,x,y0+L/2,z+dz,.05,L,.06,M_GRAPH);
+ const n=Math.floor(L/.3),geo=new THREE.CylinderGeometry(.016,.016,.5,6).rotateX(Math.PI/2),im=new THREE.InstancedMesh(geo,M_BOLT,n),mt=new THREE.Matrix4();
+ for(let i=0;i<n;i++){mt.makeTranslation(x,y0+.15+i*.3,z);im.setMatrixAt(i,mt)}g.add(im);
+ for(let y=y0+2.5;y<y1;y+=1.2){const h=new THREE.Mesh(new THREE.TorusGeometry(.4,.02,6,16,Math.PI),M_GRAPH);h.rotation.x=Math.PI/2;h.rotation.z=nx>0?-Math.PI/2:Math.PI/2;h.position.set(x,y,z);g.add(h)}}
+/* puntos L_* y FX_* (se ven con el botón del banco) */
+function gizmo(g,name,x,y,z,col){const o=new THREE.Mesh(new THREE.OctahedronGeometry(.35),new THREE.MeshBasicMaterial({color:new THREE.Color(col).multiplyScalar(2.5),wireframe:true}));o.position.set(x,y,z);o.userData.gizmo=name;o.visible=false;g.add(o);return o}
+
+/* ---------- META · E Torre voladiza, con acabado ---------- */
+const armBotY=x=>11+2.4*(27-x)/50;
+function buildMetaD(){const g=new THREE.Group(),bs=new BoltSet(),bot=armBotY;
+ /* torre: paneles de 2 × 2 m con juntas hundidas */
+ rbox(g,30,3,0,6,34,6,M_LIGHT,.06);
+ for(let y=-12;y<=18;y+=2){box(g,30,y,3.004,6.02,.03,.012,M_SEAM);box(g,30,y,-3.004,6.02,.03,.012,M_SEAM);box(g,26.996,y,0,.012,.03,6.02,M_SEAM);box(g,33.004,y,0,.012,.03,6.02,M_SEAM)}
+ for(const [x,z,sx,sz] of[[29,3.004,.03,.012],[31,3.004,.03,.012],[29,-3.004,.03,.012],[31,-3.004,.03,.012],[33.004,-1,.012,.03],[33.004,1,.012,.03]])box(g,x,3,z,sx,34,sz,M_SEAM);
+ /* ventanal de control: 1,6 m, 3 m por debajo del remate, caras de la pista y de la llegada */
+ box(g,26.97,16.2,0,.05,1.6,5.6,M_GLASS);box(g,30,16.2,3.03,5.6,1.6,.05,M_GLASS);
+ for(let k=-2;k<=2;k++){box(g,26.94,16.2,k*1.3,.05,1.62,.08,M_GRAPH);box(g,30+k*1.3,16.2,3.06,.08,1.62,.05,M_GRAPH)}
+ for(const y of[15.38,17.02]){box(g,26.94,y,0,.06,.06,5.7,M_GRAPH);box(g,30,y,3.06,5.7,.06,.06,M_GRAPH)}
+ /* rejillas de ventilación en la cara exterior */
+ for(const y of[1,5,9]){rbox(g,33.03,y,-1.2,.06,1.2,1.8,M_GRAPH,.01);for(let i=0;i<8;i++)box(g,33.07,y-.49+i*.14,-1.2,.04,.05,1.6,M_DARK)}
+ ladder(g,33.35,1.6,-2,20,1);
+ /* bandeja de cables junto a la franja de la cara interior */
+ box(g,26.95,8,.75,.04,18,.42,M_GRAPH);for(const z of[.55,.95])box(g,26.88,8,z,.12,18,.03,M_GRAPH);
+ for(const z of[.65,.75,.85]){const c=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,18,6),M_CABLE);c.position.set(26.9,8,z);g.add(c)}
+ /* remate y baliza sobre zócalo atornillado */
+ rbox(g,30,20.4,0,6.6,.8,6.6,M_GRAPH,.05);rbox(g,30,20.9,0,1,.2,1,M_DARK,.02);for(const [dx,dz] of[[-.38,-.38],[.38,-.38],[-.38,.38],[.38,.38]])bs.add(new V3(30+dx,21,dz),new V3(0,1,0));
+ const bc=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,1.2,16),mGlow(0xff9d32,2.6));bc.position.set(30,21.6,0);g.add(bc);
+ /* franjas de luz (geometría propia, con ola) */
+ for(const z of[-3.02,3.02])for(const x of[27.5,32.5])box(g,x,6,z,.25,26,.05,mGlow(0x36e7ff,1.5,{seq:1.5}));
+ box(g,27.02,8,0,.05,20,.4,mGlow(0x36e7ff,1.8,{seq:2}));
+ /* brazo: cordones en tubo hueco, montantes y diagonales, cartelas con tornillos */
+ const x0=27,x1=-23,top=15.6;
+ for(const z of[-1.7,1.7]){const nz=Math.sign(z);
+  tube(g,new V3(x0,top,z),new V3(x1,top,z),.55,.55,.02,M_DARK);tube(g,new V3(x0,bot(x0),z),new V3(x1,bot(x1),z),.55,.55,.02,M_DARK);
+  for(let x=x0,k=0;x>x1;x-=5,k++){const xn=Math.max(x1,x-5);tube(g,new V3(x,bot(x)+.27,z),new V3(x,top-.27,z),.3,.3,.012,M_GRAPH);
+   tube(g,new V3(x,k%2?bot(x)+.27:top-.27,z),new V3(xn,k%2?top-.27:bot(xn)+.27,z),.25,.25,.01,M_GRAPH)}
+  for(let x=x0;x>=x1;x-=5){gusset(g,bs,x,top,z+nz*.29,nz,.9,M_GRAPH);gusset(g,bs,x,bot(x),z+nz*.29,nz,.9,M_GRAPH)}
+  /* cartela grande triangular en el encuentro con la torre */
+  const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(0,-4.3);sh.lineTo(-3.6,0);sh.lineTo(0,0);const tg=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.03,bevelEnabled:false}),M_DARK);tg.position.set(27,top,z+nz*.29-(nz<0?.03:0));g.add(tg);
+  for(const [px,py] of[[26.6,15.2],[26.6,13.4],[26.6,11.8],[25.2,15.2],[23.8,15.2]])bs.add(new V3(px,py,z+nz*.32),new V3(0,0,nz))}
+ for(let x=x0;x>=x1;x-=5)tube(g,new V3(x,top,-1.42),new V3(x,top,1.42),.3,.3,.012,M_GRAPH);
+ for(let x=x0;x>=x1;x-=10)tube(g,new V3(x,bot(x),-1.42),new V3(x,bot(x),1.42),.25,.25,.01,M_GRAPH);
+ /* pasarela de rejilla con barandilla */
+ grate(g,2,15.9,0,50,3.2);for(const z of[-1.6,1.6]){box(g,2,15.88,z,50,.08,.05,M_GRAPH);railing(g,-22.5,26.5,15.9,z)}
+ /* punta: luz naranja en su carcasa */
+ rbox(g,-23.3,13.6,0,1,5,4.2,M_DARK,.05);box(g,-23.35,13.6,0,.7,4.4,4.26,mGlow(0xff9d32,2.2));box(g,-23.82,13.6,0,.06,4.4,3.6,mGlow(0xff9d32,2.2));
+ beam(g,new V3(x0,bot(x0)-.32,0),new V3(x1,bot(x1)-.32,0),.18,.08,mGlow(0x36e7ff,1.5,{seq:3}));
+ /* marcador: marco biselado, pantalla hundida, aletas y tensores */
+ rbox(g,11.5,8.3,0,17,5,.6,M_DARK,.05);
+ for(const z of[.33,-.33]){box(g,11.5,10.65,z,16.8,.2,.06,M_GRAPH);box(g,11.5,5.95,z,16.8,.2,.06,M_GRAPH);box(g,3.15,8.3,z,.2,4.9,.06,M_GRAPH);box(g,19.85,8.3,z,.2,4.9,.06,M_GRAPH)}
+ for(let x=4;x<=19;x+=1.15)box(g,x,10.86,0,.05,.12,.45,M_GRAPH);
+ for(const x of[4.5,18.5]){tube(g,new V3(x,bot(x),-1.42),new V3(x,bot(x),1.42),.25,.25,.01,M_GRAPH);for(const z of[-.22,.22])cable(g,new V3(x,10.8,z),new V3(x,bot(x)-.125,z))}
+ screen(g,16.2,4.4,11.5,8.3,.305,0,'board',512);screen(g,16.2,4.4,11.5,8.3,-.305,Math.PI,'board',512);
+ gizmo(g,'L_beacon',30,22.6,0,0xff9d32);gizmo(g,'L_tip',-24.3,13.6,0,0xff9d32);gizmo(g,'L_towerface',26.4,8,0,0x36e7ff);gizmo(g,'FX_cross_center',0,14.6,0,0xffffff);
+ bs.flush(g);return g}
+
+/* ---------- SEMÁFORO · A F1 clásico, con acabado ---------- */
+function buildLightsD(){const g=new THREE.Group(),bs=new BoltSet(),L=[];
+ rbox(g,SX,10.3,0,11.2,2.6,.7,M_DARK,.08);
+ for(let i=0;i<22;i++)box(g,SX-5.25+i*.5,11.72,0,.05,.25,.6,M_GRAPH);
+ for(const sx of[-1,1]){rbox(g,SX+sx*5.62,10.3,0,.04,1.7,.5,M_GRAPH,.01);for(const [dy,dz] of[[-.7,-.18],[-.7,.18],[.7,-.18],[.7,.18]])bs.add(new V3(SX+sx*5.64,10.3+dy,dz),new V3(sx,0,0))}
+ for(let i=0;i<5;i++){const x=SX+(i-2)*2.1,m=lampMat();
+  for(const zf of[1,-1]){box(g,x,10.3,zf*.38,1.7,2.3,.06,M_GRAPH);
+   for(const y of[10.85,9.75]){const rf=new THREE.Mesh(new THREE.CylinderGeometry(.44,.32,.1,24,1,true).rotateX(zf*Math.PI/2),M_BOLT);rf.position.set(x,y,zf*.44);g.add(rf);
+    const ln=new THREE.Mesh(new THREE.SphereGeometry(.4,24,10,0,Math.PI*2,0,.6).rotateX(zf*Math.PI/2),m);ln.scale.set(1,1,.45);ln.position.set(x,y,zf*.42);g.add(ln);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.42,.03,8,32),M_GRAPH);ring.position.set(x,y,zf*.47);g.add(ring);
+    const vs=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.45,20,1,true,Math.PI/2,Math.PI).rotateX(Math.PI/2),M_DARK.clone());vs.material.side=THREE.DoubleSide;vs.position.set(x,y,zf*.63);g.add(vs)}}
+  if(i<4)box(g,x+1.05,10.3,0,.04,2.3,.78,M_SEAM);L.push([m,i])}
+ for(const x of[SX-4,SX+4]){tube(g,new V3(x,armBotY(x),-1.42),new V3(x,armBotY(x),1.42),.25,.25,.01,M_GRAPH);for(const z of[-.22,.22])cable(g,new V3(x,11.62,z),new V3(x,armBotY(x)-.125,z))}
+ const pc=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,armBotY(SX+1.5)-.28-11.6,6),M_CABLE);pc.position.set(SX+1.5,(11.6+armBotY(SX+1.5)-.28)/2,-.25);g.add(pc);
+ gizmo(g,'L_lights',SX,10.3,1.2,0xff2a14);
+ g.userData.upd=(n,gf)=>{for(const [m,i] of L)m.color.copy(RED).multiplyScalar(i<n?4.5:.05)};bs.flush(g);return g}
+
+/* ---------- PARRILLA · F Campo de fuerza (emisor con acabado) ---------- */
+function buildGridD(slots){const g=new THREE.Group(),bs=new BoltSet(),S_=[],sl8=[];
+ for(const sl of slots){const z=sl.d-4.4;rbox(g,sl.x,.03,z,5.3,.06,.25,M_GRAPH,.02);box(g,sl.x,.061,z,5.12,.01,.09,M_SEAM);
+  const el=addM(0);el.color.set(0x245bff);const eo=new THREE.Mesh(new THREE.BoxGeometry(5.1,.006,.06),el);eo.position.set(sl.x,.067,z);g.add(eo);
+  for(const sx of[-1,1]){rbox(g,sl.x+sx*2.62,.037,z,.12,.075,.27,M_DARK,.015);for(const dz of[-.07,.07])bs.add(new V3(sl.x+sx*2.62,.075,z+dz),new V3(0,1,0))}
+  for(let i=0;i<48;i++)for(const dz of[-.085,.085])sl8.push(new V3(sl.x-2.35+i*.1,.061,z+dz));
+  const m=fieldMat(numTex(sl.n,'#fff'),1),f=new THREE.Mesh(new THREE.BoxGeometry(5,2.2,.07),m);f.position.set(sl.x,1.15,z);g.add(f);S_.push({sl,m,el,f})}
+ const im=new THREE.InstancedMesh(new THREE.BoxGeometry(.03,.006,.05),M_SEAM,sl8.length),mt=new THREE.Matrix4();sl8.forEach((p,i)=>{mt.makeTranslation(p.x,p.y,p.z);im.setMatrixAt(i,mt)});g.add(im);
+ g.userData.upd=(tg,ps)=>{for(const o of S_){const me=o.sl.n===ps;let b=me?1.35:1,k=0;if(tg>=0){k=Math.min(1,tg/.35);b*=tg<.08?2.3:1}
+  o.m.uniforms.uK.value=k;o.m.uniforms.uB.value=b;o.m.uniforms.uHas.value=0;o.f.visible=k<1;o.el.color.set(0x245bff).multiplyScalar(2.2*b*(tg<0?1:Math.max(0,1-tg/.6)))}};
+ bs.flush(g);return g}
+
+/* ---------- CHECKPOINT · J Pórtico de autopista, con acabado ---------- */
+function buildGantryD(c){const g=new THREE.Group(),gl=[],bs=new BoltSet();
+ for(const sx of[-1,1]){hbeam(g,new V3(sx*23,-6.5,0),new V3(sx*23,13.45,0),1.2,.05,M_GRAPH);rbox(g,sx*23,-6.5,0,1.6,.05,1.6,M_DARK,.01);rbox(g,sx*23,13.48,0,1.4,.05,1.4,M_DARK,.01);
+  for(const [dx,dz] of[[-.65,-.65],[0,-.65],[.65,-.65],[-.65,.65],[0,.65],[.65,.65],[-.65,0],[.65,0]])bs.add(new V3(sx*23+dx,-6.47,dz),new V3(0,1,0))}
+ ladder(g,23.65,0,-2,13.2,1);
+ for(const z of[-1.1,1.1]){const nz=Math.sign(z);tube(g,new V3(-23,13.2,z),new V3(23,13.2,z),.35,.35,.012,M_DARK);tube(g,new V3(-23,11.4,z),new V3(23,11.4,z),.35,.35,.012,M_DARK);
+  for(let x=-22.4,k=0;x<22.4;x+=2.8,k++)tube(g,new V3(x,k%2?11.57:13.03,z),new V3(x+2.8,k%2?13.03:11.57,z),.14,.14,.008,M_GRAPH);
+  for(let x=-22.4;x<=22.41;x+=2.8){gusset(g,bs,x,13.2,z+nz*.19,nz,.45,M_GRAPH);gusset(g,bs,x,11.4,z+nz*.19,nz,.45,M_GRAPH)}}
+ for(let x=-22.4;x<=22.41;x+=5.6){tube(g,new V3(x,11.4,-.92),new V3(x,11.4,.92),.14,.14,.008,M_GRAPH);tube(g,new V3(x,13.2,-.92),new V3(x,13.2,.92),.14,.14,.008,M_GRAPH)}
+ grate(g,0,13.4,0,46,2.2);for(const z of[-1.1,1.1]){box(g,0,13.38,z,46,.07,.05,M_GRAPH);railing(g,-22.5,22.5,13.4,z)}
+ c.L=dynTex(704,180);c.R=dynTex(704,180);
+ for(const [bx,bw,tx] of[[-14.5,11,c.L.tx],[0,14,c.tx],[14.5,11,c.R.tx]]){rbox(g,bx,9.6,0,bw+.4,3.2,.4,M_DARK,.04);
+  for(const z of[.23,-.23]){box(g,bx,11.12,z,bw+.3,.14,.06,M_GRAPH);box(g,bx,8.08,z,bw+.3,.14,.06,M_GRAPH);box(g,bx-bw/2-.08,9.6,z,.14,3.1,.06,M_GRAPH);box(g,bx+bw/2+.08,9.6,z,.14,3.1,.06,M_GRAPH)}
+  for(const zf of[1,-1]){const vz=new THREE.Mesh(new THREE.BoxGeometry(bw+.4,.04,.5),M_GRAPH);vz.position.set(bx,11.32,zf*.42);vz.rotation.x=zf*.25;g.add(vz)}
+  for(const s of[-1,1]){const x=bx+s*bw/3;box(g,x,11.3,0,.08,.2,.08,M_BOLT)}
+  for(const z of[.21,-.21]){const sc=new THREE.Mesh(new THREE.PlaneGeometry(bw,2.8),scrMat(tx));sc.position.set(bx,9.6,z);if(z<0)sc.rotation.y=Math.PI;g.add(sc);gl.push({sc})}
+  for(const s of[-1,1]){const fx=bx+s*bw/4,fo=new THREE.Group();fo.position.set(fx,13.15,1.45);fo.rotation.x=-2.35;g.add(fo);
+   fo.add(new THREE.Mesh(new THREE.CylinderGeometry(.15,.12,.34,12),M_DARK));const ln=new THREE.Mesh(new THREE.CircleGeometry(.11,16),cyM(1.6));ln.rotation.x=Math.PI/2;ln.position.y=-.175;fo.add(ln);gl.push(ln.material);
+   const br=new THREE.Mesh(new THREE.BoxGeometry(.06,.3,.06),M_GRAPH);br.position.set(0,.2,0);fo.add(br)}}
+ const m=cyM(1);gl.push(m);box(g,0,11.4,1.3,46,.08,.06,m);gl.push({jside:c});
+ gizmo(g,'L_gantry',0,10.6,0,0x36e7ff);gizmo(g,'FX_cross_center',0,6,0,0xffffff);
+ bs.flush(g);return{g,gl}}
+CPV[4]={style:'diff',build:buildGantryD};
+
+/* ---------- banco de pruebas ---------- */
+const benchW=new THREE.Group();scene.add(benchW);benchW.visible=false;
+{const gm=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshStandardMaterial({color:0x0c0f14,roughness:.92,metalness:0}));gm.rotation.x=-Math.PI/2;gm.position.y=-.03;benchW.add(gm);
+ const gr=new THREE.GridHelper(200,200,0x1b3048,0x111d2c);gr.position.y=-.025;benchW.add(gr);
+ /* tramo fantasma de 40 m para situar la pieza: pista, luz de borde y barrera B de referencia */
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(40,200),new THREE.MeshStandardMaterial({color:0x161a21,roughness:.6,metalness:.3}));fl.rotation.x=-Math.PI/2;fl.position.set(0,-.01,0);benchW.add(fl);
+ for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.BoxGeometry(.16,.01,200),new THREE.MeshBasicMaterial({color:new THREE.Color(0x36e7ff).multiplyScalar(1.6)}));e.position.set(sx*19.9,0,0);benchW.add(e);
+  const w=new THREE.Mesh(new RoundedBoxGeometry(.55,2.96,200,2,.04),new THREE.MeshStandardMaterial({color:0x808794,roughness:.5,metalness:.1}));w.position.set(sx*20.775,1.48,0);benchW.add(w);
+  const st=new THREE.Mesh(new THREE.BoxGeometry(.04,.08,200),new THREE.MeshBasicMaterial({color:new THREE.Color(0x3b6cff).multiplyScalar(2)}));st.position.set(sx*20.52,1.34,0);benchW.add(st)}}
+const studio=new THREE.Group();{const key=new THREE.DirectionalLight(0xdfe8ff,1.3);key.position.set(-14,26,30);const rim=new THREE.DirectionalLight(0xffc89a,.6);rim.position.set(40,10,-30);studio.add(key,rim)}scene.add(studio);studio.visible=false;
+const benchP=new THREE.Group();benchW.add(benchP);
+let mB=null,lB=null,gB=null,cB=null;
+if(PAGE==='meta'||PAGE==='sem'){mB=buildMetaD();lB=buildLightsD();benchP.add(mB,lB)}
+if(PAGE==='grid'){gB=buildGridD(SLOTS.slice(0,2));benchP.add(gB)}
+if(PAGE==='cp'){cB={cv:document.createElement('canvas'),info:null,ft:-99,idx:0};cB.cv.width=1024;cB.cv.height=192;cB.cx=cB.cv.getContext('2d');cB.tx=new THREE.CanvasTexture(cB.cv);cB.tx.colorSpace=THREE.SRGBColorSpace;cB.tx.anisotropy=8;cB.tx.wrapS=THREE.RepeatWrapping;
+ cB.cur=CPV[4].build(cB);benchP.add(cB.cur.g)}
+
+/* ================= FICHAS ================= */
+const BENCHCAM={meta:{cam:[-38,22,62],tgt:[4,11,0]},sem:{cam:[-14,11,16],tgt:[-9,10.3,0]},grid:{cam:[-15,4.2,26],tgt:[-9,1.1,8]},cp:{cam:[-30,14,42],tgt:[0,9,0]}};
+const GRY='#3a414c',CYN='#36E7FF';
+const FICHA={
+meta:{name:'Meta · E Torre voladiza',id:'start_finish_tower',h1:'VECTORY · Meta',
+ sub:'Catálogo de circuito · inventario por pieza · meta (torre de control y brazo en voladizo, con marcador)',
+ desc:'<b>Torre voladiza.</b> Torre de control clara a la derecha, por fuera de la barrera, con ventanal, escalerilla, rejillas y baliza naranja, y un brazo en celosía de 50 m que cruza la pista sin apoyo al otro lado, con pasarela y barandilla. Del brazo cuelgan el marcador (vuelta, posición, último tiempo y mejor vuelta; en la previa, la cuenta) y el semáforo. Destella al cruzar cualquier nave y la franja del brazo acompaña a la tuya. Al cruzar suena el arpegio largo (no en la salida) y el soplo.',
+ noteIso:'Banco: la pieza sobre un tramo fantasma de 40 m (pista, luz de borde y barrera B de referencia). La nave pasa por debajo y dispara el destello, el soplo y, desde la segunda pasada, el arpegio. Orbita con el ratón o el dedo; rueda para acercar.',
+ noteTrk:'En pista: el óvalo de la maqueta 2 con todas las piezas elegidas (meta, semáforo, parrilla y checkpoints) y los rivales de relleno. Pie de pista y órbita miran a la meta.',
+ med:[['Colocación','s = 0 (la línea de meta en z = 0), vertical: solo gira en planta'],['Torre','6 × 34 × 6 m, centro x = 30 (de 27 a 33), de y = −14 a 20; a la derecha, por fuera de la barrera'],['Remate y baliza','remate 6,6 × 0,8 × 6,6 m (y = 20,4); zócalo 1 × 0,2 × 1 m; baliza Ø 1 m × 1,2 m, centro y = 21,6'],['Ventanal','1,6 m de alto (y 15,4–17), caras de la pista (x = 27) y de la llegada (z = +3), parteluces cada 1,3 m'],['Brazo','de x = 27 a −23 (50 m), planos en z = ±1,7; cordón superior y = 15,6; inferior y(x) = 11 + 2,4 · (27 − x) / 50'],['Perfiles','cordones tubo 0,55 × 0,55 (pared 2 cm); montantes cada 5 m 0,3 × 0,3; diagonales 0,25 × 0,25'],['Pasarela','rejilla de 50 × 3,2 m a y = 15,9 con barandilla de 1,1 m a los dos lados'],['Punta','luz naranja 0,8 × 4,8 × 4 m en x = −23,4, centro y = 13,6, en carcasa'],['Marcador','caja 17 × 5 × 0,6 m, centro (11,5; 8,3; 0), bajo el cordón inferior; pantalla 16,2 × 4,4 m por las dos caras, hundida en marco'],['Tirantes','dos pares de cables tensores (z = ±0,22, a los lados de la franja) en x = 4,5 y 18,5, hasta un travesaño del cordón inferior'],['Franjas','esquinas 0,25 × 26 m (x 27,5 y 32,5, z ±3,02); cara de la pista 0,4 × 20 m (x 27,02); bajo el brazo 0,18 × 0,08 m'],['Colisión','ninguna (kit 2.5); la barrera sigue a 20,5 m']],
+ sec:{box:[-27,37,-3,23.5],ex:1,rects:[[-20,-.4,20,0,'#0c1118',1],[20.5,0,21.05,2.96,GRY,.9],[-21.05,0,-20.5,2.96,GRY,.9],[27,-3,33,20,'#B4B9C2',.9],[26.7,20,33.3,20.8,'#2A2D33',1],[29.5,21,30.5,22.2,'#FF9D32',1],[27,15.4,33,17,'#0b2a3a',1],[3,5.8,20,10.8,'#1A1E26',1],[3.4,6.1,19.6,10.5,'#0b3040',1],[-14.6,9,-3.4,11.6,'#1A1E26',1],[-23.8,11.2,-22.8,16,'#FF9D32',1]],
+  fills:[{p:[[27,15.875],[-23,15.875],[-23,13.125],[27,10.725]],c:'#1A1E26',a:.85}],lines:[{p:[[27,10.4],[-23,12.8]],c:CYN,w:2},{p:[[-23,16.9],[27,16.9]],c:'#6f7f99',w:1}],
+  vx:[[-23,'−23',1,0],[-20.5,'−20,5',0,1],[-9,'sem. −9',1,0],[0,'eje',0,1],[11.5,'marcador 11,5',1,0],[20.5,'20,5',0,1],[27,'27',0,1],[33,'33',1,1]],hy:[[0,'0'],[11,'11'],[13.4,'13,4'],[15.6,'15,6'],[20,'20'],[22.2,'22,2']]},
+ secNote:'Alzado desde la llegada (z+). Gris: barrera de referencia. Línea cian: franja bajo el brazo. Encima del brazo, la barandilla.',
+ bl:[['Torre','paneles de 2 × 2 m con juntas hundidas de 1,5 cm; biseles de 3 cm (weighted normals); desgaste (R) en cantos y escalerilla; suciedad (G) en los 3 m de abajo'],['Ventanal','franja de cristal oscuro de 1,6 m con parteluces y marco grafito, luz interior tenue'],['Rejillas','tres rejillas de lamas en la cara exterior (1,8 × 1,2 m)'],['Escalerilla','por la cara exterior hasta el remate, peldaños cada 30 cm y quitamiedos desde 2,5 m'],['Bandeja de cables','canal en U junto a la franja de la cara de la pista, con tres cables'],['Remate y baliza','borde biselado; la baliza sobre un zócalo con 4 pernos'],['Brazo','cordones en tubo rectangular hueco; montantes y diagonales en tubo fino; cartela de 0,9 m con 4 tornillos en cada nudo; cartela triangular grande en el encuentro con la torre, a los dos lados, con pernos'],['Pasarela','rejilla con barandilla de 1,1 m (pasamanos, barra media y rodapié)'],['Punta','luz naranja dentro de una carcasa biselada, abierta hacia la punta y los lados'],['Marcador','marco biselado con la pantalla hundida 3 cm, aletas de refrigeración arriba, tirantes como cables tensores con tensor y horquillas'],['Luz incrustada','todas las franjas son geometría propia con M_TowerLight, hundidas en su ranura']],
+ mat:[['M_TowerPanel','KitPaint','#B4B9C2','metal 0,12; rugosidad 0,55; desgaste R; suciedad G'],['M_TowerStructure','KitMetal','#1A1E26','metal 0,85; rugosidad 0,34 (cordones, marcador, carcasa)'],['M_TowerTrim','KitMetal','#2A2D33','metal 0,6; rugosidad 0,45 (montantes, diagonales, cartelas, barandilla, remate, tornillos)'],['M_TowerGlass','KitComposite (brillante)','#0A1119','rugosidad 0,05; barniz 1; emisión interior #0B2A3A × 0,7 (nuevo en la ficha)'],['M_TowerGrate','KitMetal (recorte)','#353A42','rejilla de 25 cm con alpha; metal 0,75; rugosidad 0,45 (nuevo en la ficha)'],['M_TowerLight','KitEmissive','#36E7FF / #FF9D32','cian: esquinas 1,5, cara 1,8, brazo 1,5; naranja: baliza 2,6, punta 2,2'],['M_BoardScreen','KitEmissive (pantalla)','textura','brillo 1,5; ver Luz y animaciones']],
+ ani:[['Destello al cruzar','Cualquier nave al cruzar s = 0','f = (1 − t / 0,6)²; luz × (1 + 2,5 f) y mezcla al 70 % · f hacia (1; 0,94; 0,86); pantallas 1,5 + 2,5 f con velo blanco 85 % · f'],['Ola','Las franjas acompañan a tu nave','I += ola · exp(−((s − s_nave − 4) / 7)²); ola: brazo 3, cara 2, esquinas 1,5'],['Marcador en carrera','LAP n/3 (cian) y posición (naranja) arriba; LAST y BEST abajo','LAST en naranja 4 s tras cruzar; rayado cian al 8 %'],['Cuenta (previa)','READY → 5-4-3-2-1 → GO','número = 6 − luces, naranja, 80 % del alto; GO: fondo cian 0,25 + 0,75 · g, g en 0,7 s'],['Arpegio largo','Al cruzar tu nave, desde la vuelta 2','pad La m9 (sierras ±10 cents, paso bajo 1.200 Hz, 0,15/0,05/1,6 s) + 8 notas cada 55 ms (cuadrada, paso bajo 4.000→600 Hz) + eco 0,165 s / 0,42 / 0,3 + seno 110 Hz; bus 0,55, rev 0,45'],['Soplo al pasar','Tu nave bajo la meta, siempre','ruido, paso banda Q 0,9: 600 → 2.200 Hz (0,22 s) → 450 Hz (0,7 s); env 0,2 / 0,5 / 0,55 s; bus 0,9, rev 0,25']],
+ con:[['Id','start_finish_tower'],['Kind','Puntual (vertical)'],['Objetos','StartFinishTower; StartLights en el mismo .glb'],['Colocación','sola, en s = 0 de cada circuito (no va en Pieces)'],['Replaces','meta de líneas (pórtico doble) y cualquier marca de meta en el suelo'],['Puntos','L_beacon (naranja), L_tip (naranja), L_towerface (cian); FX_cross_center'],['Presupuesto','≤ 60.000 triángulos con el semáforo'],['Script','art/blender/kit/start_finish_tower.py']]},
+sem:{name:'Semáforo · A F1 clásico',id:'start_lights_f1',h1:'VECTORY · Semáforo',
+ sub:'Catálogo de circuito · inventario por pieza · semáforo (cuelga del brazo de la meta)',
+ desc:'<b>F1 clásico.</b> Carcasa negra de 11,2 × 2,6 m colgada del brazo de la meta, a la izquierda del marcador, con 5 columnas de 2 luces rojas por las dos caras: lentes abombadas con reflector, aro y visera de medio tubo. Se enciende una columna por segundo y en la salida se apagan todas sin destello. La cuenta (READY, 5-4-3-2-1, GO) va en el marcador de la meta. Pitidos en cada luz y uno largo en la salida.',
+ noteIso:'Banco: la meta entera (el semáforo va en su .glb) con la cámara en el semáforo. La salida se repite sola cada 12 s; con «Dar la salida» empieza ya. Orbita con el ratón.',
+ noteTrk:'En pista: «Dar la salida» te pone en un puesto al azar de la parrilla con los rivales. Mejor en cabina o persecución.',
+ med:[['Colocación','colgado del brazo de la meta (va con ella)'],['Carcasa','11,2 × 2,6 × 0,7 m, centro (−9; 10,3; 0), esquinas de 8 cm'],['Columnas','5, cada 2,1 m (x = −9 + (i − 2) · 2,1); placa grafito 1,7 × 2,3 m por cara'],['Luces','2 por columna y cara, Ø 0,8 m, en y = 10,85 y 9,75'],['Lente','casquete abombado 4 cm dentro de un reflector cónico'],['Visera','medio tubo de Ø 1 m y 0,45 m de largo sobre cada luz'],['Aletas','22 en la parte de arriba, cada 0,5 m'],['Tirantes','dos pares de cables tensores (z = ±0,22) en x = −13 y −5, hasta un travesaño del cordón inferior; cable de alimentación en x = −7,5'],['Color','rojo #FF2A14 (excepción a la paleta, decisión del usuario)']],
+ sec:{box:[-15.2,-2.8,8.3,12.5],ex:1,rects:[[-14.6,9,-3.4,11.6,'#1A1E26',1],[-14.5,11.6,-3.5,11.85,'#2A2D33',1]],circ:[...[0,1,2,3,4].flatMap(i=>[[-9+(i-2)*2.1,10.85,.4,'#FF2A14'],[-9+(i-2)*2.1,9.75,.4,'#FF2A14']])],lines:[{p:[[-13,11.85],[-13,12.5]],c:'#6f7f99',w:2},{p:[[-5,11.85],[-5,12.5]],c:'#6f7f99',w:2}],
+  vx:[[-13.2,'−13,2',1,1],[-9,'centro −9',0,1],[-4.8,'−4,8',1,1]],hy:[[9.75,'9,75'],[10.3,'10,3'],[10.85,'10,85'],[11.6,'11,6']]},
+ secNote:'Alzado de la cara de llegada con todas las luces encendidas. Arriba, los dos tirantes hasta el brazo.',
+ bl:[['Carcasa','esquinas redondeadas de 8 cm; aletas de refrigeración arriba; tapas de registro atornilladas en los laterales'],['Luces','lente en casquete dentro de un reflector cónico y aro de remate biselado; el emisor debajo de la lente'],['Viseras','medio tubo con los extremos en bisel, no una placa plana'],['Columnas','placas grafito con un canto de separación entre ellas'],['Colgado','dos cables tensores con horquilla y tensor y un cable de alimentación por detrás']],
+ mat:[['M_LightsHousing','KitMetal','#1A1E26','metal 0,85; rugosidad 0,34'],['M_LightsTrim','KitMetal','#2A2D33','metal 0,6; rugosidad 0,45 (placas, aletas, aros, tapas)'],['M_LightsReflector','KitMetal','#3B4049','metal 0,9; rugosidad 0,32 (nuevo en la ficha)'],['M_LightsLamp1…5','KitEmissive','#FF2A14','apagada × 0,05; encendida × 4,5 (una por columna)']],
+ ani:[['Secuencia','carrera 4.1: una columna por segundo','luces encendidas = ⌊t⌋ de 1 a 5; a los 6 s se apagan todas, sin destello'],['TIME TRIAL','Apagado siempre','—'],['Pitidos','Cada luz y la salida','luz: cuadrada 880 Hz, 4 ms / 0,12 / 0,11 s; GO: 1.760 Hz, 4 ms / 0,14 / 0,55 s; paso bajo 3.000 Hz; bus 0,8, rev 0,15'],['Cuenta en el marcador','En la meta','READY, 6 − luces, GO (ficha de la meta)']],
+ con:[['Id','start_lights_f1'],['Kind','Puntual (con la meta)'],['Objeto','StartLights, en start_finish_tower.glb'],['Replaces','semáforo de octógonos de líneas'],['Puntos','L_lights (rojo, opcional: solo con alguna luz encendida)'],['Script','start_finish_tower.py']]},
+grid:{name:'Parrilla · F Campo de fuerza',id:'grid_force_field',h1:'VECTORY · Parrilla',
+ sub:'Catálogo de circuito · inventario por pieza · parrilla (un campo de fuerza delante de cada puesto)',
+ desc:'<b>Campo de fuerza.</b> Delante del morro de cada nave en la parrilla, una barrera holográfica plana de 5 × 2,2 m y 7 cm en el azul de la paleta, sin número, que sale de un emisor grafito a ras de suelo. La tuya brilla un poco más. Zumba latiendo durante la cuenta y en el GO hace «fump» y se deshace de arriba abajo; ya no vuelve.',
+ noteIso:'Banco: los puestos 1 y 2 de la parrilla con tu nave en el 1 y un rival en el 2. La salida se repite sola cada 12 s; con «Dar la salida» empieza ya. Orbita con el ratón.',
+ noteTrk:'En pista: los 8 puestos detrás de la meta. «Dar la salida» te pone en uno al azar con los rivales.',
+ med:[['Puestos','carrera 3.1: impares a la izquierda (x = −10), pares a la derecha (+10), a 12, 20 … 68 m de la meta'],['Campo','5 × 2,2 m y 7 cm, de y = 0,05 a 2,25, 4,4 m por delante del centro del puesto'],['Emisor','5,3 × 0,06 × 0,25 m, a ras de suelo, debajo del campo'],['Ranura','5,12 m, con la línea de luz de 5,1 × 0,06 m bajo difusor'],['Tapas','0,12 × 0,075 × 0,27 m en los extremos, 2 tornillos cada una'],['Rejillas','lamas cada 10 cm a los dos lados de la ranura'],['Colisión','ninguna']],
+ sec:{box:[-3.2,3.2,-.3,2.6],ex:1,rects:[[-3.2,-.3,3.2,0,'#0c1118',1],[-2.5,.05,2.5,2.25,'#245BFF',.35],[-2.65,0,2.65,.06,'#2A2D33',1],[-2.55,.055,2.55,.07,'#245BFF',1]],lines:[{p:[[-2.5,.05],[-2.5,2.25],[2.5,2.25],[2.5,.05]],c:'#9fb8ff',w:2}],
+  vx:[[-2.65,'−2,65',1,1],[-2.5,'−2,5',0,0],[0,'centro del puesto',0,1],[2.5,'2,5',0,0],[2.65,'2,65',1,1]],hy:[[.06,'0,06'],[1.15,'1,15'],[2.25,'2,25']]},
+ secNote:'Alzado del campo y su emisor, visto desde la nave (z+). El canto brilla más que el centro.',
+ bl:[['Emisor','cuerpo con las aristas de arriba biseladas; ranura central con la luz hundida 1 cm bajo un difusor; dos tapas atornilladas en los extremos; rejillas finas a los lados de la ranura'],['Desgaste','R en las aristas por el paso de naves; G en los extremos'],['Campo','no es de Blender: malla de Godot con el shader force_field (spec 5.2)']],
+ mat:[['M_EmitterBody','KitMetal','#2A2D33','metal 0,6; rugosidad 0,45'],['M_EmitterLight','KitEmissive','#245BFF','× 2,2; se apaga en 0,6 s desde el GO'],['force_field.gdshader','shader propio (aditivo)','#245BFF × 1,5','ver Luz y animaciones']],
+ ani:[['Campo en reposo','Canto, celdas, onda y barrido','canto 1 − smoothstep(0; 0,035; min(ex; 2,27 ey)); celdas 22 × 10 desplazadas; barrido exp(−((v − fract(0,4 t)) / 0,025)²); onda 0,5 + 0,5 sen(38u − 5t + 2 sen(11v + 1,3t)); a = 0,06 + 0,12 c + 0,05 o + 0,25 b + 0,9 canto; × (0,92 + 0,08 sen(41t + 7v))'],['Tuyo','Más brillante','brillo 1,35 (rivales 1)'],['GO','Destella y se deshace de arriba abajo','× 2,3 hasta 0,08 s; corte en v = 1 − k, k = t / 0,35, línea 2,5 · exp(−((v − corte) / 0,02)²) hacia blanco 60 %; después oculto'],['Pulso (sonido)','Zumbido que late y «fump»','sierra 90 Hz → paso banda 500 Hz → 0,12 en 0,3 s, × (0,5 + 0,45 sen(2π · 6 t)); GO: ruido 300 → 1.800 Hz en 0,12 s (0,12/0,3/0,15) + seno 85 → 34 Hz (0,6/0,35)']],
+ con:[['Id','grid_force_field'],['Kind','Puntual, una por puesto'],['Objeto','GridEmitter (el campo es una malla de Godot)'],['Colocación','sola, con la disposición de carrera 3.1'],['Replaces','marcos de luz con número de la parrilla'],['TIME TRIAL','sin campos'],['Presupuesto','≤ 1.500 triángulos el emisor'],['Script','art/blender/kit/grid_force_field.py']]},
+cp:{name:'Checkpoint · J Pórtico de autopista',id:'checkpoint_gantry',h1:'VECTORY · Checkpoint',
+ sub:'Catálogo de circuito · inventario por pieza · checkpoint (un pórtico por checkpoint)',
+ desc:'<b>Pórtico de autopista.</b> Columnas en H y una celosía con pasarela y barandilla, con tres carteles: el nombre del circuito (ajustado al hueco), el paso por el checkpoint (quién, sector y BETTER o WORSE con la diferencia) y la vuelta. Focos sobre cada cartel. Destella al cruzar cualquier nave; al cruzar tú, telemetría.',
+ noteIso:'Banco: el pórtico sobre el tramo fantasma. La nave pasa y el cartel del centro alterna BETTER y WORSE de ejemplo (la primera pasada, el tiempo). Prueba un nombre largo. Orbita con el ratón.',
+ noteTrk:'En pista: dos checkpoints en la recta contraria (CP1 a 880 m y CP2 a 1.130 m). «Ir al checkpoint» te deja antes del CP1.',
+ med:[['Colocación','en la s de cada checkpoint, vertical'],['Columnas','perfil en H de 1,2 m en x = ±23, de y = −6,5 a 13,5; placa base 1,6 × 1,6 m con 8 pernos'],['Celosía','planos en z = ±1,1; cordones tubo 0,35 a y = 13,2 y 11,4; diagonales cada 2,8 m; cartelas de 0,45 m en los nudos'],['Pasarela','rejilla 46 × 2,2 m a y = 13,4 con barandilla de 1,1 m'],['Carteles','centro y = 9,6; izquierda x = −14,5 (11 m), centro 0 (14 m), derecha 14,5 (11 m); pantalla ancho × 2,8 m por las dos caras'],['Viseras','sobre cada cartel, por las dos caras, inclinadas 0,25 rad'],['Focos','dos por cartel en la pasarela, apuntando al cartel por la cara de llegada'],['Línea de luz','46 × 0,08 m en el cordón inferior, cara de llegada'],['Colisión','ninguna']],
+ sec:{box:[-25,25,-3,15.5],ex:1,rects:[[-20,-.4,20,0,'#0c1118',1],[20.5,0,21.05,2.96,GRY,.9],[-21.05,0,-20.5,2.96,GRY,.9],[-23.6,-3,-22.4,13.5,'#2A2D33',1],[22.4,-3,23.6,13.5,'#2A2D33',1],[-23,11.225,23,11.575,'#1A1E26',1],[-23,13.025,23,13.375,'#1A1E26',1],[-20.2,8,-8.8,11.2,'#1A1E26',1],[-7.2,8,7.2,11.2,'#1A1E26',1],[8.8,8,20.2,11.2,'#1A1E26',1],[-20,8.2,-9,11,'#3a2410',1],[-7,8.2,7,11,'#0b3040',1],[9,8.2,20,11,'#0b3040',1]],
+  lines:[{p:[[-23,11.4],[23,11.4]],c:CYN,w:1},{p:[[-22.5,14.5],[22.5,14.5]],c:'#6f7f99',w:1}],
+  vx:[[-23,'−23',1,1],[-14.5,'−14,5',1,0],[0,'eje',0,1],[14.5,'14,5',1,0],[23,'23',1,1]],hy:[[0,'0'],[9.6,'9,6'],[11.4,'11,4'],[13.2,'13,2'],[14.5,'barandilla']]},
+ secNote:'Alzado desde la llegada. Izquierda: nombre del circuito (naranja); centro: paso; derecha: LAP n.',
+ bl:[['Columnas','perfil en H con placa base de 1,6 × 1,6 m y 8 pernos; escalerilla en la de la derecha'],['Celosía','cordones en tubo rectangular hueco; diagonales y travesaños en tubo fino; cartelas con 4 tornillos en cada nudo'],['Pasarela','rejilla con barandilla (pasamanos, barra media y rodapié) a lo largo de toda la celosía'],['Carteles','caja con marco biselado y pantalla hundida; visera corrida sobre cada uno; tirantes cortos'],['Focos','dos por cartel en el borde de la pasarela, carcasa y lente emisiva, apuntando al cartel'],['Línea','luz cian en una ranura del cordón inferior por la cara de llegada']],
+ mat:[['M_GantryStructure','KitMetal','#1A1E26','metal 0,85; rugosidad 0,34 (cordones, cajas, focos)'],['M_GantryTrim','KitMetal','#2A2D33','metal 0,6; rugosidad 0,45 (columnas, diagonales, cartelas, pasarela, barandilla, viseras)'],['M_GantryGrate','KitMetal (recorte)','#353A42','rejilla con alpha (nuevo en la ficha)'],['M_GantryLight','KitEmissive','#36E7FF','línea 1; lentes de los focos 1,6'],['M_GantryScreenL / C / R','KitEmissive (pantalla)','textura','brillo 1,4 + 2,2 · f']],
+ ani:[['Destello','Cualquier nave al cruzar','f = (1 − t / 0,45)²; luz × (1 + 3f) y hacia blanco 40 % · f; pantallas 1,4 + 2,2 f'],['Nombre','Cartel izquierdo, naranja','tamaño máx ≈ 53 % del alto; baja hasta el 55 % y, si no cabe en el 92 % del ancho, se estrecha en horizontal; nunca se corta'],['Paso','Cartel central, 2 s (entra 0,1 s, sale en 0,3 s)','YOU blanco / apodo magenta; S<n> naranja; −0.214 cian + BETTER / +0.164 naranja + WORSE; sin mejor previo, el tiempo'],['Vuelta','Cartel derecho','LAP n en cian, la vuelta del jugador'],['Telemetría','Al cruzar tú','7 cuadradas al azar 1.000–3.200 Hz cada 28 ms (2 ms / 0,06 / 0,02 s) por paso banda 2.000 Hz Q 1,2 + clic a 0,22 s (paso alto 3.000 Hz, 0,3 / 0,015 s); bus 0,5, rev 0,15']],
+ con:[['Id','checkpoint_gantry'],['Kind','Puntual (vertical), uno por checkpoint'],['Objeto','CheckpointGantry'],['Colocación','sola, en la s de cada checkpoint'],['Replaces','pórtico rectangular de líneas'],['Puntos','L_gantry (cian); FX_cross_center'],['Presupuesto','≤ 35.000 triángulos'],['Script','art/blender/kit/checkpoint_gantry.py']]}};
+
+function cross(real){crossT=t;let mute=false;if(real){if(fromGrid){mute=true;fromGrid=false}if(lapN>0){lastLap=t-lapT0;bestLap=bestLap?Math.min(bestLap,lastLap):lastLap}lapN=lapN%3+1;lapT0=t}if(!mute)playCross()}
+const PTR={last:null,lt:0,best:[0,0,0]};
+function sectorCross(tr,s0,s1,me,label){const ds=wrap(s1-s0);if(ds<=0||ds>200)return;
+ for(let k=0;k<3;k++){const q=wrap(BND[k]-s0);if(q>0&&q<=ds){let sec=null,time=0,diff=null;
+   if(tr.last!=null&&tr.last===(k+2)%3){sec=tr.last;time=t-tr.lt;if(tr.best[sec]){diff=time-tr.best[sec];tr.best[sec]=Math.min(tr.best[sec],time)}else tr.best[sec]=time}
+   tr.last=k;tr.lt=t;if(k>0){const c=CPS[k-1];c.ft=t;if(sec!=null){c.info={t0:t,me,label,sec:sec+1,time,diff};if(me)playCP(diff)}else if(me)playCP(null)}}}}
+function startGrid(){PTR.last=null;pSlot=1+Math.floor(Math.random()*8);const sl=SLOTS[pSlot-1];fromGrid=true;gridOn=true;mode='grid';startT=t;semN=0;s=S-sl.d;v=0;offX=sl.x-lineX(s);goT=-99;
+ let k=0;for(const q of SLOTS){if(q.n===pSlot)continue;const r=RIV[k++];r.tr={last:null,lt:0,best:[0,0,0]};r.label='R'+k;r.s=S-q.d;r.v=0;r.off=q.x-lineX(r.s);r.lane=(Math.random()*2-1)*9;r.acc=20+Math.random()*9;r.top=vT*(.93+Math.random()*.09);r.o.visible=true}
+ playGrid('lock');gas=0;lapN=0;lastLap=0;bestLap=0;paused=false;bP.classList.remove('on')}
+/* ================= estado ================= */
+const F=FICHA[PAGE];
+const sel={m:4,a:2,f:0,l:0,o:0,g:5,q:2,k:4,u:2};let cName='CIRCUIT 01';
+let fGroup=null;
+let view='iso',camK=3,light=0,rot=true,shipOn=true,pts=false;
+let vT=300/3.6,v=0,s=S-260,paused=false,t=0,last=performance.now(),crossT=-99,lapN=0,lapT0=0,lastLap=0,bestLap=0,lookSm=new V3(),orbA=0;
+let fromGrid=false,mode='race',startT=0,goT=-99,semN=0,goF=0,offX=0,gas=1,pSlot=1,gridOn=false;
+/* pista: suelo A, meta + semáforo + parrilla + checkpoints con acabado */
+fGroup=buildFloor(0);scene.add(fGroup);
+const mT=buildMetaD(),lT=buildLightsD(),gT=buildGridD(SLOTS);MG.add(mT,lT,gT);
+for(const c of CPS){c.cur=CPV[4].build(c);c.g.add(c.cur.g)}
+const TRACKOBJ=scene.children.filter(o=>!(o.isLight||o===ship||o===shadow||o===benchW||o===studio||RIV.some(r=>r.o===o)));
+const ctl=new OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;ctl.autoRotate=true;ctl.autoRotateSpeed=.5;ctl.maxPolarAngle=Math.PI*.495;ctl.minDistance=2;ctl.maxDistance=160;
+/* día */
+const ENVN=scene.environment;let ENVD=null;
+function envDay(){const pm=new THREE.PMREMGenerator(renderer),es=new THREE.Scene();es.add(new THREE.Mesh(new THREE.SphereGeometry(100,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,
+  vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.32,.48,.75),hz=vec3(.85,.86,.88),lo=vec3(.25,.23,.21);vec3 c=h>0.?mix(hz,top,pow(clamp(h,0.,1.),.45)):mix(hz,lo,clamp(-h*4.,0.,1.));gl_FragColor=vec4(c,1.);}`})));
+ const sn=new THREE.Mesh(new THREE.SphereGeometry(6,16,8),new THREE.MeshBasicMaterial({color:new THREE.Color(1,.95,.85).multiplyScalar(30)}));sn.position.set(-50,70,40);es.add(sn);return pm.fromScene(es,.03).texture}
+const hemiL=scene.children.find(o=>o.isHemisphereLight),sunL=scene.children.find(o=>o.isDirectionalLight&&!studio.children.includes(o));
+const bloomP=comp.passes.find(p=>p.strength!==undefined);
+
+/* ================= ficha ================= */
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function rows(id,arr,heads){document.getElementById(id).innerHTML=arr.map(r=>'<tr>'+r.map((c,i)=>`<td data-l="${esc(heads[i])}">${i===2&&/^#[0-9A-F]{6}/.test(c)?`<span style="display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:${c.slice(0,7)}"></span>`:''}${esc(c)}</td>`).join('')+'</tr>').join('')}
+function ficha(){document.getElementById('fName').textContent=F.name;document.getElementById('fId').textContent=F.id;
+ rows('tMed',F.med,['Medida','Valor']);rows('tBl',F.bl,['Parte','Detalle']);rows('tMat',F.mat,['Superficie','Kit','Color','Valores']);rows('tAni',F.ani,['Efecto','Qué hace','Fórmula']);rows('tCon',F.con,['Campo','Valor']);
+ document.getElementById('json').textContent=JSON.stringify({pieza:PAGE,nombre:F.name,estado:'ELEGIDO · SPEC HECHA (circuito-meta-salida)',id:F.id,medidas:Object.fromEntries(F.med),acabadoBlender:Object.fromEntries(F.bl),materiales:F.mat.map(m=>({superficie:m[0],kit:m[1],color:m[2],valores:m[3]})),animaciones:F.ani.map(a=>({efecto:a[0],que:a[1],formula:a[2]})),contrato:Object.fromEntries(F.con)},null,2);
+ document.getElementById('secNote').textContent=F.secNote;drawSec()}
+const sec=document.getElementById('sec');
+function drawSec(){const Sx=F.sec,w=sec.clientWidth,h=sec.clientHeight;if(!w)return;
+ const pad={l:46,r:16,t:22,b:34},[x0,x1,y0,y1]=Sx.box,ex=Sx.ex||1,sx=(w-pad.l-pad.r)/(x1-x0),sy=(h-pad.t-pad.b)/(y1-y0),sc=Math.min(sx,sy/ex);
+ const ox=pad.l+((w-pad.l-pad.r)-(x1-x0)*sc)/2,X=x=>ox+(x-x0)*sc,Y=y=>h-pad.b-(y-y0)*sc*ex;
+ let o=`<rect x="0" y="0" width="${w}" height="${h}" fill="#060b14"/>`;
+ o+=`<line x1="${X(x0)}" y1="${Y(0)}" x2="${X(x1)}" y2="${Y(0)}" stroke="#2a4a6a" stroke-width="1"/>`;
+ for(const r of Sx.rects||[]){const a=Y(r[3]),b=Y(r[1]);o+=`<rect x="${X(r[0])}" y="${a}" width="${Math.max(1,(r[2]-r[0])*sc)}" height="${Math.max(1,b-a)}" fill="${r[4]}" fill-opacity="${r[5]||.9}"/>`}
+ for(const z of Sx.fills||[])o+=`<polygon points="${z.p.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="${z.c}" fill-opacity="${z.a||.85}"/>`;
+ for(const c of Sx.circ||[])o+=`<circle cx="${X(c[0])}" cy="${Y(c[1])}" r="${c[2]*sc}" fill="${c[3]}" fill-opacity=".9"/>`;
+ for(const z of Sx.lines||[])o+=`<polyline points="${z.p.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="none" stroke="${z.c}" stroke-width="${z.w||2}"/>`;
+ for(const m of Sx.vx||[]){const xx=X(m[0]);o+=`<line x1="${xx}" y1="${pad.t-6}" x2="${xx}" y2="${h-pad.b+6}" stroke="#36E7FF" stroke-opacity=".3" stroke-dasharray="3 3"/>`;if(w>560||m[2])o+=`<text x="${xx}" y="${m[3]?h-8:14}" fill="#A6B8D8" font-size="12" text-anchor="middle" font-family="Rajdhani">${esc(m[1])}</text>`}
+ for(const m of Sx.hy||[]){const yy=Y(m[0]);o+=`<line x1="${pad.l-4}" y1="${yy}" x2="${w-pad.r}" y2="${yy}" stroke="#FF9D32" stroke-opacity=".25" stroke-dasharray="3 3"/><text x="${pad.l-8}" y="${yy+4}" fill="#A6B8D8" font-size="12" text-anchor="end" font-family="Rajdhani">${esc(m[1])}</text>`}
+ sec.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Corte acotado de ${esc(F.name)}">${o}</svg>`}
+new ResizeObserver(drawSec).observe(sec);
+
+/* ================= vistas ================= */
+function apply(){const iso=view==='iso';benchW.visible=studio.visible=iso;for(const o of TRACKOBJ)o.visible=!iso;ctl.enabled=iso;
+ RIV.forEach(r=>{if(iso)r.o.visible=false});
+ scene.background=new THREE.Color(iso?(light?0x7d8a9b:0x080b11):(light?0x8a97a8:0x140c07));const fc=iso?scene.background.getHex():(light?0x9aa6b4:0x1D120A);scene.fog.color.set(fc);GU.uFog.value.set(fc);
+ scene.fog.near=GU.uFogN.value=iso?400:(light?250:150);scene.fog.far=GU.uFogF.value=iso?3000:(light?3800:2300);
+ if(light&&!ENVD)ENVD=envDay();scene.environment=light?ENVD:ENVN;hemiL.intensity=light?1.3:.35;sunL.intensity=light?2.6:.35;renderer.toneMappingExposure=light?.95:1.05;if(bloomP)bloomP.strength=light?.35:.75;
+ if(wire){scene.remove(wire);wire=null}
+ if(window.__wire&&iso){wire=new THREE.Group();benchP.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&!o.userData.gizmo)wire.add(Object.assign(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry,25),new THREE.LineBasicMaterial({color:0x36e7ff,transparent:true,opacity:.45})),{matrixAutoUpdate:false,matrix:o.matrixWorld.clone()}))});scene.add(wire)}
+ benchP.traverse(o=>{if(o.userData.gizmo)o.visible=pts});
+ document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===view));document.querySelectorAll('[data-l]').forEach(b=>b.classList.toggle('on',+b.dataset.l===light));
+ document.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c===camK));
+ document.getElementById('rowCam').style.display=iso?'none':'';document.getElementById('rowIso').style.display=iso?'':'none';
+ for(const [id,on] of[['bRot',rot],['bShip',shipOn],['bWire',!!window.__wire],['bPts',pts]])document.getElementById(id).classList.toggle('on',on);
+ document.getElementById('note').textContent=iso?F.noteIso:F.noteTrk}
+let wire=null;
+function setView(vw){view=vw;if(vw==='iso'){const B=BENCHCAM[PAGE];cam.position.set(...B.cam);ctl.target.set(...B.tgt);ctl.update();benchStart();cam.fov=45;cam.updateProjectionMatrix()}
+ else{mode='race';gridOn=false;s=PAGE==='cp'?wrap(880-280):S-260;v=vT;offX=0;PTR.last=null}apply()}
+
+/* ================= banco: pasada de nave y salida en bucle ================= */
+let bz=90,bPhase=0,bCycle=0,bDiff=-.214;
+const BSLOT={meta:[0,40],sem:[-5,40],grid:[-10,12],cp:[0,90]}[PAGE];
+function benchStart(){bz=PAGE==='meta'||PAGE==='cp'?90:BSLOT[1];v=PAGE==='meta'||PAGE==='cp'?vT:0;
+ if(PAGE==='sem'||PAGE==='grid'){mode='grid';startT=t;semN=0;goT=-99;gridOn=true;pSlot=1;gas=0;if(soundOn)playGrid('lock')}else{mode='race';gridOn=false}}
+function benchCrossMeta(){crossT=t;if(lapN>0){lastLap=31+Math.random()*2;bestLap=bestLap?Math.min(bestLap,lastLap):lastLap}lapN=lapN%3+1;if(soundOn){const t0=AC.currentTime+.01;if(lapN>1)SND[sel.a](t0,1);if(whoosh)playWhoosh(t0-.05,.9)}}
+function benchCrossCP(){const first=bCycle===0;bCycle++;cB.ft=t;const time=8.2+Math.random()*.4;let diff=null;if(!first){diff=bDiff;bDiff=-bDiff*.77}
+ cB.info={t0:t,me:true,label:'YOU',sec:1,time,diff};playCP(diff)}
+const BX=PAGE==='grid'?-10:PAGE==='sem'?-5:0;
+function benchStep(dt){
+ if(PAGE==='meta'||PAGE==='cp'){if(!paused&&shipOn){v+=(vT-v)*(1-Math.exp(-dt*1.5));const z0=bz;bz-=v*dt;if(z0>0&&bz<=0){if(PAGE==='meta')benchCrossMeta();else benchCrossCP()}if(bz<-80)bz=110}}
+ else if(!paused){if(mode==='grid'){const el=t-startT,n=el<1?0:Math.min(5,Math.floor(el));if(n>semN){semN=n;playSem('light',n-1)}if(el>=6){mode='race';goT=t;semN=0;gas=1;playSem('go',0);playGrid('release')}}
+  else{v+=Math.min((vT-v)*(1-Math.exp(-dt*1.5)),26*dt);bz-=v*dt;if(t-goT>6)benchStart()}}
+ const p=new V3(BX,.62+.05*Math.sin(t*2.3),bz);ship.position.copy(p);ship.rotation.set(0,0,0);shipBody.rotation.z=0;
+ ship.visible=shipOn&&p.distanceTo(cam.position)>6;shadow.visible=ship.visible;shadow.position.set(p.x,.015,p.z);shadow.rotation.z=0;
+ GU.uShip.value=-bz;
+ if(PAGE==='grid'){const r=RIV[0];r.o.visible=shipOn;r.o.position.set(10,.62,mode==='grid'?20:20-(bz-12)*0.96);r.o.rotation.set(0,0,0)}}
+
+/* ================= bucle ================= */
+const hud=document.getElementById('hud');
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(!paused)t+=dt;GU.uT.value=t;
+ const iso=view==='iso';
+ if(iso){benchStep(dt);ctl.autoRotate=rot&&!paused;ctl.update()}
+ else{
+  if(!paused){if(mode==='grid'){const el=t-startT,n=el<1?0:Math.min(5,Math.floor(el));if(n>semN){semN=n;playSem('light',n-1)}if(el>=6){mode='race';goT=t;semN=0;gas=1;playSem('go',0);playGrid('release')}}
+   else{const dv=(vT-v)*(1-Math.exp(-dt*1.5));v+=Math.min(dv,26*dt);const s0=s;s=wrap(s+v*dt);if(wrap(S-s0)<=v*dt&&wrap(S-s0)>0)cross(true);sectorCross(PTR,s0,s,true,'YOU');offX*=Math.exp(-dt*.6)}}
+  GU.uShip.value=s;
+  for(const r of RIV){if(!r.o.visible)continue;if(mode!=='grid'&&!paused){r.v+=Math.min((r.top-r.v)*(1-Math.exp(-dt*1.5)),r.acc*dt);const rs0=r.s;r.s=wrap(r.s+r.v*dt);if(r.tr)sectorCross(r.tr,rs0,r.s,false,r.label);r.off+=(r.lane-r.off)*(1-Math.exp(-dt*.35))}
+   const p=W(r.s,lineX(r.s)+r.off,.62+.05*Math.sin(t*2.1+r.lane)),a=W(r.s+3,lineX(r.s+3)+r.off,.62);r.o.position.copy(p);r.o.lookAt(a);r.o.rotateY(Math.PI)}
+  const x=lineX(s)+offX,pos=W(s,x,.62+.05*Math.sin(t*2.3)),ahead=W(s+3,lineX(s+3)+offX,.62);
+  ship.position.copy(pos);ship.lookAt(ahead);ship.rotateY(Math.PI);shipBody.rotation.z=THREE.MathUtils.clamp(-(lineX(s+6)-2*lineX(s)+lineX(s-6))*.35,-.35,.35);
+  shadow.visible=true;shadow.position.set(pos.x,.015,pos.z);shadow.rotation.z=-Math.atan2(ahead.x-pos.x,-(ahead.z-pos.z))+Math.PI;ship.visible=camK!==1;const f=T(s);
+  const focus={meta:MG.position.clone().add(new V3(0,9,0)),sem:MG.position.clone().add(new V3(-9,10.3,0)),grid:MG.position.clone().add(new V3(0,1,-40)),cp:CPS[0].g.position.clone().add(new V3(0,8,0))}[PAGE];
+  if(camK===0){cam.position.copy(W(s-9,lineX(s-9)*.85+offX,0)).addScaledVector(UP,3.4);cam.lookAt(W(s+14,lineX(s+14)+offX,1.2+(mode==='grid'?3:0)))}
+  else if(camK===1){cam.position.copy(pos).addScaledVector(UP,.95).addScaledVector(f,-.4);cam.lookAt(W(s+60,lineX(s+60)+offX,1.1+(mode==='grid'?4:0)))}
+  else if(camK===2){const sP=PAGE==='cp'?CPS[0].s+55:PAGE==='grid'?S-90:S+60;cam.position.copy(W(sP,18.6,2.4));lookSm.lerp(focus,1-Math.exp(-dt*5));cam.lookAt(lookSm)}
+  else{if(!paused)orbA+=dt*.12;cam.position.set(focus.x+Math.cos(orbA)*70,24,focus.z+Math.sin(orbA)*70);cam.lookAt(focus)}
+  cam.fov=camK===2?48:camK===3?55:70+14*Math.min(1.25,v/110);cam.updateProjectionMatrix()}
+ thr.forEach(o=>o.material.color.setRGB(3,1.86,.6).multiplyScalar(.6+.6*v/110));
+ const tg=t-goT;goF=tg<.7?(1-tg/.7)**2:0;const tf=t-crossT;MF.value=tf<.6?(1-tf/.6)**2:0;
+ const gtg=mode==='grid'||!gridOn?-1:tg;
+ for(const L of[lT,lB])if(L)L.userData.upd(mode==='grid'?semN:0,goF,tg);
+ for(const G of[gT,gB])if(G)G.userData.upd(gtg,gridOn?pSlot:0,t);
+ if(!iso){setLightMotion(v,s);poolRow(t,s);for(const c of CPS)cpUpd(c)}else pool.forEach(l=>l.intensity=0);
+ if(cB)cpUpd(cB);drawScreens();
+ if(ENG)engUpdate(v*3.6,gas,vT>130&&mode==='race'?1:0,!iso&&camK===1,paused?0:iso?Math.min(1,Math.max(.05,18/ship.position.distanceTo(cam.position))):camK<2?1:Math.min(1,Math.max(.06,22/cam.position.distanceTo(ship.position))));
+ const cd=mode==='grid'?' · SALIDA: '+(semN?semN+' luces':'preparados'):'';
+ hud.textContent=(iso?'BANCO · ':'EN PISTA · '+['PERSECUCIÓN','CABINA','PIE DE PISTA','ÓRBITA'][camK]+' · ')+Math.round(v*3.6)+' KM/H · '+(light?'DÍA':'NOCHE')+cd+(soundOn?'':' · sin sonido');
+ if(!iso)renderMirror();comp.render();requestAnimationFrame(frame)}
+
+/* ================= controles ================= */
+const bA=document.getElementById('bA'),bP=document.getElementById('bP');
+function enable(){try{ac();if(!ENG)ENG=buildEngine();soundOn=true}catch(e){soundOn=false}bA.textContent=soundOn?'Sonido activado':'Sin audio en este navegador';bA.classList.toggle('on',soundOn);bA.classList.toggle('hot',!soundOn)}
+bA.onclick=()=>{if(soundOn){soundOn=false;if(AC)stopHum(AC.currentTime);if(ENG)ENG.out.gain.setTargetAtTime(0,AC.currentTime,.05);bA._e=ENG;ENG=null;bA.textContent='Activar sonido';bA.classList.remove('on');bA.classList.add('hot')}else{if(bA._e){ENG=bA._e;bA._e=null}enable()}};
+document.getElementById('vol').oninput=e=>{VOL=e.target.value/100;if(MS)MS.gain.value=VOL};
+document.getElementById('volE').oninput=e=>{VOLE=e.target.value/100};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{camK=+b.dataset.c;if(camK===2)lookSm.copy(MG.position);apply()});
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{light=+b.dataset.l;apply()});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{vT=+b.dataset.s/3.6;document.querySelectorAll('[data-s]').forEach(q=>q.classList.toggle('on',q===b))});
+document.getElementById('bRot').onclick=()=>{rot=!rot;apply()};
+document.getElementById('bShip').onclick=()=>{shipOn=!shipOn;apply()};
+document.getElementById('bWire').onclick=()=>{window.__wire=!window.__wire;apply()};
+document.getElementById('bPts').onclick=()=>{pts=!pts;apply()};
+const tp=()=>{paused=!paused;bP.classList.toggle('on',paused)};bP.onclick=tp;
+const act=document.getElementById('rowAct');
+const addBtn=(txt,key,fn)=>{const b=document.createElement('button');b.className='b';b.innerHTML=txt+(key?`<small>${key}</small>`:'');b.onclick=fn;act.appendChild(b);return fn};
+let hot=null;
+if(PAGE==='meta')hot=addBtn('Disparar cruce','F',()=>{if(!soundOn)enable();if(view==='iso')benchCrossMeta();else{crossT=t;playCross()}});
+if(PAGE==='sem'||PAGE==='grid')hot=addBtn('Dar la salida','S',()=>{if(!soundOn)enable();if(view==='iso')benchStart();else startGrid()});
+if(PAGE==='cp'){hot=addBtn('Paso por el checkpoint','F',()=>{if(!soundOn)enable();if(view==='iso')benchCrossCP();else{const c=CPS[0];c.ft=t;c.info={t0:t,me:true,label:'YOU',sec:1,time:8.31,diff:-.214};playCP(-.214)}});
+ addBtn('Ir al checkpoint','C',()=>{setView('trk');s=wrap(880-280);PTR.last=null});document.getElementById('rowName').style.display='';
+ const cn=document.getElementById('cname');cn.oninput=()=>{cName=(cn.value.trim()||' ').toUpperCase()};document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{cn.value=b.dataset.n;cName=b.dataset.n})}
+if(PAGE==='meta')addBtn('Ir a la meta','M',()=>{setView('trk');s=wrap(S-260)});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(k===' '){e.preventDefault();tp()}else if(k==='v'&&view==='trk'){camK=(camK+1)%4;apply()}else if((k==='f'&&(PAGE==='meta'||PAGE==='cp'))||(k==='s'&&(PAGE==='sem'||PAGE==='grid')))hot&&hot()});
+document.getElementById('h1').textContent=F.h1;document.title=F.h1;document.getElementById('sub').textContent=F.sub;document.getElementById('desc').innerHTML=F.desc;
+window.__vectory={setView,pause:p=>{paused=p},setS:x=>{s=x;PTR.last=null},cross:()=>hot&&hot()};
+ficha();size();setTimeout(()=>{setView('iso');document.getElementById('load').remove();requestAnimationFrame(frame)},30);
+}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+{
+  "blender": "5.2.3 LTS",
+  "exported": "2026-12-10",
+  "piece": "checkpoint_gantry",
+  "anchor": "axis",
+  "referenceHalfWidth": 20.0,
+  "margin": 0.0,
+  "surfaceAnchors": {},
+  "moduleLength": null,
+  "masks": {
+    "r": "wear",
+    "g": "dirt",
+    "b": "light",
+    "a": "free"
+  },
+  "materials": [
+    "M_GantryStructure",
+    "M_GantryTrim",
+    "M_GantryGrate",
+    "M_GantryLight",
+    "M_GantryScreenL",
+    "M_GantryScreenC",
+    "M_GantryScreenR"
+  ],
+  "objects": [
+    {
+      "name": "CheckpointGantry",
+      "role": "point",
+      "kind": "point",
+      "triangles": 33090,
+      "surfaces": [
+        {
+          "material": "M_GantryStructure",
+          "triangles": 4608
+        },
+        {
+          "material": "M_GantryTrim",
+          "triangles": 28180
+        },
+        {
+          "material": "M_GantryGrate",
+          "triangles": 2
+        },
+        {
+          "material": "M_GantryLight",
+          "triangles": 288
+        },
+        {
+          "material": "M_GantryScreenL",
+          "triangles": 4
+        },
+        {
+          "material": "M_GantryScreenC",
+          "triangles": 4
+        },
+        {
+          "material": "M_GantryScreenR",
+          "triangles": 4
+        }
+      ],
+      "box": {
+        "min": [
+          -23.8,
+          -6.5,
+          -1.5821
+        ],
+        "max": [
+          24.356,
+          14.561,
+          1.35
+        ]
+      }
+    }
+  ],
+  "lights": [
+    {
+      "name": "L_gantry",
+      "object": "CheckpointGantry",
+      "position": [
+        0.0,
+        10.9,
+        -1.6
+      ],
+      "color": "Cyan",
+      "energy": 4.0,
+      "range": 18.0
+    }
+  ],
+  "fx": [
+    {
+      "name": "FX_cross_center",
+      "object": "CheckpointGantry",
+      "position": [
+        0.0,
+        11.25,
+        -1.305
+      ],
+      "data": {}
+    }
+  ]
+}

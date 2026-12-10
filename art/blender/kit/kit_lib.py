@@ -315,6 +315,178 @@ def clamp01(v):
     return 0.0 if v < 0.0 else 1.0 if v > 1.0 else v
 
 
+# ---------- Estructuras: perfiles, celosías y herrajes (spec circuito-meta-salida, 2.5) ----------
+
+# Malla con una transformación: los ayudantes (box, cylinder, extrude, oriented_face…) construyen en coordenadas locales
+# y las caras llegan a la malla ya colocadas. Solo giros y traslaciones (sin reflejo): las normales siguen valiendo.
+class Placed:
+    def __init__(self, mesh, matrix):
+        self.mesh = mesh
+        self.matrix = matrix
+
+    def part(self, mask=None, uv=None):
+        self.mesh.part(mask, uv)
+
+    def face(self, points, material):
+        self.mesh.face([tuple(self.matrix @ Vector(p)) for p in points], material)
+
+
+# Marco de un tramo de a a b: z local a lo largo del tramo (de 0 a su largo), y local lo más cerca posible de "up"
+# (por defecto arriba; en tramos verticales, +z). Devuelve (matriz, largo)
+def segment_frame(a, b, up=None):
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    length = d.length
+    z = d / length
+    if up is None:
+        up = (0.0, 0.0, 1.0) if abs(z.y) > 0.9 else (0.0, 1.0, 0.0)
+    x = Vector(up).cross(z).normalized()
+    y = z.cross(x)
+    m = Matrix.Identity(4)
+    for r in range(3):
+        m[r][0], m[r][1], m[r][2], m[r][3] = x[r], y[r], z[r], a[r]
+    return m, length
+
+
+# Prisma recto de un polígono convexo (x, y) entre z0 y z1, con las caras hacia fuera
+def prism(mesh, poly, z0, z1, material, caps=True):
+    cx = sum(p[0] for p in poly) / len(poly)
+    cy = sum(p[1] for p in poly) / len(poly)
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        out = ((a[0] + b[0]) * 0.5 - cx, (a[1] + b[1]) * 0.5 - cy, 0.0)
+        oriented_face(mesh, [(a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], z1), (a[0], a[1], z1)], material, out)
+    if caps:
+        oriented_face(mesh, [(p[0], p[1], z0) for p in poly], material, (0.0, 0.0, z0 - z1))
+        oriented_face(mesh, [(p[0], p[1], z1) for p in poly], material, (0.0, 0.0, z1 - z0))
+
+
+# Barra maciza de sección w × h (w en x local, h en y local) de a a b
+def bar(mesh, a, b, w, h, material, up=None):
+    m, length = segment_frame(a, b, up)
+    box(Placed(mesh, m), -w / 2, w / 2, -h / 2, h / 2, 0.0, length, material)
+
+
+# Tubo rectangular hueco de a a b: fuera w × h, pared "wall"; se ve el hueco en los extremos
+def hollow_tube(mesh, a, b, w, h, wall, material, up=None):
+    m, length = segment_frame(a, b, up)
+    pm = Placed(mesh, m)
+    x0, x1, y0, y1 = -w / 2, w / 2, -h / 2, h / 2
+    i0, i1, j0, j1 = x0 + wall, x1 - wall, y0 + wall, y1 - wall
+    outer = [(x0, y0), (x0, y1), (x1, y1), (x1, y0)]
+    inner = [(i0, j0), (i0, j1), (i1, j1), (i1, j0)]
+    extrude(pm, list(reversed(outer)), [0.0, length], material, closed=True)
+    extrude(pm, inner, [0.0, length], material, closed=True)
+    for z, toward in ((0.0, (0.0, 0.0, -1.0)), (length, (0.0, 0.0, 1.0))):
+        for k in range(4):
+            oriented_face(pm, [(outer[k][0], outer[k][1], z), (outer[(k + 1) % 4][0], outer[(k + 1) % 4][1], z),
+                               (inner[(k + 1) % 4][0], inner[(k + 1) % 4][1], z), (inner[k][0], inner[k][1], z)],
+                          material, toward)
+
+
+# Perfil en H de a a b: alas de W × t perpendiculares a la x local y alma de grueso "web"
+def h_beam(mesh, a, b, width, flange, web, material, up=None):
+    m, length = segment_frame(a, b, up)
+    pm = Placed(mesh, m)
+    h, f, w = width / 2, flange, web / 2
+    poly = [(-h, -h), (-h + f, -h), (-h + f, -w), (h - f, -w), (h - f, -h), (h, -h), (h, h), (h - f, h), (h - f, w),
+            (-h + f, w), (-h + f, h), (-h, h)]
+    extrude(pm, list(reversed(poly)), [0.0, length], material, closed=True)
+    oriented_face(pm, [(p[0], p[1], 0.0) for p in poly], material, (0.0, 0.0, -1.0))
+    oriented_face(pm, [(p[0], p[1], length) for p in poly], material, (0.0, 0.0, 1.0))
+
+
+# Barra redonda de a a b (6 lados: cables, varillas, tornillos alargados)
+def rod(mesh, a, b, radius, material, segments=6, caps=True):
+    m, length = segment_frame(a, b)
+    ring = [(radius * math.cos(2 * math.pi * k / segments), radius * math.sin(2 * math.pi * k / segments))
+            for k in range(segments)]
+    prism(Placed(mesh, m), ring, 0.0, length, material, caps=caps)
+
+
+# Tornillo de cabeza hexagonal apoyado en "base", hacia "normal"
+def bolt(mesh, base, normal, material, radius=0.028, height=0.02):
+    n = Vector(normal).normalized()
+    oriented_cylinder(mesh, tuple(Vector(base) - n * 0.002), tuple(n), radius, height + 0.002, 6, material)
+
+
+# Cartela: placa recortada (esquinas achaflanadas) de lado "size" en el plano z = zc, de grueso "thick" hacia el lado
+# de "side" (±1), con 4 tornillos por fuera (en bolt_mesh, si se da: los tornillos no se biselan)
+def gusset(mesh, xc, yc, zc, side, size, thick, material, bolt_material, bolt_mesh=None):
+    h, c = size / 2, size * 0.18
+    poly = [(xc - h + c, yc - h), (xc + h - c, yc - h), (xc + h, yc - h + c), (xc + h, yc + h - c),
+            (xc + h - c, yc + h), (xc - h + c, yc + h), (xc - h, yc + h - c), (xc - h, yc - h + c)]
+    prism(mesh, poly, zc, zc + side * thick, material)
+    for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        bolt(bolt_mesh or mesh, (xc + dx * size * 0.3, yc + dy * size * 0.3, zc + side * thick), (0.0, 0.0, side),
+             bolt_material)
+
+
+# Cable tensor de a a b: cable fino, tensor en el centro y horquilla en cada extremo
+def tension_cable(mesh, a, b, material):
+    m, length = segment_frame(a, b)
+    pm = Placed(mesh, m)
+    rod(mesh, a, b, 0.02, material)
+    mid = length / 2
+    turn = min(0.35, 0.4 * length) / 2       # en tramos cortos, tensor y horquillas más cortos
+    fork = min(0.14, 0.2 * length)
+    ring = [(0.05 * math.cos(2 * math.pi * k / 8), 0.05 * math.sin(2 * math.pi * k / 8)) for k in range(8)]
+    prism(pm, ring, mid - turn, mid + turn, material)
+    for z0, z1 in ((0.0, fork), (length - fork, length)):
+        box(pm, -0.05, 0.05, -0.03, 0.03, z0, z1, material)
+
+
+# Barandilla a lo largo de x (de x0 a x1) sobre y, en z: postes cada 2,5 m, pasamanos, barra media y rodapié
+def railing(mesh, x0, x1, y, z, material):
+    n = max(1, int(round((x1 - x0) / 2.5)))
+    for k in range(n + 1):
+        x = x0 + (x1 - x0) * k / n
+        rod(mesh, (x, y, z), (x, y + 1.1, z), 0.025, material)
+    rod(mesh, (x0, y + 1.1, z), (x1, y + 1.1, z), 0.03, material)
+    rod(mesh, (x0, y + 0.55, z), (x1, y + 0.55, z), 0.02, material)
+    box(mesh, x0, x1, y, y + 0.12, z - 0.006, z + 0.006, material)
+
+
+# Escalerilla vertical delante de una cara de normal ±x (out): largueros a ±0,25 m de z, peldaños cada 30 cm, ménsulas
+# hasta la cara cada 3 m y quitamiedos (aros y tres flejes) desde 2,5 m por encima de y0
+def ladder(mesh, face_x, z, y0, y1, out, material, rung_material):
+    x = face_x + out * 0.35
+    for dz in (-0.25, 0.25):
+        box(mesh, x - 0.025, x + 0.025, y0, y1, z + dz - 0.03, z + dz + 0.03, material)
+        for yb in steps(y0 + 0.5, y1 - 0.5, 3.0):
+            bar(mesh, (face_x, yb, z + dz), (x, yb, z + dz), 0.04, 0.06, material)
+    y = y0 + 0.15
+    while y < y1 - 0.05:
+        rod(mesh, (x, y, z - 0.25), (x, y, z + 0.25), 0.016, rung_material)
+        y += 0.3
+    hoops = []
+    y = y0 + 2.5
+    while y < y1 - 0.3:
+        hoops.append(y)
+        y += 1.2
+    for yh in hoops:
+        pts = [(x + out * 0.4 * math.cos(a), yh, z + 0.4 * math.sin(a))
+               for a in [math.radians(-90 + 22.5 * k) for k in range(9)]]
+        for p, q in zip(pts, pts[1:]):
+            bar(mesh, p, q, 0.012, 0.04, material, up=(0.0, 1.0, 0.0))
+        for dz in (-0.25, 0.25):
+            bar(mesh, (x, yh, z + dz), (x, yh, z + 0.4 * (1 if dz > 0 else -1)), 0.012, 0.04, material,
+                up=(0.0, 1.0, 0.0))
+    if len(hoops) > 1:
+        for a in (-45.0, 0.0, 45.0):
+            r = math.radians(a)
+            p = (x + out * 0.4 * math.cos(r), 0.0, z + 0.4 * math.sin(r))
+            box(mesh, p[0] - 0.006, p[0] + 0.006, hoops[0], hoops[-1], p[2] - 0.02, p[2] + 0.02, material)
+
+
+# Rejilla de pasarela: un plano con la normal hacia +y y la UV en metros (u = x, v = z); el material recorta las celdas
+# con alpha (spec circuito-meta-salida, 3.7: celda de 25 cm)
+def grate_plane(mesh, x0, x1, z0, z1, y, material, mask):
+    mesh.part(mask, lambda p: (p[0], p[2]))
+    oriented_face(mesh, [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], material, (0.0, 1.0, 0.0))
+
+
 # ---------- Objetos de Blender ----------
 
 def clear_file():
@@ -389,6 +561,35 @@ def mesh_object(name, mesh_data, mats, parent, collection, bevel=0.0, bevel_segm
     return obj
 
 
+# Un objeto con biseles distintos por partes (spec circuito-meta-salida, 2.5: 3 cm en estructura grande, 1,5 cm en
+# perfiles, 0,8 cm en piezas pequeñas): cada (malla, bisel, segmentos) va en un objeto con su bisel y sus weighted
+# normals, se aplica (bake_modifiers) y se juntan todos en uno, con el nombre del contrato. Cada parte puede llevar un
+# cuarto valor, uv(p): su UV se vuelve a calcular desde la posición tras el bisel (si no, sus últimos bits cambian de
+# una ejecución a otra; ver bake_modifiers)
+def joined_object(name, parts, mats, parent, collection):
+    objs = []
+    for k, part in enumerate(parts):
+        mesh_data, bevel, segments = part[:3]
+        if not mesh_data.faces:
+            continue
+        obj = mesh_object(f"{name}_part{k}", mesh_data, mats, parent, collection, bevel=bevel,
+                          bevel_segments=segments, weighted=True)
+        objs.append((obj, part[3] if len(part) > 3 else None))
+    bpy.context.view_layer.update()
+    for obj, uv_fn in objs:
+        bake_modifiers(obj, uv_fn)
+    objs = [obj for obj, _ in objs]
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objs:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    obj = objs[0]
+    obj.name = name
+    obj.data.name = name
+    return obj
+
+
 # Punto de luz (L_*) o de efectos (FX_*): vacío hijo del objeto al que pertenece, con sus datos como propiedades
 def point(name, owner, collection, location, **props):
     obj = empty(name, owner, collection, location)
@@ -416,8 +617,15 @@ def check_contract(contract, root):
             bad.append(f"{name}: papel {role} desconocido")
         want = {"module": prefix + "Module", "capIn": prefix + "CapIn", "capOut": prefix + "CapOut",
                 "point": prefix}.get(role)
+        # own_name: otro objeto puntual en el mismo .glb, con su propio nombre (p. ej. StartLights junto a
+        # StartFinishTower; spec circuito-meta-salida, 4.5)
+        if spec.get("own_name"):
+            want = name if role == "point" and re.fullmatch(r"[A-Z][A-Za-z0-9]*", name) else "<Nombre> puntual"
         if name != want:
             bad.append(f"{name}: con papel {role} tiene que llamarse {want}")
+        # material_prefixes: prefijos de material propios de la pieza (p. ej. M_Tower y M_Board en la meta; spec
+        # circuito-meta-salida, 3.7); sin ellos, M_<Pieza>
+        prefixes = spec.get("material_prefixes", ["M_" + prefix])
         obj = objs.get(name)
         if obj is None or obj.type != "MESH":
             bad.append(f"falta el objeto {name}")
@@ -426,8 +634,8 @@ def check_contract(contract, root):
         used = {obj.data.materials[p.material_index].name for p in obj.data.polygons
                 if obj.data.materials[p.material_index] is not None}
         for m in spec["materials"]:
-            if not m.startswith("M_" + prefix):
-                bad.append(f"{name}/{m}: los materiales van como M_{prefix}<Superficie>")
+            if not any(m.startswith(p) for p in prefixes):
+                bad.append(f"{name}/{m}: los materiales van como {' o '.join(p + '<Superficie>' for p in prefixes)}")
             if m not in have or m not in used:
                 bad.append(f"falta el material {name}/{m}")
         if obj.data.color_attributes.get("Mask") is None:
@@ -747,6 +955,71 @@ def preview_color(mat, color, emission=0.0, roughness=0.6, metallic=0.0):
     if emission > 0.0:
         bsdf.inputs["Emission Color"].default_value = (*color, 1.0)
         bsdf.inputs["Emission Strength"].default_value = emission
+
+
+# Rejilla de las capturas: el color y las celdas recortadas (barras de "bar" m cada "cell" m sobre la UV en metros),
+# vista por las dos caras
+def preview_grate(mat, color, cell=0.25, bar_width=0.05, roughness=0.45, metallic=0.75):
+    preview_color(mat, color, roughness=roughness, metallic=metallic)
+    tree = mat.node_tree
+    bsdf = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+    uv = tree.nodes.new("ShaderNodeUVMap")
+    uv.uv_map = "UVMap"
+    sep = tree.nodes.new("ShaderNodeSeparateXYZ")
+    tree.links.new(uv.outputs["UV"], sep.inputs["Vector"])
+    hits = []
+    for axis in ("X", "Y"):
+        scale = tree.nodes.new("ShaderNodeMath")
+        scale.operation = "MULTIPLY"
+        scale.inputs[1].default_value = 1.0 / cell
+        tree.links.new(sep.outputs[axis], scale.inputs[0])
+        frac = tree.nodes.new("ShaderNodeMath")
+        frac.operation = "FRACT"
+        tree.links.new(scale.outputs[0], frac.inputs[0])
+        less = tree.nodes.new("ShaderNodeMath")
+        less.operation = "LESS_THAN"
+        less.inputs[1].default_value = bar_width / cell
+        tree.links.new(frac.outputs[0], less.inputs[0])
+        hits.append(less)
+    both = tree.nodes.new("ShaderNodeMath")
+    both.operation = "MAXIMUM"
+    tree.links.new(hits[0].outputs[0], both.inputs[0])
+    tree.links.new(hits[1].outputs[0], both.inputs[1])
+    tree.links.new(both.outputs[0], bsdf.inputs["Alpha"])
+    mat.use_backface_culling = False
+    if hasattr(mat, "surface_render_method"):
+        mat.surface_render_method = "DITHERED"
+
+
+# Pantalla de las capturas: fondo oscuro con rayado vertical cian tenue (sin contenido: lo dibuja Godot)
+def preview_screen(mat, emission=1.5):
+    tree = mat.node_tree
+    tree.nodes.clear()
+    out = tree.nodes.new("ShaderNodeOutputMaterial")
+    uv = tree.nodes.new("ShaderNodeUVMap")
+    uv.uv_map = "UVMap"
+    sep = tree.nodes.new("ShaderNodeSeparateXYZ")
+    tree.links.new(uv.outputs["UV"], sep.inputs["Vector"])
+    wave = tree.nodes.new("ShaderNodeMath")
+    wave.operation = "MULTIPLY"
+    wave.inputs[1].default_value = 128.0
+    tree.links.new(sep.outputs["X"], wave.inputs[0])
+    frac = tree.nodes.new("ShaderNodeMath")
+    frac.operation = "FRACT"
+    tree.links.new(wave.outputs[0], frac.inputs[0])
+    line = tree.nodes.new("ShaderNodeMath")
+    line.operation = "LESS_THAN"
+    line.inputs[1].default_value = 0.25
+    tree.links.new(frac.outputs[0], line.inputs[0])
+    mix = tree.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs["A"].default_value = (0.004, 0.006, 0.012, 1.0)
+    mix.inputs["B"].default_value = (0.004, 0.06, 0.08, 1.0)
+    tree.links.new(line.outputs[0], mix.inputs["Factor"])
+    em = tree.nodes.new("ShaderNodeEmission")
+    em.inputs["Strength"].default_value = emission
+    tree.links.new(mix.outputs["Result"], em.inputs["Color"])
+    tree.links.new(em.outputs["Emission"], out.inputs["Surface"])
 
 
 def _flat_material(name, color, emission=0.0):

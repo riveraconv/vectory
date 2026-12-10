@@ -85,6 +85,9 @@ public static class Palette
 	public static readonly Color StartLamp = Orange;                // luces del semáforo de la meta (apagada al 50 %)
 	public static readonly Color StartLampLit = Orange.Lerp(White, 0.15f);   // luz encendida: naranja con un toque de blanco
 	public static readonly Color StartLampGo = Cyan;                // destello de salida
+	// Rojo del semáforo F1 del kit (spec docs/circuito-meta-salida.md, 4.1): la única pieza del juego en rojo, por decisión
+	// del usuario (excepción a la paleta, como las luces de freno)
+	public static readonly Color StartLightsRed = new Color("FF2A14");
 	// Túnel de paneles (spec docs/circuito-tunel.md, 4.3): los colores de la maqueta. CY y BL son Cyan y Blue; el
 	// naranja del borde es el de la maqueta (1, 0,55, 0,15), más rojo que Orange. Van al shader tal cual, sin pasar
 	// de sRGB a lineal, como los demás colores de los elementos del circuito

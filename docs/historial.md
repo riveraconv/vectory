@@ -1483,6 +1483,18 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - Los avisos «Engine buffer underrun» del arranque salen igual sin pianos: no son de esto.
   - Tras compilar por fuera, el Inspector no muestra los campos nuevos hasta compilar en el editor.
 
+## Meta y salida: etapas 0 y 1, inventario y Blender
+
+(spec `docs/circuito-meta-salida.md`; pasa a v1.5): hecha, validada por el usuario con capturas.
+
+- Tres scripts nuevos en `art/blender/kit/`: `start_finish_tower.py` (objetos `StartFinishTower` y `StartLights` en el mismo `.glb`), `checkpoint_gantry.py` (`CheckpointGantry`) y `grid_force_field.py` (`GridEmitter`). `kit_lib.py` gana estructuras (`segment_frame`, `prism`, `bar`, `hollow_tube`, `h_beam`, `rod`, `bolt`, `gusset`, `tension_cable`, `railing`, `ladder`, `grate_plane`), `joined_object` (partes con su propio bisel juntadas en un objeto) y en el contrato `own_name` (segundo objeto puntual con nombre propio) y `material_prefixes` (`M_Tower*` + `M_Board*`, `M_Lights*`, `M_Gantry*`, `M_Emitter*`). Rojo del semáforo en `Palette.StartLightsRed`.
+- Se aparta de la spec (decisión del usuario): **marcador 1,1 m más bajo** (centro y = 8,3) porque chocaba con la franja y los travesaños del brazo; tirantes en pares a z = ±0,22 hasta travesaños bajos en su x. Spec y maquetas, corregidas (v1.5). Elegido por mí: energías y alcances de los `L_*`, franjas y bandeja de cables cortadas en el ventanal, travesaños de cabeza del pórtico.
+- Medido: torre 35.492 + semáforo 11.952 triángulos (≤ 60.000), pórtico 33.090 (≤ 35.000), emisor 902 (≤ 1.500). `--drop` hace fallar el contrato; dos ejecuciones de todo el kit, mismo `.glb`.
+- Trampas:
+  - Tras el bisel, las UV cambiaban en el último bit de una ejecución a otra: las partes biseladas de `joined_object` llevan su función de UV (cuarto valor) y se recalculan desde la posición.
+  - Los pernos dentro de las cartelas biseladas duplicaban los triángulos del pórtico (68.000): van en una malla sin bisel.
+  - La rejilla de la pasarela es un plano con recorte: en Godot (etapa 3) necesita material sin culling.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

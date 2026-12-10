@@ -1,0 +1,52 @@
+{
+  "blender": "5.2.3 LTS",
+  "exported": "2026-12-10",
+  "piece": "grid_force_field",
+  "anchor": "axis",
+  "referenceHalfWidth": 20.0,
+  "margin": 0.0,
+  "surfaceAnchors": {},
+  "moduleLength": null,
+  "masks": {
+    "r": "wear",
+    "g": "dirt",
+    "b": "light",
+    "a": "free"
+  },
+  "materials": [
+    "M_EmitterBody",
+    "M_EmitterLight"
+  ],
+  "objects": [
+    {
+      "name": "GridEmitter",
+      "role": "point",
+      "kind": "point",
+      "triangles": 902,
+      "surfaces": [
+        {
+          "material": "M_EmitterBody",
+          "triangles": 900
+        },
+        {
+          "material": "M_EmitterLight",
+          "triangles": 2
+        }
+      ],
+      "box": {
+        "min": [
+          -2.68,
+          0.0,
+          -0.135
+        ],
+        "max": [
+          2.68,
+          0.087,
+          0.135
+        ]
+      }
+    }
+  ],
+  "lights": [],
+  "fx": []
+}
