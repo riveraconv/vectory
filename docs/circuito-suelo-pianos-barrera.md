@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Suelo, pianos y barrera
 
-Versión 1.7 · 2026-12-09 · Estado: **cerrada** (todas las etapas hechas y validadas) (v1.1: decisiones tras el inventario, al final de la sección 1; v1.2: cambios de la etapa 3, decididos por el usuario jugando, marcados con **v1.2** y resumidos en la sección 14; v1.3: cambios pedidos tras la etapa 3; v1.4: la sección 15 definida en la maqueta, etapas 5 y 6; v1.5: cambios de la etapa 4, marcados con **v1.5** y resumidos en la sección 16; v1.6: cambios de la etapa 5, en la sección 17; v1.7: cambios de la etapa 6, en la sección 18)
+Versión 1.8 · 2026-12-11 · Estado: **cerrada** (todas las etapas hechas y validadas) (v1.1: decisiones tras el inventario, al final de la sección 1; v1.2: cambios de la etapa 3, decididos por el usuario jugando, marcados con **v1.2** y resumidos en la sección 14; v1.3: cambios pedidos tras la etapa 3; v1.4: la sección 15 definida en la maqueta, etapas 5 y 6; v1.5: cambios de la etapa 4, marcados con **v1.5** y resumidos en la sección 16; v1.6: cambios de la etapa 5, en la sección 17; v1.7: cambios de la etapa 6, en la sección 18; v1.8: el Wipeout HD lleva los pilotos del suelo A y módulo de 10 m, spec `circuito-pilotos-wipeout`)
 
 Segunda spec del catálogo de circuito (`docs/catalogo-circuito.md`, orden de specs, punto 2). Monta las **tres primeras piezas reales** del kit con lo elegido en la maqueta 1:
 
@@ -61,7 +61,7 @@ Decidido tras el inventario (2026-12-07, v1.1):
 |---|---|---|---|---|---|---|
 | `track_slab` | Losa: canto y bajos | Continua | Eje | — | 10 m | superficie opaca y canto de `escenografia` |
 | `floor_wet` | Suelo A · Composite mojado | Continua | Eje | — | 10 m | líneas del suelo |
-| `floor_wipeout` | Suelo Wipeout HD | Continua | Eje | — | 8 m | líneas del suelo |
+| `floor_wipeout` | Suelo Wipeout HD | Continua | Eje | — | 10 m (spec `circuito-pilotos-wipeout`; antes 8 m) | líneas del suelo |
 | `kerb_ramp` | Pianos A · Rampa biselada | Por tramos | Borde | Por tramo | 5 m (2 placas) | — |
 | `barrier_panels` | Barrera B · Paneles claros | Continua | Borde | Ambos | 4 m | barrera de líneas, chevrons, tramo naranja de cresta |
 
@@ -106,7 +106,7 @@ Decidido tras el inventario (2026-12-07, v1.1):
 | Metal | 0,15 |
 | Normal | grano fino, amplitud **0,3** (v1.2; antes 0,06) |
 | Luz del borde | **blanco azulado `#CFE4FF`**, base **1,7**, ola **1** |
-| Pilotos de carril | **no tiene** |
+| Pilotos de carril | igual que el suelo A (spec `circuito-pilotos-wipeout`) |
 
 - Reflejo suave y difuso: sin charcos.
 

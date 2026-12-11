@@ -1,6 +1,6 @@
 {
   "blender": "5.2.3 LTS",
-  "exported": "2026-12-09",
+  "exported": "2026-12-11",
   "piece": "floor_wipeout",
   "anchor": "axis",
   "referenceHalfWidth": 20.0,
@@ -8,7 +8,7 @@
   "surfaceAnchors": {
     "M_FloorWipeoutEdge": "edge"
   },
-  "moduleLength": 8.0,
+  "moduleLength": 10.0,
   "masks": {
     "r": "wear",
     "g": "dirt",
@@ -17,22 +17,27 @@
   },
   "materials": [
     "M_FloorWipeoutPanel",
-    "M_FloorWipeoutEdge"
+    "M_FloorWipeoutEdge",
+    "M_FloorWipeoutLane"
   ],
   "objects": [
     {
       "name": "FloorWipeoutModule",
       "role": "module",
       "kind": "continuous",
-      "triangles": 240,
+      "triangles": 344,
       "surfaces": [
         {
           "material": "M_FloorWipeoutPanel",
-          "triangles": 176
+          "triangles": 220
         },
         {
           "material": "M_FloorWipeoutEdge",
-          "triangles": 64
+          "triangles": 80
+        },
+        {
+          "material": "M_FloorWipeoutLane",
+          "triangles": 44
         }
       ],
       "box": {
@@ -44,7 +49,7 @@
         "max": [
           21.6,
           0.006,
-          8.0
+          10.0
         ]
       }
     }

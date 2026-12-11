@@ -1597,6 +1597,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Ajuste a ojo del usuario: las venas (`M_TunnelLine`) se veían poco: base 1,3 → 2,6 y cometas 3,2 → 6,4, mismo color.
 - Medido: los 4 circuitos, al píxel contra la etapa 3 con los dos suelos: iguales (≤ 1 nivel en 4 px).
 
+## Pilotos de carril en el suelo Wipeout HD (0.43.1)
+
+(spec `docs/circuito-pilotos-wipeout.md` v1.0, rama `feature/floor-wipeout-lanes`): hecha y validada por el usuario jugando.
+
+- `floor_wipeout.py`: módulo de 8 a 10 m y los pilotos del suelo A copiados tal cual (`M_FloorWipeoutLane`, `seam_free`); 240 → 344 triángulos por módulo. Material `M_FloorWipeoutLane.tres` en `floor_wipeout.tres`. Sin desviaciones de la spec.
+- Inventario: nada dependía de los 8 m; manchas y grano del suelo van sobre UV2 (`s`, x), no sobre el módulo.
+- Medido: con el suelo A, los 4 circuitos iguales al píxel (≤ 1 nivel en ≤ 13 px). Con el Wipeout HD solo cambian los pilotos y su luz, más píxeles sueltos en la línea del borde y el pie de la barrera por el teselado del módulo nuevo (invisible). `circuit_01`, piloto, sin vsync, 1600×900: persecución 1,8 ms de media y peor frame 6,3 ms, igual que antes; cabina 2,4–2,5 ms, sin frames de más de 16,7 ms.
+- Trampa: para medir lo que no son los pilotos, la sonda los tapa con un material invisible en el primer frame, antes del primer render.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
