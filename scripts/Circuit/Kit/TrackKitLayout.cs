@@ -180,13 +180,10 @@ public static class KitVisuals
 	// Balizas de cresta de líneas, en las dos barreras (spec circuito-cresta, 7)
 	public const string CrestBeaconsLines = "crest_beacons_lines";
 
-	// El túnel de paneles de circuito-tunel (TunnelBuilder), que sustituye tunnel_wipeout (spec circuito-tunel-wipeout, 4.1)
-	public const string TunnelPanels = "tunnel_panels";
-
 	public static readonly string[] Known =
 	{
 		TrackLines, BarrierLinesLeft, BarrierLinesRight, CurveChevronsLeft, CurveChevronsRight, FinishGate, CheckpointGates,
-		StartLights, GridMarks, CrestBeaconsLines, TunnelPanels
+		StartLights, GridMarks, CrestBeaconsLines
 	};
 
 	// Los visuales que no hay que construir. items: los Replaces de la ficha de cada colocación con su lado

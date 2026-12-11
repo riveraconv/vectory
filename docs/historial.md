@@ -1588,6 +1588,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (Circuit_Tunnel-Test, piloto, 1600×900, sin vsync): dentro del túnel, media 3,4 ms en persecución y 5,0 en cabina (+0,5 ms frente a la etapa 2), peor frame 4,8 y 6,4 ms, ningún frame de más de 16,7 ms; sin picos al entrar ni al salir. `circuit_01`, TEST OVAL y TEST HILLS, al píxel contra la etapa 2 con los dos suelos: iguales (≤ 2 niveles en píxeles sueltos).
 - Trampas: la cámara se cambia en `Player._UnhandledKeyInput`, así que una sonda tiene que mandar un `InputEventKey` (C), no la acción `camera`. La maqueta carga three.js de un CDN: abierta como archivo no monta; servida con `python -m http.server` en `127.0.0.1`, sí. La copia del morro en cabina duplica el entorno al montarse: no recibe la bajada de ambiente.
 
+## Túnel 2.0: etapa 4, sonido y limpieza (cierra la spec, 0.43.0)
+
+(spec `docs/circuito-tunel-wipeout.md` v2.0, rama `feature/circuit-tunnel-wipeout`): hecha y validada por el usuario jugando y de oído.
+
+- Sonido: el alto del techo sale de la pieza (`KitManifest.Section.Apex`, 14,8 → `Track.TunnelApex` → `Player.SetupTunnelSound` → `EngineSynthView.SetupTunnels`), con 11 m sin pieza; `TunnelFx.CeilingHeight` y `CeilingDelay` (dc 0,0863 s). Fuera la constante `EngineSynthView.TunnelHeight`. Los rivales no tienen `TunnelFx` propio: nada que cambiar.
+- Limpieza (con permiso del usuario): fuera `TunnelBuilder`, `TunnelBender`, `TunnelData` y `TunnelManifest` (solo los usaba el túnel viejo; la validación de `Tunnels` vive en `Track.ValidateElements` / `TrackElementValidation`), `assets/tunnels/`, `art/blender/tunnel_panels.py` (y su `.blend` y capturas en `art/blender/out/`), `TunnelPanelsTests`, los colores viejos de `Palette` (`TunnelCyan`, `TunnelBlue`, `TunnelWhite`, `TunnelEdge`, `TunnelShell`, `TunnelFrame`, `TunnelOuter`), `TrackElements.BuildTunnels`, `TunnelGlow` y `TunnelStripMax`, la clave `KitVisuals.TunnelPanels` con el `Replaces` de la ficha y la UV2 del túnel en `TrackBender` (`KitBend.Tunnel`). Las pruebas de `TunnelBeat` que solo estaban en `TunnelPanelsTests` pasan a `TunnelLightTests`.
+- Ajuste a ojo del usuario: las venas (`M_TunnelLine`) se veían poco: base 1,3 → 2,6 y cometas 3,2 → 6,4, mismo color.
+- Medido: los 4 circuitos, al píxel contra la etapa 3 con los dos suelos: iguales (≤ 1 nivel en 4 px).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

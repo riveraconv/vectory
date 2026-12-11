@@ -2177,11 +2177,12 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Roce continuo de tu nave (sonido-8, 4): lo decide Main con CollisionSoundGate
 	public void ScrapeSound(ScrapeAction action, ScrapeSoundKind kind) => _engineSound?.Scraping(action, kind);
 
-	// Túneles (spec docs/sonido-9-tuneles.md): el circuito los tiene, con este medio ancho de pista (crea el efecto, una vez)
-	public void SetupTunnelSound(float halfTrackWidth)
+	// Túneles (spec docs/sonido-9-tuneles.md): el circuito los tiene, con este medio ancho de pista y el alto de la sección
+	// de la pieza del túnel (0 sin pieza); crea el efecto, una vez
+	public void SetupTunnelSound(float halfTrackWidth, float apex)
 	{
 		TunnelBus ??= new TunnelSendBus();
-		_engineSound?.SetupTunnels(halfTrackWidth, TunnelBus);
+		_engineSound?.SetupTunnels(halfTrackWidth, apex, TunnelBus);
 	}
 
 	// Si TrackDistance vale (con suelo debajo; en el aire, no)

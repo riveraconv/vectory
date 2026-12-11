@@ -12,12 +12,9 @@ public readonly struct KitBend
 	public readonly float HalfWidth;    // medio ancho de la pista (anclaje Borde)
 	public readonly float XScale;       // escala de la x con anclaje Eje: (medio ancho + margen) / (R + margen)
 	public readonly float Side;         // +1 lado derecho, −1 izquierdo (reflejo)
-	public readonly bool TunnelUv2;     // UV2 = (s − Uv2Start, UV.x), la del túnel; si no, UV2 = (s, x')
-	public readonly float Uv2Start;
 	public readonly bool FixWinding;    // invierte el orden de los triángulos donde el doblado los da la vuelta
 
-	private KitBend(float s0, float zScale, KitAnchor anchor, float halfWidth, float xScale, float side,
-		bool tunnelUv2, float uv2Start, bool fixWinding)
+	private KitBend(float s0, float zScale, KitAnchor anchor, float halfWidth, float xScale, float side, bool fixWinding)
 	{
 		S0 = s0;
 		ZScale = zScale;
@@ -25,18 +22,12 @@ public readonly struct KitBend
 		HalfWidth = halfWidth;
 		XScale = xScale;
 		Side = side;
-		TunnelUv2 = tunnelUv2;
-		Uv2Start = uv2Start;
 		FixWinding = fixWinding;
 	}
 
 	// Una pieza del kit en un lado (+1 derecho, −1 izquierdo)
 	public static KitBend Kit(float s0, float zScale, KitAnchor anchor, float halfWidth, float xScale, float side) =>
-		new(s0, zScale, anchor, halfWidth, xScale, side, false, 0f, true);
-
-	// El túnel, como siempre: Eje sin reflejo, UV2 desde su entrada y los triángulos tal cual (va con cull_disabled)
-	public static KitBend Tunnel(float s0, float zScale, float xScale, float tunnelStart) =>
-		new(s0, zScale, KitAnchor.Axis, 0f, xScale, 1f, true, tunnelStart, false);
+		new(s0, zScale, anchor, halfWidth, xScale, side, true);
 }
 
 // Dobla las piezas por el marco de la pista (spec docs/circuito-kit-base.md, 2.3), sin Godot: por cada vértice (x, y, z),
@@ -80,7 +71,7 @@ public static class TrackBender
 
 			Vector2 uv = i < piece.Uvs.Length ? piece.Uvs[i] : Vector2.Zero;
 			output.Uvs.Add(uv);
-			output.Uvs2.Add(b.TunnelUv2 ? new Vector2(s - b.Uv2Start, uv.X) : new Vector2(s, x));
+			output.Uvs2.Add(new Vector2(s, x));
 			output.Colors.Add(i < piece.Colors.Length ? piece.Colors[i] : Vector4.Zero);
 			output.S.Add(s);
 		}

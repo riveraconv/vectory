@@ -29,7 +29,6 @@ Materials = Dictionary[String, Material]({
 "M_TunnelPanel": ExtResource("5_m_tunnelpanel"),
 "M_TunnelPanelSector": ExtResource("6_m_tunnelpanelsector")
 })
-Replaces = PackedStringArray("tunnel_panels")
 AutoPlace = 5
 RealLights = false
 TunnelLights = true

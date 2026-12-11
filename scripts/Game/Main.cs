@@ -270,7 +270,7 @@ public partial class Main : Node3D
 		if (_track.Tunnels.Count > 0)
 		{
 			_tunnelHearing = new Vectory.Audio.TunnelHearing(_track.Tunnels, _tunnelRespawns.Length);
-			_player.SetupTunnelSound(_track.TrackWidth * 0.5f);
+			_player.SetupTunnelSound(_track.TrackWidth * 0.5f, _track.TunnelApex);
 		}
 		_mode = GameSession.Mode;
 

@@ -7,7 +7,8 @@ using Xunit;
 
 namespace Vectory.Test.AudioTests;
 
-// Sonido de los túneles (spec docs/sonido-9-tuneles.md, 9: pruebas 1–9)
+// Sonido de los túneles (spec docs/sonido-9-tuneles.md, 9: pruebas 1–9), con el techo de la pieza del túnel del kit
+// (spec docs/circuito-tunel-wipeout.md, 11, prueba 15)
 public class TunnelSoundTests
 {
     private const double Sr = 48000;
@@ -182,6 +183,43 @@ public class TunnelSoundTests
         Assert.InRange(fx.LeftDelaySamples, (int)(0.0903 * Sr), (int)(0.0905 * Sr));
         Assert.InRange(fx.RightDelaySamples, (int)(0.0728 * Sr), (int)(0.0730 * Sr));
         Assert.InRange(fx.CeilingDelaySamples, (int)(0.0640 * Sr), (int)(0.0642 * Sr));
+    }
+
+    // ---- 15. Techo de la pieza (circuito-tunel-wipeout, 7) ----
+
+    private static float TunnelPieceApex()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "project.godot")))
+            dir = dir.Parent;
+        string path = Path.Combine(dir!.FullName, "assets", "track_kit", "tunnel_wipeout", "tunnel_wipeout.manifest.json");
+        return KitManifest.Parse(File.ReadAllText(path))!.Section.Apex;
+    }
+
+    [Fact]
+    public void Fx_TheCeilingIsTheApexOfTheTunnelPiece()
+    {
+        double height = TunnelFx.CeilingHeight(TunnelPieceApex());
+
+        Assert.Equal(14.8, height, 4);
+        Assert.InRange(TunnelFx.CeilingDelay(height), 0.0862, 0.0864);
+        // Con la pista de 40 m, las paredes no cambian: dl 0,1370 s y dr 0,1195 s; el techo, 0,0863 s
+        var fx = TunnelFx.ForTrack(Sr, 20, height);
+        Assert.InRange(fx.LeftDelaySamples, (int)(0.1369 * Sr), (int)(0.1371 * Sr));
+        Assert.InRange(fx.RightDelaySamples, (int)(0.1194 * Sr), (int)(0.1196 * Sr));
+        Assert.InRange(fx.CeilingDelaySamples, (int)(0.0862 * Sr), (int)(0.0864 * Sr));
+    }
+
+    [Fact]
+    public void Fx_WithoutTheTunnelPieceTheCeilingStaysAt11()
+    {
+        Assert.Equal(TunnelFx.DefaultHeight, TunnelFx.CeilingHeight(0));
+        Assert.Equal(11, TunnelFx.DefaultHeight);
+        // El mismo efecto que antes, muestra a muestra
+        (_, float[] l0, float[] r0) = RunFx(TunnelFx.ForTrack(Sr, 20, 11), 0.5, 0.6, 0.3);
+        (_, float[] l1, float[] r1) = RunFx(TunnelFx.ForTrack(Sr, 20, TunnelFx.CeilingHeight(0)), 0.5, 0.6, 0.3);
+        Assert.Equal(l0, l1);
+        Assert.Equal(r0, r1);
     }
 
     [Fact]
