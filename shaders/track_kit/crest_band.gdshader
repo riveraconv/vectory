@@ -2,13 +2,15 @@
 // filas de chevrons ^ con halo, los dos filos, fondo tenue, seguidilla del centro hacia las barreras con la fase de la
 // franja (phase, que acumula CrestBands con CrestBandModel), destello y onda al cruzarla una nave (4.4), fundido de los
 // extremos, líneas de barrido y parpadeo.
-// Aditivo, sin escribir profundidad, por las dos caras y sin luz; sin niebla, como los hologramas del kit (en carrera no
-// hay niebla de profundidad). uv del QuadMesh: x de 0 (izquierda, x = −20 m) a 1; y de 0 arriba a 1 abajo, así que la
+// Aditivo, sin escribir profundidad, por las dos caras y sin luz; sin la niebla de Godot, como los hologramas del kit: se
+// apaga con la de la ambientación (fog_keep). uv del QuadMesh: x de 0 (izquierda, x = −20 m) a 1; y de 0 arriba a 1 abajo, así que la
 // altura es (1 − UV.y) · alto. El reloj es vectory_time: en pausa se congela.
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 global uniform float vectory_time;
+global uniform float vectory_track_lights;   // luces de la pista de la ambientación (spec circuito-luz-ambiente, 4.5)
+global uniform vec4 vectory_fog;             // niebla de la ambientación: de, a (m), 1 si la hay (aditivo: se apaga con ella)
 
 // Fase Φ de la seguidilla de esta franja (4.3), en [0, 1)
 instance uniform float phase = 0.0;
@@ -35,6 +37,12 @@ float seg(vec2 p, vec2 a, vec2 b) {
 	vec2 ba = b - a;
 	float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
 	return length(pa - ba * h);
+}
+
+// Lo que queda tras la niebla de profundidad de la carrera (la de Godot: smoothstep de la distancia): en aditivo, la
+// niebla de Godot sumaría su color, así que estos shaders van sin ella y se apagan solos. Sin niebla, 1
+float fog_keep(float d) {
+	return vectory_fog.z > 0.0 ? 1.0 - smoothstep(vectory_fog.x, vectory_fog.y, d) : 1.0;
 }
 
 void fragment() {
@@ -77,6 +85,6 @@ void fragment() {
 	I += (exp(-y1 * y1) + exp(-y2 * y2)) * (0.35 + flash) + 0.025 * (1.0 + 4.0 * flash);
 	I *= ends * (0.86 + 0.14 * sin(y * 90.0 - t * 7.0)) * (0.94 + 0.06 * sin(t * 37.0));
 	vec3 col = mix(band_color, warm_white, clamp(pul * 0.3 + flash * 0.5, 0.0, 0.6)) * I;
-	ALBEDO = col * layer_gain * brightness;
+	ALBEDO = col * layer_gain * brightness * vectory_track_lights * fog_keep(length(VERTEX));
 	ALPHA = 1.0;
 }

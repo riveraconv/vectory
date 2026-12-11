@@ -158,6 +158,11 @@ public partial class Track : Node3D
 	[Export] public float FlashLightHeight = 0.75f;   // m sobre la pista
 	[Export] public float FlashLightGap = 2f;         // m delante de la cara de la barrera (a 0,3 m quemaba un punto blanco)
 
+	[ExportGroup("Ambientación")]
+	// Depuración (spec docs/circuito-luz-ambiente.md, 2.3): fija una ambientación por encima de lo elegido en el menú.
+	// Vacío = la de SELECT CIRCUIT (o la sorteada con RANDOM)
+	[Export(PropertyHint.Enum, ",n1,n2,d1,d2,d3")] public string ForceAmbience = "";
+
 	[ExportGroup("Kit de circuito")]
 	[Export] public float KitChunkLength = TrackChunker.DefaultChunkLength;   // m de s de cada trozo de malla (descarte por cámara)
 	[Export(PropertyHint.Range, "0,1,0.01")] public float KitWetness = 0f;   // humedad global sin suelo que la fije (vectory_wetness)
@@ -284,6 +289,10 @@ public partial class Track : Node3D
 	public IReadOnlyList<KitPlacement> KitPlacements { get; private set; } = new List<KitPlacement>();
 	public IReadOnlySet<string> ReplacedVisuals { get; private set; } = new HashSet<string>();
 	public FloorStyle FloorStyle { get; private set; }
+	// Ambientación de esta carrera (spec docs/circuito-luz-ambiente.md, 2): su id y su recurso (null si no se pudo
+	// cargar). Se fija una vez al montar, después del kit y antes de sus uniformes.
+	public string AmbienceId { get; private set; }
+	public TrackAmbience Ambience { get; private set; }
 	// Campos de fuerza de la parrilla del kit, uno por puesto (spec circuito-meta-salida, 5.1); vacío sin la pieza
 	public IReadOnlyList<GridFieldSpot> GridFields { get; private set; } = new List<GridFieldSpot>();
 
@@ -404,6 +413,7 @@ void fragment() {
 		// Antes del kit: los pórticos de checkpoint se colocan en ellos (spec circuito-meta-salida, 7)
 		FindCheckpoints();
 		ValidateKit();
+		ResolveAmbience();
 		if (!ReplacedVisuals.Contains(KitVisuals.TrackLines))
 			BuildTrackLines();
 
@@ -453,17 +463,23 @@ void fragment() {
 			{
 				Period = BarrierBlinkPeriod, Duty = BarrierBlinkDuty, Fade = BarrierBlinkFade, Low = BarrierBlinkLow
 			};
+			// Ambientación (spec circuito-luz-ambiente, 4.5): con lluvia, los dos suelos mojados; las luces de la pista
+			// × TrackLights (emisión) y las reales de la barrera y su brillo pintado × TrackLights^1,5
+			float trackLights = Ambience?.TrackLights ?? 1f;
+			float realLights = AmbienceLighting.RealLightScale(trackLights);
+			float floorWetness = floor != null && floor.Wetness >= 0f ? floor.Wetness : KitWetness;
 			_kitUniforms = new TrackKitUniforms
 			{
-				Name = "KitUniforms", Track = this, Wetness = floor != null && floor.Wetness >= 0f ? floor.Wetness : KitWetness,
-				LightRow = row, LightEnergy = lights.Count > 0 ? lights[0].Energy * KitPaintedGlow : 0f, Blink = blink, BlurStretch = KitBlurStretch,
-				Orange = CurveOrange
+				Name = "KitUniforms", Track = this, Wetness = Ambience != null ? AmbienceLighting.Wetness(Ambience.Wet, floorWetness) : floorWetness,
+				LightRow = row, LightEnergy = lights.Count > 0 ? lights[0].Energy * KitPaintedGlow * realLights : 0f, Blink = blink, BlurStretch = KitBlurStretch,
+				Orange = CurveOrange, TrackLights = trackLights,
+				Fog = Ambience != null ? new Vector4(Ambience.FogBegin, Mathf.Max(Ambience.FogEnd, Ambience.FogBegin + 1f), 1f, 0f) : Vector4.Zero
 			};
 			AddChild(_kitUniforms);
 			bool barrierLights = lights.Count > 0 && row.IsValid;
 			if (barrierLights || _tunnelLights != null)
 			{
-				_kitLights = new TrackLightPool { Name = "KitLights", Track = this, Blink = blink };
+				_kitLights = new TrackLightPool { Name = "KitLights", Track = this, Blink = blink, BarrierEnergyScale = realLights };
 				AddChild(_kitLights);
 				_kitLights.Setup(barrierLights ? lights : new List<KitLightPoint>(), LapLength, row.IsValid ? row.Spacing : 1f,
 					CurveOrange);
@@ -491,8 +507,10 @@ void fragment() {
 
 	// Perfil de render (spec docs/circuito-kit-base.md, 4.3) en el entorno de carrera: solo con piezas del kit, que son
 	// las que reciben luz; sin ellas la carrera queda como siempre. ReflectionProbes cada ProbeSpacing m, una vez al montar,
-	// que solo reflejan en las piezas (capa 1) y no ven las naves
-	public void ApplyRenderProfile(Godot.Environment env)
+	// que solo reflejan en las piezas (capa 1) y no ven las naves. Va después de poner la ambientación en el entorno
+	// (spec circuito-luz-ambiente, 4.2): las sondas reflejan su cielo. sun: el sol o la luna, que se apaga dentro del
+	// túnel × (1 − sunDrop · u) (3.2); null, ninguno
+	public void ApplyRenderProfile(Godot.Environment env, DirectionalLight3D sun = null, float sunDrop = AmbienceLighting.DefaultTunnelSunDrop)
 	{
 		if (KitPlacements.Count == 0 || RenderProfile == null)
 			return;
@@ -504,7 +522,7 @@ void fragment() {
 			_tunnelEnvironment = new TunnelEnvironment
 			{
 				Name = "TunnelEnvironment", Environment = env, Tunnels = kitTunnels,
-				AmbientDrop = TunnelAmbientDrop, SkyDrop = TunnelSkyDrop
+				AmbientDrop = TunnelAmbientDrop, SkyDrop = TunnelSkyDrop, Sun = sun, SunDrop = sunDrop
 			};
 			AddChild(_tunnelEnvironment);
 		}
@@ -635,6 +653,32 @@ void fragment() {
 		BuildCurveHolograms(placements);
 		foreach (string warning in warnings)
 			GD.PushWarning($"Track: '{Definition.DisplayName}': {warning}");
+	}
+
+	// Ambientación de la carrera (spec docs/circuito-luz-ambiente.md, 2.3 y 2.4): ForceAmbience, la de la carrera
+	// anterior al REINTENTAR, la elegida en SELECT CIRCUIT o la sorteada (AmbienceResolver). Se guarda en GameSession
+	// para que REINTENTAR repita la misma; la forzada no se guarda.
+	private void ResolveAmbience()
+	{
+		if (!string.IsNullOrEmpty(ForceAmbience) && !AmbienceCatalog.IsKnown(ForceAmbience))
+			GD.PushWarning($"Track: ForceAmbience '{ForceAmbience}' no existe; se ignora.");
+		string[] circuitAmbiences = Definition.Ambiences ?? System.Array.Empty<string>();
+		foreach (string id in circuitAmbiences)
+		{
+			if (!AmbienceCatalog.IsKnown(id))
+				GD.PushWarning($"Track: '{Definition.DisplayName}': la ambientación '{id}' no existe; se ignora.");
+		}
+
+		AmbienceId = AmbienceResolver.Resolve(ForceAmbience, GameSession.Ambience, GameSession.AmbienceId,
+			circuitAmbiences, new System.Random());
+		if (!AmbienceCatalog.IsKnown(ForceAmbience))
+			GameSession.AmbienceId = AmbienceId;
+
+		string path = AmbienceCatalog.PathOf(AmbienceId);
+		Ambience = ResourceLoader.Exists(path) ? GD.Load<TrackAmbience>(path) : null;
+		if (Ambience == null)
+			GD.PushError($"Track: no se encuentra la ambientación '{path}'.");
+		GD.Print($"[Race] Ambience: {AmbienceId}");
 	}
 
 	// Las colocaciones de las piezas que van solas (ordenadas por Id: el mismo resultado en cada carrera) y sus avisos

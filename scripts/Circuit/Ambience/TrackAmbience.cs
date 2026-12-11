@@ -1,0 +1,65 @@
+using Godot;
+
+namespace Vectory.Circuit;
+
+// Una ambientación de carrera (spec docs/circuito-luz-ambiente.md, 2.1): cielo, sol o luna, nubes, luz ambiente,
+// niebla, exposición, luces de la pista, ciudad, polvo, estrellas, lluvia y suelo mojado.
+// Hay un .tres por ambientación en res://circuits/ambience/ (AmbienceCatalog.PathOf). Los colores son datos de la
+// ambientación (sRGB, de la maqueta), como el trazado de un circuito: no salen de Palette.
+// Las energías son las de la maqueta (three.js) y se calibran en Godot al montar el entorno de carrera.
+[GlobalClass]
+public partial class TrackAmbience : Resource
+{
+	[ExportGroup("Identidad")]
+	[Export] public string Id = "";               // n1, n2, d1, d2, d3 (AmbienceCatalog)
+	[Export] public string Name = "";             // nombre visible, en inglés
+	[Export] public bool IsNight = false;         // mitad del sorteo
+
+	[ExportGroup("Cielo")]
+	[Export] public Color SkyTop = new(0f, 0f, 0f);
+	[Export] public Color SkyHorizon = new(0f, 0f, 0f);
+	[Export] public Color SkyBottom = new(0f, 0f, 0f);
+
+	[ExportGroup("Sol o luna")]
+	[Export(PropertyHint.Range, "0,90,0.1")] public float SunElevationDeg = 45f;
+	[Export(PropertyHint.Range, "0,360,0.1")] public float SunAzimuthDeg = 0f;
+	[Export] public Color SunColor = new(1f, 1f, 1f);
+	[Export] public float SunEnergy = 1f;
+	[Export] public float SunDiscSize = 1f;       // tamaño del disco en el cielo
+	[Export] public float SunGlow = 1f;           // fuerza del halo
+
+	[ExportGroup("Nubes")]
+	[Export(PropertyHint.Range, "0,1,0.01")] public float Clouds = 0f;
+	[Export] public Color CloudColor = new(1f, 1f, 1f);
+
+	[ExportGroup("Luz ambiente")]
+	[Export] public Color AmbientSky = new(0f, 0f, 0f);      // hemisferio de arriba
+	[Export] public Color AmbientGround = new(0f, 0f, 0f);   // hemisferio de abajo
+	[Export] public float AmbientEnergy = 1f;
+
+	[ExportGroup("Niebla")]
+	[Export] public Color FogColor = new(0f, 0f, 0f);
+	[Export] public float FogBegin = 100f;        // m
+	[Export] public float FogEnd = 2000f;         // m
+
+	[ExportGroup("Exposición")]
+	[Export] public float Exposure = 1f;
+	[Export] public float Glow = 1f;
+
+	[ExportGroup("Luces")]
+	[Export] public float TrackLights = 1f;       // multiplicador de las luces de la pista (emisión y luces reales)
+	[Export] public float CityWindows = 1f;       // ventanas encendidas de la ciudad
+	[Export] public float CityNeons = 1f;         // neones de la ciudad
+	// Luces propias de los cascos (HullLightRig) × esto, para que con este cielo y este ambiente no se apaguen ni se
+	// quemen respecto a antes de las ambientaciones. Solo de Godot (no está en la maqueta); lo fino, en circuito-luz-naves
+	[Export] public float HullLights = 1f;
+
+	[ExportGroup("Polvo de luz")]
+	[Export] public Color DustColor = new(1f, 1f, 1f);
+	[Export(PropertyHint.Range, "0,1,0.01")] public float DustOpacity = 0f;
+
+	[ExportGroup("Clima")]
+	[Export] public bool Stars = false;
+	[Export] public bool Rain = false;
+	[Export] public bool Wet = false;
+}

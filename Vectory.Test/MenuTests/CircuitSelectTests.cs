@@ -28,11 +28,11 @@ public class CircuitSelectLogicTests
     }
 
     [Fact]
-    public void Options_ShipSelectionAndBack()
+    public void Options_ConditionsShipSelectionAndBack()
     {
         var logic = new CircuitSelectLogic(GameMode.Race, TwoCircuits, null);
 
-        Assert.Equal(new[] { "SHIP SELECTION", "BACK" }, logic.Menu.Options.Select(o => o.Label));
+        Assert.Equal(new[] { "CONDITIONS   ‹ NIGHT ›", "SHIP SELECTION", "BACK" }, logic.Menu.Options.Select(o => o.Label));
         Assert.Equal(CircuitSelectAction.Start, logic.Choose(logic.Menu.Confirm()));
     }
 
@@ -107,12 +107,16 @@ public class CircuitSelectLogicTests
     }
 
     [Fact]
-    public void Options_WrapBetweenStartAndBack()
+    public void Options_WrapBetweenConditionsStartAndBack()
     {
         var logic = new CircuitSelectLogic(GameMode.Race, TwoCircuits, Circuit01);
 
         logic.Menu.MovePrevious();
+        Assert.Equal(CircuitSelectLogic.ConditionsId, logic.Menu.Confirm());
+        logic.Menu.MovePrevious();
         Assert.Equal(CircuitSelectLogic.BackId, logic.Menu.Confirm());
+        logic.Menu.MoveNext();
+        Assert.Equal(CircuitSelectLogic.ConditionsId, logic.Menu.Confirm());
         logic.Menu.MoveNext();
         Assert.Equal(CircuitSelectLogic.StartId, logic.Menu.Confirm());
     }

@@ -14,6 +14,7 @@ global uniform vec4 vectory_barrier_flash_left;   // destello de la barrera izqu
 global uniform vec4 vectory_barrier_flash_right;  // ídem derecha
 global uniform sampler2D vectory_orange_spans;    // tramos naranjas de curva (15.1.4): por texel inicio, largo, lado (+1 derecha, −1 izquierda), fundido
 global uniform sampler2D vectory_orange_lights;   // factor naranja de cada luz de la fila de la barrera: R derecha, G izquierda
+global uniform float vectory_track_lights;        // luces de la pista de la ambientación (spec circuito-luz-ambiente, 4.5); 1 fuera de carrera
 
 uniform float detail_scale = 0.35;      // m: tamaño del grano del detalle procedural
 uniform float detail_roughness = 0.12;  // cuánto varía la rugosidad con el detalle

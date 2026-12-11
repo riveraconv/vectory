@@ -9,6 +9,7 @@ shader = ExtResource("1_shader")
 shader_parameter/pattern = 9
 shader_parameter/anim_base = 1.6
 shader_parameter/anim_amp = 0.4
+shader_parameter/track_lights_exempt = true
 metadata/palette = {
 "base_color": "KitStructureDark",
 "light_color": "KitBarrierGlow"

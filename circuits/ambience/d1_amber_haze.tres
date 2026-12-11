@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="TrackAmbience" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Ambience/TrackAmbience.cs" id="1_ambience"]
+
+[resource]
+script = ExtResource("1_ambience")
+Id = "d1"
+Name = "AMBER HAZE"
+IsNight = false
+SkyTop = Color(0.352941176, 0.231372549, 0.133333333, 1)
+SkyHorizon = Color(0.850980392, 0.564705882, 0.247058824, 1)
+SkyBottom = Color(0.290196078, 0.17254902, 0.08627451, 1)
+SunElevationDeg = 18.0
+SunAzimuthDeg = 200.0
+SunColor = Color(1.0, 0.705882353, 0.388235294, 1)
+SunEnergy = 2.4
+SunDiscSize = 2.2
+SunGlow = 1.0
+Clouds = 0.35
+CloudColor = Color(0.788235294, 0.541176471, 0.290196078, 1)
+AmbientSky = Color(0.847058824, 0.603921569, 0.333333333, 1)
+AmbientGround = Color(0.22745098, 0.141176471, 0.078431373, 1)
+AmbientEnergy = 0.7
+FogColor = Color(0.721568627, 0.478431373, 0.243137255, 1)
+FogBegin = 60.0
+FogEnd = 1300.0
+Exposure = 0.85
+Glow = 0.45
+TrackLights = 0.45
+CityWindows = 0.12
+CityNeons = 0.35
+HullLights = 1.0
+DustColor = Color(1.0, 0.784313725, 0.564705882, 1)
+DustOpacity = 0.7
+Stars = false
+Rain = false
+Wet = false

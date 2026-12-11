@@ -35,6 +35,9 @@ uniform float clearcoat_amount = 0.0;
 uniform float clearcoat_roughness_value = 0.05;
 uniform vec4 inner_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float inner_energy = 0.0;
+// Mojado entero con la humedad global, sin máscara (spec circuito-luz-ambiente, 4.5: el Wipeout HD con lluvia); 0, solo
+// donde lo marca la máscara G
+uniform float wet_all = 0.0;
 
 float fbm4(vec2 p) {
 	float v = 0.0;
@@ -67,7 +70,7 @@ void fragment() {
 	vec3 albedo = mix(base_color.rgb, wear_color.rgb, wear);
 	albedo *= stain_offset + stain_amount * (stains - 0.5) - puddle_darken * puddle;
 	albedo *= mix(1.0, dirt_darken, dirt);
-	float wet = kit_wet(dirt);
+	float wet = max(kit_wet(dirt), clamp(wet_all * vectory_wetness, 0.0, 1.0));
 	ALBEDO = kit_wet_albedo(albedo, wet);
 	METALLIC = metallic;
 	SPECULAR = specular_value;

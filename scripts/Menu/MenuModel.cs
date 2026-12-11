@@ -55,6 +55,16 @@ public sealed class MenuModel
 		SelectedIndex = index;
 	}
 
+	// Cambia el texto de una opción (una fila con valor, como CONDITIONS de SELECT CIRCUIT); quien la dibuja lo toma
+	// en su siguiente Refresh. Sin efecto si no existe.
+	public void SetLabel(int index, string label)
+	{
+		if (index < 0 || index >= _options.Length)
+			return;
+
+		_options[index] = _options[index] with { Label = label };
+	}
+
 	// Identificador de la opción elegida, o null si no hay ninguna activa seleccionada
 	public string Confirm()
 	{

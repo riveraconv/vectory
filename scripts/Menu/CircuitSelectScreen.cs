@@ -13,14 +13,17 @@ namespace Vectory.Menu;
 
 // Pantalla SELECT CIRCUIT, dentro de la escena del menú principal (spec docs/selector-circuito.md):
 // a la izquierda el nombre del circuito y su miniatura 3D girando (CircuitMiniature); a la derecha el panel
-// de telemetría con los datos del trazado, el perfil de elevación, los récords del modo y SHIP SELECTION / BACK.
+// de telemetría con los datos del trazado, el perfil de elevación, los récords del modo y CONDITIONS / SHIP SELECTION /
+// BACK. CONDITIONS (spec docs/circuito-luz-ambiente.md, 2.4) elige la ambientación: con su fila seleccionada, A/D, ←/→,
+// la rueda y el clic en ‹ › cambian su valor; si no, A/D y ←/→ cambian el circuito. Se recuerda por modo en los ajustes.
 // Las reglas viven en CircuitSelectLogic, TrackAnalysis y CircuitSelectFormat; este nodo traduce el input,
 // lee los récords y fantasmas con los almacenes de siempre y lo dibuja. SHIP SELECTION deja el modo y el circuito
-// en GameSession y lanza ShipSelectRequested (se abre SELECT SHIP); BACK / ESC lanza Closed (MainMenu reaparece).
+// (y la ambientación) en GameSession y lanza ShipSelectRequested (se abre SELECT SHIP); BACK / ESC lanza Closed (MainMenu reaparece).
 // Medidas sobre 1280×720, multiplicadas por UiScale.Factor.
 public partial class CircuitSelectScreen : CanvasLayer
 {
 	public const string FooterHint = "← → CIRCUIT · ↑ ↓ OPTION · ENTER SELECT";
+	public const string ConditionsFooterHint = "← → CONDITIONS · ↑ ↓ OPTION · ENTER SELECT";
 
 	// Posiciones del lienzo de diseño (px sobre 1280×720)
 	private const float SectionGap = 14f;
@@ -89,6 +92,8 @@ public partial class CircuitSelectScreen : CanvasLayer
 	private Label _record2Label;
 	private Label _record2Value;
 	private OptionList _options;
+	private Label _footer;
+	private AmbienceChoice _savedAmbience;
 
 	private LabelSettings _valueSettings;
 	private LabelSettings _emptyValueSettings;
@@ -139,7 +144,11 @@ public partial class CircuitSelectScreen : CanvasLayer
 			circuit.GhostAvailable = null;
 		}
 
-		_logic = new CircuitSelectLogic(mode, CircuitCatalog.Paths, GameSession.CircuitPath);
+		_savedAmbience = LoadAmbience(mode);
+		var ambiences = new List<IReadOnlyList<string>>();
+		foreach (Circuit circuit in _circuits)
+			ambiences.Add(circuit.Definition?.Ambiences);
+		_logic = new CircuitSelectLogic(mode, CircuitCatalog.Paths, GameSession.CircuitPath, _savedAmbience, ambiences);
 		_options.SetModel(_logic.Menu);
 		_openedFrame = Engine.GetProcessFrames();   // el Enter que abre la pantalla no elige nada aquí
 
@@ -157,21 +166,114 @@ public partial class CircuitSelectScreen : CanvasLayer
 		if (Input.IsActionJustPressed("menu_back"))
 			Apply(_logic.Back());
 		else if (Input.IsActionJustPressed("menu_left"))
-			ChangeCircuit(-1);
+			ChangeLeftRight(-1);
 		else if (Input.IsActionJustPressed("menu_right"))
-			ChangeCircuit(1);
+			ChangeLeftRight(1);
 		else if (Input.IsActionJustPressed("menu_down"))
 		{
 			_logic.Menu.MoveNext();
-			_options.Refresh();
+			RefreshOptions();
 		}
 		else if (Input.IsActionJustPressed("menu_up"))
 		{
 			_logic.Menu.MovePrevious();
-			_options.Refresh();
+			RefreshOptions();
 		}
 		else if (Input.IsActionJustPressed("menu_accept"))
 			Apply(_logic.Choose(_logic.Menu.Confirm()));
+	}
+
+	// Rueda del ratón con CONDITIONS seleccionada: arriba la anterior, abajo la siguiente. Va en _Input porque la lista
+	// y el fondo de la pantalla paran el ratón antes de _UnhandledInput.
+	public override void _Input(InputEvent @event)
+	{
+		if (!IsOpen || _logic == null || !_logic.ConditionsSelected)
+			return;
+		if (@event is not InputEventMouseButton { Pressed: true } button)
+			return;
+
+		if (button.ButtonIndex == MouseButton.WheelUp)
+			ChangeAmbience(-1);
+		else if (button.ButtonIndex == MouseButton.WheelDown)
+			ChangeAmbience(1);
+		else
+			return;
+		GetViewport().SetInputAsHandled();
+	}
+
+	// A/D y ←/→: el valor de CONDITIONS si su fila está seleccionada; si no, el circuito
+	private void ChangeLeftRight(int step)
+	{
+		if (_logic.ConditionsSelected)
+			ChangeAmbience(step);
+		else
+			ChangeCircuit(step);
+	}
+
+	private void ChangeAmbience(int step)
+	{
+		if (step > 0)
+			_logic.NextAmbience();
+		else
+			_logic.PreviousAmbience();
+		RefreshOptions();
+	}
+
+	// Clic en una opción. En CONDITIONS, la mitad izquierda de "‹ NIGHT ›" va a la anterior; la derecha y el nombre
+	// de la fila, a la siguiente.
+	private void OnOptionClicked(string id)
+	{
+		if (id != CircuitSelectLogic.ConditionsId)
+		{
+			Apply(_logic.Choose(id));
+			return;
+		}
+
+		int step = 1;
+		Label label = _options.LabelOf(0);
+		if (label?.LabelSettings?.Font is Font font)
+		{
+			int size = label.LabelSettings.FontSize;
+			float prefix = font.GetStringSize(CircuitSelectFormat.ConditionsPrefix, HorizontalAlignment.Left, -1, size).X;
+			float value = font.GetStringSize(CircuitSelectFormat.ConditionsValue(_logic.Ambience), HorizontalAlignment.Left, -1, size).X;
+			float x = label.GetLocalMousePosition().X;
+			if (x >= prefix && x < prefix + value * 0.5f)
+				step = -1;
+		}
+		ChangeAmbience(step);
+	}
+
+	// La lista y el pie, que cambia con la fila seleccionada
+	private void RefreshOptions()
+	{
+		_options.Refresh();
+		_footer.Text = _logic.ConditionsSelected ? ConditionsFooterHint : FooterHint;
+	}
+
+	// Última opción de CONDITIONS del modo (NIGHT si no hay ninguna guardada)
+	private static AmbienceChoice LoadAmbience(GameMode mode)
+	{
+		var store = new SettingsStore(new FileRecordStorage(SettingsStore.DefaultPath));
+		store.Load();
+		if (store.Warning != null)
+			GD.PushWarning($"Settings: {store.Warning}");
+		return store.Settings.AmbienceFor(mode);
+	}
+
+	// Guarda la opción de CONDITIONS del modo si ha cambiado; si no se puede, se avisa y se sigue igual
+	private void SaveAmbience()
+	{
+		if (_logic.Ambience == _savedAmbience)
+			return;
+
+		var store = new SettingsStore(new FileRecordStorage(SettingsStore.DefaultPath));
+		store.Load();
+		if (store.Warning != null)
+			GD.PushWarning($"Settings: {store.Warning}");
+		store.Settings.SetAmbience(_logic.Mode, _logic.Ambience);
+		if (!store.Save())
+			GD.PushWarning($"Settings: {store.Warning}");
+		_savedAmbience = _logic.Ambience;
 	}
 
 	private void ChangeCircuit(int step)
@@ -193,14 +295,18 @@ public partial class CircuitSelectScreen : CanvasLayer
 			case CircuitSelectAction.Start:
 				GameSession.Mode = _logic.Mode;
 				GameSession.CircuitPath = _logic.CircuitPath;
+				GameSession.Ambience = _logic.Ambience;
+				SaveAmbience();
 				_root.Visible = false;
 				_miniature.SetActive(false);   // el fondo del menú sigue oculto: SELECT SHIP pone su cámara
 				ShipSelectRequested?.Invoke(_logic.Mode, DisplayName(_circuits[_logic.CircuitIndex]));
 				break;
 
 			case CircuitSelectAction.BackToMenu:
-				// Se recuerda el circuito que se estaba viendo para la próxima vez
+				// Se recuerdan el circuito que se estaba viendo y la opción de CONDITIONS para la próxima vez
 				GameSession.CircuitPath = _logic.CircuitPath;
+				GameSession.Ambience = _logic.Ambience;
+				SaveAmbience();
 				_root.Visible = false;
 				_miniature.SetActive(false);
 				Background?.SetSceneryVisible(true);
@@ -329,7 +435,7 @@ public partial class CircuitSelectScreen : CanvasLayer
 			SetTime(_record2Value, race?.BestLap?.Time);
 		}
 
-		_options.Refresh();
+		RefreshOptions();
 	}
 
 	private static string DisplayName(Circuit circuit) =>
@@ -364,7 +470,7 @@ public partial class CircuitSelectScreen : CanvasLayer
 
 		BuildNameBlock();
 		BuildPanel();
-		_kit.Footer(_root, FooterHint);
+		_footer = _kit.Footer(_root, FooterHint);
 	}
 
 	private void BuildNameBlock()
@@ -430,8 +536,10 @@ public partial class CircuitSelectScreen : CanvasLayer
 		// Opciones abajo del panel
 		content.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 
-		int optionSize = OptionList.FitFontSize(CircuitSelectLogic.CreateMenu(), OptionFontSize, _scale, _kit.PanelContentWidth);
-		_options = _kit.Options(optionSize, id => Apply(_logic.Choose(id)));
+		// La fila CONDITIONS con su valor más largo también tiene que caber
+		int optionSize = OptionList.FitFontSize(CircuitSelectLogic.MeasureMenu(), OptionFontSize, _scale, _kit.PanelContentWidth);
+		_options = _kit.Options(optionSize, OnOptionClicked);
+		_options.Hovered += _ => RefreshOptions();
 		content.AddChild(_options);
 	}
 

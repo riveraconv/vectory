@@ -3,9 +3,11 @@
 // desplazadas, barrido que sube, onda y parpadeo. Brillo 1 en los rivales y player_brightness en tu puesto (COLOR.r).
 // El reloj es vectory_time: en pausa se congela.
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 global uniform float vectory_time;
+global uniform float vectory_track_lights;   // luces de la pista de la ambientación (spec circuito-luz-ambiente, 4.5)
+global uniform vec4 vectory_fog;             // niebla de la ambientación: de, a (m), 1 si la hay (aditivo: se apaga con ella)
 
 uniform vec3 field_color = vec3(0.141, 0.357, 1.0);   // Palette.GridField, tal cual como las líneas
 uniform vec3 edge_white = vec3(0.8, 0.9, 1.0);
@@ -16,6 +18,12 @@ uniform float player_brightness = 1.35;
 uniform float cut = 1.0;
 uniform float go_line = 0.0;
 uniform float boost = 1.0;
+
+// Lo que queda tras la niebla de profundidad de la carrera (la de Godot: smoothstep de la distancia): en aditivo, la
+// niebla de Godot sumaría su color, así que estos shaders van sin ella y se apagan solos. Sin niebla, 1
+float fog_keep(float d) {
+	return vectory_fog.z > 0.0 ? 1.0 - smoothstep(vectory_fog.x, vectory_fog.y, d) : 1.0;
+}
 
 void fragment() {
 	float t = vectory_time;
@@ -40,6 +48,6 @@ void fragment() {
 	float lv = (v - cut) / 0.02;
 	float line = go_line * 2.5 * exp(-lv * lv);
 	c = mix(c, edge_white, 0.6 * min(1.0, line));
-	ALBEDO = c * (opacity * boost + line);
+	ALBEDO = c * (opacity * boost + line) * vectory_track_lights * fog_keep(length(VERTEX));
 	ALPHA = 1.0;
 }

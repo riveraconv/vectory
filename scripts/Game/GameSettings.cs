@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Vectory.Circuit;
 using Vectory.Records;
 using Vectory.Settings;
 using Vectory.Ship;
@@ -10,7 +11,7 @@ using Vectory.Ship;
 namespace Vectory.Game;
 
 // Ajustes del juego que se guardan entre partidas (user://settings.json): el fantasma de TIME TRIAL, la última
-// nave elegida, la pintura de cada nave y los de la pantalla SETTINGS (Options, spec docs/settings.md, 5).
+// nave elegida, la pintura de cada nave, la última opción de CONDITIONS de cada modo y los de la pantalla SETTINGS (Options, spec docs/settings.md, 5).
 public sealed class GameSettings
 {
 	public bool GhostEnabled { get; set; } = true;
@@ -26,6 +27,22 @@ public sealed class GameSettings
 	private readonly Dictionary<string, PaintChoice> _shipPaints = new();
 
 	public IReadOnlyDictionary<string, PaintChoice> ShipPaints => _shipPaints;
+
+	// Última opción de CONDITIONS de cada modo (spec docs/circuito-luz-ambiente.md, 2.4); null = sin guardar
+	public AmbienceChoice? RaceAmbience { get; set; }
+	public AmbienceChoice? TimeTrialAmbience { get; set; }
+
+	// La opción guardada de un modo o, sin guardar, la de por defecto (NIGHT)
+	public AmbienceChoice AmbienceFor(GameMode mode) =>
+		(mode == GameMode.TimeTrial ? TimeTrialAmbience : RaceAmbience) ?? AmbienceCatalog.DefaultChoice;
+
+	public void SetAmbience(GameMode mode, AmbienceChoice choice)
+	{
+		if (mode == GameMode.TimeTrial)
+			TimeTrialAmbience = choice;
+		else
+			RaceAmbience = choice;
+	}
 
 	// La pintura guardada de una nave o, sin entrada, la de por defecto de su catálogo; null si la nave no existe o no
 	// tiene casco 3D
@@ -83,6 +100,20 @@ public sealed class SettingsStore
 
 		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public JsonElement? Controls { get; set; }
+
+		// CONDITIONS de cada modo ({ "race": "NIGHT", "timeTrial": "RANDOM" }): opcional, se lee a mano (ReadAmbience)
+		// para que un valor raro no haga que el archivo entero cuente como corrupto
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public JsonElement? Ambience { get; set; }
+	}
+
+	private sealed class AmbienceEntry
+	{
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public string Race { get; set; }
+
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public string TimeTrial { get; set; }
 	}
 
 	private sealed class PaintEntry
@@ -138,6 +169,7 @@ public sealed class SettingsStore
 				Settings.GhostEnabled = file.GhostEnabled ?? true;
 				Settings.LastShipDesignId = file.LastShipDesignId;
 				ReadShipPaints(file.ShipPaints, Settings);
+				ReadAmbience(file.Ambience, Settings);
 				Settings.Options = SettingsSerializer.Read(Sections(file), OptionWarnings, ResolutionCount);
 				return;
 			}
@@ -179,6 +211,35 @@ public sealed class SettingsStore
 		}
 	}
 
+	// Lectura tolerante de ambience: modo que falta o con un texto que no es ninguna opción, sin guardar (NIGHT)
+	private static void ReadAmbience(JsonElement? element, GameSettings settings)
+	{
+		if (element is not JsonElement ambience || ambience.ValueKind != JsonValueKind.Object)
+			return;
+		settings.RaceAmbience = ReadChoice(ambience, "race");
+		settings.TimeTrialAmbience = ReadChoice(ambience, "timeTrial");
+	}
+
+	private static AmbienceChoice? ReadChoice(JsonElement ambience, string name)
+	{
+		if (ambience.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String
+			&& AmbienceCatalog.TryParse(value.GetString(), out AmbienceChoice choice))
+			return choice;
+		return null;
+	}
+
+	private static JsonElement? WriteAmbience(GameSettings settings)
+	{
+		if (settings.RaceAmbience == null && settings.TimeTrialAmbience == null)
+			return null;
+		var entry = new AmbienceEntry
+		{
+			Race = settings.RaceAmbience is AmbienceChoice race ? AmbienceCatalog.NameOf(race) : null,
+			TimeTrial = settings.TimeTrialAmbience is AmbienceChoice timeTrial ? AmbienceCatalog.NameOf(timeTrial) : null
+		};
+		return JsonSerializer.SerializeToElement(entry, JsonOptions);
+	}
+
 	private static Dictionary<string, JsonElement> Sections(SettingsFile file)
 	{
 		var sections = new Dictionary<string, JsonElement>();
@@ -216,7 +277,8 @@ public sealed class SettingsStore
 				Version = FormatVersion,
 				GhostEnabled = Settings.GhostEnabled,
 				LastShipDesignId = Settings.LastShipDesignId,
-				ShipPaints = WriteShipPaints(Settings)
+				ShipPaints = WriteShipPaints(Settings),
+				Ambience = WriteAmbience(Settings)
 			};
 			Dictionary<string, JsonElement> sections = SettingsSerializer.Write(Settings.Options);
 			file.Gameplay = SectionOrNull(sections, SettingsCatalog.Gameplay);

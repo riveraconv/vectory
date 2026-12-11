@@ -19,6 +19,7 @@ shader_parameter/stain_amount = 0.18
 shader_parameter/stain_offset = 0.9
 shader_parameter/stain_scale = 3.0
 shader_parameter/wear_roughness = 0.6
+shader_parameter/wet_all = 1.0
 metadata/palette = {
 "base_color": "KitFloorWipeout",
 "glow_color": "KitBarrierGlow",

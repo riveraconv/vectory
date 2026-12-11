@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 global uniform float vectory_time;
+global uniform vec4 vectory_fog;             // niebla de la ambientación: de, a (m), 1 si la hay (aditivo: se apaga con ella)
 
 uniform sampler2D message : source_color, filter_linear, repeat_disable;
 uniform float rows = 5.0;
@@ -33,6 +34,12 @@ float letters(vec2 uv) {
 		return 0.0;
 	vec2 p = vec2(uv.x, (row + 1.0 - uv.y) / rows);
 	return texture(message, p).r;
+}
+
+// Lo que queda tras la niebla de profundidad de la carrera (la de Godot: smoothstep de la distancia): en aditivo, la
+// niebla de Godot sumaría su color, así que estos shaders van sin ella y se apagan solos. Sin niebla, 1
+float fog_keep(float d) {
+	return vectory_fog.z > 0.0 ? 1.0 - smoothstep(vectory_fog.x, vectory_fog.y, d) : 1.0;
 }
 
 void fragment() {
@@ -67,5 +74,5 @@ void fragment() {
 	c = mix(c, (holo_color * 0.4 + 0.6) * intensity, 0.25 * g);
 	c *= fl * (1.0 - drop) * alpha;
 	c *= smoothstep(near_fade_from, near_fade_to, length(VERTEX));
-	ALBEDO = c;
+	ALBEDO = c * fog_keep(length(VERTEX));
 }

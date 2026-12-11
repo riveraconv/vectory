@@ -138,7 +138,11 @@ public partial class OptionList : BoxContainer
 		Refresh();
 	}
 
-	// Aplica la selección del modelo: barra y desplazamiento al instante, sin animación
+	// Texto de una fila (para saber dónde cae un clic dentro de ella); null si no existe
+	public Label LabelOf(int index) => index >= 0 && index < _rows.Count ? _rows[index].Text : null;
+
+	// Aplica la selección del modelo: barra y desplazamiento al instante, sin animación. También el texto de cada
+	// opción, por si ha cambiado (MenuModel.SetLabel).
 	public void Refresh()
 	{
 		if (_model == null)
@@ -153,6 +157,7 @@ public partial class OptionList : BoxContainer
 			row.Bar.Visible = selected;
 			row.Offset.CustomMinimumSize = new Vector2(selected ? _style.SelectedOffset : 0f, 0f);
 			row.Text.LabelSettings = !enabled ? _disabledSettings : selected ? _selectedSettings : _idleSettings;
+			row.Text.Text = _model.Options[i].Label;
 		}
 	}
 

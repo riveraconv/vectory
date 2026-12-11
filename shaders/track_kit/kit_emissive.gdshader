@@ -13,6 +13,8 @@
 // Túnel 2.0 (spec circuito-tunel-wipeout, 5.2; las mismas cuentas que TunnelLightPatterns): 8 cometas que corren hacia
 // delante, 9 latido (el de TunnelBeat: beat_speed y beat_frequency los pone TrackKitBuilder desde Track), 10 respiración y
 // 11 seguidilla hacia la boca. I = anim_base + anim_amp · p (light_energy no cuenta) y el color hacia blanco en el pico.
+// Ambientación (spec circuito-luz-ambiente, 4.5): la emisión × vectory_track_lights, salvo con track_lights_exempt (el
+// semáforo y el túnel, decisión del usuario).
 shader_type spatial;
 render_mode cull_back;
 
@@ -63,6 +65,7 @@ uniform float breath_scale = 0.15;      // rad/m
 uniform float chase_rate = 1.4;         // ciclos por segundo
 uniform float chase_length = 90.0;      // m de s por ciclo
 uniform float chase_width = 0.07;
+uniform bool track_lights_exempt = false;
 
 float tunnel_e(float x) {
 	return exp(-x * x);
@@ -133,5 +136,5 @@ void fragment() {
 		vec3 tint = piece_flash_tint.a > 0.0 ? piece_flash_tint.rgb : flash_white_color;
 		c = mix(c, tint * max(c.r, max(c.g, c.b)), flash_white * piece_flash);
 	}
-	EMISSION = c * light;
+	EMISSION = c * light * (track_lights_exempt ? 1.0 : vectory_track_lights);
 }

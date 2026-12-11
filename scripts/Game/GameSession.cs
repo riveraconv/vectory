@@ -1,3 +1,4 @@
+using Vectory.Circuit;
 using Vectory.Rivals;
 using Vectory.Ship;
 
@@ -21,4 +22,11 @@ public static class GameSession
 	// Dificultad de los rivales (spec docs/rivales-4-personalidades.md, 6.2). La carrera la lee al montarse: cambiarla
 	// vale para la siguiente. Hasta que exista SETTINGS, la cambia el panel de pruebas (F9) y no se guarda.
 	public static Difficulty Difficulty { get; set; } = DifficultyRules.Default;
+
+	// Ambientación elegida en CONDITIONS de SELECT CIRCUIT (spec docs/circuito-luz-ambiente.md, 2.4)
+	public static AmbienceChoice Ambience { get; set; } = AmbienceCatalog.DefaultChoice;
+
+	// Id de la ambientación que montó la última carrera (Track); REINTENTAR repite esa, también si salió de RANDOM.
+	// null = ninguna: se borra al entrar en la carrera desde el menú (START de SELECT SHIP), y así RANDOM sortea de nuevo.
+	public static string AmbienceId { get; set; }
 }

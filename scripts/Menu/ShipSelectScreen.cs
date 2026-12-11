@@ -210,6 +210,7 @@ public partial class ShipSelectScreen : CanvasLayer
 				EndDrag();
 				GameSession.Mode = _logic.Mode;
 				GameSession.ShipDesignId = _logic.ShipId;
+				GameSession.AmbienceId = null;   // entrar desde el menú vuelve a sortear con RANDOM (REINTENTAR no pasa por aquí)
 				SaveLastShip(_logic.ShipId);
 				SceneChanger.ChangeTo(this, RaceScenePath);
 				break;

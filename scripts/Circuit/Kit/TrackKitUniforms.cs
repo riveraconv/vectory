@@ -10,7 +10,9 @@ namespace Vectory.Circuit;
 // la vuelta, el medio ancho y si hay nave), vectory_barrier_lights (la fila de luces de la barrera y su energía) y
 // vectory_blink (su parpadeo); los dos últimos, una vez al montar. Naranja de los tramos de curva (15.1.4), una vez al
 // montar: vectory_orange_spans (por texel inicio, largo, lado +1 derecha / −1 izquierda, fundido; largo 0, nada) y
-// vectory_orange_lights (el factor de cada luz de la fila: R la derecha, G la izquierda). Sin reglas. Hijo de Track; solo existe si el circuito
+// vectory_orange_lights (el factor de cada luz de la fila: R la derecha, G la izquierda). vectory_track_lights (las luces
+// de la pista de la ambientación, spec circuito-luz-ambiente 4.5) y vectory_fog (su niebla, para los aditivos), una vez al
+// montar; al salir vuelven a 1 y a sin niebla. Sin reglas. Hijo de Track; solo existe si el circuito
 // tiene piezas del kit.
 public partial class TrackKitUniforms : Node
 {
@@ -27,6 +29,8 @@ public partial class TrackKitUniforms : Node
 	private static readonly StringName SnFlashRight = "vectory_barrier_flash_right";
 	private static readonly StringName SnOrangeSpans = "vectory_orange_spans";
 	private static readonly StringName SnOrangeLights = "vectory_orange_lights";
+	private static readonly StringName SnTrackLights = "vectory_track_lights";
+	private static readonly StringName SnFog = "vectory_fog";
 
 	private static readonly Color Empty = new(0f, 0f, 0f, -1f);
 
@@ -37,6 +41,10 @@ public partial class TrackKitUniforms : Node
 	public KitBlinkSettings Blink = new();
 	public float BlurStretch;   // con el difuminado entero, la estela de detrás de cada mancha pintada es 1 + esto veces más larga
 	public CurveOrangeSpans Orange = CurveOrangeSpans.Empty;
+	// Luces de la pista de la ambientación (spec circuito-luz-ambiente, 4.5): vectory_track_lights, una vez al montar
+	public float TrackLights = 1f;
+	// Su niebla para los shaders aditivos (vectory_fog: de, a, 1 si la hay), una vez al montar; al salir, sin niebla
+	public Vector4 Fog = Vector4.Zero;
 
 	private Image _image;
 	private ImageTexture _texture;
@@ -63,6 +71,8 @@ public partial class TrackKitUniforms : Node
 			? new Vector4(LightRow.Spacing, LightRow.Offset, LightRow.Count, LightEnergy)
 			: Vector4.Zero);
 		RenderingServer.GlobalShaderParameterSet(SnBlink, new Vector4(Blink.Period, Blink.Duty, Blink.Fade, Blink.Low));
+		RenderingServer.GlobalShaderParameterSet(SnTrackLights, TrackLights);
+		RenderingServer.GlobalShaderParameterSet(SnFog, Fog);
 		UploadOrange();
 		Upload();
 	}
@@ -158,5 +168,7 @@ public partial class TrackKitUniforms : Node
 		RenderingServer.GlobalShaderParameterSet(SnMotion, Vector4.Zero);
 		RenderingServer.GlobalShaderParameterSet(SnFlashLeft, Vector4.Zero);
 		RenderingServer.GlobalShaderParameterSet(SnFlashRight, Vector4.Zero);
+		RenderingServer.GlobalShaderParameterSet(SnTrackLights, 1f);
+		RenderingServer.GlobalShaderParameterSet(SnFog, Vector4.Zero);
 	}
 }

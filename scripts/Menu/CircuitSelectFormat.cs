@@ -68,4 +68,11 @@ public static class CircuitSelectFormat
 	public static string Time(double? seconds) => RecordFormat.Time(seconds);
 
 	public static string Ghost(bool available) => available ? GhostAvailable : GhostNone;
+
+	// Fila CONDITIONS (spec docs/circuito-luz-ambiente.md, 2.4): "CONDITIONS   ‹ NIGHT ›"
+	public const string ConditionsPrefix = "CONDITIONS   ";
+
+	public static string ConditionsValue(Circuit.AmbienceChoice choice) => $"‹ {Circuit.AmbienceCatalog.NameOf(choice)} ›";
+
+	public static string Conditions(Circuit.AmbienceChoice choice) => ConditionsPrefix + ConditionsValue(choice);
 }

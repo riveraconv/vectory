@@ -1,3 +1,4 @@
+using Vectory.Circuit;
 using Vectory.Game;
 using Vectory.Ghost;
 using Vectory.Records;
@@ -174,5 +175,96 @@ public class SettingsStoreTests
         var settings = new SettingsStore(settingsStorage);
         settings.Load();
         Assert.Equal("ship_02", settings.Settings.LastShipDesignId);
+    }
+
+    // ---- CONDITIONS por modo (spec docs/circuito-luz-ambiente.md, 2.4) ----
+
+    [Fact]
+    public void Ambience_NoFieldInFile_NightInBothModes_AndNotWritten()
+    {
+        var storage = new MemoryRecordStorage { Text = "{\"version\":1,\"ghostEnabled\":false}" };
+        var store = new SettingsStore(storage);
+
+        store.Load();
+        Assert.Null(store.Warning);
+        Assert.Equal(AmbienceChoice.Night, store.Settings.AmbienceFor(GameMode.Race));
+        Assert.Equal(AmbienceChoice.Night, store.Settings.AmbienceFor(GameMode.TimeTrial));
+
+        store.Save();
+        Assert.DoesNotContain("ambience", storage.Text);
+    }
+
+    [Fact]
+    public void Ambience_SavedPerMode_ReadsBack_SameFormatVersion()
+    {
+        var storage = new MemoryRecordStorage();
+        var store = new SettingsStore(storage);
+        store.Load();
+        store.Settings.SetAmbience(GameMode.Race, AmbienceChoice.Rain);
+        store.Settings.SetAmbience(GameMode.TimeTrial, AmbienceChoice.Random);
+
+        Assert.True(store.Save());
+        Assert.Contains("\"version\": 1", storage.Text);
+        Assert.Contains("\"race\": \"RAIN\"", storage.Text);
+        Assert.Contains("\"timeTrial\": \"RANDOM\"", storage.Text);
+
+        var reloaded = new SettingsStore(storage);
+        reloaded.Load();
+        Assert.Equal(AmbienceChoice.Rain, reloaded.Settings.AmbienceFor(GameMode.Race));
+        Assert.Equal(AmbienceChoice.Random, reloaded.Settings.AmbienceFor(GameMode.TimeTrial));
+    }
+
+    [Fact]
+    public void Ambience_OnlyOneMode_TheOtherStaysDefault()
+    {
+        var storage = new MemoryRecordStorage();
+        var store = new SettingsStore(storage);
+        store.Load();
+        store.Settings.SetAmbience(GameMode.TimeTrial, AmbienceChoice.Sunset);
+        store.Save();
+
+        Assert.DoesNotContain("\"race\"", storage.Text);
+        var reloaded = new SettingsStore(storage);
+        reloaded.Load();
+        Assert.Equal(AmbienceChoice.Night, reloaded.Settings.AmbienceFor(GameMode.Race));
+        Assert.Equal(AmbienceChoice.Sunset, reloaded.Settings.AmbienceFor(GameMode.TimeTrial));
+    }
+
+    [Theory]
+    [InlineData("{\"version\":1,\"lastShipDesignId\":\"ship_02\",\"ambience\":{\"race\":\"FOGGY\",\"timeTrial\":3}}")]
+    [InlineData("{\"version\":1,\"lastShipDesignId\":\"ship_02\",\"ambience\":\"NIGHT\"}")]
+    [InlineData("{\"version\":1,\"lastShipDesignId\":\"ship_02\",\"ambience\":{\"race\":\"night\"}}")]
+    public void Ambience_StrangeValues_DefaultWithoutCorruptingTheFile(string text)
+    {
+        var storage = new MemoryRecordStorage { Text = text };
+        var store = new SettingsStore(storage);
+
+        store.Load();
+
+        Assert.Null(store.Warning);
+        Assert.Null(storage.Backup);
+        Assert.Equal("ship_02", store.Settings.LastShipDesignId);
+        Assert.Equal(AmbienceChoice.Night, store.Settings.AmbienceFor(GameMode.Race));
+        Assert.Equal(AmbienceChoice.Night, store.Settings.AmbienceFor(GameMode.TimeTrial));
+    }
+
+    [Fact]
+    public void Ambience_KeptWhenOtherSettingsAreSaved()
+    {
+        var storage = new MemoryRecordStorage();
+        var store = new SettingsStore(storage);
+        store.Load();
+        store.Settings.SetAmbience(GameMode.Race, AmbienceChoice.Haze);
+        store.Save();
+
+        // Otra pantalla carga, cambia lo suyo y guarda (como SaveLastShip o SettingsService.Save)
+        var other = new SettingsStore(storage);
+        other.Load();
+        other.Settings.LastShipDesignId = "ship_03";
+        other.Save();
+
+        var reloaded = new SettingsStore(storage);
+        reloaded.Load();
+        Assert.Equal(AmbienceChoice.Haze, reloaded.Settings.AmbienceFor(GameMode.Race));
     }
 }

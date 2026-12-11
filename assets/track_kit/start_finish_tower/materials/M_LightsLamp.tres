@@ -11,6 +11,7 @@ shader_parameter/lamp_on = 90.0
 shader_parameter/lamps_on = 0.0
 shader_parameter/light_energy = 0.05
 shader_parameter/pattern = 7
+shader_parameter/track_lights_exempt = true
 metadata/palette = {
 "base_color": "KitStructureDark",
 "light_color": "StartLightsRed"

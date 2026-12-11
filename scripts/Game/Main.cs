@@ -41,10 +41,6 @@ public partial class Main : Node3D
 	private static readonly StringName SnMenuRight = "menu_right";
 	private static readonly StringName SnMenuUp = "menu_up";
 
-	private const float GridStep = 10f;
-	private const float GridHalf = 500f;
-	private const float GridY = -4f;
-
 	private const string RestartRaceId = "RESTART_RACE";
 	private const string BackToMenuId = "BACK_TO_MENU";
 
@@ -159,7 +155,7 @@ public partial class Main : Node3D
 	private Hud _hud;
 	private PauseMenu _pause;
 	private MenuModel _resultsMenu;
-	private MeshInstance3D _grid;
+	private RaceAmbience _ambience;
 
 	private GameMode _mode;
 	private RecordStore _records;
@@ -222,12 +218,6 @@ public partial class Main : Node3D
 		// El fantasma graba la nave después de que se mueva en cada paso de física (Player tiene prioridad 0)
 		ProcessPhysicsPriority = 1;
 
-		WorldEnvironment world = WorldStyle.CreateWorldEnvironment();
-		AddChild(world);
-
-		_grid = new MeshInstance3D { Name = "Grid", Mesh = BuildGridMesh() };
-		AddChild(_grid);
-
 		// Si Track y Player ya están en la escena (así se editan sus parámetros en el
 		// Inspector) se usan tal cual; si no, se crean por código.
 		_track = GetNodeOrNull<Track>("Track");
@@ -236,8 +226,19 @@ public partial class Main : Node3D
 			_track = new Track { Name = "Track" };
 			AddChild(_track);
 		}
+
+		// Entorno de la carrera con la ambientación que ha fijado Track al montarse (spec docs/circuito-luz-ambiente.md,
+		// 3 y 4): cielo, sol o luna, ambiente, niebla y exposición, antes de las sondas de reflejo y de la cuenta atrás
+		_ambience = GetNodeOrNull<RaceAmbience>("RaceAmbience");
+		if (_ambience == null)
+		{
+			_ambience = new RaceAmbience { Name = "RaceAmbience" };
+			AddChild(_ambience);
+		}
+		WorldEnvironment world = _ambience.Build(_track.Ambience);
+
 		// Perfil de render del kit de circuito (solo si el circuito tiene piezas; spec docs/circuito-kit-base.md, 4.3)
-		_track.ApplyRenderProfile(world.Environment);
+		_track.ApplyRenderProfile(world.Environment, _ambience.Sun, _ambience.TunnelSunDrop);
 
 		_player = GetNodeOrNull<Player>("Player");
 		if (_player == null)
@@ -245,6 +246,8 @@ public partial class Main : Node3D
 			_player = new Player { Name = "Player" };
 			AddChild(_player);
 		}
+		// Luces de los cascos con la ambientación (tu nave y, al crearlos, los rivales)
+		_player.SetHullLightScale(_track.Ambience?.HullLights ?? 1f);
 		LoadSettings();
 		ApplySavedPaints();
 
@@ -464,15 +467,6 @@ public partial class Main : Node3D
 			if (!IsInsideTree())
 				return;
 		}
-
-		// La rejilla se recoloca de 10 en 10 m siguiendo a la nave: parece infinita. Va 2 m por debajo del
-		// punto más bajo de la pista (en las planas, a GridY de siempre), así no corta las hondonadas.
-		Vector3 p = _player.GlobalPosition;
-		float gridY = _track.IsBuilt ? Mathf.Min(GridY, _track.LowestSurfaceY - 2f) : GridY;
-		_grid.GlobalPosition = new Vector3(
-			Mathf.Snapped(p.X, GridStep),
-			gridY,
-			Mathf.Snapped(p.Z, GridStep));
 	}
 
 	// Contacto con los pianos de cada nave en este paso (spec docs/circuito-suelo-pianos-barrera.md, 8.3): solo visual.
@@ -1620,34 +1614,5 @@ public partial class Main : Node3D
 			LightCount = LightCount,
 			GoDuration = GoDuration
 		};
-	}
-
-	private static ArrayMesh BuildGridMesh()
-	{
-		var verts = new List<Vector3>();
-
-		for (float x = -GridHalf; x <= GridHalf; x += GridStep)
-		{
-			verts.Add(new Vector3(x, 0f, -GridHalf));
-			verts.Add(new Vector3(x, 0f, GridHalf));
-		}
-		for (float z = -GridHalf; z <= GridHalf; z += GridStep)
-		{
-			verts.Add(new Vector3(-GridHalf, 0f, z));
-			verts.Add(new Vector3(GridHalf, 0f, z));
-		}
-
-		var arrays = new Godot.Collections.Array();
-		arrays.Resize((int)Mesh.ArrayType.Max);
-		arrays[(int)Mesh.ArrayType.Vertex] = verts.ToArray();
-
-		var mesh = new ArrayMesh();
-		mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, arrays);
-		mesh.SurfaceSetMaterial(0, new StandardMaterial3D
-		{
-			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-			AlbedoColor = Palette.BlueDim
-		});
-		return mesh;
 	}
 }

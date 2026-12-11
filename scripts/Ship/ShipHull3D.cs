@@ -16,6 +16,9 @@ public sealed class Hull3DSettings
 	public float RimEnergy { get; init; } = 1.3f / Mathf.Pi;
 	public float FillEnergy { get; init; } = 0.55f / Mathf.Pi;
 	public float AmbientEnergy { get; init; } = 0.3f;
+	// Las tres luces × esto en el mundo de la carrera (la ambientación, TrackAmbience.HullLights); la copia del morro en
+	// la cabina, con su entorno de siempre, no lo lleva
+	public float LightScale { get; init; } = 1f;
 	// Fuerza del cambio de color de perla y camaleón
 	public float IridescenceStrength { get; init; } = 1f;
 	// Anticolisión (solo los cascos que la tienen: BLADE)
@@ -963,14 +966,27 @@ void fragment() {
 	}
 
 	// La cámara de la pasada de la copia, con el entorno de la carrera: sin tonemap, con su glow, sus reflejos y la luz
-	// ambiente del casco
+	// ambiente del casco. Si la carrera tiene su ambientación (spec circuito-luz-ambiente), uno propio como el de siempre
+	// (fondo de color, glow de WorldStyle, el panorama para reflejos y el hemisferio del casco, con los efectos de pantalla
+	// de la carrera), sin la niebla, el cielo ni el tonemap de la ambientación
 	private void ApplyNoseEnvironment()
 	{
 		if (_noseCopy?.Camera == null)
 			return;
 		Godot.Environment env = FindEnvironment();
-		if (env != null)
+		if (env == null)
+			return;
+		if (!Vectory.Game.WorldStyle.HasOwnLighting(env))
+		{
 			_noseCopy.Camera.Environment = (Godot.Environment)env.Duplicate();
+			return;
+		}
+		Godot.Environment nose = Vectory.Game.WorldStyle.NewEnvironment();
+		nose.SsrEnabled = env.SsrEnabled;
+		nose.SsaoEnabled = env.SsaoEnabled;
+		nose.SsilEnabled = env.SsilEnabled;
+		SetUpReflections(nose);
+		_noseCopy.Camera.Environment = nose;
 	}
 
 	// Pone en la copia lo que lleva ahora cada pieza del casco: si se ve y sus materiales. Las luces y las calcomanías
@@ -987,7 +1003,7 @@ void fragment() {
 		}
 		if (_copyLights == null && _noseCopy.LightRoot != null)
 		{
-			_copyLights = new HullLightRig { Name = "HullLights", Layer = _noseCopy.Layer, FollowParent = true };
+			_copyLights = new HullLightRig { Name = "HullLights", Layer = _noseCopy.Layer, FollowParent = true, UseLightScale = false };
 			_copyLights.Apply(_settings);
 			_noseCopy.LightRoot.AddChild(_copyLights);
 		}
@@ -1257,12 +1273,21 @@ void fragment() {
 	}
 
 	// Reflejos y luz ambiente del casco: el cielo del entorno, solo para reflejos, con el fondo de color de siempre.
-	// El resto del mundo de carrera no recibe luz (todo es unshaded), así que no cambia.
+	// La carrera con su ambientación (spec circuito-luz-ambiente) pone su propio cielo y su ambiente: los cascos reflejan
+	// ese cielo y no se toca (WorldStyle.HasOwnLighting).
 	private void SetUpWorldReflections()
 	{
 		Godot.Environment env = FindEnvironment();
 		if (env == null)
 			return;
+		if (!Vectory.Game.WorldStyle.HasOwnLighting(env))
+			SetUpReflections(env);
+		ApplyNoseEnvironment();
+	}
+
+	// El panorama de la nave como cielo solo para reflejos (si no tiene cielo) y la luz ambiente de color
+	private void SetUpReflections(Godot.Environment env)
+	{
 		if (env.Sky == null)
 		{
 			env.Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = GD.Load<Texture2D>(Profile.EnvironmentPath) } };
@@ -1271,15 +1296,16 @@ void fragment() {
 		}
 		env.ReflectedLightSource = Godot.Environment.ReflectionSource.Sky;
 		env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
-		ApplyAmbient();
-		ApplyNoseEnvironment();
+		ApplyAmbient(env);
 	}
 
+	private void ApplyAmbient() => ApplyAmbient(FindEnvironment());
+
 	// Hemisferio del prototipo en un solo color: la mitad de la luz llega de arriba y la mitad de abajo
-	private void ApplyAmbient()
+	private void ApplyAmbient(Godot.Environment env)
 	{
-		Godot.Environment env = FindEnvironment();
-		if (env == null || env.AmbientLightSource != Godot.Environment.AmbientSource.Color)
+		if (env == null || env.AmbientLightSource != Godot.Environment.AmbientSource.Color
+			|| Vectory.Game.WorldStyle.HasOwnLighting(env))
 			return;
 		Color mixed = (HemisphereSky.SrgbToLinear() + HemisphereGround.SrgbToLinear()) * (0.5f * _settings.AmbientEnergy);
 		env.AmbientLightColor = new Color(mixed.R, mixed.G, mixed.B).LinearToSrgb();

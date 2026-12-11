@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="TrackAmbience" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Ambience/TrackAmbience.cs" id="1_ambience"]
+
+[resource]
+script = ExtResource("1_ambience")
+Id = "n2"
+Name = "RAIN NIGHT"
+IsNight = true
+SkyTop = Color(0.02745098, 0.035294118, 0.054901961, 1)
+SkyHorizon = Color(0.168627451, 0.141176471, 0.188235294, 1)
+SkyBottom = Color(0.039215686, 0.039215686, 0.050980392, 1)
+SunElevationDeg = 40.0
+SunAzimuthDeg = 140.0
+SunColor = Color(0.501960784, 0.564705882, 0.690196078, 1)
+SunEnergy = 0.08
+SunDiscSize = 0.4
+SunGlow = 0.05
+Clouds = 0.95
+CloudColor = Color(0.082352941, 0.08627451, 0.11372549, 1)
+AmbientSky = Color(0.109803922, 0.133333333, 0.196078431, 1)
+AmbientGround = Color(0.125490196, 0.078431373, 0.047058824, 1)
+AmbientEnergy = 0.32
+FogColor = Color(0.082352941, 0.08627451, 0.109803922, 1)
+FogBegin = 60.0
+FogEnd = 1100.0
+Exposure = 1.1
+Glow = 1.15
+TrackLights = 1.1
+CityWindows = 1.0
+CityNeons = 1.15
+HullLights = 2.0
+DustColor = Color(0.749019608, 0.847058824, 1.0, 1)
+DustOpacity = 0.22
+Stars = false
+Rain = true
+Wet = true

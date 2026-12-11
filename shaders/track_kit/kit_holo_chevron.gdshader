@@ -3,11 +3,13 @@
 // la marcha y de abajo arriba; UV2 = (s del chevron, id del panel). En metros del panel base: p = (UV − 0,5) · (2; 0,9).
 // Barrido como 7.2 (× intensity), líneas de barrido, barra que sube, parpadeo, interferencias leves, marco y fondo
 // tenue; se apaga a menos de 5 m de la cámara para no llenar la pantalla al atravesarlo. El reloj es vectory_time: en
-// pausa se congela. En carrera no hay niebla de profundidad: solo ese fundido cercano.
+// pausa se congela. Sin la niebla de Godot (en aditivo sumaría su color): se apaga con la de la ambientación (fog_keep).
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 global uniform float vectory_time;
+global uniform float vectory_track_lights;   // luces de la pista de la ambientación (spec circuito-luz-ambiente, 4.5)
+global uniform vec4 vectory_fog;             // niebla de la ambientación: de, a (m), 1 si la hay (aditivo: se apaga con ella)
 
 uniform vec3 holo_color = vec3(1.0, 0.541, 0.165);   // tal cual, como las luces del kit
 uniform float intensity = 1.2;
@@ -38,6 +40,12 @@ float chev(vec2 p, float xt, float a, float hh) {
 // > grueso: punta en 0,45, 0,9 hacia atrás, ± 0,4 de alto, 0,24 de grueso
 float shp(vec2 p) {
 	return chev(p, 0.45, 0.9, 0.4) - 0.12;
+}
+
+// Lo que queda tras la niebla de profundidad de la carrera (la de Godot: smoothstep de la distancia): en aditivo, la
+// niebla de Godot sumaría su color, así que estos shaders van sin ella y se apagan solos. Sin niebla, 1
+float fog_keep(float d) {
+	return vectory_fog.z > 0.0 ? 1.0 - smoothstep(vectory_fog.x, vectory_fog.y, d) : 1.0;
 }
 
 void fragment() {
@@ -73,5 +81,5 @@ void fragment() {
 	c = mix(c, (holo_color * 0.4 + 0.6) * I, clamp((I - 0.7 * intensity) / 6.0, 0.0, 0.5) * cG);
 	c *= fl * (1.0 - drop);
 	c *= smoothstep(near_fade_from, near_fade_to, length(VERTEX));
-	ALBEDO = c;
+	ALBEDO = c * vectory_track_lights * fog_keep(length(VERTEX));
 }

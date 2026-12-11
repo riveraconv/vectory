@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="TrackAmbience" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Ambience/TrackAmbience.cs" id="1_ambience"]
+
+[resource]
+script = ExtResource("1_ambience")
+Id = "d2"
+Name = "CLEAR DAY"
+IsNight = false
+SkyTop = Color(0.121568627, 0.37254902, 0.811764706, 1)
+SkyHorizon = Color(0.811764706, 0.909803922, 1.0, 1)
+SkyBottom = Color(0.498039216, 0.603921569, 0.721568627, 1)
+SunElevationDeg = 58.0
+SunAzimuthDeg = 120.0
+SunColor = Color(1.0, 0.956862745, 0.88627451, 1)
+SunEnergy = 3.4
+SunDiscSize = 1.0
+SunGlow = 0.5
+Clouds = 0.4
+CloudColor = Color(1.0, 1.0, 1.0, 1)
+AmbientSky = Color(0.658823529, 0.815686275, 1.0, 1)
+AmbientGround = Color(0.301960784, 0.321568627, 0.360784314, 1)
+AmbientEnergy = 0.9
+FogColor = Color(0.717647059, 0.82745098, 0.933333333, 1)
+FogBegin = 500.0
+FogEnd = 4200.0
+Exposure = 1.0
+Glow = 0.22
+TrackLights = 0.35
+CityWindows = 0.0
+CityNeons = 0.15
+HullLights = 1.0
+DustColor = Color(1.0, 1.0, 1.0, 1)
+DustOpacity = 0.12
+Stars = false
+Rain = false
+Wet = false

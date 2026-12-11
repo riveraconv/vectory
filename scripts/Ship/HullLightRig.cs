@@ -29,6 +29,9 @@ public partial class HullLightRig : Node3D
 	// Colgadas de su padre (giran con la nave) o fijas en el mundo, giradas media vuelta (holograma). Antes de _Ready.
 	public bool FollowParent { get; set; } = true;
 
+	// Con Hull3DSettings.LightScale (la ambientación de la carrera); la copia del morro en la cabina, sin él. Antes de _Ready.
+	public bool UseLightScale { get; set; } = true;
+
 	public override void _Ready()
 	{
 		_key = NewLight("Key", KeySource, KeyColor, true);
@@ -42,9 +45,10 @@ public partial class HullLightRig : Node3D
 		_settings = settings;
 		if (_key == null)
 			return;
-		_key.LightEnergy = settings.KeyEnergy;
-		_rim.LightEnergy = settings.RimEnergy;
-		_fill.LightEnergy = settings.FillEnergy;
+		float scale = UseLightScale ? settings.LightScale : 1f;
+		_key.LightEnergy = settings.KeyEnergy * scale;
+		_rim.LightEnergy = settings.RimEnergy * scale;
+		_fill.LightEnergy = settings.FillEnergy * scale;
 	}
 
 	private DirectionalLight3D NewLight(string name, Vector3 source, Color color, bool shadow)

@@ -70,6 +70,13 @@ public partial class TrackDefinition : Resource
 	// Suelo (5.3): Random sortea A o B una vez al montar la carrera; los otros lo fijan
 	[Export] public FloorStyle FloorStyle = FloorStyle.Random;
 
+	// Ambientaciones (spec docs/circuito-luz-ambiente.md, 2.3): ids permitidos en este circuito (AmbienceCatalog:
+	// n1, n2, d1, d2, d3). Vacío = las 5. Solo visual: no entra en la firma.
+	[Export] public string[] Ambiences = System.Array.Empty<string>();
+
+	// Semilla de la ciudad (spec 5.1); 0 = la de por defecto (el hash del Id)
+	[Export] public int CitySeed = 0;
+
 	// Comprueba que los datos permiten generar un circuito
 	public bool IsValid(out string error)
 	{

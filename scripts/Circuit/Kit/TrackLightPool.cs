@@ -25,6 +25,8 @@ public partial class TrackLightPool : Node3D
 
 	public Track Track;
 	public KitBlinkSettings Blink = new();
+	// Las de la barrera × esto: TrackLights^1,5 de la ambientación (spec circuito-luz-ambiente, 4.5); las del túnel no
+	public float BarrierEnergyScale = 1f;
 
 	private BarrierLightLayout _layout;
 	private TunnelLightLayout _tunnel;
@@ -146,7 +148,7 @@ public partial class TrackLightPool : Node3D
 				_shown[i] = -1;
 				continue;
 			}
-			float energy = _layout.EnergyOf(i);
+			float energy = _layout.EnergyOf(i) * BarrierEnergyScale;
 			if (_shown[i] != p)
 			{
 				_shown[i] = p;
