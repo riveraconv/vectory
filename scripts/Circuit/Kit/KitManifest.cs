@@ -53,6 +53,19 @@ public sealed class KitManifestFx
 	[JsonPropertyName("position")] public float[] Position { get; set; } = System.Array.Empty<float>();
 }
 
+// Sección de una pieza que envuelve la pista (el túnel, spec docs/circuito-tunel-wipeout.md, 2.2 y 3.8): la mitad
+// derecha del perfil en (x, y), su perímetro entero, las aristas (m por el perfil desde el suelo derecho) y el alto en
+// el centro. Whole: el .glb trae la sección entera (las dos mitades), así que se dobla una sola vez, como lado derecho
+public sealed class KitManifestSection
+{
+	[JsonPropertyName("whole")] public bool Whole { get; set; }
+	[JsonPropertyName("profileRightHalf")] public List<float[]> ProfileRightHalf { get; set; } = new();
+	[JsonPropertyName("perimeter")] public float Perimeter { get; set; }
+	[JsonPropertyName("edges")] public float[] Edges { get; set; } = System.Array.Empty<float>();
+	[JsonPropertyName("apex")] public float Apex { get; set; }
+	[JsonPropertyName("innerWidth")] public float InnerWidth { get; set; }
+}
+
 // Manifiesto de una pieza del kit (assets/track_kit/<pieza>/<pieza>.manifest.json, spec docs/circuito-kit-base.md, 3.5),
 // lo que escribe art/blender/kit/kit_lib.py. Puro.
 public sealed class KitManifest
@@ -69,6 +82,11 @@ public sealed class KitManifest
 	[JsonPropertyName("objects")] public List<KitManifestObject> Objects { get; set; } = new();
 	[JsonPropertyName("lights")] public List<KitManifestLight> Lights { get; set; } = new();
 	[JsonPropertyName("fx")] public List<KitManifestFx> Fx { get; set; } = new();
+	// Solo las piezas que envuelven la pista (el túnel); null en las demás
+	[JsonPropertyName("section")] public KitManifestSection Section { get; set; }
+
+	// Una pieza de sección entera se dobla una sola vez, como lado derecho, sea cual sea el lado de la colocación
+	public bool IsWholeSection => Section != null && Section.Whole;
 
 	// Null si el texto no se puede leer
 	public static KitManifest Parse(string json)

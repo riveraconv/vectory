@@ -45,15 +45,17 @@ public enum KitSpanPlanner
 }
 
 // Piezas que se colocan solas con los datos del circuito, sin ir en Pieces (spec docs/circuito-meta-salida.md, 7): la
-// meta (s = 0), un pórtico por checkpoint y una por puesto de parrilla; y una franja por cresta (spec
-// docs/circuito-cresta.md, 3.1)
+// meta (s = 0), un pórtico por checkpoint y una por puesto de parrilla; una franja por cresta (spec
+// docs/circuito-cresta.md, 3.1); y los túneles (spec docs/circuito-tunel-wipeout.md, 4.2): la pieza por tramos en la
+// lista Tunnels y las puntuales en las balizas de aproximación (TunnelBeaconLayout)
 public enum KitAutoPlace
 {
 	None,
 	Finish,
 	Checkpoints,
 	GridSlots,
-	Crests
+	Crests,
+	Tunnels
 }
 
 public static class KitSides

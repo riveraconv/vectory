@@ -101,6 +101,10 @@ public static class TrackBender
 		}
 	}
 
+	// Lado de un punto de luz de una pieza continua o por tramos: el del punto ya doblado (el signo de su x'), no el de la
+	// colocación. Con una pieza de un solo lado es el mismo; con una de sección entera (el túnel), cada mitad el suyo
+	public static int LightSide(float x, in KitBend b) => Lateral(x, b) >= 0f ? 1 : -1;
+
 	// Un punto suelto de una pieza continua o por tramos (un L_* o un FX_*), con el mismo doblado que sus vértices
 	public static Vector3 BendPoint(Vector3 p, in KitBend b, Func<float, FramePoint> frame, out float s)
 	{
@@ -108,6 +112,16 @@ public static class TrackBender
 		FramePoint f = frame(s);
 		return f.Position + f.Right * Lateral(p.X, b) + f.Normal * p.Y;
 	}
+
+	// Superficie de una pieza puntual según el lado de la colocación: la del lado derecho (y Ambos) se carga reflejada
+	// (MirrorX) para colocarla con PointFrame, que es una rotación, y queda con +x hacia fuera por la derecha; la del
+	// izquierdo va tal cual y queda reflejada, con +x hacia fuera por la izquierda (la baliza del túnel, spec
+	// circuito-tunel-wipeout, 3.7: "el izquierdo lo refleja el kit")
+	public static KitSurface PointSurface(KitSurface piece, bool left) => left ? piece : piece.MirrorX();
+
+	// Dónde queda un punto (px, py, pz) de la pieza puntual sin reflejar, con el marco de PointFrame y el lado
+	public static Vector3 PointLocal(Vector3 p, Vector3 origin, Vector3 x, Vector3 y, Vector3 z, bool left) =>
+		origin + x * (left ? p.X : -p.X) + y * p.Y + z * p.Z;
 
 	// Una pieza puntual (2.3), cargada ya reflejada (KitSurface.MirrorX): origen P(s) + B · lateral + N · altura y base
 	// (−B, N, T), una rotación sin reflejo, así un punto (x, y, z) de la pieza queda en origen + B·x + N·y + T·z.

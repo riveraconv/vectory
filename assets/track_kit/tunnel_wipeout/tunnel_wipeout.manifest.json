@@ -25,7 +25,6 @@
     "M_TunnelOuter",
     "M_TunnelMouth",
     "M_TunnelMouthEdge",
-    "M_TunnelSign",
     "M_TunnelBeacon"
   ],
   "objects": [
@@ -81,19 +80,15 @@
       "name": "TunnelWipeoutCapIn",
       "role": "capIn",
       "kind": "spans",
-      "triangles": 1180,
+      "triangles": 990,
       "surfaces": [
         {
           "material": "M_TunnelMouth",
-          "triangles": 806
+          "triangles": 618
         },
         {
           "material": "M_TunnelMouthEdge",
           "triangles": 372
-        },
-        {
-          "material": "M_TunnelSign",
-          "triangles": 2
         }
       ],
       "box": {
@@ -104,7 +99,7 @@
         ],
         "max": [
           23.4,
-          19.6,
+          16.2,
           3.5
         ]
       },

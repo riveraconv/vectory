@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelBeacon.tres" id="2_m_tunnelbeacon"]
+
+[resource]
+script = ExtResource("1_piecedef")
+Id = "tunnel_wipeout_beacon"
+Glb = "res://assets/track_kit/tunnel_wipeout/tunnel_wipeout.glb"
+Manifest = "res://assets/track_kit/tunnel_wipeout/tunnel_wipeout.manifest.json"
+Kind = 2
+Object = "TunnelWipeoutBeacon"
+Materials = Dictionary[String, Material]({
+"M_TunnelBeacon": ExtResource("2_m_tunnelbeacon")
+})
+AutoPlace = 5
+RealLights = false

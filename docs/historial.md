@@ -1568,6 +1568,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido: módulo 19.940 triángulos, bocas 1.180 y 990, baliza 188 (límite 200); juntas < 1e-4 m; dos ejecuciones, mismo `.glb`.
 - Trampas: regenerar otra pieza del kit cambia la fecha `exported` de su manifiesto; si no cambia nada más, se devuelve.
 
+## Túnel 2.0: etapa 2, montaje
+
+(spec `docs/circuito-tunel-wipeout.md` v2.0, rama `feature/circuit-tunnel-wipeout`): hecha y validada por el usuario jugando.
+
+- Fichas `tunnel_wipeout` (tramos, `Replaces = tunnel_panels`, sin luces reales) y `tunnel_wipeout_beacon` (puntual), las dos con `KitAutoPlace.Tunnels`; materiales provisionales. La pieza es de sección entera: se coloca una vez como lado derecho y el lado de cada luz sale de su x ya doblada. La baliza de la izquierda va sin reflejar (+x hacia fuera por la izquierda); las puntuales que ya había (derecha o Ambos) no cambian.
+- Se aparta de la spec (decisiones del usuario): **sin rótulo** en la boca de entrada (no le gusta): fuera del script de Blender (caja y cara `M_TunnelSign`), del `.glb`, de la ficha y del código; no hay `TunnelSignModel` ni `TunnelSigns`, y la prueba 5 desaparece. El manifiesto queda con 10 materiales. **Sondas** por trozos de 100 m contados desde la boca de entrada, no por la rejilla del kit.
+- Medido: boca de entrada 990 triángulos (antes 1.180). `circuit_01`, TEST OVAL y TEST HILLS, al píxel contra el commit anterior con los dos suelos: iguales (diferencias de 1 nivel en ≤ 14 px, el mismo ruido que entre dos ejecuciones del mismo código). Circuit_Tunnel-Test carga sin avisos nuevos.
+- Trampas: el suelo se sortea en cada carrera (`new System.Random()`), así que una comparación al píxel tiene que fijarlo: la sonda carga el `TrackDefinition` con `GD.Load` y le pone `FloorStyle` antes de cambiar de escena (Track lo lee de la caché).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
+[ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelLine.tres" id="2_m_tunnelline"]
+[ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelLineCenter.tres" id="3_m_tunnellinecenter"]
+[ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelMouthEdge.tres" id="4_m_tunnelmouthedge"]
+
+[resource]
+script = ExtResource("1_piecedef")
+Id = "tunnel_wipeout"
+Glb = "res://assets/track_kit/tunnel_wipeout/tunnel_wipeout.glb"
+Manifest = "res://assets/track_kit/tunnel_wipeout/tunnel_wipeout.manifest.json"
+Kind = 1
+Object = "TunnelWipeoutModule"
+Materials = Dictionary[String, Material]({
+"M_TunnelLine": ExtResource("2_m_tunnelline"),
+"M_TunnelLineCenter": ExtResource("3_m_tunnellinecenter"),
+"M_TunnelMouthEdge": ExtResource("4_m_tunnelmouthedge")
+})
+Replaces = PackedStringArray("tunnel_panels")
+AutoPlace = 5
+RealLights = false

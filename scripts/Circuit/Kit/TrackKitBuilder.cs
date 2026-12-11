@@ -126,7 +126,8 @@ public static class TrackKitBuilder
 		KitManifestObject capIn = manifest.ByRole(KitManifestObject.CapIn);
 		KitManifestObject capOut = manifest.ByRole(KitManifestObject.CapOut);
 
-		foreach (float side in Sides(placement.Side))
+		// Sección entera (el túnel): las dos mitades ya están en el .glb, se dobla una vez como lado derecho
+		foreach (float side in manifest.IsWholeSection ? RightOnly : Sides(placement.Side))
 		{
 			if (placement.Kind == KitPieceKind.Continuous)
 			{
@@ -145,6 +146,9 @@ public static class TrackKitBuilder
 			}
 		}
 	}
+
+	private static readonly float[] RightOnly = { 1f };
+	private static readonly List<KitManifestLight> NoLights = new();
 
 	private static float[] Sides(KitSide side) => side switch
 	{
@@ -165,15 +169,16 @@ public static class TrackKitBuilder
 		float xScale, float side, System.Func<float, FramePoint> frame, Dictionary<string, KitMeshData> byMaterial,
 		List<KitLightPoint> lights)
 	{
-		// Sus luces, con el mismo doblado que sus vértices y el anclaje de la pieza
-		foreach (KitManifestLight l in piece.Manifest.Lights)
+		// Sus luces, con el mismo doblado que sus vértices y el anclaje de la pieza; su lado, el de su x ya doblada (en una
+		// sección entera cada mitad tiene el suyo). Sin RealLights, ninguna (el túnel, hasta su etapa de luz)
+		foreach (KitManifestLight l in piece.Def.RealLights ? piece.Manifest.Lights : NoLights)
 		{
 			if (l.Object != obj || l.Position.Length < 3 || module % System.Math.Max(1, l.Every) != 0)
 				continue;
 			var local = new NVec3(l.Position[0], l.Position[1], l.Position[2]);
 			KitBend lb = KitBend.Kit(s0, zScale, piece.Manifest.AnchorOf(null), halfWidth, xScale, side);
 			NVec3 world = TrackBender.BendPoint(local, lb, frame, out float ls);
-			lights.Add(new KitLightPoint(world, ls, l.Energy, l.Range, l.Color, side > 0f ? 1 : -1));
+			lights.Add(new KitLightPoint(world, ls, l.Energy, l.Range, l.Color, TrackBender.LightSide(local.X, lb)));
 		}
 		foreach (KeyValuePair<(string Object, string Material), KitSurface> s in piece.Surfaces)
 		{
@@ -203,13 +208,16 @@ public static class TrackKitBuilder
 	private static void AddPoint(Node3D parent, Track track, Loaded piece, KitPlacement placement,
 		Dictionary<string, Material> materials, int index, List<KitLightPoint> lights)
 	{
+		// Colocada a la izquierda, la pieza va reflejada (+x hacia fuera por la izquierda); a la derecha o en Ambos, como
+		// siempre
+		bool left = placement.Side == KitSide.Left;
 		var mesh = new ArrayMesh();
 		foreach (KeyValuePair<(string Object, string Material), KitSurface> s in piece.Surfaces)
 		{
 			if (s.Key.Object != piece.Def.Object)
 				continue;
 			// Reflejada una vez: así se coloca con una rotación sin reflejo (TrackBender.PointFrame)
-			KitSurface m = s.Value.MirrorX();
+			KitSurface m = TrackBender.PointSurface(s.Value, left);
 			var data = new KitMeshData();
 			for (int i = 0; i < m.Positions.Length; i++)
 			{
@@ -238,14 +246,15 @@ public static class TrackKitBuilder
 			Layers = LayersOf(piece.Def)
 		});
 
-		// Sus luces: un punto (px, py, pz) de la pieza sin reflejar queda en origen − x·px + y·py + z·pz
+		// Sus luces: un punto (px, py, pz) de la pieza sin reflejar queda en origen − x·px + y·py + z·pz (a la izquierda,
+		// + x·px)
 		if (!piece.Def.RealLights)
 			return;
 		foreach (KitManifestLight l in piece.Manifest.Lights)
 		{
 			if (l.Object != piece.Def.Object || l.Position.Length < 3)
 				continue;
-			NVec3 world = origin - x * l.Position[0] + y * l.Position[1] + z * l.Position[2];
+			NVec3 world = TrackBender.PointLocal(new NVec3(l.Position[0], l.Position[1], l.Position[2]), origin, x, y, z, left);
 			lights.Add(new KitLightPoint(world, placement.At, l.Energy, l.Range, l.Color, placement.Lateral >= 0f ? 1 : -1));
 		}
 	}

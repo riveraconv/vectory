@@ -86,6 +86,15 @@ public partial class Track : Node3D
 	[Export] public float TunnelGlow = 0.13f;                                  // brillo del tubo (factor de g)
 	[Export] public float TunnelStripMax = 2f;                                 // brillo máximo de la franja (0,4 + 1,6)
 
+	// Túnel del kit (spec docs/circuito-tunel-wipeout.md, 4.3, 4.5 y 10)
+	[ExportGroup("Túnel del kit")]
+	[Export] public int TunnelBeaconCount = TunnelBeaconLayout.DefaultCount;               // balizas por lado antes de cada boca
+	[Export] public float TunnelBeaconSpacing = TunnelBeaconLayout.DefaultSpacing;         // m entre balizas
+	[Export] public float TunnelBeaconMouthGap = TunnelBeaconLayout.DefaultMouthGap;       // m de la boca a la primera
+	[Export] public float TunnelProbeSpacing = TunnelProbeLayout.DefaultSpacing;           // m de cada trozo con sonda, desde la boca
+	[Export] public float TunnelProbeHeight = TunnelProbeLayout.DefaultHeight;             // m sobre el eje
+	[Export] public Vector2 TunnelProbeBox = new(TunnelProbeLayout.DefaultWidth, TunnelProbeLayout.DefaultBoxHeight);   // ancho y alto (m)
+
 	[ExportGroup("Avisos de curva")]
 	[Export] public float ChevronSpacing = 9f;
 	[Export] public float ChevronWaveFrequency = 2.2f;   // Hz
@@ -466,25 +475,58 @@ void fragment() {
 		float probeIntensity = floor != null && floor.ProbeIntensity >= 0f ? floor.ProbeIntensity : 1f;
 		var probes = new Node3D { Name = "ReflectionProbes" };
 		AddChild(probes);
+		// Con el túnel del kit (spec circuito-tunel-wipeout, 4.5), las de la pista que caen dentro o cerca de una boca no
+		// se ponen; dentro van las del túnel, de interior, una por trozo desde la boca de entrada
+		IReadOnlyList<TrackSpan> tunnels = KitTunnelSpans();
 		int count = Mathf.Max(1, Mathf.RoundToInt(LapLength / RenderProfile.ProbeSpacing));
 		for (int i = 0; i < count; i++)
 		{
-			FramePoint f = Frame.At(i * LapLength / count);
-			Vector3 up = ToGodot(f.Normal);
-			Vector3 forward = ToGodot(f.Tangent);
-			probes.AddChild(new ReflectionProbe
-			{
-				Name = $"Probe{i}",
-				Transform = new Transform3D(new Basis(up.Cross(forward).Normalized(), up, forward), ToGodot(f.Position) + up * RenderProfile.ProbeHeight),
-				Size = RenderProfile.ProbeSize,
-				UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
-				BoxProjection = true,
-				ReflectionMask = TrackLightPool.KitLayer,
-				Intensity = probeIntensity,
-				CullMask = ~(Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer) & 0xFFFFFu
-			});
+			float s = i * LapLength / count;
+			if (TunnelProbeLayout.KeepsTrackProbe(s, tunnels, LapLength))
+				AddProbe(probes, $"Probe{i}", s, RenderProfile.ProbeHeight, RenderProfile.ProbeSize, false, probeIntensity);
+		}
+		List<TunnelProbe> inside = TunnelProbeLayout.Layout(tunnels, TunnelProbeSpacing);
+		for (int k = 0; k < inside.Count; k++)
+		{
+			var size = new Vector3(TunnelProbeBox.X, TunnelProbeBox.Y, TunnelProbeLayout.BoxLength(inside[k]));
+			AddProbe(probes, $"TunnelProbe{k}", inside[k].S, TunnelProbeHeight, size, true, probeIntensity);
 		}
 	}
+
+	// Una sonda alineada al marco de la pista en s, a "height" sobre el eje; solo refleja en las piezas (capa 1) y no ve
+	// las naves. Interior: sin cielo (las del túnel)
+	private void AddProbe(Node3D parent, string name, float s, float height, Vector3 size, bool interior, float intensity)
+	{
+		FramePoint f = Frame.At(s);
+		Vector3 up = ToGodot(f.Normal);
+		Vector3 forward = ToGodot(f.Tangent);
+		parent.AddChild(new ReflectionProbe
+		{
+			Name = name,
+			Transform = new Transform3D(new Basis(up.Cross(forward).Normalized(), up, forward), ToGodot(f.Position) + up * height),
+			Size = size,
+			UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
+			BoxProjection = true,
+			Interior = interior,
+			ReflectionMask = TrackLightPool.KitLayer,
+			Intensity = intensity,
+			CullMask = ~(Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer) & 0xFFFFFu
+		});
+	}
+
+	// La pieza del túnel del kit colocada (la de tramos con KitAutoPlace.Tunnels) y sus tramos; null sin ella
+	private KitPlacement KitTunnelPlacement()
+	{
+		foreach (KitPlacement p in KitPlacements)
+		{
+			TrackPieceDef def = _kitRegistry?.Find(p.PieceId);
+			if (def != null && def.AutoPlace == KitAutoPlace.Tunnels && def.Kind == KitPieceKind.Spans)
+				return p;
+		}
+		return null;
+	}
+
+	private IReadOnlyList<TrackSpan> KitTunnelSpans() => KitTunnelPlacement()?.Spans ?? (IReadOnlyList<TrackSpan>)System.Array.Empty<TrackSpan>();
 
 	// La ficha del suelo montado (el sorteado), con su ajuste de ambiente (spec circuito-suelo-pianos-barrera, 3.4)
 	private TrackPieceDef FloorPiece()
@@ -559,7 +601,10 @@ void fragment() {
 		var pieces = new List<(string Id, KitAutoPlace Auto)>();
 		foreach (TrackPieceDef def in _kitRegistry.Defs.Values)
 		{
-			if (def.AutoPlace != KitAutoPlace.None && def.Kind == KitPieceKind.Point)
+			if (def.AutoPlace == KitAutoPlace.None)
+				continue;
+			// Puntuales y, de los túneles, también la pieza por tramos (spec circuito-tunel-wipeout, 4.2)
+			if (def.Kind == KitPieceKind.Point || (def.AutoPlace == KitAutoPlace.Tunnels && def.Kind == KitPieceKind.Spans))
 				pieces.Add((def.Id, def.AutoPlace));
 		}
 		pieces.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
@@ -582,6 +627,7 @@ void fragment() {
 			auto.AddRange(CrestBandLayout.Plan(id, CrestWarnings));
 			crestBands = CrestWarnings.Count > 0;
 		}
+		auto.AddRange(PlanTunnelPieces(pieces, warnings));
 
 		var others = new List<(string, float, float)>();
 		foreach (KitPlacementInput p in declared)
@@ -591,6 +637,9 @@ void fragment() {
 		}
 		foreach (KitPlacementInput p in auto)
 		{
+			// Solo las puntuales (la pieza por tramos del túnel no tiene s ni lateral)
+			if (_kitRegistry.Find(p.PieceId)?.Kind != KitPieceKind.Point)
+				continue;
 			KitAutoPlace kind = _kitRegistry.Find(p.PieceId)?.AutoPlace ?? KitAutoPlace.None;
 			// La franja de cresta tiene sus propios avisos (CrestBandLayout.Check)
 			if (kind != KitAutoPlace.Finish && kind != KitAutoPlace.Crests)
@@ -609,6 +658,44 @@ void fragment() {
 			CrestBandLayout.Check(CrestWarnings, CheckpointDistances, true, Tunnels, s => Frame.At(s).Slope, LapLength,
 				TrackWidth, warnings);
 		return auto;
+	}
+
+	// Túneles del kit (spec circuito-tunel-wipeout, 4.2 y 4.3): la pieza por tramos en la lista Tunnels (la primera por Id)
+	// y, si la hay, las balizas de aproximación antes de cada boca. Sin túneles o sin la pieza, nada
+	private List<KitPlacementInput> PlanTunnelPieces(List<(string Id, KitAutoPlace Auto)> pieces, List<string> warnings)
+	{
+		var result = new List<KitPlacementInput>();
+		TrackPieceDef module = null;
+		foreach ((string id, KitAutoPlace kind) in pieces)
+		{
+			TrackPieceDef def = _kitRegistry.Find(id);
+			if (kind == KitAutoPlace.Tunnels && def?.Kind == KitPieceKind.Spans)
+			{
+				module = def;
+				break;
+			}
+		}
+		KitPlacementInput modules = module != null ? TrackKitPlanning.TunnelModules(module.Id, Tunnels) : null;
+		if (modules == null)
+			return result;
+		result.Add(modules);
+		KitManifest manifest = KitManifest.Parse(FileAccess.GetFileAsString(module.Manifest) ?? "");
+		// Largo de la tapa de entrada (de su manifiesto): las balizas se cuentan desde su principio
+		float capLength = manifest?.ByRole(KitManifestObject.CapIn)?.Length ?? 0f;
+
+		var settings = TunnelBeaconSettings.Default;
+		settings.Count = TunnelBeaconCount;
+		settings.Spacing = TunnelBeaconSpacing;
+		settings.MouthGap = TunnelBeaconMouthGap;
+		List<float> spots = null;
+		foreach ((string id, KitAutoPlace kind) in pieces)
+		{
+			if (kind != KitAutoPlace.Tunnels || _kitRegistry.Find(id)?.Kind != KitPieceKind.Point)
+				continue;
+			spots ??= TunnelBeaconLayout.Spots(Tunnels, capLength, CheckpointDistances, LapLength, settings, warnings);
+			result.AddRange(TunnelBeaconLayout.Plan(id, spots, TrackWidth * 0.5f));
+		}
+		return result;
 	}
 
 	// Pantallas del marcador de la meta y de los pórticos (spec circuito-meta-salida, 3.3 y 6.1): sus materiales salen de

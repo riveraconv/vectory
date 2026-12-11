@@ -24,6 +24,19 @@ public static class TrackKitPlanning
 		return result;
 	}
 
+	// La pieza por tramos de los túneles (KitAutoPlace.Tunnels, spec docs/circuito-tunel-wipeout.md, 4.2): una colocación
+	// con la lista Tunnels del circuito, ya validada, como lado derecho (la pieza es de sección entera: se dobla una vez).
+	// Null sin túneles
+	public static KitPlacementInput TunnelModules(string id, IReadOnlyList<TrackSpan> tunnels)
+	{
+		if (tunnels == null || tunnels.Count == 0)
+			return null;
+		var spans = new System.Numerics.Vector2[tunnels.Count];
+		for (int i = 0; i < spans.Length; i++)
+			spans[i] = new System.Numerics.Vector2(tunnels[i].Start, tunnels[i].End);
+		return new KitPlacementInput { PieceId = id, Side = KitSide.Right, Spans = spans };
+	}
+
 	// Una pieza con planificador colocada sin Spans pasa a una colocación por lado con los tramos calculados de los lados
 	// que cubre; con Spans, se usan esos (a mano) y el planificador no cuenta. kerbs: los pianos calculados, solo se
 	// piden si hacen falta

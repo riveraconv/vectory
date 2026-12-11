@@ -201,7 +201,9 @@ void fragment() {
 			BuildCheckpoints();
 		if (!_track.ReplacedVisuals.Contains(KitVisuals.StartLights))
 			BuildStartLights(fixedLines);
-		BuildTunnels();
+		// El túnel de paneles, fuera si lo sustituye el del kit (spec circuito-tunel-wipeout, 4.2)
+		if (!_track.ReplacedVisuals.Contains(KitVisuals.TunnelPanels))
+			BuildTunnels();
 		BuildChevrons();
 		// Las balizas de cresta, fuera si las sustituye la franja del kit (spec circuito-cresta, 7)
 		if (!_track.ReplacedVisuals.Contains(KitVisuals.CrestBeaconsLines))

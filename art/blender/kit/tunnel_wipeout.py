@@ -148,8 +148,6 @@ LIGHT_ENERGY, LIGHT_RANGE = 6.0, 30.0
 
 COLLAR = 1.4
 EDGE_BAND = (0.06 * COLLAR, 0.13 * COLLAR, 0.03)    # de 8,4 a 18,2 cm, 3 cm por delante
-SIGN_BOX = (-8.6, 8.6, 16.3, 19.6, 0.25, 1.1)
-SIGN_FACE = (-8.4, 8.4, 16.4, 19.5, 0.24)
 CAP_BEVEL = 0.01
 
 BEACON = (0.62, 0.98, 2.97, 3.14, -0.6, 0.6)
@@ -166,7 +164,7 @@ CONTRACT = {
                                 "materials": MODULE_MATS,
                                 "seam_free": ["M_TunnelChannel", "M_TunnelPanelSector"]},
         "TunnelWipeoutCapIn": {"role": "capIn", "kind": "spans", "length": CAP, "material_prefixes": ["M_Tunnel"],
-                               "materials": ["M_TunnelMouth", "M_TunnelMouthEdge", "M_TunnelSign"]},
+                               "materials": ["M_TunnelMouth", "M_TunnelMouthEdge"]},
         "TunnelWipeoutCapOut": {"role": "capOut", "kind": "spans", "length": CAP, "material_prefixes": ["M_Tunnel"],
                                 "materials": ["M_TunnelMouth", "M_TunnelMouthEdge"]},
         "TunnelWipeoutBeacon": {"role": "point", "kind": "point", "own_name": True,
@@ -556,10 +554,6 @@ def cap_uv(cap_in):
     def uv(p):
         x, y, z = p
         zz = z if cap_in else CAP - z
-        if cap_in and abs(zz - SIGN_FACE[4]) < 0.004 and SIGN_FACE[2] - 1e-4 <= y <= SIGN_FACE[3] + 1e-4:
-            return ((x - SIGN_FACE[0]) / (SIGN_FACE[1] - SIGN_FACE[0]), (SIGN_FACE[3] - y) / (SIGN_FACE[3] - SIGN_FACE[2]))
-        if y > SIGN_BOX[2] - 0.02 and abs(x) < SIGN_BOX[1] + 0.02 and zz < SIGN_BOX[5] + 0.02 and zz > SIGN_BOX[4] - 0.02:
-            return (x, y)
         return (arc_at(x, y), zz)
     return uv
 
@@ -604,14 +598,6 @@ def build_cap(cap_in):
                           "M_TunnelMouthEdge", (n[0], n[1], 0.0))
         kit.oriented_face(mesh, [F(a, -e1, -ez), F(b, -e1, -ez), F(b, -e1, 0.0), F(a, -e1, 0.0)],
                           "M_TunnelMouthEdge", (-n[0], -n[1], 0.0))
-    if cap_in:
-        x0, x1, y0, y1, z0, z1 = SIGN_BOX
-        mesh.part(lambda p: (0.0, 0.0, 0.0, 1.0), cap_uv(cap_in))
-        kit.box(mesh, x0, x1, y0, y1, z0, z1, "M_TunnelMouth")
-        sx0, sx1, sy0, sy1, sz0 = SIGN_FACE
-        mesh.part(light_mask, cap_uv(cap_in))
-        kit.oriented_face(mesh, [(sx0, sy0, sz0), (sx1, sy0, sz0), (sx1, sy1, sz0), (sx0, sy1, sz0)], "M_TunnelSign",
-                          (0.0, 0.0, -1.0))
     return mesh
 
 
@@ -647,7 +633,6 @@ MASKS = {
     ("TunnelWipeoutModule", "M_TunnelLine"): light_mask,
     ("TunnelWipeoutModule", "M_TunnelLineCenter"): light_mask,
     ("TunnelWipeoutCapIn", "M_TunnelMouthEdge"): light_mask,
-    ("TunnelWipeoutCapIn", "M_TunnelSign"): light_mask,
     ("TunnelWipeoutBeacon", "M_TunnelBeacon"): light_mask,
 }
 
@@ -756,7 +741,6 @@ def preview_colors(mats):
     kit.preview_color(mats["M_TunnelOuter"], kit.hex_linear("#C4C9D1"), roughness=0.6, metallic=0.5)
     kit.preview_color(mats["M_TunnelMouth"], kit.hex_linear("#DFE3E8"), roughness=0.5, metallic=0.6)
     kit.preview_color(mats["M_TunnelMouthEdge"], cyan, emission=3.0)
-    kit.preview_screen(mats["M_TunnelSign"], 2.0)
     kit.preview_color(mats["M_TunnelBeacon"], cyan, emission=3.0)
 
 
@@ -839,7 +823,7 @@ def previews(scene, out, objs, mats):
         ("detail_hatch", (hp[0] + hn[0] * 4.0, hp[1] + hn[1] * 4.0, hzw - 2.0), (hp[0], hp[1], hzw), 50),
         ("detail_edge", (k2[0] + n2[0] * 2.5, k2[1] + n2[1] * 2.5, AT + 30.0), (k2[0], k2[1], AT + 34.0), 45),
         ("detail_panel_bevel", (19.5, 3.0, AT + 21.5), (22.0, 4.2, AT + 24.0), 30),
-        ("detail_mouth_sign", (-6.0, 12.0, AT - CAP - 14.0), (0.0, 16.5, AT - CAP), 45),
+        ("detail_mouth_edge", (-6.0, 11.0, AT - CAP - 12.0), (0.0, 14.0, AT - CAP), 45),
     ]
     paths = kit.assembly_previews(scene, out, sys.modules[__name__], objs, mats, details=details)
     # Máscaras en emisión, un canal por captura (R desgaste, G suciedad, B luz, A tono)
