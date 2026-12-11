@@ -19,6 +19,9 @@ public static class TrackKitBuilder
 	private static readonly StringName SnSurfaceColor = "surface_color";
 	private static readonly StringName SnLightColor = "light_color";
 	private static readonly StringName SnCrestColor = "crest_color";
+	private static readonly StringName SnPattern = "pattern";
+	private static readonly StringName SnBeatSpeed = "beat_speed";
+	private static readonly StringName SnBeatFrequency = "beat_frequency";
 
 	// Lo cargado de una ficha: su manifiesto y las superficies de cada objeto del .glb
 	private sealed class Loaded
@@ -38,11 +41,13 @@ public static class TrackKitBuilder
 	private static uint LayersOf(TrackPieceDef def) => def != null && def.PaintedLightsOnly ? KitLayers : KitLayers | RealLitLayer;
 
 	// Devuelve los puntos de luz (L_*) de las piezas colocadas, ya en el mundo, para TrackLightPool, y en row la fila de
-	// luces de la primera pieza continua que las lleva (la barrera), para el brillo pintado de los shaders
+	// luces de la primera pieza continua que las lleva (la barrera), para el brillo pintado de los shaders. Los de las
+	// piezas con TrackPieceDef.TunnelLights (el túnel, spec circuito-tunel-wipeout 5.3) van aparte, en tunnelLights
 	public static List<KitLightPoint> Build(Node3D parent, Track track, IReadOnlyList<KitPlacement> placements,
-		TrackKitRegistry registry, float chunkLength, out KitLightRow row)
+		TrackKitRegistry registry, float chunkLength, out KitLightRow row, out List<KitLightPoint> tunnelLights)
 	{
 		var lights = new List<KitLightPoint>();
+		tunnelLights = new List<KitLightPoint>();
 		row = default;
 		if (placements.Count == 0)
 			return lights;
@@ -65,7 +70,7 @@ public static class TrackKitBuilder
 			}
 			if (!bent.TryGetValue(piece.Def.Id, out Dictionary<string, KitMeshData> byMaterial))
 				bent[piece.Def.Id] = byMaterial = new Dictionary<string, KitMeshData>();
-			BendPlacement(track, piece, placement, byMaterial, lights);
+			BendPlacement(track, piece, placement, byMaterial, piece.Def.TunnelLights ? tunnelLights : lights);
 			if (!row.IsValid && placement.Kind == KitPieceKind.Continuous)
 				row = LightRow(track, piece);
 		}
@@ -90,7 +95,7 @@ public static class TrackKitBuilder
 				foreach ((string material, KitMeshData data) in chunk.Value)
 				{
 					mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, WithTangents(Arrays(data)));
-					mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, MaterialFor(piece.Def, material, materials));
+					mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, MaterialFor(piece.Def, material, materials, track));
 				}
 				parent.AddChild(new MeshInstance3D { Name = $"Kit_{pair.Key}_{chunk.Key}", Mesh = mesh, Layers = LayersOf(piece.Def) });
 			}
@@ -170,8 +175,8 @@ public static class TrackKitBuilder
 		List<KitLightPoint> lights)
 	{
 		// Sus luces, con el mismo doblado que sus vértices y el anclaje de la pieza; su lado, el de su x ya doblada (en una
-		// sección entera cada mitad tiene el suyo). Sin RealLights, ninguna (el túnel, hasta su etapa de luz)
-		foreach (KitManifestLight l in piece.Def.RealLights ? piece.Manifest.Lights : NoLights)
+		// sección entera cada mitad tiene el suyo). Sin RealLights ni TunnelLights, ninguna
+		foreach (KitManifestLight l in piece.Def.RealLights || piece.Def.TunnelLights ? piece.Manifest.Lights : NoLights)
 		{
 			if (l.Object != obj || l.Position.Length < 3 || module % System.Math.Max(1, l.Every) != 0)
 				continue;
@@ -230,7 +235,7 @@ public static class TrackKitBuilder
 			}
 			data.Indices.AddRange(m.Indices);
 			mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, WithTangents(Arrays(data)));
-			mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, MaterialFor(piece.Def, s.Key.Material, materials));
+			mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, MaterialFor(piece.Def, s.Key.Material, materials, track));
 		}
 		if (mesh.GetSurfaceCount() == 0)
 			return;
@@ -419,11 +424,12 @@ public static class TrackKitBuilder
 		return arrays;
 	}
 
-	private static Material MaterialFor(TrackPieceDef def, string name, Dictionary<string, Material> cache)
+	private static Material MaterialFor(TrackPieceDef def, string name, Dictionary<string, Material> cache, Track track)
 	{
 		if (def.Materials != null && def.Materials.TryGetValue(name, out Material own) && own != null)
 		{
 			ApplyPalette(own);
+			ApplyBeat(own, track);
 			return own;
 		}
 		if (cache.TryGetValue(name, out Material hit))
@@ -469,6 +475,19 @@ public static class TrackKitBuilder
 			else
 				sm.SetShaderParameter(param, c);
 		}
+	}
+
+	// El latido del túnel (KitEmissive, patrón 9) con la velocidad y la frecuencia de Track, las mismas que usan sus luces
+	// reales (TunnelLightLayout): así van a la par
+	private static void ApplyBeat(Material material, Track track)
+	{
+		if (material is not ShaderMaterial sm || track == null)
+			return;
+		Variant pattern = sm.GetShaderParameter(SnPattern);
+		if (pattern.VariantType != Variant.Type.Int || (int)pattern != TunnelLightPatterns.BeatPattern)
+			return;
+		sm.SetShaderParameter(SnBeatSpeed, track.TunnelBeatSpeed);
+		sm.SetShaderParameter(SnBeatFrequency, track.TunnelBeatFrequency);
 	}
 
 	private static Vector3 Rgb(Color c) => new(c.R, c.G, c.B);

@@ -44,6 +44,7 @@ public partial class TrackKitUniforms : Node
 	private ImageTexture _orangeLights;
 	private float _playerS;
 	private float _blur;
+	private float _tunnelGroup;
 	private bool _hasPlayer;
 	private Vector4 _flashLeft;
 	private Vector4 _flashRight;
@@ -109,6 +110,11 @@ public partial class TrackKitUniforms : Node
 	// Difuminado de las luces de la barrera por la velocidad de tu nave (0–1)
 	public void SetBlur(float blur) => _blur = blur;
 
+	// Cuánto ha pasado el grupo de luces reales al túnel del kit (spec circuito-tunel-wipeout 5.3, TunnelLightLayout.
+	// GroupWeight): la fila de la barrera se pinta entera con 1. Solo cambia el reparto entre reales y pintadas, no el
+	// estiramiento del difuminado
+	public void SetTunnelGroup(float group) => _tunnelGroup = group;
+
 	public void ClearShip(int slot)
 	{
 		if (_image != null && slot >= 0 && slot < MaxShips)
@@ -136,7 +142,8 @@ public partial class TrackKitUniforms : Node
 		RenderingServer.GlobalShaderParameterSet(SnWetness, Wetness);
 		RenderingServer.GlobalShaderParameterSet(SnPlayer, new Vector4(_playerS, Track?.LapLength ?? 0f,
 			(Track?.TrackWidth ?? 0f) * 0.5f, _hasPlayer ? 1f : 0f));
-		RenderingServer.GlobalShaderParameterSet(SnMotion, new Vector4(_blur, 1f + _blur * BlurStretch, 0f, 0f));
+		RenderingServer.GlobalShaderParameterSet(SnMotion, new Vector4(TrackLightPool.CombinedBlur(_blur, _tunnelGroup),
+			1f + _blur * BlurStretch, 0f, 0f));
 		RenderingServer.GlobalShaderParameterSet(SnFlashLeft, _flashLeft);
 		RenderingServer.GlobalShaderParameterSet(SnFlashRight, _flashRight);
 		_texture.Update(_image);

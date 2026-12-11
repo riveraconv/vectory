@@ -86,7 +86,7 @@ public partial class Track : Node3D
 	[Export] public float TunnelGlow = 0.13f;                                  // brillo del tubo (factor de g)
 	[Export] public float TunnelStripMax = 2f;                                 // brillo máximo de la franja (0,4 + 1,6)
 
-	// Túnel del kit (spec docs/circuito-tunel-wipeout.md, 4.3, 4.5 y 10)
+	// Túnel del kit (spec docs/circuito-tunel-wipeout.md, 4.3, 4.5, 5.3, 5.4 y 10)
 	[ExportGroup("Túnel del kit")]
 	[Export] public int TunnelBeaconCount = TunnelBeaconLayout.DefaultCount;               // balizas por lado antes de cada boca
 	[Export] public float TunnelBeaconSpacing = TunnelBeaconLayout.DefaultSpacing;         // m entre balizas
@@ -94,6 +94,15 @@ public partial class Track : Node3D
 	[Export] public float TunnelProbeSpacing = TunnelProbeLayout.DefaultSpacing;           // m de cada trozo con sonda, desde la boca
 	[Export] public float TunnelProbeHeight = TunnelProbeLayout.DefaultHeight;             // m sobre el eje
 	[Export] public Vector2 TunnelProbeBox = new(TunnelProbeLayout.DefaultWidth, TunnelProbeLayout.DefaultBoxHeight);   // ancho y alto (m)
+	[Export] public float TunnelLightEnergy = TunnelLightLayout.DefaultEnergy;             // E de las luces reales del túnel
+	[Export] public float TunnelLightRange = TunnelLightLayout.DefaultRange;               // m
+	[Export] public float TunnelLightAttenuation = TunnelLightLayout.DefaultAttenuation;   // caída (2, cuadrática)
+	[Export] public float TunnelLightBefore = TunnelLightLayout.DefaultBefore;             // m antes de la boca de entrada: empieza el tramo de luces
+	[Export] public float TunnelLightAfter = TunnelLightLayout.DefaultAfter;               // m después de la de salida: acaba
+	[Export] public float TunnelLightGroupFade = TunnelLightLayout.DefaultGroupFade;       // m de fundido de la fila de la barrera en los extremos del tramo
+	[Export] public float TunnelLightBeatBoost = TunnelLightLayout.DefaultBeatBoost;       // energía × (1 + esto · latido)
+	[Export(PropertyHint.Range, "0,1,0.01")] public float TunnelAmbientDrop = TunnelAmbient.DefaultAmbientDrop;   // luz ambiente dentro × (1 − esto · u)
+	[Export(PropertyHint.Range, "0,1,0.01")] public float TunnelSkyDrop = TunnelAmbient.DefaultSkyDrop;           // cielo en los reflejos × (1 − esto · u)
 
 	[ExportGroup("Avisos de curva")]
 	[Export] public float ChevronSpacing = 9f;
@@ -286,6 +295,8 @@ public partial class Track : Node3D
 	private FinishCheers _cheers;
 	private TrackKitUniforms _kitUniforms;
 	private TrackLightPool _kitLights;
+	private TunnelLightLayout _tunnelLights;
+	private TunnelEnvironment _tunnelEnvironment;
 	private BarrierFlashLights _flashLights;
 
 	// Una cresta dentro de un túnel o a menos de estos metros de su entrada da aviso
@@ -422,7 +433,19 @@ void fragment() {
 			var kit = new Node3D { Name = "KitPieces" };
 			AddChild(kit);
 			List<KitLightPoint> lights = TrackKitBuilder.Build(kit, this, KitPlacements, _kitRegistry, KitChunkLength,
-				out KitLightRow row);
+				out KitLightRow row, out List<KitLightPoint> tunnelPoints);
+			// Luces reales del túnel (spec circuito-tunel-wipeout, 5.3): las 8 del grupo pasan a ellas dentro de su tramo
+			if (tunnelPoints.Count > 0)
+			{
+				_tunnelLights = new TunnelLightLayout(KitTunnelSpans(), tunnelPoints, LapLength, new TunnelLightSettings
+				{
+					Energy = TunnelLightEnergy, Before = TunnelLightBefore, After = TunnelLightAfter,
+					GroupFade = TunnelLightGroupFade, BeatBoost = TunnelLightBeatBoost,
+					BeatSpeed = TunnelBeatSpeed, BeatFrequency = TunnelBeatFrequency
+				});
+				if (_tunnelLights.Count == 0)
+					_tunnelLights = null;
+			}
 			TrackPieceDef floor = FloorPiece();
 			var blink = new KitBlinkSettings
 			{
@@ -435,11 +458,14 @@ void fragment() {
 				Orange = CurveOrange
 			};
 			AddChild(_kitUniforms);
-			if (lights.Count > 0 && row.IsValid)
+			bool barrierLights = lights.Count > 0 && row.IsValid;
+			if (barrierLights || _tunnelLights != null)
 			{
 				_kitLights = new TrackLightPool { Name = "KitLights", Track = this, Blink = blink };
 				AddChild(_kitLights);
-				_kitLights.Setup(lights, LapLength, row.Spacing, CurveOrange);
+				_kitLights.Setup(barrierLights ? lights : new List<KitLightPoint>(), LapLength, row.IsValid ? row.Spacing : 1f,
+					CurveOrange);
+				_kitLights.SetupTunnel(_tunnelLights, Palette.TunnelLight, TunnelLightRange, TunnelLightAttenuation);
 			}
 			BuildScreens(kit);
 			BuildCrestBands();
@@ -469,6 +495,17 @@ void fragment() {
 		if (KitPlacements.Count == 0 || RenderProfile == null)
 			return;
 		RenderProfile.Apply(env);
+		// Ambiente dentro del túnel del kit (spec circuito-tunel-wipeout, 5.4); sin túneles, el entorno no se toca
+		IReadOnlyList<TrackSpan> kitTunnels = KitTunnelSpans();
+		if (env != null && kitTunnels.Count > 0)
+		{
+			_tunnelEnvironment = new TunnelEnvironment
+			{
+				Name = "TunnelEnvironment", Environment = env, Tunnels = kitTunnels,
+				AmbientDrop = TunnelAmbientDrop, SkyDrop = TunnelSkyDrop
+			};
+			AddChild(_tunnelEnvironment);
+		}
 		if (!RenderProfile.ReflectionProbes || RenderProfile.ProbeSpacing <= 0f)
 			return;
 		TrackPieceDef floor = FloorPiece();
@@ -550,7 +587,10 @@ void fragment() {
 			_crestBands?.SetPlayer(s);
 			float blur = KitLightPatterns.SpeedBlur(speed, KitBlurFrom, KitBlurTo);
 			_kitUniforms?.SetBlur(blur);
+			if (_tunnelLights != null)
+				_kitUniforms?.SetTunnelGroup(_tunnelLights.GroupWeight(s));
 			_kitLights?.SetPlayer(s, blur);
+			_tunnelEnvironment?.SetPlayer(s);
 		}
 	}
 

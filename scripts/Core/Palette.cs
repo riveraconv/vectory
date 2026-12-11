@@ -145,6 +145,16 @@ public static class Palette
 	public static readonly Color KitGrate = new Color("353A42");                // rejilla de las pasarelas
 	public static readonly Color KitReflector = new Color("3B4049");            // reflector cónico del semáforo
 	public static readonly Color KitScreenBase = new Color("05070D");           // fondo apagado de las pantallas
+	// Túnel 2.0 del kit (spec docs/circuito-tunel-wipeout.md, 5.1 y 5.3): superficies de la ficha; las líneas de luz van
+	// con KitBarrierGlow (el cian del juego)
+	public static readonly Color TunnelPanel = new Color("EEF1F5");             // paneles blancos lacados
+	public static readonly Color TunnelPanelSector = new Color("C9CED6");       // placa de sector
+	public static readonly Color TunnelGap = new Color("06080B");               // forro de detrás de las juntas y repisa
+	public static readonly Color TunnelChannel = new Color("07080A");           // canales de luz y marco
+	public static readonly Color TunnelMouth = new Color("DFE3E8");             // collar de las bocas
+	public static readonly Color TunnelSkin = new Color("C4C9D1");              // piel exterior (TunnelOuter es del túnel de paneles)
+	// Luces reales del túnel: el azul de la fila de la barrera mezclado con blanco (≈ #AEC4FF); se ajusta a ojo
+	public static readonly Color TunnelLight = KitBarrierGlow.Lerp(White, 0.55f);
 	public static readonly Color GridField = Blue;                              // campo de fuerza de la parrilla
 	public static readonly Color GridFieldWhite = new Color(0.8f, 0.9f, 1f);    // su canto
 	public static readonly Color ScreenLap = Cyan;                              // LAP n en marcador y cartel

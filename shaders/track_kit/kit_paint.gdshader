@@ -3,6 +3,9 @@
 // Barniz (clearcoat) para los pianos y brillo pintado de las luces de la barrera (circuito-suelo-pianos-barrera, 5.1 y
 // decisión de la etapa 3): glow_amount 0 lo apaga. Destello de la barrera (8.1): emisión flash_color × flash_amount ×
 // la intensidad, más fuerte abajo y apagada hacia flash_top (la altura por el perfil, UV.x); flash_amount 0 lo apaga.
+// Trim sheet (túnel 2.0, spec circuito-tunel-wipeout 5.1): con trim_on, color × trim_color, rugosidad × trim_rough y la
+// normal de trim_normal, todo en UV; la máscara A es el tono del panel y R (el bisel) lo aclara × bevel_gain en vez de
+// dejar ver metal. Con trim_on apagado (todos los demás materiales) no cambia nada.
 shader_type spatial;
 render_mode cull_back;
 
@@ -38,6 +41,12 @@ uniform vec3 flash_color = vec3(1.0, 0.616, 0.196);
 uniform float flash_amount = 0.0;
 uniform float flash_top = 2.96;         // m por el perfil: aquí el destello de la cara ya es 0
 uniform float flash_tint = 1.0;         // cuánto pasa el color del panel a naranja con el destello entero
+uniform bool trim_on = false;
+uniform sampler2D trim_color : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D trim_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D trim_rough : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float trim_normal_strength = 1.0;
+uniform float bevel_gain = 1.35;        // el bisel (R) aclara el panel este factor
 
 void fragment() {
 	float wear = COLOR.r;
@@ -54,8 +63,17 @@ void fragment() {
 		float n = mix(0.5, kit_noise(bc), bf);
 		dirt *= mix(1.0, smoothstep(0.25, 0.75, n), dirt_breakup);
 	}
-	vec3 albedo = mix(paint_color.rgb, metal_color.rgb, wear);
-	float rough = mix(roughness, wear_roughness, wear);
+	vec3 albedo;
+	float rough;
+	if (trim_on) {
+		// El bisel no es desgaste: aclara; el tono (A) varía cada panel
+		albedo = paint_color.rgb * texture(trim_color, UV).rgb * COLOR.a * mix(1.0, bevel_gain, COLOR.r);
+		rough = roughness * texture(trim_rough, UV).r;
+		wear = 0.0;
+	} else {
+		albedo = mix(paint_color.rgb, metal_color.rgb, wear);
+		rough = mix(roughness, wear_roughness, wear);
+	}
 	albedo *= mix(1.0, dirt_darken, dirt);
 	rough = mix(rough, dirt_roughness, dirt);
 	float wet = kit_wet(dirt);
@@ -69,7 +87,13 @@ void fragment() {
 	METALLIC = mix(metallic, 1.0, wear);
 	float fade = kit_detail_fade(fwidth(dc));
 	ROUGHNESS = kit_spec_aa(kit_wet_roughness(kit_detail_roughness(rough, dc, fade), wet), dFdx(NORMAL), dFdy(NORMAL));
-	NORMAL_MAP = kit_detail_normal(dc, fade);
+	if (trim_on) {
+		vec3 tn = texture(trim_normal, UV).rgb * 2.0 - 1.0;
+		tn.xy *= trim_normal_strength;
+		NORMAL_MAP = normalize(tn) * 0.5 + 0.5;
+	} else {
+		NORMAL_MAP = kit_detail_normal(dc, fade);
+	}
 	CLEARCOAT = clearcoat_amount;
 	CLEARCOAT_ROUGHNESS = clearcoat_roughness_value;
 	vec3 emission = vec3(0.0);

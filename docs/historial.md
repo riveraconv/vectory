@@ -1577,6 +1577,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido: boca de entrada 990 triángulos (antes 1.180). `circuit_01`, TEST OVAL y TEST HILLS, al píxel contra el commit anterior con los dos suelos: iguales (diferencias de 1 nivel en ≤ 14 px, el mismo ruido que entre dos ejecuciones del mismo código). Circuit_Tunnel-Test carga sin avisos nuevos.
 - Trampas: el suelo se sortea en cada carrera (`new System.Random()`), así que una comparación al píxel tiene que fijarlo: la sonda carga el `TrackDefinition` con `GD.Load` y le pone `FloorStyle` antes de cambiar de escena (Track lo lee de la caché).
 
+## Túnel 2.0: etapa 3, materiales y luz
+
+(spec `docs/circuito-tunel-wipeout.md` v2.0, rama `feature/circuit-tunnel-wipeout`): hecha y validada por el usuario jugando, con los valores de partida.
+
+- Materiales del túnel con la biblioteca del kit y colores nuevos en `Palette` (`TunnelPanel`, `TunnelPanelSector`, `TunnelGap`, `TunnelChannel`, `TunnelMouth`, `TunnelSkin` —la piel exterior: `TunnelOuter` es del túnel viejo— y `TunnelLight` = `KitBarrierGlow` hacia blanco 0,55, ≈ #AEC4FF). El "cian del juego" de las líneas es `KitBarrierGlow` (azul), no el cian de la maqueta.
+- Patrones nuevos en `kit_emissive`: 8 cometas, 9 latido (velocidad y frecuencia de `Track`, las de `TunnelBeat`), 10 respiración y 11 seguidilla; `I = anim_base + anim_amp · p` en el material, con las cifras de la tabla 5.2 sin tocar.
+- Se aparta de la spec: la **trim sheet** entra en `kit_paint` como opción (`trim_on`, apagada en los demás materiales; con ella, A = tono y el bisel R aclara × 1,35 en vez de dejar ver metal). La luz real que **entra en el grupo** lo hace en rampa (de 20 a 16 m por delante; la fórmula tal cual la encendía de golpe con w 0,61) y la que sale, también; los valores de la prueba 13 no cambian. El **cambio barrera → túnel** se reparte en los primeros y últimos 10 m del tramo (`TunnelLightGroupFade`): las luces de la barrera se apagan y las pintan los shaders, como con el difuminado por velocidad, y las 8 pasan al túnel con energía 0 (el fundido de 0,25 s ya no existía). Ambiente: `AmbientLightEnergy` y `BackgroundEnergyMultiplier` del entorno sobre una base guardada.
+- Valores finales (los de partida): energía 6, alcance 30 m, caída cuadrática (las de la barrera siguen en 1), tramo de `a − 40` a `b + 25`, latido 0,3, ambiente × (1 − 0,9u), cielo × (1 − 0,8u).
+- Medido (Circuit_Tunnel-Test, piloto, 1600×900, sin vsync): dentro del túnel, media 3,4 ms en persecución y 5,0 en cabina (+0,5 ms frente a la etapa 2), peor frame 4,8 y 6,4 ms, ningún frame de más de 16,7 ms; sin picos al entrar ni al salir. `circuit_01`, TEST OVAL y TEST HILLS, al píxel contra la etapa 2 con los dos suelos: iguales (≤ 2 niveles en píxeles sueltos).
+- Trampas: la cámara se cambia en `Player._UnhandledKeyInput`, así que una sonda tiene que mandar un `InputEventKey` (C), no la acción `camera`. La maqueta carga three.js de un CDN: abierta como archivo no monta; servida con `python -m http.server` en `127.0.0.1`, sí. La copia del morro en cabina duplica el entorno al montarse: no recibe la bajada de ambiente.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), ajustar el contorno interior de la cabina. Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

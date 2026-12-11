@@ -10,6 +10,9 @@
 // curve_orange: en los tramos de curva de su lado, light_color pasa a orange_color (15.1.4), con su ola; la cresta manda.
 // crest: la máscara A pasa al naranja de cresta con latido y sin ola (4.4). barrier_flash: el destello de la barrera
 // lleva el color hacia flash_color e intensidad × (1 + flash_boost · I) (8.1). El reloj es vectory_time: en pausa se congela.
+// Túnel 2.0 (spec circuito-tunel-wipeout, 5.2; las mismas cuentas que TunnelLightPatterns): 8 cometas que corren hacia
+// delante, 9 latido (el de TunnelBeat: beat_speed y beat_frequency los pone TrackKitBuilder desde Track), 10 respiración y
+// 11 seguidilla hacia la boca. I = anim_base + anim_amp · p (light_energy no cuenta) y el color hacia blanco en el pico.
 shader_type spatial;
 render_mode cull_back;
 
@@ -47,6 +50,37 @@ uniform float flash_white = 0.0;
 uniform vec3 flash_white_color = vec3(1.0, 0.94, 0.86);
 uniform float lamps_on = 0.0;       // pattern 7: columnas encendidas (0–5)
 uniform float lamp_on = 90.0;       // pattern 7: encendida = light_energy × esto (0,05 → 4,5)
+// Patrones 8–11 (túnel 2.0): intensidad y forma de cada uno
+uniform float anim_base = 1.6;
+uniform float anim_amp = 0.4;
+uniform float comet_speed = 190.0;      // m/s
+uniform float comet_spacing = 150.0;    // m
+uniform float comet_width = 0.03;       // de la fase
+uniform float beat_speed = 250.0;       // m/s (TunnelBeat.DefaultSpeed)
+uniform float beat_frequency = 1.1;     // latidos por segundo (TunnelBeat.DefaultFrequency)
+uniform float breath_rate = 2.5;        // rad/s
+uniform float breath_scale = 0.15;      // rad/m
+uniform float chase_rate = 1.4;         // ciclos por segundo
+uniform float chase_length = 90.0;      // m de s por ciclo
+uniform float chase_width = 0.07;
+
+float tunnel_e(float x) {
+	return exp(-x * x);
+}
+
+// p (0–1, el latido algo más) del patrón 8–11 en s
+float tunnel_shape(float s) {
+	float t = vectory_time;
+	if (pattern == 8)
+		return tunnel_e((fract((s - comet_speed * t) / max(comet_spacing, 1e-3)) - 0.5) / max(comet_width, 1e-4));
+	if (pattern == 9) {
+		float f = fract((t - s / max(beat_speed, 1e-3)) * beat_frequency);
+		return tunnel_e(f / 0.05) + 0.6 * tunnel_e((f - 0.2) / 0.05) + tunnel_e((f - 1.0) / 0.05);
+	}
+	if (pattern == 10)
+		return 0.5 + 0.5 * sin(breath_rate * t + breath_scale * s);
+	return tunnel_e((fract(chase_rate * t - s / max(chase_length, 1e-3)) - 0.5) / max(chase_width, 1e-4));
+}
 
 void fragment() {
 	float light = COLOR.b;
@@ -54,7 +88,11 @@ void fragment() {
 	if (alpha_orange)
 		lc = mix(light_color, orange_color, COLOR.a);
 	vec3 c;
-	if (pattern == 6) {
+	if (pattern >= 8) {
+		float p = tunnel_shape(UV2.x);
+		float i = anim_base + anim_amp * p;
+		c = mix(lc * i, lc * 0.4 + vec3(0.6), clamp(anim_amp * p / 6.0, 0.0, 0.4));
+	} else if (pattern == 6) {
 		float base_i = UV.x * light_energy;
 		float i = base_i + kit_meta_wave(UV2.x, UV.y) * light_energy;
 		c = kit_glow_color(lc, i, base_i);

@@ -41,6 +41,9 @@ public partial class TrackPieceDef : Resource
 	[Export] public KitAutoPlace AutoPlace = KitAutoPlace.None;
 	// Sus puntos L_* encienden luces reales (TrackLightPool). Las de la meta y los checkpoints, de momento no (12)
 	[Export] public bool RealLights = true;
+	// Spec docs/circuito-tunel-wipeout.md, 5.3: sus puntos L_* son las luces del túnel (TunnelLightLayout), aparte de la
+	// fila de la barrera; TrackLightPool pasa el grupo a ellas cuando tu nave está en el tramo del túnel
+	[Export] public bool TunnelLights = false;
 
 	// Spec docs/circuito-cresta.md, 9: pieza holográfica sin .glb ni manifiesto, con su escena propia. TrackKitBuilder no
 	// la monta: la pone el nodo que la lleva (CrestBands)

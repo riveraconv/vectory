@@ -6,8 +6,9 @@
 resource_name = "M_TunnelMouthEdge"
 render_priority = 0
 shader = ExtResource("1_shader")
-shader_parameter/light_energy = 1.6
-shader_parameter/pattern = 0
+shader_parameter/pattern = 10
+shader_parameter/anim_base = 1.6
+shader_parameter/anim_amp = 0.25
 metadata/palette = {
 "base_color": "KitStructureDark",
 "light_color": "KitBarrierGlow"

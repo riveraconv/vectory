@@ -1,9 +1,15 @@
-[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="TrackPieceDef" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Kit/TrackPieceDef.cs" id="1_piecedef"]
 [ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelLine.tres" id="2_m_tunnelline"]
 [ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelLineCenter.tres" id="3_m_tunnellinecenter"]
 [ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelMouthEdge.tres" id="4_m_tunnelmouthedge"]
+[ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelPanel.tres" id="5_m_tunnelpanel"]
+[ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelPanelSector.tres" id="6_m_tunnelpanelsector"]
+[ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelGap.tres" id="7_m_tunnelgap"]
+[ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelChannel.tres" id="8_m_tunnelchannel"]
+[ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelOuter.tres" id="9_m_tunnelouter"]
+[ext_resource type="Material" path="res://assets/track_kit/tunnel_wipeout/materials/M_TunnelMouth.tres" id="10_m_tunnelmouth"]
 
 [resource]
 script = ExtResource("1_piecedef")
@@ -13,10 +19,17 @@ Manifest = "res://assets/track_kit/tunnel_wipeout/tunnel_wipeout.manifest.json"
 Kind = 1
 Object = "TunnelWipeoutModule"
 Materials = Dictionary[String, Material]({
+"M_TunnelChannel": ExtResource("8_m_tunnelchannel"),
+"M_TunnelGap": ExtResource("7_m_tunnelgap"),
 "M_TunnelLine": ExtResource("2_m_tunnelline"),
 "M_TunnelLineCenter": ExtResource("3_m_tunnellinecenter"),
-"M_TunnelMouthEdge": ExtResource("4_m_tunnelmouthedge")
+"M_TunnelMouth": ExtResource("10_m_tunnelmouth"),
+"M_TunnelMouthEdge": ExtResource("4_m_tunnelmouthedge"),
+"M_TunnelOuter": ExtResource("9_m_tunnelouter"),
+"M_TunnelPanel": ExtResource("5_m_tunnelpanel"),
+"M_TunnelPanelSector": ExtResource("6_m_tunnelpanelsector")
 })
 Replaces = PackedStringArray("tunnel_panels")
 AutoPlace = 5
 RealLights = false
+TunnelLights = true
