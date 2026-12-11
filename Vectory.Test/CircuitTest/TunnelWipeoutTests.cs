@@ -269,21 +269,18 @@ public class TunnelWipeoutTests
 
     // ---- 7. Replaces ----
 
+    // Sin el túnel de paneles (borrado en la etapa 4, 8) la pieza ya no sustituye nada: sus fichas van sin Replaces y la
+    // clave vieja no es un visual conocido
     [Fact]
-    public void Replaces_ThePieceRemovesThePanelTunnelOnly()
+    public void Replaces_ThePieceReplacesNothingAndThePanelTunnelKeyIsGone()
     {
-        string[] replaces = TrackKitMountTests.FichaReplaces("tunnel_wipeout", "tunnel_wipeout");
-        Assert.Equal(new[] { KitVisuals.TunnelPanels }, replaces);
+        Assert.Empty(TrackKitMountTests.FichaReplaces("tunnel_wipeout", "tunnel_wipeout"));
         Assert.Empty(TrackKitMountTests.FichaReplaces("tunnel_wipeout", "tunnel_wipeout_beacon"));
+        Assert.DoesNotContain("tunnel_panels", KitVisuals.Known);
 
         var warnings = new List<string>();
-        HashSet<string> removed = KitVisuals.Collect(new List<(IReadOnlyList<string>, KitSide)> { (replaces, KitSide.Right) },
-            warnings);
-        Assert.Empty(warnings);
-        Assert.Equal(new HashSet<string> { KitVisuals.TunnelPanels }, removed);
-
-        // Sin túneles no hay colocación del túnel: nada se sustituye
         Assert.Empty(KitVisuals.Collect(new List<(IReadOnlyList<string>, KitSide)>(), warnings));
+        Assert.Empty(warnings);
     }
 
     // ---- 9. Manifiesto ----

@@ -61,11 +61,22 @@ public sealed class TunnelFx
 		_d2 = 1 - _d1;
 	}
 
+	// Alto del techo sin pieza del túnel que lo diga: el del túnel de paneles de antes (sonido-9, 4.2; decisión del
+	// usuario: 11, no los 16 de la maqueta)
+	public const double DefaultHeight = 11;
+
+	// Alto del techo H (sonido-9 v1.3; circuito-tunel-wipeout, 7): el de la sección de la pieza colocada (apex de su
+	// manifiesto, 14,8 en tunnel_wipeout); sin pieza o sin ese dato (≤ 0), DefaultHeight
+	public static double CeilingHeight(double apex) => apex > 0 ? apex : DefaultHeight;
+
+	// Eco del techo, ida y vuelta: dc = 2 · H / 343 (s)
+	public static double CeilingDelay(double height) => 2 * height / SpeedOfSound;
+
 	// Los retardos de la spec (4.2): paredes a ±1,5 m del centro, con W = medio ancho de la pista + 2, y techo de alto h
 	public static TunnelFx ForTrack(double sampleRate, double halfTrackWidth, double height)
 	{
 		double w = halfTrackWidth + 2;
-		return new TunnelFx(sampleRate, 2 * (w + 1.5) / SpeedOfSound, 2 * (w - 1.5) / SpeedOfSound, 2 * height / SpeedOfSound);
+		return new TunnelFx(sampleRate, 2 * (w + 1.5) / SpeedOfSound, 2 * (w - 1.5) / SpeedOfSound, CeilingDelay(height));
 	}
 
 	public int LeftDelaySamples => _wallL.Length;

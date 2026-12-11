@@ -6,7 +6,7 @@ namespace Vectory.Test.CircuitTest;
 
 // Kit de circuito, base (spec docs/circuito-kit-base.md, 9): reparto, cierre de vuelta, anclaje, espejo, curvas, UV2,
 // trozos, validación, suelo aleatorio y manifiesto. Las firmas (10) las vigila TunnelTestCircuitTests y el túnel sobre
-// TrackBender (11), TunnelPanelsTests.
+// TrackBender (11), TunnelWipeoutTests.
 public class TrackKitTests
 {
     private const string Circuit = "circuit_tunnel_test";

@@ -78,6 +78,7 @@ public class TunnelLightTests
     [InlineData(0f, 1f)]
     [InlineData(0.2f, 0.6f)]
     [InlineData(0.5f, 0f)]
+    [InlineData(0.99f, 0.96f)]
     public void Beat_IsTheTunnelBeat(float phase, float expected)
     {
         Assert.Equal(expected, TunnelBeat.Beat(phase), 2);
@@ -90,6 +91,14 @@ public class TunnelLightTests
     public void Beat_AdvancesAt250MetresPerSecond()
     {
         Assert.Equal(TunnelLightPatterns.Beat(0f, 0.3f), TunnelLightPatterns.Beat(250f, 1.3f), 3);
+    }
+
+    // Las de TunnelPanelsTests (túnel de paneles, borrado): a 250 m de la entrada, el mismo latido llega 1 s más tarde
+    [Fact]
+    public void Beat_PhaseAdvancesThroughTheTunnel()
+    {
+        Assert.Equal(TunnelBeat.Phase(1f, 0f), TunnelBeat.Phase(2f, 250f), 4);
+        Assert.Equal(0f, TunnelBeat.Phase(0f, 0f));
     }
 
     // ---- 12. Seguidilla ----
@@ -142,7 +151,7 @@ public class TunnelLightTests
     }
 
     [Theory]
-    [InlineData("M_TunnelLine", 8, "1.3", "3.2")]
+    [InlineData("M_TunnelLine", 8, "2.6", "6.4")]   // base y cometas subidas a ojo (decisión del usuario: se veían poco)
     [InlineData("M_TunnelLineCenter", 9, "1.6", "0.4")]
     [InlineData("M_TunnelMouthEdge", 10, "1.6", "0.25")]
     [InlineData("M_TunnelBeacon", 11, "0.5", "3.5")]

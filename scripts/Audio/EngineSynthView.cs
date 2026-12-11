@@ -17,7 +17,6 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	private static readonly StringName SnBus = "EnginePlayer";
 	private const int Chunk = EngineSynth.BlockSize * 2;
 	private const float BufferLength = 0.1f;   // s: el de serie (0,5 s) da demasiado retraso
-	private const float TunnelHeight = 11f;     // m: alto del túnel de paneles (sonido-9, 4.2; decisión del usuario: 11, no los 16 de la maqueta)
 
 	private readonly float[] _left = new float[Chunk], _right = new float[Chunk];
 	private readonly Vector2[] _frames = new Vector2[Chunk];
@@ -40,6 +39,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	// suma mono, el eco que vuelve (de un trozo al siguiente: un trozo de retraso, ~5 ms) y el golpe de boca en su hilo
 	private TunnelFx _tunnelFx;
 	private float _tunnelHalfWidth = -1;
+	private double _tunnelHeight = TunnelFx.DefaultHeight;   // m: alto del techo (el de la pieza del túnel)
 	private readonly float[] _sendL = new float[Chunk], _sendR = new float[Chunk], _fxIn = new float[Chunk];
 	private readonly float[] _wetL = new float[Chunk], _wetR = new float[Chunk];
 	private MouthRenderer _mouths;
@@ -220,11 +220,13 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 			_synths[c]?.Scraping(action, kind, seed);
 	}
 
-	// Túneles (sonido-9): el circuito los tiene, con este medio ancho de pista y el búfer de los envíos de los rivales; el
-	// efecto se crea una vez (aquí o en _Ready)
-	public void SetupTunnels(float halfTrackWidth, TunnelSendBus bus)
+	// Túneles (sonido-9): el circuito los tiene, con este medio ancho de pista, el alto de la sección de la pieza del túnel
+	// (apex de su manifiesto; 0 sin pieza: TunnelFx.CeilingHeight) y el búfer de los envíos de los rivales; el efecto se
+	// crea una vez (aquí o en _Ready)
+	public void SetupTunnels(float halfTrackWidth, float apex, TunnelSendBus bus)
 	{
 		_tunnelHalfWidth = halfTrackWidth;
+		_tunnelHeight = TunnelFx.CeilingHeight(apex);
 		_bus = bus;
 		CreateTunnel();
 	}
@@ -237,7 +239,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	{
 		if (_tunnelFx != null || _tunnelHalfWidth < 0 || _rate <= 0)
 			return;
-		_tunnelFx = TunnelFx.ForTrack(_rate, _tunnelHalfWidth, TunnelHeight);
+		_tunnelFx = TunnelFx.ForTrack(_rate, _tunnelHalfWidth, _tunnelHeight);
 		_mouths = new MouthRenderer(_rate);
 		if (_bus != null)
 			_bus.Clock = this;

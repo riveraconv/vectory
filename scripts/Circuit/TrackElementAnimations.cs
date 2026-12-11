@@ -57,8 +57,9 @@ public sealed class GateFlash
 	}
 }
 
-// Latido del túnel de paneles (spec docs/circuito-tunel.md, 4.3): el beatC de la maqueta, dos golpes (el segundo al
-// 60 %) por ciclo. Lo calcula el shader tunnel_panels.gdshader; aquí, la misma fórmula para probarla.
+// Latido del túnel (spec docs/circuito-tunel.md, 4.3; circuito-tunel-wipeout, 5.2): el beatC de la maqueta, dos golpes
+// (el segundo al 60 %) por ciclo. Lo calcula el patrón 9 de kit_emissive.gdshader (línea del techo) y lo usan las luces
+// reales del túnel (TunnelLightLayout); aquí, la misma fórmula para probarla.
 public static class TunnelBeat
 {
 	public const float DefaultSpeed = 250f;      // m/s: lo que avanza el latido por el túnel

@@ -88,18 +88,6 @@ public static class Palette
 	// Rojo del semáforo F1 del kit (spec docs/circuito-meta-salida.md, 4.1): la única pieza del juego en rojo, por decisión
 	// del usuario (excepción a la paleta, como las luces de freno)
 	public static readonly Color StartLightsRed = new Color("FF2A14");
-	// Túnel de paneles (spec docs/circuito-tunel.md, 4.3): los colores de la maqueta. CY y BL son Cyan y Blue; el
-	// naranja del borde es el de la maqueta (1, 0,55, 0,15), más rojo que Orange. Van al shader tal cual, sin pasar
-	// de sRGB a lineal, como los demás colores de los elementos del circuito
-	public static readonly Color TunnelCyan = Cyan;                              // brillo del tubo y franja del techo
-	public static readonly Color TunnelBlue = Blue;                              // juntas y líneas de la piel exterior
-	public static readonly Color TunnelWhite = new Color(0.85f, 1f, 1f);         // franja del techo en el latido
-	public static readonly Color TunnelEdge = new Color(1f, 0.55f, 0.15f);       // borde de las bocas
-	// Tubo y marco, más oscuros que en la maqueta (0,03 / 0,045 / 0,08 y 0,06 / 0,085 / 0,14), que en la carrera se veían
-	// grises y claros: decisión del usuario al validar la etapa 2
-	public static readonly Color TunnelShell = new Color(0.012f, 0.018f, 0.034f);  // tubo por dentro
-	public static readonly Color TunnelFrame = new Color(0.028f, 0.04f, 0.068f);   // marco de las bocas
-	public static readonly Color TunnelOuter = new Color(0.022f, 0.032f, 0.055f); // piel exterior
 	public static readonly Color CurveChevron = Orange;             // chevrons de los avisos de curva
 	public static readonly Color CrestBeacon = Orange;              // balizas ^ de cresta
 	public static readonly Color CrestBarrier = Orange;             // tramo de barrera iluminada de la cresta
@@ -152,7 +140,7 @@ public static class Palette
 	public static readonly Color TunnelGap = new Color("06080B");               // forro de detrás de las juntas y repisa
 	public static readonly Color TunnelChannel = new Color("07080A");           // canales de luz y marco
 	public static readonly Color TunnelMouth = new Color("DFE3E8");             // collar de las bocas
-	public static readonly Color TunnelSkin = new Color("C4C9D1");              // piel exterior (TunnelOuter es del túnel de paneles)
+	public static readonly Color TunnelSkin = new Color("C4C9D1");              // piel exterior
 	// Luces reales del túnel: el azul de la fila de la barrera mezclado con blanco (≈ #AEC4FF); se ajusta a ojo
 	public static readonly Color TunnelLight = KitBarrierGlow.Lerp(White, 0.55f);
 	public static readonly Color GridField = Blue;                              // campo de fuerza de la parrilla

@@ -11,7 +11,7 @@ namespace Vectory.Circuit;
 // El trazado sale de un TrackDefinition (archivo .tres por circuito): puntos de control
 // medidos sobre la imagen del circuito (en píxeles), que se convierten a metros,
 // se suavizan con una spline cerrada y se dibujan en estilo wireframe de neón: bordes, carriles,
-// línea central y transversales cada 10 m en el suelo, y las barreras. Meta, checkpoints, semáforo, parrilla, túneles,
+// línea central y transversales cada 10 m en el suelo, y las barreras. Meta, checkpoints, semáforo, parrilla,
 // avisos de curva y señales de cresta (spec docs/elementos-circuito.md) los monta TrackElements, un hijo
 // de este nodo, con los parámetros de abajo.
 // Pista 3D (spec docs/pista-3d.md): con las claves de altura y peralte del TrackDefinition, todo se construye
@@ -83,8 +83,6 @@ public partial class Track : Node3D
 	[ExportGroup("Túneles")]
 	[Export] public float TunnelBeatSpeed = TunnelBeat.DefaultSpeed;           // m/s que avanza el latido
 	[Export] public float TunnelBeatFrequency = TunnelBeat.DefaultFrequency;   // latidos por segundo
-	[Export] public float TunnelGlow = 0.13f;                                  // brillo del tubo (factor de g)
-	[Export] public float TunnelStripMax = 2f;                                 // brillo máximo de la franja (0,4 + 1,6)
 
 	// Túnel del kit (spec docs/circuito-tunel-wipeout.md, 4.3, 4.5, 5.3, 5.4 y 10)
 	[ExportGroup("Túnel del kit")]
@@ -271,10 +269,14 @@ public partial class Track : Node3D
 	public IReadOnlyList<TrackSpan> CurveWarnings { get; private set; } = new List<TrackSpan>();
 	public IReadOnlyList<float> CrestWarnings { get; private set; } = new List<float>();
 
+	// Alto de la sección de la pieza del túnel del kit colocada (apex de su manifiesto, spec circuito-tunel-wipeout, 7):
+	// el techo que oye el sonido de los túneles (sonido-9 v1.3). 0 sin túneles o sin la pieza
+	public float TunnelApex { get; private set; }
+
 	// Distancia sobre el eje de cada checkpoint, en orden de carrera
 	public List<float> CheckpointDistances { get; } = new();
 
-	// Meta, checkpoints, semáforo, parrilla, túneles y avisos (null si el circuito no se ha generado)
+	// Meta, checkpoints, semáforo, parrilla y avisos (null si el circuito no se ha generado)
 	public TrackElements Elements { get; private set; }
 
 	// Kit de circuito (spec docs/circuito-kit-base.md): las colocaciones ya validadas, los visuales de líneas que
@@ -720,6 +722,7 @@ void fragment() {
 			return result;
 		result.Add(modules);
 		KitManifest manifest = KitManifest.Parse(FileAccess.GetFileAsString(module.Manifest) ?? "");
+		TunnelApex = manifest?.Section?.Apex ?? 0f;
 		// Largo de la tapa de entrada (de su manifiesto): las balizas se cuentan desde su principio
 		float capLength = manifest?.ByRole(KitManifestObject.CapIn)?.Length ?? 0f;
 

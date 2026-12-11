@@ -8,14 +8,14 @@ using NVec3 = System.Numerics.Vector3;
 namespace Vectory.Circuit;
 
 // Elementos del circuito (spec docs/elementos-circuito.md): meta, checkpoints con su panel de tiempo, semáforo,
-// marcas de parrilla, túneles, avisos de curva (chevrons) y señales de cresta. Nada se pinta en la pista salvo las
+// marcas de parrilla, avisos de curva (chevrons) y señales de cresta. Nada se pinta en la pista salvo las
 // marcas de parrilla, que se apagan en la salida. Hijo de Track: lo crea y lo monta Track.Build con sus parámetros.
+// Los túneles son una pieza del kit (tunnel_wipeout, spec docs/circuito-tunel-wipeout.md): no los monta este nodo.
 //
-// Todo son mallas de líneas agrupadas, generadas una vez sobre el marco de la pista (siguen pendientes y peraltes),
-// salvo los túneles, de paneles (TunnelBuilder, spec docs/circuito-tunel.md). Las partes animadas llevan su propio
-// material (parámetros de shader), sin regenerar geometría. Las animaciones salen de clases puras (GateFlash,
-// ChevronWave, Heartbeat, StartLightsState, GridMarksFade, TimedDisplay; el latido del túnel lo calcula su shader) y
-// avanzan en _Process, así la pausa las congela. No tiene lógica de carrera: solo escucha.
+// Todo son mallas de líneas agrupadas, generadas una vez sobre el marco de la pista (siguen pendientes y peraltes).
+// Las partes animadas llevan su propio material (parámetros de shader), sin regenerar geometría. Las animaciones salen
+// de clases puras (GateFlash, ChevronWave, Heartbeat, StartLightsState, GridMarksFade, TimedDisplay) y avanzan en
+// _Process, así la pausa las congela. No tiene lógica de carrera: solo escucha.
 public partial class TrackElements : Node3D
 {
 	// Nombres de acciones y de parámetros de shader creados una vez: con un texto, cada llamada crea un StringName
@@ -170,7 +170,6 @@ void fragment() {
 	private ShaderMaterial _gridMaterial;
 	private readonly List<(Label3D Label, Color Color)> _gridNumbers = new();
 
-	private List<ShaderMaterial> _tunnelMaterials = new();
 	private ShaderMaterial _chevronMaterial;
 	private ShaderMaterial _beaconMaterial;
 
@@ -201,9 +200,6 @@ void fragment() {
 			BuildCheckpoints();
 		if (!_track.ReplacedVisuals.Contains(KitVisuals.StartLights))
 			BuildStartLights(fixedLines);
-		// El túnel de paneles, fuera si lo sustituye el del kit (spec circuito-tunel-wipeout, 4.2)
-		if (!_track.ReplacedVisuals.Contains(KitVisuals.TunnelPanels))
-			BuildTunnels();
 		BuildChevrons();
 		// Las balizas de cresta, fuera si las sustituye la franja del kit (spec circuito-cresta, 7)
 		if (!_track.ReplacedVisuals.Contains(KitVisuals.CrestBeaconsLines))
@@ -327,8 +323,6 @@ void fragment() {
 
 		UpdateGrid();
 
-		for (int i = 0; i < _tunnelMaterials.Count; i++)
-			_tunnelMaterials[i].SetShaderParameter(TunnelBuilder.SnTime, _time);
 		_chevronMaterial?.SetShaderParameter(SnWaveTime, _time);
 		_beaconMaterial?.SetShaderParameter(SnBrightness, Heartbeat.Brightness(_time, BeaconBeatFrequency, 1f, 1.5f));
 		if (_track.CrestWarnings.Count > 0)
@@ -499,17 +493,6 @@ void fragment() {
 			Vector3 p1 = P(f, x + radius * Mathf.Cos(a1), y + radius * Mathf.Sin(a1));
 			lines.Add(p0, p1, Palette.StartLamp, uv, uv);
 		}
-	}
-
-	// ---------------------------------------------------------------
-	// Túneles
-	// ---------------------------------------------------------------
-
-	// Túnel de paneles (spec docs/circuito-tunel.md): las piezas de Blender dobladas por el marco de la pista
-	// (TunnelBuilder); aquí solo se guardan sus materiales para pasarles el tiempo
-	private void BuildTunnels()
-	{
-		_tunnelMaterials = TunnelBuilder.Build(this, _track);
 	}
 
 	// ---------------------------------------------------------------
