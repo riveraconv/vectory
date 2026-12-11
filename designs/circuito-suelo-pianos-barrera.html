@@ -410,7 +410,7 @@ setLightRow(true,0,TOT);
 /* ================= variantes ================= */
 const FLOOR=[],KERB=[],WALL=[];let fGroup=null,kGroup=null,wGroup=null;
 const DESC={floor:['<b>Suelo A · Composite mojado.</b> Carretera continua casi negra, sin juntas ni baldosas, con grano fino y charcos que hacen de espejo: reflejan la ciudad, las luces de la barrera y tus faros. Borde con luz cian enrasada y pilotos azules enrasados marcando los carriles. Sale al azar con B en cada carrera.',
- '<b>Suelo B · Wipeout HD.</b> Superficie gris continua, sin juntas ni anclajes, con grano fino. Reflejo suave y difuso. Borde con luz blanca azulada enrasada; sin marcas de carril. Sale al azar con A en cada carrera.',
+ '<b>Suelo B · Wipeout HD.</b> Superficie gris continua, sin juntas ni anclajes, con grano fino. Reflejo suave y difuso. Borde con luz blanca azulada enrasada y los mismos pilotos de carril azules que A (5 m cada 10 m, con la ola). Sale al azar con A en cada carrera.',
  '<b>Suelo C · Placas de acero.</b> Placas de 2,5 m con bordes biselados, filas de remaches, arañazos, óxido y suciedad. Casi no refleja. Borde con luz ámbar enrasada.'],
  kerb:['<b>Pianos A · Rampa biselada.</b> Placas de 2,5 m naranja y grafito, con barniz, que suben 13 cm hacia fuera. Entre placa y placa una junta de luz que se enciende al pisarlas. Vibración suave.',
  '<b>Pianos B · Lomo redondeado.</b> Blanco y azul, de 11 cm, liso y brillante. Juntas de luz azul. Vibración media.',
@@ -428,7 +428,7 @@ function buildFloor(k){const t=floorTex(k),g=new THREE.Group(),gb=new GB();
  /* luces enrasadas */
  const ge=new GB();for(const sd of[1,-1])sweep(ge,[[19.82,0],[19.98,0]],sd,0,TOT,3,{dy:.006,n:[0,1],keepBottom:true});
  g.add(new THREE.Mesh(ge.geo(),glowMat([0x36e7ff,0xcfe4ff,0xffa63a][k],[2.4,1.7,1.5][k],{wave:[1.5,1,1][k]})));
- if(k===0){const gl=new GB();for(const x of[-6.67,6.67])for(let s=0;s<TOT-5;s+=10)sweep(gl,[[x-.09,0],[x+.09,0]],1,s,s+5,5,{dy:.006,n:[0,1],keepBottom:true});g.add(new THREE.Mesh(gl.geo(),glowMat(0x245bff,1.6,{wave:2})))}
+ if(k===0||k===1){const gl=new GB();for(const x of[-6.67,6.67])for(let s=0;s<TOT-5;s+=10)sweep(gl,[[x-.09,0],[x+.09,0]],1,s,s+5,5,{dy:.006,n:[0,1],keepBottom:true});g.add(new THREE.Mesh(gl.geo(),glowMat(0x245bff,1.6,{wave:2})))}
  return g}
 
 const KP=[[[K0,0],[K0+.12,.07],[K1-.28,.13],[K1,0]],null,null];
