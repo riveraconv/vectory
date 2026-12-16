@@ -313,6 +313,10 @@ public static class Palette
 	public static readonly Color ClassificationArrival = Cyan;                     // destello de la fila al llegar el rival
 	public static readonly Color ResultsDivider = new Color(Blue, 0.35f);          // línea sobre las opciones en fila
 
+	// --- Clima de las ambientaciones (spec docs/circuito-luz-ambiente.md, 5.4), los de la maqueta (sRGB) ---
+	public static readonly Color AmbienceStar = BlueGray;                          // estrellas (#A6B8D8)
+	public static readonly Color AmbienceRain = new Color("9FB4D8");               // trazos de lluvia (en suma, con su opacidad)
+
 	// Un color por su nombre (manifiestos y fichas del kit de circuito: "Cyan", "KitProbePaint"…). Al montar, no por frame
 	public static bool TryGet(string name, out Color color)
 	{

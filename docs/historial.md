@@ -1617,6 +1617,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (sin vsync, 1600×900, piloto, suelo A; referencia de la etapa 0: persecución 1,8–2,0 ms y cabina 2,4–2,7 ms, con 1–6 frames de más de 8,3 ms y 0–2 de más de 16,7 ms por toma de 20 s, que incluye la salida lanzada): con las sombras del sol, de +0,04 a +0,1 ms en `circuit_01` y Tunnel-Test, en n1, n2 y d2; 0–1 frames de más de 8,3 ms y ninguno de más de 16,7. El cielo no rehace el radiance cada frame (Quality y Realtime, iguales).
 - Trampas: el `fract(sin(dot))` de la maqueta da cortes rectos en las nubes en Godot (el compilador reordena la suma de la celda): hash entero. `GameSession.Mode` es estático en C#: una sonda en GDScript no puede poner TIME TRIAL. La maqueta 5 se captura con Edge sin ventana, servida en `127.0.0.1`.
 
+## Luz base y escenografía: etapa 2, lluvia y estrellas (0.44.1)
+
+(spec `docs/circuito-luz-ambiente.md` v1.1, rama `feature/track-ambience`): hecha y validada por el usuario jugando.
+
+- Estrellas (n1) y lluvia (n2) de la maqueta en `RaceWeather`, que solo se monta si la ambientación las lleva. Las semillas son las de la maqueta (rng Park–Miller, `MockupRandom`). PARTICLES manda los trazos (1.200 / 3.200 / 5.000) y cambia en vivo: la malla lleva siempre 5.000 y el shader recorta por índice. Dentro del túnel no llueve (1 − u). Van en la capa 14, que no ven las sondas de reflejo.
+- En qué se aparta de la spec: las estrellas son cuadrados de 1,6 px abiertos en el vertex shader, no puntos (con D3D12, `POINT_SIZE` no cambia el tamaño). La lluvia lleva la niebla de la ambientación (`vectory_fog`, como los hologramas). Las semillas de la lluvia van de −8 a 34 m (la maqueta, de −6 a 34) para que el reparto sea uniforme desde el primer frame. Decisión del usuario: a velocidad, el desenfoque radial de TUNNEL VISION estira las estrellas en trazos, y se queda así.
+- Medido: sin medida fiable; la máquina iba cargada y hasta d2 salía unas tres veces más lento que la referencia. En tomas emparejadas, n2 en HIGH de +0,6 a +1,4 ms y n1 de +0,2 a +0,8 ms frente a d2, dentro del ruido. El usuario no ve tirones y da la etapa por buena sin repetir la medida.
+- Trampa: la lluvia cae con `vectory_time`, que solo escribe `TrackKitUniforms`; un circuito sin piezas del kit la dejaría quieta (hoy todos las tienen por la meta).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

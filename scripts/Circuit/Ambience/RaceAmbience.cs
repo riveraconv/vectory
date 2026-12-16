@@ -59,10 +59,26 @@ public partial class RaceAmbience : Node3D
 	[Export] public bool ShadowBlendSplits = true;
 	[Export(PropertyHint.Range, "0,1,0.01")] public float TunnelSunDrop = AmbienceLighting.DefaultTunnelSunDrop;   // sol dentro × (1 − esto · u)
 
+	// Estrellas y lluvia (5.4), con los valores de la maqueta; los monta RaceWeather solo si la ambientación los lleva
+	[ExportSubgroup("Lluvia y estrellas")]
+	[Export] public int StarCount = StarField.DefaultCount;
+	[Export] public float StarRadius = StarField.DefaultRadius;           // m: esfera alrededor de la cámara (Far 4000)
+	[Export] public float StarSize = 1.6f;                                // px de lado, fijo en pantalla
+	[Export] public int RainLowCount = RainField.DefaultLowCount;         // trazos con PARTICLES en LOW
+	[Export] public int RainMediumCount = RainField.DefaultMediumCount;   // …en MEDIUM
+	[Export] public int RainHighCount = RainField.DefaultHighCount;       // …en HIGH
+	[Export(PropertyHint.Range, "0,1,0.01")] public float RainOpacity = 0.22f;   // en suma
+	[Export] public float RainFallSpeed = RainField.DefaultFallSpeed;     // m/s
+	[Export] public float RainStrokeLength = RainField.DefaultStrokeLength;   // m: alto del trazo
+	[Export] public float RainDrag = RainField.DefaultDrag;               // s: inclinación del trazo × velocidad de tu nave
+
 	// Sol o luna de la carrera (null sin ambientación)
 	public DirectionalLight3D Sun { get; private set; }
 
 	public WorldEnvironment World { get; private set; }
+
+	// Estrellas y lluvia de la ambientación (null si no lleva ninguna)
+	public RaceWeather Weather { get; private set; }
 
 	// El entorno de la carrera con esa ambientación; sin ella (no se pudo cargar), el de WorldStyle de siempre
 	public WorldEnvironment Build(TrackAmbience a)
@@ -151,8 +167,37 @@ public partial class RaceAmbience : Node3D
 		Sun.Basis = Basis.LookingAt(-toSun, up);
 		AddChild(Sun);
 
+		BuildWeather(a);
+
 		GD.Print($"[Race] Ambience environment: {a.Id} tonemap={Tonemap} exposure={env.TonemapExposure:F2} " +
 			$"sun={Sun.LightEnergy:F2} ambient={env.AmbientLightEnergy:F2}");
 		return World;
+	}
+
+	// Estrellas y lluvia (5.4), solo si la ambientación lleva alguna
+	private void BuildWeather(TrackAmbience a)
+	{
+		if (a.Stars || a.Rain)
+		{
+			Weather = new RaceWeather
+			{
+				Name = "Weather",
+				Stars = a.Stars,
+				Rain = a.Rain,
+				StarCount = StarCount,
+				StarRadius = StarRadius,
+				StarSize = StarSize,
+				RainLow = RainLowCount,
+				RainMedium = RainMediumCount,
+				RainHigh = RainHighCount,
+				RainOpacity = RainOpacity,
+				RainFallSpeed = RainFallSpeed,
+				RainStrokeLength = RainStrokeLength,
+				RainDrag = RainDrag
+			};
+			AddChild(Weather);
+		}
+		GD.Print($"[Race] Weather: stars={Weather?.StarsDrawn ?? 0} rain={(Weather != null && Weather.HasRain ? "on" : "off")} " +
+			$"count={Weather?.RainCount ?? 0}");
 	}
 }

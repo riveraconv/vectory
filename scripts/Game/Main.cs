@@ -239,6 +239,9 @@ public partial class Main : Node3D
 
 		// Perfil de render del kit de circuito (solo si el circuito tiene piezas; spec docs/circuito-kit-base.md, 4.3)
 		_track.ApplyRenderProfile(world.Environment, _ambience.Sun, _ambience.TunnelSunDrop);
+		// Estrellas y lluvia (5.4): dentro del túnel del kit no llueve
+		if (_ambience.Weather != null)
+			_ambience.Weather.Tunnels = _track.KitTunnels;
 
 		_player = GetNodeOrNull<Player>("Player");
 		if (_player == null)
@@ -457,6 +460,7 @@ public partial class Main : Node3D
 			UpdateGhost();
 			UpdateTrackSfx();
 			UpdateKitShips();
+			_ambience.Weather?.SetPlayer(_player.PlanVelocity, _player.TrackDistance, _player.HasTrackDistance);
 			_radar.Update((float)delta, ToNumerics(_player.GlobalPosition), _player.PlanForward, _raceShips.Ships);
 			var self = new System.Numerics.Vector2(_player.GlobalPosition.X, _player.GlobalPosition.Z);
 			_hud.SetMinimapPose(self, _player.PlanForward);

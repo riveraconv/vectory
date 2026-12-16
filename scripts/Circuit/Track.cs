@@ -551,7 +551,7 @@ void fragment() {
 	}
 
 	// Una sonda alineada al marco de la pista en s, a "height" sobre el eje; solo refleja en las piezas (capa 1) y no ve
-	// las naves. Interior: sin cielo (las del túnel)
+	// las naves ni las estrellas y la lluvia (RaceWeather.Layer). Interior: sin cielo (las del túnel)
 	private void AddProbe(Node3D parent, string name, float s, float height, Vector3 size, bool interior, float intensity)
 	{
 		FramePoint f = Frame.At(s);
@@ -567,7 +567,7 @@ void fragment() {
 			Interior = interior,
 			ReflectionMask = TrackLightPool.KitLayer,
 			Intensity = intensity,
-			CullMask = ~(Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer) & 0xFFFFFu
+			CullMask = ~(Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer | RaceWeather.Layer) & 0xFFFFFu
 		});
 	}
 
@@ -584,6 +584,9 @@ void fragment() {
 	}
 
 	private IReadOnlyList<TrackSpan> KitTunnelSpans() => KitTunnelPlacement()?.Spans ?? (IReadOnlyList<TrackSpan>)System.Array.Empty<TrackSpan>();
+
+	// Tramos del túnel del kit colocado (los de TunnelEnvironment); vacío sin él. Dentro no llueve (circuito-luz-ambiente, 5.4)
+	public IReadOnlyList<TrackSpan> KitTunnels => KitTunnelSpans();
 
 	// La ficha del suelo montado (el sorteado), con su ajuste de ambiente (spec circuito-suelo-pianos-barrera, 3.4)
 	private TrackPieceDef FloorPiece()
