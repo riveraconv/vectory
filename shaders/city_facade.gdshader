@@ -17,6 +17,18 @@ uniform float glass_roughness = 0.12;
 uniform float glass_metallic = 0.6;
 uniform float concrete_roughness = 0.82;
 uniform float concrete_metallic = 0.1;
+uniform float concrete = 1.0;                       // CityConcrete de la ambientación (lo pone RaceScenery)
+// Resplandor de noche (CityGlow de la ambientación), que imita el halo del bloom de la maqueta solo en la ciudad:
+//   halo de cada ventana encendida que se apaga hacia el hormigón de su celda (de lejos, su media) y un fondo suave con
+//   el tono medio de las ventanas, por el tono de cada edificio y más flojo en las azoteas.
+uniform float glow = 0.0;
+uniform vec3 glow_tone = vec3(0.65, 0.76, 0.87);    // tono medio de las ventanas (lo pone RaceScenery)
+uniform float halo_gain = 1.5;                      // halo × ventanas × glow
+uniform float halo_falloff = 9.0;                   // caída del halo, por unidad de celda fuera del hueco
+uniform float mean_halo = 0.043;                    // media del halo en la celda, para lo lejano
+uniform float base_gain = 0.0;                      // fondo × glow
+uniform float base_roof = 0.3;                      // el fondo en las azoteas, × esto
+uniform float concrete_ref = 0.38;                  // tono medio del hormigón: el fondo va por tono / esto
 uniform vec2 cell = vec2(3.4, 3.8);                  // m: ancho y alto de la celda de una ventana
 uniform vec4 window_box = vec4(0.18, 0.82, 0.22, 0.78);   // hueco en la celda: x de, x a, y de, y a
 uniform float lit_share = 0.16;
@@ -72,10 +84,15 @@ void fragment() {
 	float on = step(hv, lit_share);
 	float wm = mix(in_w, mean_glass, aa) * facade;
 	float wl = mix(in_w * on, mean_light, aa) * facade;
+	vec2 half_w = 0.5 * vec2(window_box.y - window_box.x, window_box.w - window_box.z);
+	vec2 center = 0.5 * vec2(window_box.x + window_box.y, window_box.z + window_box.w);
+	vec2 dq = max(abs(cf - center) - half_w, vec2(0.0));
+	float halo = mix(on * (1.0 - in_w) * exp(-length(dq) * halo_falloff), mean_halo, aa) * facade;
+	float base = base_gain * mix(base_roof, 1.0, facade) * dot(v_color, vec3(1.0 / 3.0)) / concrete_ref;
 	vec3 wc = tone < 0.45 ? tone_cold : (tone < 0.75 ? tone_cyan : tone_warm);
 
-	ALBEDO = mix(v_color, glass_color, wm * glass_mix);
+	ALBEDO = mix(v_color * concrete, glass_color, wm * glass_mix);
 	ROUGHNESS = mix(concrete_roughness, glass_roughness, wm);
 	METALLIC = mix(concrete_metallic, glass_metallic, wm);
-	EMISSION = wc * wl * windows;
+	EMISSION = wc * wl * windows + (wc * halo * halo_gain * windows + glow_tone * base) * glow;
 }

@@ -1,6 +1,8 @@
 # VECTORY — Spec: Selector de circuito
 
-Versión 1.0 · 2026-11-03 · Estado: **implementada y validada**
+Versión 1.1 · 2026-12-16 · Estado: **implementada y validada**
+
+> 1.1: fila `CONDITIONS` (ambientación de la carrera), de la spec `circuito-luz-ambiente` (2.4). Ver sección 2.
 
 > Desviación aceptada: los checkpoints de TEST OVAL van a distancias iguales de la vuelta (1/4, 2/4, 3/4), no a la salida de cada curva (sección 6): el formato de `TrackDefinition` no lo permite y se decidió no cambiarlo.
 
@@ -36,9 +38,10 @@ Todo lo demás del documento maestro sigue aplicando: principios, flujo por etap
 | Menú principal | **RACE** | SELECT CIRCUIT en modo RACE |
 | Menú principal | **TIME TRIAL** | SELECT CIRCUIT en modo TIME TRIAL |
 | SELECT CIRCUIT | A/D o ←/→, o clic en `‹ ›` | Circuito anterior / siguiente (da la vuelta) |
+| SELECT CIRCUIT | Fila **CONDITIONS** seleccionada: A/D, ←/→, rueda o clic en `‹ ›` | Ambientación anterior / siguiente (RANDOM → DAY → SUNSET → NIGHT → HAZE → RAIN, da la vuelta). Solo las que admite el circuito; NIGHT la primera vez; se recuerda por modo en `settings.json` |
 | SELECT CIRCUIT | **START** | `GameSession` queda con el modo y el circuito; se carga la carrera |
 | SELECT CIRCUIT | **BACK**, o ESC | Vuelve al menú principal con la opción del modo (RACE o TIME TRIAL) seleccionada |
-| Pausa | **RESTART** | Repite el mismo modo y circuito, sin pasar por el selector (como ahora) |
+| Pausa | **RESTART** | Repite el mismo modo, circuito y ambientación, sin pasar por el selector (como ahora) |
 | Pausa / resultados | **BACK TO MAIN MENU** | Menú principal (como ahora) |
 
 - SELECT CIRCUIT va **dentro de la escena del menú principal**, como RECORDS, sin cambiar de escena. Mientras está abierta se ocultan:

@@ -53,6 +53,12 @@ public partial class TrackAmbience : Resource
 	[Export] public float TrackLights = 1f;       // multiplicador de las luces de la pista (emisión y luces reales)
 	[Export] public float CityWindows = 1f;       // ventanas encendidas de la ciudad
 	[Export] public float CityNeons = 1f;         // neones de la ciudad
+	// Hormigón de la ciudad × esto. Solo de Godot (no está en la maqueta): calibrado contra ella en la etapa 4, porque
+	// de día en d2 y d3 las fachadas salían mucho más claras (en d3, también por el sol × 3)
+	[Export(PropertyHint.Range, "0,1,0.01")] public float CityConcrete = 1f;
+	// Resplandor de la ciudad de noche (emisión en todas las fachadas con el tono medio de las ventanas). Solo de Godot:
+	// imita el halo del bloom de la maqueta, que en el juego no se puede abrir sin tocar la pista (etapa 4)
+	[Export] public float CityGlow = 0f;
 	// Luces propias de los cascos (HullLightRig) × esto, para que con este cielo y este ambiente no se apaguen ni se
 	// quemen respecto a antes de las ambientaciones. Solo de Godot (no está en la maqueta); lo fino, en circuito-luz-naves
 	[Export] public float HullLights = 1f;

@@ -1,6 +1,6 @@
 # VECTORY — Spec: Escenografía (pista suspendida sobre una megaciudad)
 
-Versión 1.0 · 2026-11-03 · Estado: **definido, listo para implementar**
+Versión 1.0 · 2026-11-03 · Estado: **obsoleta: sustituida por `circuito-luz-ambiente`**
 
 Hasta ahora el circuito flota en un vacío vacío. Esta spec le da entorno: la pista va **suspendida muy por encima de una megaciudad hundida en neblina ámbar**, con una **rejilla del abismo** abajo, **haces de anclaje** que cuelgan de la pista, **polvo de luz** alrededor y una **superficie de pista opaca**.
 

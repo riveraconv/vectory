@@ -1636,6 +1636,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (piloto, sin vsync, 1600×900, `circuit_01`, con otros programas abiertos; con y sin escenografía alternando en la misma sesión): +0,13 a +0,29 ms de media en n2 y d2, persecución y cabina; los frames lentos y los picos, iguales con y sin.
 - Trampas: los subagentes pueden dejar archivos en CRLF (pasó con `arquitectura.md`, `RaceAmbience.cs` y un test): revisa con `file` antes del commit. Las capturas de la sonda con reloj real frenan el juego; para cazar un punto concreto del circuito, `--fixed-fps 60`.
 
+## Luz base y escenografía: etapa 4, cierre (0.44.3)
+
+(spec `docs/circuito-luz-ambiente.md` v1.1, rama `feature/track-ambience`): hecha y validada por el usuario jugando. Spec cerrada.
+
+- Calibrado de la ciudad contra la maqueta, con capturas del juego (persecución y la vista aérea de la maqueta, sonda temporal) y de la maqueta en el navegador, midiendo la luminancia lineal de la zona de ciudad. Lo demás (cielo, sol, niebla, pista) ya estaba calibrado en la etapa 1 y no se toca.
+- `TrackAmbience.CityConcrete` (hormigón × esto, solo de Godot): d2 0,5 y d3 0,55; el resto 1. De día salía 1,4 (d2) y 1,75 (d3, por el sol × 3) veces más clara que la maqueta; ahora d2 1,0 y d3 1,3 (el resto, por el fondo).
+- `TrackAmbience.CityGlow` (resplandor de noche, solo de Godot): n1 y n2 1, el día 0. Halo de cada ventana encendida que se apaga hacia el hormigón de su celda (`halo_gain` 1,5, caída 9 por celda, media de lejos 0,043). Decisión del usuario: la ciudad de noche, más cerca de la maqueta pero **con el hormigón casi negro**; un fondo gris en todas las fachadas (probado) la dejaba casi blanca y se quitó (`base_gain` 0). Desde arriba sigue más oscura que la maqueta: los huecos entre edificios los llena su bloom.
+- Trampa: abrir el glow (niveles 6 y 7) casi no cambia nada: el modo Screen de Godot satura y no reparte como el bloom aditivo de la maqueta (umbral 0,82, después de la niebla); y tocarlo cambiaría la pista. Por eso el halo va en el shader de la ciudad.
+- Trampa: comparar con la maqueta a otra resolución engaña: con su lienzo más pequeño las ventanas pasan antes a la media (fwidth) y la fachada se ve como un gris azulado uniforme.
+- Cierre de la spec: `escenografia.md` obsoleta, catálogo «En el juego», `selector-circuito.md` 1.1 con la fila CONDITIONS.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

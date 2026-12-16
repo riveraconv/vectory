@@ -195,8 +195,9 @@ public class AmbienceTests
         Assert.True(Float(text, "FogBegin") >= 0f);
         Assert.InRange(Float(text, "Clouds"), 0f, 1f);
         Assert.InRange(Float(text, "DustOpacity"), 0f, 1f);
+        Assert.InRange(Float(text, "CityConcrete"), 0f, 1f);
         foreach (string field in new[] { "SunEnergy", "SunDiscSize", "SunGlow", "AmbientEnergy", "Exposure", "Glow",
-                     "TrackLights", "CityWindows", "CityNeons", "HullLights" })
+                     "TrackLights", "CityWindows", "CityNeons", "CityGlow", "HullLights" })
             Assert.True(Float(text, field) >= 0f, field);
         Assert.Equal(id == AmbienceCatalog.RainNight, Bool(text, "Rain"));
         Assert.Equal(id == AmbienceCatalog.RainNight, Bool(text, "Wet"));

@@ -40,6 +40,9 @@ public partial class RaceScenery : Node3D
 	private static readonly StringName SnToneCyan = "tone_cyan";
 	private static readonly StringName SnToneWarm = "tone_warm";
 	private static readonly StringName SnWindows = "windows";
+	private static readonly StringName SnConcrete = "concrete";
+	private static readonly StringName SnGlow = "glow";
+	private static readonly StringName SnGlowTone = "glow_tone";
 	private static readonly StringName SnAaRange = "aa_range";
 	private static readonly StringName SnMeanGlass = "mean_glass";
 	private static readonly StringName SnMeanLight = "mean_light";
@@ -159,6 +162,11 @@ public partial class RaceScenery : Node3D
 		facade.SetShaderParameter(SnToneCyan, Rgb(Palette.CityWindowCyan));
 		facade.SetShaderParameter(SnToneWarm, Rgb(Palette.CityWindowWarm));
 		facade.SetShaderParameter(SnWindows, Ambience.CityWindows * WindowGain);
+		facade.SetShaderParameter(SnConcrete, Ambience.CityConcrete);
+		// Resplandor de noche con el tono medio de las ventanas, en el reparto de la maqueta (45 / 30 / 25 %)
+		facade.SetShaderParameter(SnGlow, Ambience.CityGlow);
+		facade.SetShaderParameter(SnGlowTone, Rgb(Palette.CityWindowCold) * 0.45f + Rgb(Palette.CityWindowCyan) * 0.30f
+			+ Rgb(Palette.CityWindowWarm) * 0.25f);
 		facade.SetShaderParameter(SnAaRange, WindowAaRange);
 		facade.SetShaderParameter(SnMeanGlass, WindowMeanGlass);
 		facade.SetShaderParameter(SnMeanLight, WindowMeanLight);
