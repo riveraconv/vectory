@@ -317,6 +317,20 @@ public static class Palette
 	public static readonly Color AmbienceStar = BlueGray;                          // estrellas (#A6B8D8)
 	public static readonly Color AmbienceRain = new Color("9FB4D8");               // trazos de lluvia (en suma, con su opacidad)
 
+	// --- Escenografía de las ambientaciones (spec docs/circuito-luz-ambiente.md, 5.1 a 5.3), los de la maqueta ---
+	// Tonos de las ventanas encendidas: en la maqueta son números del shader (lineales), así que van al shader tal cual,
+	// sin pasar de sRGB a lineal
+	public static readonly Color CityWindowCold = BlueGray;                        // frío (#A6B8D8)
+	public static readonly Color CityWindowCyan = new Color("6BDBFF");             // cian
+	public static readonly Color CityWindowWarm = new Color("FFC890");             // cálido
+	public static readonly Color CityGlass = new Color("1A2433");                  // cristal oscuro de las ventanas
+	public static readonly Color CityMachine = new Color("2A2E36");                // máquinas de azotea y antenas
+	public static readonly Color CityBeacon = new Color("FF3B2A");                 // balizas rojas de las antenas (× 3, en suma)
+	public static readonly Color CityNeonCyan = Cyan;                              // neones (× 1,6 × CityNeons)
+	public static readonly Color CityNeonMagenta = Magenta;
+	public static readonly Color AnchorBase = Background;                          // haces de anclaje: abajo…
+	public static readonly Color AnchorGlow = Cyan;                                // …y arriba (× 0,7)
+
 	// Un color por su nombre (manifiestos y fichas del kit de circuito: "Cyan", "KitProbePaint"…). Al montar, no por frame
 	public static bool TryGet(string name, out Color color)
 	{

@@ -242,6 +242,8 @@ public partial class Main : Node3D
 		// Estrellas y lluvia (5.4): dentro del túnel del kit no llueve
 		if (_ambience.Weather != null)
 			_ambience.Weather.Tunnels = _track.KitTunnels;
+		// Ciudad, anclajes y polvo (5.1 a 5.3), con el circuito montado
+		_ambience.BuildScenery(_track.Ambience, _track);
 
 		_player = GetNodeOrNull<Player>("Player");
 		if (_player == null)

@@ -72,6 +72,53 @@ public partial class RaceAmbience : Node3D
 	[Export] public float RainStrokeLength = RainField.DefaultStrokeLength;   // m: alto del trazo
 	[Export] public float RainDrag = RainField.DefaultDrag;               // s: inclinación del trazo × velocidad de tu nave
 
+	// Escenografía (5.1 a 5.3), con los valores de la maqueta; la monta RaceScenery con el circuito ya montado
+	[ExportSubgroup("Ciudad")]
+	[Export] public float CityRadius = 2600f;          // m: disco alrededor del centro de la caja del circuito
+	[Export] public int CityCount = 900;               // edificios que se buscan
+	[Export] public float CityBoxMargin = 80f;         // m: caja en planta del trazado + esto (bajo ella, solo bajos)
+	[Export] public float CityGroundDrop = 260f;       // m: suelo de la ciudad bajo la cota más baja del trazado
+	[Export] public float CityClearance = 100f;        // m: bajo la caja, nada sube a menos de esto de la cota más baja
+	[Export] public float CityGap = 6f;                // m: hueco mínimo entre edificios
+	[Export] public int CitySectors = 8;               // porciones del disco (una MultiMesh por porción)
+	[Export] public Vector2 WindowCell = new(3.4f, 3.8f);   // m: celda de una ventana (ancho, alto)
+	[Export(PropertyHint.Range, "0,1,0.01")] public float WindowLitShare = 0.16f;   // ventanas encendidas
+	[Export] public float WindowGain = 1.5f;           // ventanas = CityWindows de la ambientación × esto
+	[Export] public Vector2 WindowAaRange = new(0.3f, 0.9f);   // fwidth de la celda: de nítido a la media
+	[Export(PropertyHint.Range, "0,1,0.01")] public float WindowMeanGlass = 0.42f;   // media de lejos: cristal
+	[Export(PropertyHint.Range, "0,1,0.01")] public float WindowMeanLight = 0.05f;   // …y luz
+	[Export(PropertyHint.Range, "0,1,0.01")] public float GlassRoughness = 0.12f;
+	[Export(PropertyHint.Range, "0,1,0.01")] public float GlassMetallic = 0.6f;
+	[Export(PropertyHint.Range, "0,1,0.01")] public float ConcreteRoughness = 0.82f;
+	[Export(PropertyHint.Range, "0,1,0.01")] public float ConcreteMetallic = 0.1f;
+	[Export(PropertyHint.Range, "0,1,0.01")] public float MachineRoughness = 0.6f;   // máquinas de azotea y antenas
+	[Export(PropertyHint.Range, "0,1,0.01")] public float MachineMetallic = 0.5f;
+	[Export] public float NeonGain = 1.6f;             // neones = color × esto × CityNeons de la ambientación
+	[Export] public float BeaconSize = 7f;             // m de lado
+	[Export] public float BeaconGain = 3f;             // en suma
+	[Export] public float BeaconBlinkSpeed = 3.2f;     // 0,15 + 0,85 · (0,5 + 0,5 · sin(esto · t))^6
+	[Export(PropertyHint.Range, "0,1,0.01")] public float BeaconBlinkFloor = 0.15f;
+	[Export] public float BeaconBlinkPower = 6f;
+
+	[ExportSubgroup("Anclajes")]
+	[Export] public float AnchorSpacing = AnchorField.DefaultSpacing;     // m de s entre líneas
+	[Export] public float AnchorLength = AnchorField.DefaultLength;       // m que cuelgan
+	[Export] public int AnchorSegments = AnchorField.DefaultSegments;
+	[Export] public float AnchorTop = AnchorField.DefaultTop;             // m a lo largo de N desde la superficie
+	[Export] public float AnchorFadePower = AnchorField.DefaultFadePower; // (1 − a)^esto
+	[Export(PropertyHint.Range, "0,1,0.01")] public float AnchorPeak = 0.7f;   // cian arriba × esto
+
+	[ExportSubgroup("Polvo")]
+	[Export] public float DustSpacing = DustField.DefaultSpacing;         // m de s entre motas
+	[Export] public float DustLateralMin = DustField.DefaultLateralMin;   // m del eje
+	[Export] public float DustLateralMax = DustField.DefaultLateralMin + DustField.DefaultLateralRange;
+	[Export] public float DustHeightMin = DustField.DefaultHeightMin;     // m respecto a la pista (en el marco)
+	[Export] public float DustHeightMax = DustField.DefaultHeightMin + DustField.DefaultHeightRange;
+	[Export] public float DustSize = 1.1f;                                // m de lado
+	[Export(PropertyHint.Range, "0,1,0.01")] public float DustLow = DustField.DefaultLow;         // con PARTICLES en LOW
+	[Export(PropertyHint.Range, "0,1,0.01")] public float DustMedium = DustField.DefaultMedium;   // …en MEDIUM
+	[Export(PropertyHint.Range, "0,1,0.01")] public float DustHigh = DustField.DefaultHigh;       // …en HIGH
+
 	// Sol o luna de la carrera (null sin ambientación)
 	public DirectionalLight3D Sun { get; private set; }
 
@@ -79,6 +126,9 @@ public partial class RaceAmbience : Node3D
 
 	// Estrellas y lluvia de la ambientación (null si no lleva ninguna)
 	public RaceWeather Weather { get; private set; }
+
+	// Ciudad, anclajes y polvo (null sin ambientación o sin circuito)
+	public RaceScenery Scenery { get; private set; }
 
 	// El entorno de la carrera con esa ambientación; sin ella (no se pudo cargar), el de WorldStyle de siempre
 	public WorldEnvironment Build(TrackAmbience a)
@@ -199,5 +249,70 @@ public partial class RaceAmbience : Node3D
 		}
 		GD.Print($"[Race] Weather: stars={Weather?.StarsDrawn ?? 0} rain={(Weather != null && Weather.HasRain ? "on" : "off")} " +
 			$"count={Weather?.RainCount ?? 0}");
+	}
+
+	// Ciudad, anclajes y polvo (5.1 a 5.3), con el circuito ya montado: una vez, antes de la cuenta atrás
+	public void BuildScenery(TrackAmbience a, Track track)
+	{
+		if (a == null || track == null || !track.IsBuilt || track.Frame == null)
+			return;
+		Scenery = new RaceScenery
+		{
+			Name = "Scenery",
+			Ambience = a,
+			Frame = track.Frame,
+			SlabEdge = track.SlabEdge(),
+			LowestY = track.LowestSurfaceY,
+			Seed = CityGenerator.SeedFor(track.CircuitId, track.Definition?.CitySeed ?? 0),
+			City = new CitySettings
+			{
+				Radius = CityRadius,
+				Count = CityCount,
+				BoxMargin = CityBoxMargin,
+				GroundDrop = CityGroundDrop,
+				Clearance = CityClearance,
+				Gap = CityGap,
+				Sectors = CitySectors
+			},
+			GlassRoughness = GlassRoughness,
+			GlassMetallic = GlassMetallic,
+			ConcreteRoughness = ConcreteRoughness,
+			ConcreteMetallic = ConcreteMetallic,
+			WindowCell = WindowCell,
+			WindowLitShare = WindowLitShare,
+			WindowGain = WindowGain,
+			WindowAaRange = WindowAaRange,
+			WindowMeanGlass = WindowMeanGlass,
+			WindowMeanLight = WindowMeanLight,
+			MachineRoughness = MachineRoughness,
+			MachineMetallic = MachineMetallic,
+			NeonGain = NeonGain,
+			BeaconSize = BeaconSize,
+			BeaconGain = BeaconGain,
+			BeaconBlinkSpeed = BeaconBlinkSpeed,
+			BeaconBlinkFloor = BeaconBlinkFloor,
+			BeaconBlinkPower = BeaconBlinkPower,
+			AnchorSpacing = AnchorSpacing,
+			AnchorLength = AnchorLength,
+			AnchorSegments = AnchorSegments,
+			AnchorTop = AnchorTop,
+			AnchorFadePower = AnchorFadePower,
+			AnchorPeak = AnchorPeak,
+			DustSpacing = DustSpacing,
+			DustLateralMin = DustLateralMin,
+			DustLateralMax = DustLateralMax,
+			DustHeightMin = DustHeightMin,
+			DustHeightMax = DustHeightMax,
+			DustSize = DustSize,
+			DustLow = DustLow,
+			DustMedium = DustMedium,
+			DustHigh = DustHigh
+		};
+		AddChild(Scenery);
+		CityPlan plan = Scenery.Plan;
+		GD.Print($"[Race] Scenery: buildings={plan?.Buildings.Count ?? 0} towers={plan?.Towers ?? 0} " +
+			$"tiers={plan?.Tiers.Count ?? 0} roofs={plan?.Roofs.Count ?? 0} antennas={plan?.Antennas.Count ?? 0} " +
+			$"neons={plan?.Neons.Count ?? 0} anchors={Scenery.AnchorLines} dust={Scenery.DustCount} " +
+			$"drawn={Scenery.DustDrawn} seed={Scenery.Seed}");
 	}
 }

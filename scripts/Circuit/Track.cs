@@ -522,7 +522,8 @@ void fragment() {
 			_tunnelEnvironment = new TunnelEnvironment
 			{
 				Name = "TunnelEnvironment", Environment = env, Tunnels = kitTunnels,
-				AmbientDrop = TunnelAmbientDrop, SkyDrop = TunnelSkyDrop, Sun = sun, SunDrop = sunDrop
+				AmbientDrop = TunnelAmbientDrop, SkyDrop = TunnelSkyDrop, Sun = sun, SunDrop = sunDrop,
+				FogFollowsSky = Ambience?.TunnelFogFollowsSky ?? false
 			};
 			AddChild(_tunnelEnvironment);
 		}
@@ -551,7 +552,8 @@ void fragment() {
 	}
 
 	// Una sonda alineada al marco de la pista en s, a "height" sobre el eje; solo refleja en las piezas (capa 1) y no ve
-	// las naves ni las estrellas y la lluvia (RaceWeather.Layer). Interior: sin cielo (las del túnel)
+	// las naves, las estrellas y la lluvia (RaceWeather.Layer) ni la escenografía (RaceScenery.Layer). Interior: sin cielo
+	// (las del túnel)
 	private void AddProbe(Node3D parent, string name, float s, float height, Vector3 size, bool interior, float intensity)
 	{
 		FramePoint f = Frame.At(s);
@@ -567,8 +569,32 @@ void fragment() {
 			Interior = interior,
 			ReflectionMask = TrackLightPool.KitLayer,
 			Intensity = intensity,
-			CullMask = ~(Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer | RaceWeather.Layer) & 0xFFFFFu
+			CullMask = ~(Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer | RaceWeather.Layer
+				| RaceScenery.Layer) & 0xFFFFFu
 		});
+	}
+
+	// Pieza de la losa del kit: su canto es de donde cuelgan los haces de anclaje (spec circuito-luz-ambiente, 5.2)
+	public const string SlabPieceId = "track_slab";
+
+	// Canto exterior de la losa del kit, en m del eje: la x más lejana de su módulo (manifiesto) con el escalado del
+	// anclaje Eje. Sin la losa, lo que esté más fuera de la pista y la barrera
+	public float SlabEdge()
+	{
+		foreach (KitPlacement p in KitPlacements)
+		{
+			if (p.PieceId != SlabPieceId)
+				continue;
+			TrackPieceDef def = _kitRegistry?.Find(p.PieceId);
+			if (def == null)
+				break;
+			KitManifest manifest = KitManifest.Parse(FileAccess.GetFileAsString(def.Manifest) ?? "");
+			KitManifestObject module = manifest?.Object(def.Object) ?? manifest?.ByRole(KitManifestObject.Module);
+			if (module?.Box?.Max == null || module.Box.Max.Length < 1)
+				break;
+			return module.Box.Max[0] * TrackBender.AxisScale(TrackWidth * 0.5f, manifest.ReferenceHalfWidth, manifest.Margin);
+		}
+		return Mathf.Max(TrackWidth * 0.5f, BarrierOffset);
 	}
 
 	// La pieza del túnel del kit colocada (la de tramos con KitAutoPlace.Tunnels) y sus tramos; null sin ella

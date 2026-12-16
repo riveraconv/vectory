@@ -41,6 +41,9 @@ public partial class TrackAmbience : Resource
 	[Export] public Color FogColor = new(0f, 0f, 0f);
 	[Export] public float FogBegin = 100f;        // m
 	[Export] public float FogEnd = 2000f;         // m
+	// Dentro del túnel la niebla baja como el cielo (TunnelEnvironment). Con la niebla muy cerrada (d1), si solo bajara el
+	// cielo, la ciudad vista por la boca quedaría más clara que el fondo, como invertida (decisión del usuario: solo en d1)
+	[Export] public bool TunnelFogFollowsSky = false;
 
 	[ExportGroup("Exposición")]
 	[Export] public float Exposure = 1f;

@@ -24,6 +24,7 @@ AmbientEnergy = 0.7
 FogColor = Color(0.721568627, 0.478431373, 0.243137255, 1)
 FogBegin = 60.0
 FogEnd = 1300.0
+TunnelFogFollowsSky = true
 Exposure = 0.85
 Glow = 0.45
 TrackLights = 0.45

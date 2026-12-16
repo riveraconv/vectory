@@ -1626,6 +1626,16 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido: sin medida fiable; la máquina iba cargada y hasta d2 salía unas tres veces más lento que la referencia. En tomas emparejadas, n2 en HIGH de +0,6 a +1,4 ms y n1 de +0,2 a +0,8 ms frente a d2, dentro del ruido. El usuario no ve tirones y da la etapa por buena sin repetir la medida.
 - Trampa: la lluvia cae con `vectory_time`, que solo escribe `TrackKitUniforms`; un circuito sin piezas del kit la dejaría quieta (hoy todos las tienen por la meta).
 
+## Luz base y escenografía: etapa 3, ciudad, anclajes y polvo (0.44.2)
+
+(spec `docs/circuito-luz-ambiente.md` v1.1, rama `feature/track-ambience`): hecha y validada por el usuario jugando.
+
+- Ciudad B por código (`CityGenerator`, puro, y `RaceScenery`): 900 edificios en un disco de 2,6 km centrado en la caja en planta del trazado (los 4 circuitos caben de sobra; `circuit_01`, esquina a 1.042 m), cuerpos por MultiMesh en 8 porciones con `city_facade`, máquinas y antenas aparte, balizas y polvo como cuadrados de cara a la cámara (`ambience_sprite`), neones (`city_neon`) y anclajes (`ambience_anchor`). Semilla: `TrackDefinition.CitySeed` (ya existía; fuera de la firma) o FNV-1a del id. Capa visual 15, fuera de las sondas: el suelo mojado no refleja las torres. Sin sombras propias; recibe las del sol.
+- En qué se aparta de la spec: bajo la caja + 80 m el límite de 100 m incluye máquinas y neones (edificios de 30 a 151 m, sin antenas), y cuenta la planta entera del edificio, no su centro. PARTICLES en MEDIUM deja el 75 % del polvo (la spec solo da LOW y HIGH); el recorte va por un rango repartido (`fract(i · 0,618)`), no por índice, para no quitar el final de la vuelta. Lo aditivo (balizas, anclajes, polvo) se apaga con `vectory_fog`. Ventanas, neones, balizas y polvo con los valores de la maqueta, sin calibrar (el hormigón de d2 sale casi blanco: etapa 4).
+- Decisión del usuario: en d1, dentro del túnel la luz de la niebla baja como el cielo (`TrackAmbience.TunnelFogFollowsSky`, solo en d1). Con la niebla tan cerrada, si solo bajaba el cielo la ciudad vista por la boca salía más clara que el fondo, como invertida.
+- Medido (piloto, sin vsync, 1600×900, `circuit_01`, con otros programas abiertos; con y sin escenografía alternando en la misma sesión): +0,13 a +0,29 ms de media en n2 y d2, persecución y cabina; los frames lentos y los picos, iguales con y sin.
+- Trampas: los subagentes pueden dejar archivos en CRLF (pasó con `arquitectura.md`, `RaceAmbience.cs` y un test): revisa con `file` antes del commit. Las capturas de la sonda con reloj real frenan el juego; para cazar un punto concreto del circuito, `--fixed-fps 60`.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
