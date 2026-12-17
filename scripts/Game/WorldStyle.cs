@@ -49,6 +49,22 @@ public static class WorldStyle
 		Created.Add((new WeakReference<Godot.Environment>(env), scale));
 	}
 
+	// Otra escala de glow para un entorno ya registrado (el ajuste en vivo de la atmósfera); BLOOM sigue mandando
+	public static void SetScale(Godot.Environment env, float scale)
+	{
+		if (env == null)
+			return;
+		for (int i = Created.Count - 1; i >= 0; i--)
+		{
+			if (Created[i].Env.TryGetTarget(out Godot.Environment registered) && registered == env)
+			{
+				Created[i] = (Created[i].Env, scale);
+				SetGlow(env, scale);
+				return;
+			}
+		}
+	}
+
 	// El entorno pone su propio cielo y su luz ambiente (la carrera con su ambientación)
 	public static void MarkOwnLighting(Godot.Environment env) => env?.SetMeta(SnOwnLighting, true);
 

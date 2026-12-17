@@ -217,6 +217,41 @@ public class AmbienceTests
         Assert.Equal(250f, Float(d3, "SunAzimuthDeg"));
     }
 
+    // ---- Atmósfera (spec docs/circuito-atmosfera.md, 2 y 10.1) ----
+
+    [Theory]
+    [MemberData(nameof(AmbienceIds))]
+    public void Tres_AtmosphereFieldsInRange(string id)
+    {
+        string text = ReadTres(id);
+
+        foreach (string field in new[] { "GradeContrast", "GradeSaturation", "GradeBrightness" })
+            Assert.InRange(Float(text, field), 0.5f, 1.5f);
+        Assert.InRange(Float(text, "VignetteStrength"), 0f, 0.8f);
+        Assert.InRange(Float(text, "VignetteSoftness"), 0.2f, 1f);
+        Assert.InRange(Float(text, "GrainStrength"), 0f, 0.15f);
+        Assert.InRange(Float(text, "GrainSize"), 1f, 3f);
+        Assert.InRange(Float(text, "HeightFogDensity"), 0f, 0.1f);
+        Assert.InRange(Float(text, "HeightFogHeight"), -200f, 0f);
+    }
+
+    // La luz nueva de la tabla 2.2, en unidades de la maqueta (d3 sigue con el sol × 3)
+    [Theory]
+    [InlineData("n1", 0.90f, 0.30f, 0.35f, 0.95f)]
+    [InlineData("n2", 0.95f, 0.26f, 0.08f, 1.10f)]
+    [InlineData("d1", 0.78f, 0.55f, 2.2f, 0.45f)]
+    [InlineData("d2", 0.82f, 0.60f, 3.0f, 0.22f)]
+    [InlineData("d3", 0.95f, 0.42f, 6.6f, 0.85f)]
+    public void Tres_NewLight(string id, float exposure, float ambient, float sun, float glow)
+    {
+        string text = ReadTres(id);
+
+        Assert.Equal(exposure, Float(text, "Exposure"), 1e-6f);
+        Assert.Equal(ambient, Float(text, "AmbientEnergy"), 1e-6f);
+        Assert.Equal(sun, Float(text, "SunEnergy"), 1e-6f);
+        Assert.Equal(glow, Float(text, "Glow"), 1e-6f);
+    }
+
     private sealed class FloatComparer : IEqualityComparer<float>
     {
         public bool Equals(float a, float b) => Math.Abs(a - b) < 1e-6f;

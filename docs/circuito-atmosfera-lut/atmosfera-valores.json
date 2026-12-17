@@ -1,0 +1,265 @@
+{
+ "maqueta": "VECTORY · Atmósfera",
+ "sigue_a": "circuito-luz-ambiente v1.1 (0.44.3)",
+ "godot": {
+  "exposicion": "Environment.tonemap_exposure (calibrar midiendo zonas)",
+  "ambiente": "Environment.ambient_light_energy (calibrar)",
+  "sol": "DirectionalLight3D.light_energy (calibrar)",
+  "glow": "Environment.glow_intensity (BLOOM de SETTINGS sigue mandando)",
+  "etalonaje": "Environment.adjustment_enabled = true, brillo/contraste/saturación = 1, adjustment_color_correction = LUT (Texture3D 32 cortes en horizontal). Comprobar antes con una LUT neutra que la imagen no cambia",
+  "vineta_y_grano": "capa de pantalla 1 (shader de visión túnel), debajo del HUD; tamaño del grano en píxeles de pantalla",
+  "niebla_de_altura": "Environment.fog_height (m, sobre la cota más baja del trazado del circuito) y fog_height_density; color = fog_light_color. Fórmula: max(niebla de profundidad, 1 − exp(min(0, (y − altura) · densidad)))"
+ },
+ "ambientaciones": {
+  "n1": {
+   "recurso": "n1_clear_night.tres",
+   "luz": {
+    "exposicion": {
+     "actual": 1.05,
+     "nueva": 0.9
+    },
+    "ambiente": {
+     "actual": 0.4,
+     "nueva": 0.3
+    },
+    "sol": {
+     "actual": 0.35,
+     "nueva": 0.35
+    },
+    "glow": {
+     "actual": 0.95,
+     "nueva": 0.95
+    }
+   },
+   "etalonaje": {
+    "lut": "lut_n1_clear_night.png",
+    "temperatura": -0.35,
+    "tinte": 0.05,
+    "negros": 0.035,
+    "contraste": 1.14,
+    "saturacion": 0.92,
+    "sombras": {
+     "color": "#1E3270",
+     "fuerza": 0.35
+    },
+    "luces": {
+     "color": "#FFE2C0",
+     "fuerza": 0.08
+    }
+   },
+   "vineta": {
+    "fuerza": 0.38,
+    "suavidad": 0.55
+   },
+   "grano": {
+    "fuerza": 0.045,
+    "tamano_px": 1.5
+   },
+   "niebla_de_altura": {
+    "altura_m": -45,
+    "densidad": 0.028,
+    "color": "#1D120A"
+   }
+  },
+  "n2": {
+   "recurso": "n2_rain_night.tres",
+   "luz": {
+    "exposicion": {
+     "actual": 1.1,
+     "nueva": 0.95
+    },
+    "ambiente": {
+     "actual": 0.32,
+     "nueva": 0.26
+    },
+    "sol": {
+     "actual": 0.08,
+     "nueva": 0.08
+    },
+    "glow": {
+     "actual": 1.15,
+     "nueva": 1.1
+    }
+   },
+   "etalonaje": {
+    "lut": "lut_n2_rain_night.png",
+    "temperatura": -0.45,
+    "tinte": 0,
+    "negros": 0.03,
+    "contraste": 1.12,
+    "saturacion": 0.82,
+    "sombras": {
+     "color": "#1C2A48",
+     "fuerza": 0.4
+    },
+    "luces": {
+     "color": "#D2E2FF",
+     "fuerza": 0.12
+    }
+   },
+   "vineta": {
+    "fuerza": 0.45,
+    "suavidad": 0.6
+   },
+   "grano": {
+    "fuerza": 0.06,
+    "tamano_px": 1.5
+   },
+   "niebla_de_altura": {
+    "altura_m": -30,
+    "densidad": 0.04,
+    "color": "#15161C"
+   }
+  },
+  "d1": {
+   "recurso": "d1_amber_haze.tres",
+   "luz": {
+    "exposicion": {
+     "actual": 0.85,
+     "nueva": 0.78
+    },
+    "ambiente": {
+     "actual": 0.7,
+     "nueva": 0.55
+    },
+    "sol": {
+     "actual": 2.4,
+     "nueva": 2.2
+    },
+    "glow": {
+     "actual": 0.45,
+     "nueva": 0.45
+    }
+   },
+   "etalonaje": {
+    "lut": "lut_d1_amber_haze.png",
+    "temperatura": 0.4,
+    "tinte": 0.08,
+    "negros": 0.02,
+    "contraste": 1.06,
+    "saturacion": 0.76,
+    "sombras": {
+     "color": "#4A2A14",
+     "fuerza": 0.3
+    },
+    "luces": {
+     "color": "#FFD49A",
+     "fuerza": 0.18
+    }
+   },
+   "vineta": {
+    "fuerza": 0.32,
+    "suavidad": 0.6
+   },
+   "grano": {
+    "fuerza": 0.045,
+    "tamano_px": 1.5
+   },
+   "niebla_de_altura": {
+    "altura_m": -35,
+    "densidad": 0.022,
+    "color": "#B87A3E"
+   }
+  },
+  "d2": {
+   "recurso": "d2_clear_day.tres",
+   "luz": {
+    "exposicion": {
+     "actual": 1,
+     "nueva": 0.82
+    },
+    "ambiente": {
+     "actual": 0.9,
+     "nueva": 0.6
+    },
+    "sol": {
+     "actual": 3.4,
+     "nueva": 3
+    },
+    "glow": {
+     "actual": 0.22,
+     "nueva": 0.22
+    }
+   },
+   "etalonaje": {
+    "lut": "lut_d2_clear_day.png",
+    "temperatura": 0,
+    "tinte": 0,
+    "negros": 0.018,
+    "contraste": 1.14,
+    "saturacion": 1.06,
+    "sombras": {
+     "color": "#203A60",
+     "fuerza": 0.18
+    },
+    "luces": {
+     "color": "#FFF6EA",
+     "fuerza": 0.05
+    }
+   },
+   "vineta": {
+    "fuerza": 0.22,
+    "suavidad": 0.5
+   },
+   "grano": {
+    "fuerza": 0.022,
+    "tamano_px": 1.5
+   },
+   "niebla_de_altura": {
+    "altura_m": -70,
+    "densidad": 0.012,
+    "color": "#B7D3EE"
+   }
+  },
+  "d3": {
+   "recurso": "d3_sunset.tres",
+   "luz": {
+    "exposicion": {
+     "actual": 1,
+     "nueva": 0.95
+    },
+    "ambiente": {
+     "actual": 0.5,
+     "nueva": 0.42
+    },
+    "sol": {
+     "actual": 2.2,
+     "nueva": 2.2
+    },
+    "glow": {
+     "actual": 0.8,
+     "nueva": 0.85
+    }
+   },
+   "etalonaje": {
+    "lut": "lut_d3_sunset.png",
+    "temperatura": 0.75,
+    "tinte": 0.1,
+    "negros": 0.015,
+    "contraste": 1.08,
+    "saturacion": 1.1,
+    "sombras": {
+     "color": "#4A2244",
+     "fuerza": 0.08
+    },
+    "luces": {
+     "color": "#FFA860",
+     "fuerza": 0.3
+    }
+   },
+   "vineta": {
+    "fuerza": 0.32,
+    "suavidad": 0.55
+   },
+   "grano": {
+    "fuerza": 0.035,
+    "tamano_px": 1.5
+   },
+   "niebla_de_altura": {
+    "altura_m": -50,
+    "densidad": 0.02,
+    "color": "#7A4048"
+   }
+  }
+ }
+}

@@ -119,6 +119,47 @@ public partial class RaceAmbience : Node3D
 	[Export(PropertyHint.Range, "0,1,0.01")] public float DustMedium = DustField.DefaultMedium;   // …en MEDIUM
 	[Export(PropertyHint.Range, "0,1,0.01")] public float DustHigh = DustField.DefaultHigh;       // …en HIGH
 
+	// Atmósfera (spec docs/circuito-atmosfera.md, 3): arranca con la de la ambientación (Build) y, al cambiar un valor desde
+	// el árbol remoto del editor, se aplica al momento (setter, nunca cada frame). La luz va en unidades de la maqueta, con
+	// las escalas de Ambientación; el resto se guarda para el etalonaje, la viñeta, el grano y la niebla de altura
+	[ExportGroup("Atmósfera · ajuste en vivo")]
+	[Export] public float LiveExposure { get => _live.Exposure; set { _live.Exposure = value; ApplyAtmosphere(); } }
+	[Export] public float LiveAmbientEnergy { get => _live.AmbientEnergy; set { _live.AmbientEnergy = value; ApplyAtmosphere(); } }
+	[Export] public float LiveSunEnergy { get => _live.SunEnergy; set { _live.SunEnergy = value; ApplyAtmosphere(); } }
+	[Export] public float LiveGlow { get => _live.Glow; set { _live.Glow = value; ApplyAtmosphere(); } }
+	[Export(PropertyHint.Range, "0.5,1.5,0.01")]
+	public float LiveGradeContrast { get => _live.GradeContrast; set { _live.GradeContrast = value; ApplyAtmosphere(); } }
+	[Export(PropertyHint.Range, "0.5,1.5,0.01")]
+	public float LiveGradeSaturation { get => _live.GradeSaturation; set { _live.GradeSaturation = value; ApplyAtmosphere(); } }
+	[Export(PropertyHint.Range, "0.5,1.5,0.01")]
+	public float LiveGradeBrightness { get => _live.GradeBrightness; set { _live.GradeBrightness = value; ApplyAtmosphere(); } }
+	[Export(PropertyHint.Range, "0,0.8,0.01")]
+	public float LiveVignetteStrength { get => _live.VignetteStrength; set { _live.VignetteStrength = value; ApplyAtmosphere(); } }
+	[Export(PropertyHint.Range, "0.2,1,0.01")]
+	public float LiveVignetteSoftness { get => _live.VignetteSoftness; set { _live.VignetteSoftness = value; ApplyAtmosphere(); } }
+	[Export(PropertyHint.Range, "0,0.15,0.001")]
+	public float LiveGrainStrength { get => _live.GrainStrength; set { _live.GrainStrength = value; ApplyAtmosphere(); } }
+	[Export(PropertyHint.Range, "1,3,0.1")]
+	public float LiveGrainSize { get => _live.GrainSize; set { _live.GrainSize = value; ApplyAtmosphere(); } }
+	[Export(PropertyHint.Range, "-200,0,1")]
+	public float LiveHeightFogHeight { get => _live.HeightFogHeight; set { _live.HeightFogHeight = value; ApplyAtmosphere(); } }
+	[Export(PropertyHint.Range, "0,0.1,0.001")]
+	public float LiveHeightFogDensity { get => _live.HeightFogDensity; set { _live.HeightFogDensity = value; ApplyAtmosphere(); } }
+
+	private AtmosphereValues _live;
+	private string _ambienceId;   // null sin ambientación: no hay atmósfera que aplicar
+	private AtmosphereCompare _compare;
+
+	// Modo de comparar de F3 (solo depuración, AtmosphereDebug); null, se ve el ajuste en vivo tal cual
+	public AtmosphereCompare Compare
+	{
+		get => _compare;
+		set { _compare = value; ApplyAtmosphere(); }
+	}
+
+	// La línea de F11 con los valores en vivo; null sin ambientación
+	public string AtmosphereDumpLine() => _ambienceId == null ? null : _live.DumpLine(_ambienceId);
+
 	// Sol o luna de la carrera (null sin ambientación)
 	public DirectionalLight3D Sun { get; private set; }
 
@@ -139,6 +180,9 @@ public partial class RaceAmbience : Node3D
 			AddChild(World);
 			return World;
 		}
+
+		_live = AtmosphereOf(a);
+		_ambienceId = a.Id;
 
 		System.Numerics.Vector3 d = AmbienceLighting.SunDirection(a.SunElevationDeg, a.SunAzimuthDeg);
 		var toSun = new Vector3(d.X, d.Y, d.Z);
@@ -162,14 +206,10 @@ public partial class RaceAmbience : Node3D
 		env.Sky = new Sky { SkyMaterial = material, RadianceSize = RadianceSize, ProcessMode = SkyProcessMode };
 		env.ReflectedLightSource = Godot.Environment.ReflectionSource.Sky;
 		env.AmbientLightSource = Godot.Environment.AmbientSource.Sky;
-		// Godot mezcla color × energía y cielo × energía con la contribución del cielo: para tener cielo × SkyAmbient más
-		// el hemisferio × AmbientEnergy × HemisphereScale, energía = la suma y contribución = cielo / energía (4.2)
+		// Color del hemisferio; la energía y la contribución del cielo, en SetAmbientEnergy (4.2)
 		Color ambient = a.AmbientSky.SrgbToLinear().Lerp(a.AmbientGround.SrgbToLinear(), AmbientGroundMix).LinearToSrgb();
 		env.AmbientLightColor = new Color(ambient.R, ambient.G, ambient.B);
-		float hemisphere = Mathf.Max(0f, a.AmbientEnergy * HemisphereScale);
-		float energy = Mathf.Max(SkyAmbient + hemisphere, 1e-4f);
-		env.AmbientLightEnergy = energy;
-		env.AmbientLightSkyContribution = Mathf.Clamp(SkyAmbient / energy, 0f, 1f);
+		SetAmbientEnergy(env, _live.AmbientEnergy);
 
 		// Niebla de profundidad, lineal como la de la maqueta, sin tocar el cielo (4.3)
 		env.FogEnabled = true;
@@ -186,10 +226,10 @@ public partial class RaceAmbience : Node3D
 
 		env.TonemapMode = Tonemap;
 		bool aces = Tonemap == Godot.Environment.ToneMapper.Aces;
-		env.TonemapExposure = a.Exposure * ExposureScale * (aces ? AcesExposureScale : 1f);
+		env.TonemapExposure = TonemapExposureOf(_live.Exposure);
 		env.TonemapWhite = aces ? AcesWhite : TonemapWhite;
 
-		WorldStyle.Register(env, a.Glow * GlowScale);
+		WorldStyle.Register(env, _live.Glow * GlowScale);
 		WorldStyle.MarkOwnLighting(env);
 
 		World = new WorldEnvironment { Name = "WorldEnvironment", Environment = env };
@@ -199,7 +239,7 @@ public partial class RaceAmbience : Node3D
 		{
 			Name = "Sun",
 			LightColor = a.SunColor,
-			LightEnergy = a.SunEnergy * SunEnergyScale,
+			LightEnergy = _live.SunEnergy * SunEnergyScale,
 			// Pista, kit, túnel y lo que venga; los cascos y las cabinas siguen con su HullLightRig (3.2)
 			LightCullMask = ~(Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer) & 0xFFFFFu,
 			ShadowEnabled = SunShadows,
@@ -222,6 +262,60 @@ public partial class RaceAmbience : Node3D
 		GD.Print($"[Race] Ambience environment: {a.Id} tonemap={Tonemap} exposure={env.TonemapExposure:F2} " +
 			$"sun={Sun.LightEnergy:F2} ambient={env.AmbientLightEnergy:F2}");
 		return World;
+	}
+
+	// Los valores de la atmósfera de la ambientación, para arrancar el ajuste en vivo
+	private static AtmosphereValues AtmosphereOf(TrackAmbience a) => new()
+	{
+		Exposure = a.Exposure,
+		AmbientEnergy = a.AmbientEnergy,
+		SunEnergy = a.SunEnergy,
+		Glow = a.Glow,
+		GradeContrast = a.GradeContrast,
+		GradeSaturation = a.GradeSaturation,
+		GradeBrightness = a.GradeBrightness,
+		VignetteStrength = a.VignetteStrength,
+		VignetteSoftness = a.VignetteSoftness,
+		GrainStrength = a.GrainStrength,
+		GrainSize = a.GrainSize,
+		HeightFogHeight = a.HeightFogHeight,
+		HeightFogDensity = a.HeightFogDensity
+	};
+
+	// Exposición de Godot para una de la maqueta (con ACES, la escala de calibrado)
+	private float TonemapExposureOf(float exposure) =>
+		exposure * ExposureScale * (Tonemap == Godot.Environment.ToneMapper.Aces ? AcesExposureScale : 1f);
+
+	// Godot mezcla color × energía y cielo × energía con la contribución del cielo: para tener cielo × SkyAmbient más
+	// el hemisferio × AmbientEnergy × HemisphereScale, energía = la suma y contribución = cielo / energía (4.2)
+	private void SetAmbientEnergy(Godot.Environment env, float ambientEnergy)
+	{
+		float hemisphere = Mathf.Max(0f, ambientEnergy * HemisphereScale);
+		float energy = Mathf.Max(SkyAmbient + hemisphere, 1e-4f);
+		env.AmbientLightEnergy = energy;
+		env.AmbientLightSkyContribution = Mathf.Clamp(SkyAmbient / energy, 0f, 1f);
+	}
+
+	// Lo que se ve de la atmósfera: el ajuste en vivo o, con el modo de comparar, lo que pida (luz de antes, capas
+	// apagadas). Al montar, al cambiar un valor en vivo y con F3; nunca cada frame. Dentro del túnel, TunnelEnvironment
+	// toma el ambiente y el sol escritos aquí como su base nueva y los sigue bajando desde ellos
+	public void ApplyAtmosphere()
+	{
+		Godot.Environment env = World?.Environment;
+		if (_ambienceId == null || env == null || Sun == null || !IsInstanceValid(env) || !IsInstanceValid(Sun))
+			return;
+		AtmosphereShown shown = AtmosphereShown.All(_live);
+		if (_compare != null)
+		{
+			AtmosphereLight? baseline = AtmosphereBaseline.TryGet(_ambienceId, out AtmosphereLight before) ? before : null;
+			shown = _compare.Resolve(_live, baseline);
+		}
+		// Luz (etapa 1). Las etapas 2 a 4 toman de shown la LUT (OwnLut, Grade*), la viñeta, el grano y la niebla de altura
+		AtmosphereValues v = shown.Values;
+		env.TonemapExposure = TonemapExposureOf(v.Exposure);
+		SetAmbientEnergy(env, v.AmbientEnergy);
+		Sun.LightEnergy = v.SunEnergy * SunEnergyScale;
+		WorldStyle.SetScale(env, v.Glow * GlowScale);
 	}
 
 	// Estrellas y lluvia (5.4), solo si la ambientación lleva alguna

@@ -438,6 +438,8 @@ public partial class Main : Node3D
 			testShips.Setup(_raceShips, _player, _track);
 			testShips.CountChanged += tuningPanel.SetTestShipCount;
 			tuningPanel.SetTestShipCount(testShips.Count);
+			// Modo de comparar la atmósfera (F3) y su volcado con F11: después del panel, para recibir F11 antes que él
+			AddChild(new AtmosphereDebug { Name = "AtmosphereDebug", Ambience = _ambience });
 		}
 	}
 

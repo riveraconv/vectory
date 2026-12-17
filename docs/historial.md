@@ -1647,6 +1647,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Trampa: comparar con la maqueta a otra resolución engaña: con su lienzo más pequeño las ventanas pasan antes a la media (fwidth) y la fachada se ve como un gris azulado uniforme.
 - Cierre de la spec: `escenografia.md` obsoleta, catálogo «En el juego», `selector-circuito.md` 1.1 con la fila CONDITIONS.
 
+## Atmósfera: etapas 0 y 1, inventario, exposición y ambiente (0.45.0)
+
+(spec `docs/circuito-atmosfera.md` v1.0, rama `feature/track-atmosphere`): hecha y validada por el usuario jugando.
+
+- Luz «nueva» de la tabla 2.2 en los 5 `.tres`, con las escalas de siempre. Campos nuevos de `TrackAmbience` (grupo «Atmósfera») con fuerza y densidad a 0 y la LUT sin asignar hasta sus etapas; suavidad de viñeta, tamaño de grano y altura de niebla ya con los de la tabla. F3 / Mayúsculas + F3 (`AtmosphereCompare`, `AtmosphereBaseline`, `AtmosphereDebug`), ajuste en vivo en `RaceAmbience` y `WorldStyle.SetScale` para el glow. Decisiones técnicas: al volver a NUEVA no queda ninguna capa apagada; Mayúsculas + F3 en ACTUAL no hace nada; el texto sale tras el primer F3.
+- Inventario: la niebla de altura de Godot va también en modo profundidad, con la fórmula de la spec (fuera del `if` del modo); no hay que recalibrar. Los 7 shaders con `vectory_fog` llevan cada uno su copia de `fog_keep` (ningún `.gdshaderinc`). El `ColorRect` de TUNNEL VISION no se oculta nunca: la lectura de pantalla ya se paga hoy.
+- Barrera de d2 (persecución, cara iluminada, luminancia lineal apagando una cosa cada vez): sol 28 %, reflejo del cielo 25–30 %, ambiente 12–16 %, luces de pista 13 %, SSIL ≈ 0 (apagado, +3 %), sondas de reflejo 0. Bajar `AmbientEnergy` mueve poco (el 1 del ambiente del cielo domina, como en la maqueta, que solo toca el hemisferio); lo que baja la barrera es la exposición: −24 % con la luz nueva.
+- LUT: Godot lee la LUT 3D con la coordenada tal cual, sin medio texel de margen, en sRGB recortado y después del tonemap (como la maqueta). Con las PNG de la spec (texel k = k/31) la neutra cambia hasta 4/255 casi en toda la imagen. Decisión del usuario: LUT de 32 con el script corregido a (k + 0,5)/32; la neutra pasa en d2 y en n1 solo sube los negros por debajo de 4/255 (las LUT reales no lo notan: hunden los negros). Así, la LUT real cuadra con la función de la maqueta: d2 a 2/255 en el 99,9 %, n1 hasta 8/255. Orientación de la tira correcta (prueba R↔B: el cielo de d2 sale naranja). Importar sin pérdidas y sin mipmaps (por defecto, Lossy).
+- Medido, referencia (sin vsync, piloto, `circuit_01`, dos tomas de 20 s; las capturas salen a 2560×1440 por el escalado de Windows): persecución 2,64–2,73 ms y cabina 4,34–4,37 ms de media en n2 y d2, con 1–3 frames de más de 8,3 ms y 0–2 de más de 16,7 por toma.
+- Trampas: `RenderingServer.GlobalShaderParameterGet` no vale fuera del editor (da error y no devuelve el valor). La tecla C simulada con `InputEventAction` no llega a `Player._UnhandledKeyInput`: hace falta un `InputEventKey`, y la vista inicial sale de los ajustes. Pillow está en el site del usuario: con `python -I` no se encuentra. Al salir, «7 RIDs of type Texture were leaked» ya salía antes de esta spec.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -71,4 +71,19 @@ public partial class TrackAmbience : Resource
 	[Export] public bool Stars = false;
 	[Export] public bool Rain = false;
 	[Export] public bool Wet = false;
+
+	// Capa de atmósfera (spec docs/circuito-atmosfera.md, 2.1). La luz son Exposure, AmbientEnergy, SunEnergy y Glow, de
+	// arriba; esto va encima: etalonaje, viñeta, grano y niebla de altura
+	[ExportGroup("Atmósfera")]
+	[Export] public Texture3D ColorLut;           // LUT de 32 × 32 × 32 (sección 5); sin ella, la neutra
+	// Retoques finos de Godot sobre la LUT (adjustment_contrast, _saturation, _brightness); 1 = todo en la LUT
+	[Export(PropertyHint.Range, "0.5,1.5,0.01")] public float GradeContrast = 1f;
+	[Export(PropertyHint.Range, "0.5,1.5,0.01")] public float GradeSaturation = 1f;
+	[Export(PropertyHint.Range, "0.5,1.5,0.01")] public float GradeBrightness = 1f;
+	[Export(PropertyHint.Range, "0,0.8,0.01")] public float VignetteStrength = 0f;
+	[Export(PropertyHint.Range, "0.2,1,0.01")] public float VignetteSoftness = 0.55f;
+	[Export(PropertyHint.Range, "0,0.15,0.001")] public float GrainStrength = 0f;
+	[Export(PropertyHint.Range, "1,3,0.1")] public float GrainSize = 1.5f;        // px de pantalla
+	[Export(PropertyHint.Range, "-200,0,1")] public float HeightFogHeight = -50f;  // m respecto a la cota más baja del trazado
+	[Export(PropertyHint.Range, "0,0.1,0.001")] public float HeightFogDensity = 0f;   // 0 = sin niebla de altura
 }
