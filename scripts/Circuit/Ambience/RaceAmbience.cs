@@ -15,6 +15,8 @@ namespace Vectory.Circuit;
 public partial class RaceAmbience : Node3D
 {
 	public const string SkyShaderPath = "res://shaders/ambience_sky.gdshader";
+	// LUT identidad (tools/make_atmosphere_luts.py --neutral): la de ACTUAL y «NO LUT», y la de una ambientación sin LUT
+	public const string NeutralLutPath = "res://circuits/ambience/lut/lut_neutral.png";
 
 	private static readonly StringName SnSkyTop = "sky_top";
 	private static readonly StringName SnSkyHorizon = "sky_horizon";
@@ -121,34 +123,112 @@ public partial class RaceAmbience : Node3D
 
 	// Atmósfera (spec docs/circuito-atmosfera.md, 3): arranca con la de la ambientación (Build) y, al cambiar un valor desde
 	// el árbol remoto del editor, se aplica al momento (setter, nunca cada frame). La luz va en unidades de la maqueta, con
-	// las escalas de Ambientación; el resto se guarda para el etalonaje, la viñeta, el grano y la niebla de altura
-	[ExportGroup("Atmósfera · ajuste en vivo")]
-	[Export] public float LiveExposure { get => _live.Exposure; set { _live.Exposure = value; ApplyAtmosphere(); } }
-	[Export] public float LiveAmbientEnergy { get => _live.AmbientEnergy; set { _live.AmbientEnergy = value; ApplyAtmosphere(); } }
-	[Export] public float LiveSunEnergy { get => _live.SunEnergy; set { _live.SunEnergy = value; ApplyAtmosphere(); } }
-	[Export] public float LiveGlow { get => _live.Glow; set { _live.Glow = value; ApplyAtmosphere(); } }
-	[Export(PropertyHint.Range, "0.5,1.5,0.01")]
+	// las escalas de Ambientación; el resto se guarda para el etalonaje, la viñeta, el grano y la niebla de altura.
+	// No son [Export]: los declara _GetPropertyList solo con el juego en marcha (uso Editor, sin Storage), para que el
+	// Inspector local no los enseñe ni la escena los guarde (el script no es [Tool]; antes Main.tscn se quedaba con ellos)
+	public float LiveExposure { get => _live.Exposure; set { _live.Exposure = value; ApplyAtmosphere(); } }
+	public float LiveAmbientEnergy { get => _live.AmbientEnergy; set { _live.AmbientEnergy = value; ApplyAtmosphere(); } }
+	public float LiveSunEnergy { get => _live.SunEnergy; set { _live.SunEnergy = value; ApplyAtmosphere(); } }
+	public float LiveGlow { get => _live.Glow; set { _live.Glow = value; ApplyAtmosphere(); } }
 	public float LiveGradeContrast { get => _live.GradeContrast; set { _live.GradeContrast = value; ApplyAtmosphere(); } }
-	[Export(PropertyHint.Range, "0.5,1.5,0.01")]
 	public float LiveGradeSaturation { get => _live.GradeSaturation; set { _live.GradeSaturation = value; ApplyAtmosphere(); } }
-	[Export(PropertyHint.Range, "0.5,1.5,0.01")]
 	public float LiveGradeBrightness { get => _live.GradeBrightness; set { _live.GradeBrightness = value; ApplyAtmosphere(); } }
-	[Export(PropertyHint.Range, "0,0.8,0.01")]
 	public float LiveVignetteStrength { get => _live.VignetteStrength; set { _live.VignetteStrength = value; ApplyAtmosphere(); } }
-	[Export(PropertyHint.Range, "0.2,1,0.01")]
 	public float LiveVignetteSoftness { get => _live.VignetteSoftness; set { _live.VignetteSoftness = value; ApplyAtmosphere(); } }
-	[Export(PropertyHint.Range, "0,0.15,0.001")]
 	public float LiveGrainStrength { get => _live.GrainStrength; set { _live.GrainStrength = value; ApplyAtmosphere(); } }
-	[Export(PropertyHint.Range, "1,3,0.1")]
 	public float LiveGrainSize { get => _live.GrainSize; set { _live.GrainSize = value; ApplyAtmosphere(); } }
-	[Export(PropertyHint.Range, "-200,0,1")]
 	public float LiveHeightFogHeight { get => _live.HeightFogHeight; set { _live.HeightFogHeight = value; ApplyAtmosphere(); } }
-	[Export(PropertyHint.Range, "0,0.1,0.001")]
 	public float LiveHeightFogDensity { get => _live.HeightFogDensity; set { _live.HeightFogDensity = value; ApplyAtmosphere(); } }
+
+	private const string LiveGroup = "Atmósfera · ajuste en vivo";
+	private static readonly StringName SnLiveExposure = "LiveExposure";
+	private static readonly StringName SnLiveAmbientEnergy = "LiveAmbientEnergy";
+	private static readonly StringName SnLiveSunEnergy = "LiveSunEnergy";
+	private static readonly StringName SnLiveGlow = "LiveGlow";
+	private static readonly StringName SnLiveGradeContrast = "LiveGradeContrast";
+	private static readonly StringName SnLiveGradeSaturation = "LiveGradeSaturation";
+	private static readonly StringName SnLiveGradeBrightness = "LiveGradeBrightness";
+	private static readonly StringName SnLiveVignetteStrength = "LiveVignetteStrength";
+	private static readonly StringName SnLiveVignetteSoftness = "LiveVignetteSoftness";
+	private static readonly StringName SnLiveGrainStrength = "LiveGrainStrength";
+	private static readonly StringName SnLiveGrainSize = "LiveGrainSize";
+	private static readonly StringName SnLiveHeightFogHeight = "LiveHeightFogHeight";
+	private static readonly StringName SnLiveHeightFogDensity = "LiveHeightFogDensity";
+
+	public override Godot.Collections.Array<Godot.Collections.Dictionary> _GetPropertyList()
+	{
+		var list = new Godot.Collections.Array<Godot.Collections.Dictionary>
+		{
+			new() { { "name", LiveGroup }, { "type", (int)Variant.Type.Nil }, { "usage", (int)PropertyUsageFlags.Group }, { "hint_string", "" } }
+		};
+		list.Add(LiveProperty(SnLiveExposure, PropertyHint.None, ""));
+		list.Add(LiveProperty(SnLiveAmbientEnergy, PropertyHint.None, ""));
+		list.Add(LiveProperty(SnLiveSunEnergy, PropertyHint.None, ""));
+		list.Add(LiveProperty(SnLiveGlow, PropertyHint.None, ""));
+		list.Add(LiveProperty(SnLiveGradeContrast, PropertyHint.Range, "0.5,1.5,0.01"));
+		list.Add(LiveProperty(SnLiveGradeSaturation, PropertyHint.Range, "0.5,1.5,0.01"));
+		list.Add(LiveProperty(SnLiveGradeBrightness, PropertyHint.Range, "0.5,1.5,0.01"));
+		list.Add(LiveProperty(SnLiveVignetteStrength, PropertyHint.Range, "0,0.8,0.01"));
+		list.Add(LiveProperty(SnLiveVignetteSoftness, PropertyHint.Range, "0.2,1,0.01"));
+		list.Add(LiveProperty(SnLiveGrainStrength, PropertyHint.Range, "0,0.15,0.001"));
+		list.Add(LiveProperty(SnLiveGrainSize, PropertyHint.Range, "1,3,0.1"));
+		list.Add(LiveProperty(SnLiveHeightFogHeight, PropertyHint.Range, "-200,0,1"));
+		list.Add(LiveProperty(SnLiveHeightFogDensity, PropertyHint.Range, "0,0.1,0.001"));
+		return list;
+	}
+
+	private static Godot.Collections.Dictionary LiveProperty(StringName name, PropertyHint hint, string hintString)
+	{
+		return new Godot.Collections.Dictionary
+		{
+			{ "name", name }, { "type", (int)Variant.Type.Float }, { "hint", (int)hint },
+			{ "hint_string", hintString }, { "usage", (int)PropertyUsageFlags.Editor }
+		};
+	}
+
+	public override Variant _Get(StringName property)
+	{
+		if (property == SnLiveExposure) return LiveExposure;
+		else if (property == SnLiveAmbientEnergy) return LiveAmbientEnergy;
+		else if (property == SnLiveSunEnergy) return LiveSunEnergy;
+		else if (property == SnLiveGlow) return LiveGlow;
+		else if (property == SnLiveGradeContrast) return LiveGradeContrast;
+		else if (property == SnLiveGradeSaturation) return LiveGradeSaturation;
+		else if (property == SnLiveGradeBrightness) return LiveGradeBrightness;
+		else if (property == SnLiveVignetteStrength) return LiveVignetteStrength;
+		else if (property == SnLiveVignetteSoftness) return LiveVignetteSoftness;
+		else if (property == SnLiveGrainStrength) return LiveGrainStrength;
+		else if (property == SnLiveGrainSize) return LiveGrainSize;
+		else if (property == SnLiveHeightFogHeight) return LiveHeightFogHeight;
+		else if (property == SnLiveHeightFogDensity) return LiveHeightFogDensity;
+		return default;
+	}
+
+	public override bool _Set(StringName property, Variant value)
+	{
+		if (property == SnLiveExposure) LiveExposure = value.AsSingle();
+		else if (property == SnLiveAmbientEnergy) LiveAmbientEnergy = value.AsSingle();
+		else if (property == SnLiveSunEnergy) LiveSunEnergy = value.AsSingle();
+		else if (property == SnLiveGlow) LiveGlow = value.AsSingle();
+		else if (property == SnLiveGradeContrast) LiveGradeContrast = value.AsSingle();
+		else if (property == SnLiveGradeSaturation) LiveGradeSaturation = value.AsSingle();
+		else if (property == SnLiveGradeBrightness) LiveGradeBrightness = value.AsSingle();
+		else if (property == SnLiveVignetteStrength) LiveVignetteStrength = value.AsSingle();
+		else if (property == SnLiveVignetteSoftness) LiveVignetteSoftness = value.AsSingle();
+		else if (property == SnLiveGrainStrength) LiveGrainStrength = value.AsSingle();
+		else if (property == SnLiveGrainSize) LiveGrainSize = value.AsSingle();
+		else if (property == SnLiveHeightFogHeight) LiveHeightFogHeight = value.AsSingle();
+		else if (property == SnLiveHeightFogDensity) LiveHeightFogDensity = value.AsSingle();
+		else return false;
+		return true;
+	}
 
 	private AtmosphereValues _live;
 	private string _ambienceId;   // null sin ambientación: no hay atmósfera que aplicar
 	private AtmosphereCompare _compare;
+	private Texture3D _ownLut;       // la LUT de la ambientación (la neutra si no lleva)
+	private Texture3D _neutralLut;   // cargada una vez al montar
+	private Godot.Environment _cockpitEnvironment;   // el de la cabina 3D que se ve, con el mismo etalonaje (5.3)
 
 	// Modo de comparar de F3 (solo depuración, AtmosphereDebug); null, se ve el ajuste en vivo tal cual
 	public AtmosphereCompare Compare
@@ -183,6 +263,8 @@ public partial class RaceAmbience : Node3D
 
 		_live = AtmosphereOf(a);
 		_ambienceId = a.Id;
+		_neutralLut = GD.Load<Texture3D>(NeutralLutPath);
+		_ownLut = a.ColorLut ?? _neutralLut;
 
 		System.Numerics.Vector3 d = AmbienceLighting.SunDirection(a.SunElevationDeg, a.SunAzimuthDeg);
 		var toSun = new Vector3(d.X, d.Y, d.Z);
@@ -229,6 +311,11 @@ public partial class RaceAmbience : Node3D
 		env.TonemapExposure = TonemapExposureOf(_live.Exposure);
 		env.TonemapWhite = aces ? AcesWhite : TonemapWhite;
 
+		// Etalonaje (spec docs/circuito-atmosfera.md, 5.2): siempre puesto desde el montaje, después del tonemap. En carrera
+		// solo cambian la LUT (la propia o la neutra) y los Grade*, nunca adjustment_enabled: sería otro shader
+		env.AdjustmentEnabled = true;
+		SetGrade(env, _ownLut, _live.GradeContrast, _live.GradeSaturation, _live.GradeBrightness);
+
 		WorldStyle.Register(env, _live.Glow * GlowScale);
 		WorldStyle.MarkOwnLighting(env);
 
@@ -260,7 +347,8 @@ public partial class RaceAmbience : Node3D
 		BuildWeather(a);
 
 		GD.Print($"[Race] Ambience environment: {a.Id} tonemap={Tonemap} exposure={env.TonemapExposure:F2} " +
-			$"sun={Sun.LightEnergy:F2} ambient={env.AmbientLightEnergy:F2}");
+			$"sun={Sun.LightEnergy:F2} ambient={env.AmbientLightEnergy:F2} " +
+			$"lut={(a.ColorLut != null ? a.ColorLut.ResourcePath.GetFile() : "neutral")}");
 		return World;
 	}
 
@@ -286,6 +374,15 @@ public partial class RaceAmbience : Node3D
 	private float TonemapExposureOf(float exposure) =>
 		exposure * ExposureScale * (Tonemap == Godot.Environment.ToneMapper.Aces ? AcesExposureScale : 1f);
 
+	// LUT y retoques finos de Godot sobre ella (adjustment_contrast, _saturation, _brightness)
+	private static void SetGrade(Godot.Environment env, Texture3D lut, float contrast, float saturation, float brightness)
+	{
+		env.AdjustmentColorCorrection = lut;
+		env.AdjustmentContrast = contrast;
+		env.AdjustmentSaturation = saturation;
+		env.AdjustmentBrightness = brightness;
+	}
+
 	// Godot mezcla color × energía y cielo × energía con la contribución del cielo: para tener cielo × SkyAmbient más
 	// el hemisferio × AmbientEnergy × HemisphereScale, energía = la suma y contribución = cielo / energía (4.2)
 	private void SetAmbientEnergy(Godot.Environment env, float ambientEnergy)
@@ -310,12 +407,33 @@ public partial class RaceAmbience : Node3D
 			AtmosphereLight? baseline = AtmosphereBaseline.TryGet(_ambienceId, out AtmosphereLight before) ? before : null;
 			shown = _compare.Resolve(_live, baseline);
 		}
-		// Luz (etapa 1). Las etapas 2 a 4 toman de shown la LUT (OwnLut, Grade*), la viñeta, el grano y la niebla de altura
+		// Luz (etapa 1) y etalonaje (etapa 2; con «NO LUT» o ACTUAL, la neutra y Grade* a 1). Las etapas 3 y 4 toman de
+		// shown la viñeta, el grano y la niebla de altura
 		AtmosphereValues v = shown.Values;
 		env.TonemapExposure = TonemapExposureOf(v.Exposure);
 		SetAmbientEnergy(env, v.AmbientEnergy);
 		Sun.LightEnergy = v.SunEnergy * SunEnergyScale;
 		WorldStyle.SetScale(env, v.Glow * GlowScale);
+		Texture3D lut = shown.OwnLut ? _ownLut : _neutralLut;
+		SetGrade(env, lut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
+		if (_cockpitEnvironment != null && IsInstanceValid(_cockpitEnvironment))
+			SetGrade(_cockpitEnvironment, lut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
+	}
+
+	// La cabina 3D lleva el mismo etalonaje que la carrera (spec docs/circuito-atmosfera.md, 5.3, opción A): su entorno
+	// queda con adjustment_enabled para siempre (nunca se apaga: sería otro shader) y sigue lo que aplique
+	// ApplyAtmosphere (la LUT propia o la neutra, los Grade* en vivo). Solo uno, el de la cabina que se ve: al cambiar
+	// de nave se suelta el anterior, que se queda parado con el último etalonaje y se pone al día si se vuelve a él.
+	// Al montar y al cambiar de nave o de cámara, nunca cada frame. Sin ambientación, la cabina no se toca
+	public void SetCockpitEnvironment(Godot.Environment env)
+	{
+		if (_ambienceId == null || env == _cockpitEnvironment)
+			return;
+		_cockpitEnvironment = env;
+		if (env == null)
+			return;
+		env.AdjustmentEnabled = true;
+		ApplyAtmosphere();
 	}
 
 	// Estrellas y lluvia (5.4), solo si la ambientación lleva alguna

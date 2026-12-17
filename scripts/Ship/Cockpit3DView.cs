@@ -123,6 +123,9 @@ public partial class Cockpit3DView : CanvasLayer
 	private OmniLight3D _sparkRearLow;
 	private OmniLight3D _sparkFront;
 	private Godot.Environment _environment;
+	// El de la pasada de la copia del morro: gemelo del de la cabina y sin etalonaje (spec docs/circuito-atmosfera.md,
+	// 5.3); el casco 3D lo cambia por el suyo al pintar la copia (ShipHull3D.ApplyNoseEnvironment)
+	private Godot.Environment _noseEnvironment;
 	private Cockpit3DSettings _settings;
 
 	private SubViewport _leftViewport;
@@ -172,6 +175,10 @@ public partial class Cockpit3DView : CanvasLayer
 
 	// Copia del morro del casco que lleva el modelo; la pinta el casco 3D (ShipHull3D.SetNoseCopy). Null sin copia.
 	public HullNoseCopy NoseCopy { get; private set; }
+
+	// Entorno de la cámara de la cabina, el que lleva el etalonaje de la carrera (RaceAmbience.SetCockpitEnvironment).
+	// Null hasta montarse
+	public Godot.Environment SceneEnvironment => _environment;
 
 	// 0xRRGGBB a color de Godot
 	public static Color ToColor(uint rgb, float alpha = 1f)
@@ -279,17 +286,24 @@ public partial class Cockpit3DView : CanvasLayer
 			material.Clearcoat = coat * s.Clearcoat;
 		foreach (StandardMaterial3D material in _carbon)
 			material.MetallicSpecular = s.CarbonSpecular;
-		_environment.BackgroundEnergyMultiplier = s.Reflections;
-		for (int level = 0; level < GlowWideLevels.Length; level++)
-			_environment.SetGlowLevel(level, GlowWideLevels[level] * s.GlowWide + GlowNarrowLevels[level]);
+		ApplyEnvironment(_environment, s);
+		ApplyEnvironment(_noseEnvironment, s);
 		_key.LightEnergy = s.KeyEnergy * _layout.Scene.KeyFactor;
 		_lamp.LightEnergy = s.LampEnergy * _layout.Scene.LampFactor;
-		_environment.AmbientLightEnergy = s.AmbientEnergy;
-		_environment.GlowIntensity = s.GlowIntensity;
-		_environment.GlowStrength = s.GlowStrength;
-		_environment.GlowHdrThreshold = s.GlowThreshold;
 		foreach (StandardMaterial3D material in _screenMaterials)
 			material.AlbedoColor = ScreenTint(s.ScreenBrightness);
+	}
+
+	// Lo que los ajustes cambian del entorno: el de la cabina y el de la copia del morro, iguales
+	private static void ApplyEnvironment(Godot.Environment env, in Cockpit3DSettings s)
+	{
+		env.BackgroundEnergyMultiplier = s.Reflections;
+		for (int level = 0; level < GlowWideLevels.Length; level++)
+			env.SetGlowLevel(level, GlowWideLevels[level] * s.GlowWide + GlowNarrowLevels[level]);
+		env.AmbientLightEnergy = s.AmbientEnergy;
+		env.GlowIntensity = s.GlowIntensity;
+		env.GlowStrength = s.GlowStrength;
+		env.GlowHdrThreshold = s.GlowThreshold;
 	}
 
 	// El radar y el minimapa: su lógica es la de siempre; aquí solo cambian el tamaño y la paleta (spec, 6.3). Sin
@@ -562,24 +576,13 @@ public partial class Cockpit3DView : CanvasLayer
 		AddChild(_viewport);
 		FitToWindow();
 
-		_environment = new Godot.Environment
+		// Los dos comparten el cielo: un solo mapa de reflejos, como cuando compartían el entorno
+		var sky = new Sky
 		{
-			BackgroundMode = Godot.Environment.BGMode.Sky,
-			Sky = new Sky
-			{
-				SkyMaterial = new PanoramaSkyMaterial { Panorama = GD.Load<Texture2D>(_profile.EnvironmentPath) }
-			},
-			// El centro del panorama mira a −Z del prototipo y en Godot el centro de la imagen cae en +Z
-			SkyRotation = new Vector3(0f, Mathf.Pi, 0f),
-			ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-			AmbientLightSource = Godot.Environment.AmbientSource.Color,
-			AmbientLightColor = AmbientColor(_layout.Scene),
-			TonemapMode = Godot.Environment.ToneMapper.Aces,
-			TonemapExposure = TonemapExposure,
-			GlowEnabled = true,
-			GlowBloom = 0f,
-			GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive
+			SkyMaterial = new PanoramaSkyMaterial { Panorama = GD.Load<Texture2D>(_profile.EnvironmentPath) }
 		};
+		_environment = NewEnvironment(sky);
+		_noseEnvironment = NewEnvironment(sky);
 
 		_camera = new Camera3D
 		{
@@ -612,13 +615,34 @@ public partial class Cockpit3DView : CanvasLayer
 			Name = "NoseCamera",
 			Near = NearPlane,
 			Far = FarPlane,
-			Environment = _environment,
+			Environment = _noseEnvironment,
 			Current = true,
 			Rotation = _camera.Rotation,
 			CullMask = NoseLayer
 		};
 		_noseViewport.AddChild(_noseCamera);
 		FitToWindow();
+	}
+
+	// El entorno del prototipo: el panorama de la nave para fondo y reflejos, ambiente de color, ACES y glow en suma.
+	// Uno para la cabina y otro igual para la copia del morro (lo demás lo pone Apply en los dos)
+	private Godot.Environment NewEnvironment(Sky sky)
+	{
+		return new Godot.Environment
+		{
+			BackgroundMode = Godot.Environment.BGMode.Sky,
+			Sky = sky,
+			// El centro del panorama mira a −Z del prototipo y en Godot el centro de la imagen cae en +Z
+			SkyRotation = new Vector3(0f, Mathf.Pi, 0f),
+			ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
+			AmbientLightSource = Godot.Environment.AmbientSource.Color,
+			AmbientLightColor = AmbientColor(_layout.Scene),
+			TonemapMode = Godot.Environment.ToneMapper.Aces,
+			TonemapExposure = TonemapExposure,
+			GlowEnabled = true,
+			GlowBloom = 0f,
+			GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive
+		};
 	}
 
 	// Hemisferio y ambiente del prototipo en un solo color: la mitad del hemisferio llega de arriba y la mitad de abajo

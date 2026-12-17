@@ -28,6 +28,10 @@ public partial class Cockpit : Node3D
 	// Copia del morro del casco de la cabina actual (spec docs/cabinas-3d-4-morros.md): la pinta el casco 3D
 	public HullNoseCopy NoseCopy => _view3D?.NoseCopy;
 
+	// Entorno de la cabina 3D actual, para el etalonaje de la carrera (spec docs/circuito-atmosfera.md, 5.3). Cambia
+	// con SetVisual: cada nave tiene su cabina
+	public Godot.Environment Environment3D => _view3D?.SceneEnvironment;
+
 	// Perfil visual de la nave. Se asigna al crear el nodo.
 	public ShipVisualProfile Visual { get; set; } = ShipDefinitions.Default.Visual;
 

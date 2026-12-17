@@ -235,6 +235,28 @@ public class AmbienceTests
         Assert.InRange(Float(text, "HeightFogHeight"), -200f, 0f);
     }
 
+    // ColorLut asignada, con la LUT de su ambientación, como Texture3D y con el archivo en circuits/ambience/lut/
+    [Theory]
+    [InlineData("n1", "lut_n1_clear_night.png")]
+    [InlineData("n2", "lut_n2_rain_night.png")]
+    [InlineData("d1", "lut_d1_amber_haze.png")]
+    [InlineData("d2", "lut_d2_clear_day.png")]
+    [InlineData("d3", "lut_d3_sunset.png")]
+    public void Tres_ColorLutAssigned(string id, string lut)
+    {
+        string text = ReadTres(id);
+
+        Match field = Regex.Match(text, "^ColorLut = ExtResource\\(\"([^\"]+)\"\\)\\s*$", RegexOptions.Multiline);
+        Assert.True(field.Success, "ColorLut");
+        string extId = Regex.Escape(field.Groups[1].Value);
+        Match ext = Regex.Match(text, $"^\\[ext_resource type=\"([^\"]+)\"[^\\]]* path=\"([^\"]+)\" id=\"{extId}\"\\]\\s*$",
+            RegexOptions.Multiline);
+        Assert.True(ext.Success, "ext_resource de ColorLut");
+        Assert.Equal("Texture3D", ext.Groups[1].Value);
+        Assert.Equal("res://circuits/ambience/lut/" + lut, ext.Groups[2].Value);
+        Assert.True(File.Exists(Path.Combine(ProjectRoot(), "circuits", "ambience", "lut", lut)), lut);
+    }
+
     // La luz nueva de la tabla 2.2, en unidades de la maqueta (d3 sigue con el sol × 3)
     [Theory]
     [InlineData("n1", 0.90f, 0.30f, 0.35f, 0.95f)]

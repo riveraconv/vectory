@@ -1658,6 +1658,16 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido, referencia (sin vsync, piloto, `circuit_01`, dos tomas de 20 s; las capturas salen a 2560×1440 por el escalado de Windows): persecución 2,64–2,73 ms y cabina 4,34–4,37 ms de media en n2 y d2, con 1–3 frames de más de 8,3 ms y 0–2 de más de 16,7 por toma.
 - Trampas: `RenderingServer.GlobalShaderParameterGet` no vale fuera del editor (da error y no devuelve el valor). La tecla C simulada con `InputEventAction` no llega a `Player._UnhandledKeyInput`: hace falta un `InputEventKey`, y la vista inicial sale de los ajustes. Pillow está en el site del usuario: con `python -I` no se encuentra. Al salir, «7 RIDs of type Texture were leaked» ya salía antes de esta spec.
 
+## Atmósfera: etapa 2, etalonaje con LUT (0.45.1)
+
+(spec `docs/circuito-atmosfera.md` v1.0, rama `feature/track-atmosphere`): hecha y validada por el usuario jugando.
+
+- `tools/make_atmosphere_luts.py` con el muestreo centrado (texel k con la entrada (k + 0,5)/32, también la neutra); las 5 LUT y la neutra en `circuits/ambience/lut/`, importadas como `Texture3D` (`3d_texture` → `CompressedTexture3D`, Lossless, sin mipmaps, 32 × 1 cortes). Las PNG de `docs/circuito-atmosfera-lut/` son el material original (k/31) y ya no coinciden con las del juego. Etalonaje siempre puesto en el entorno de carrera; F3 ACTUAL y «NO LUT» pasan a la neutra con Grade 1.
+- En el juego, con las LUT importadas: la neutra deja d2 igual (2/255 en el 99,9 %) y en n1 sube solo los negros más hondos (hasta 4/255); la LUT real cuadra con la función de la maqueta (d2 a 2/255, n1 hasta 8/255).
+- Decisión del usuario (5.3, con capturas A y B en las 5): **opción A**, la cabina 3D con la misma LUT y Grade que la carrera (`RaceAmbience.SetCockpitEnvironment`, que `Main` registra al montar y con cada `ViewChanged`). La copia del morro sigue sin etalonaje: la `NoseCamera` tiene ahora su entorno gemelo (antes compartía el de la cabina; con ambientación manda el de `ShipHull3D`). Sin bordes raros en los halos de las pantallas.
+- Trampas: Godot aplica la LUT también a los píxeles transparentes de la cabina, que se suman al mundo en mezcla premultiplicada; con la neutra (negro → 4/255) queda un velo de ~4/255 en toda la pantalla con F3 ACTUAL o «NO LUT». Las 5 LUT reales llevan el negro a 0; ojo con una LUT futura que levante los negros o con `GradeContrast` < 1. En `--headless`, `Texture3D.get_data()` sale vacío: para comprobar una textura hay que correr con ventana. Entre dos ejecuciones con `--fixed-fps 60` el suelo no sale igual al píxel: compara solo dentro de una misma ejecución o fuera del suelo.
+- Trampa: el grupo de ajuste en vivo como `[Export]` acababa guardado en `Main.tscn` al tocarlo en el Inspector local (donde además no hace nada: `Build` lo pisa). Ahora lo declara `RaceAmbience._GetPropertyList` con uso Editor y sin Storage: solo aparece con el juego en marcha, en el árbol remoto. `_ValidateProperty` no sirve: el script no es `[Tool]` y el editor no lo ejecuta.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -58,7 +58,8 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 - Úsalo para herramientas fuera de Blender: comprobar manifiestos `.manifest.json`, comparar dos ejecuciones de un script del kit, generar o revisar datos de prueba, pequeñas utilidades.
 - Los scripts del kit de circuito (`art/blender/kit/*.py`) **no** se ejecutan con este Python: se lanzan siempre con Blender (`blender -b --factory-startup --python ...` o `run_kit.ps1`), que usa el suyo.
 - Paquetes: instálalos con `pip install --user <paquete>` y apunta aquí cuáles se han instalado y para qué. No metas un `venv` en el repo sin avisar.
-- Instalados: Pillow (recortar, juntar y comparar capturas de las pruebas).
+- Instalados: Pillow (recortar, juntar y comparar capturas de las pruebas; también lo usa `tools/make_atmosphere_luts.py`).
+- `tools/make_atmosphere_luts.py`: genera las LUT de la atmósfera desde el JSON de la maqueta (`docs/circuito-atmosfera-lut/atmosfera-valores.json`) en `circuits/ambience/lut/`, con `--neutral` también la neutra. Muestreo centrado para Godot. Uso en su docstring.
 - Ningún script de Python forma parte del juego: el juego sigue siendo Godot + C#.
 
 ## Reglas que no se pueden romper
@@ -75,7 +76,7 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 
 ## Estado
 
-- Versión **0.45.0**, con `docs/circuito-atmosfera.md` en curso (etapas 0 y 1 hechas). Última spec cerrada: `docs/circuito-luz-ambiente.md` (5 ambientaciones elegidas en SELECT CIRCUIT o sorteadas, entorno propio de la carrera con cielo, sol o luna con sombras, niebla y tonemap ACES, estrellas, lluvia, megaciudad con hormigón y resplandor de noche calibrados por ambientación, anclajes y polvo). La anterior, `docs/circuito-pilotos-wipeout.md` (los pilotos de carril del suelo A también en el Wipeout HD, módulo de 10 m). El detalle de todo lo hecho, en `docs/historial.md`.
+- Versión **0.45.1**, con `docs/circuito-atmosfera.md` en curso (etapas 0 a 2 hechas). Última spec cerrada: `docs/circuito-luz-ambiente.md` (5 ambientaciones elegidas en SELECT CIRCUIT o sorteadas, entorno propio de la carrera con cielo, sol o luna con sombras, niebla y tonemap ACES, estrellas, lluvia, megaciudad con hormigón y resplandor de noche calibrados por ambientación, anclajes y polvo). La anterior, `docs/circuito-pilotos-wipeout.md` (los pilotos de carril del suelo A también en el Wipeout HD, módulo de 10 m). El detalle de todo lo hecho, en `docs/historial.md`.
 - Capas de pantalla en carrera: visión túnel 1, cabina 3D 2, HUD 3, pausa 10, depuración 11.
 - El resto de `docs/efectos-velocidad.md` (FOV +14°, partículas de las toberas) sigue **sin implementar**. No se tocan hasta que el usuario lo diga.
 - Pendiente: un suelo de pista y de túnel que reciba luz (la luz en pista y los focos de `efectos-8-luces` esperan en la capa 2, y su sombra de contacto, aplazada); CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, reajustar la dificultad de los rivales cuando haya circuitos nuevos; las mejoras del sonido, por el orden de `docs/sonido-1c-motor-5b.md`, 7, y el grupo AUDIO de SETTINGS.

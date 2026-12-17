@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="TrackAmbience" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TrackAmbience" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/Circuit/Ambience/TrackAmbience.cs" id="1_ambience"]
+[ext_resource type="Texture3D" uid="uid://rup7sxobtyal" path="res://circuits/ambience/lut/lut_n1_clear_night.png" id="2_lut"]
 
 [resource]
 script = ExtResource("1_ambience")
@@ -37,6 +38,7 @@ DustOpacity = 0.55
 Stars = true
 Rain = false
 Wet = false
+ColorLut = ExtResource("2_lut")
 GradeContrast = 1.0
 GradeSaturation = 1.0
 GradeBrightness = 1.0

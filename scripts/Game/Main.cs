@@ -253,6 +253,9 @@ public partial class Main : Node3D
 		}
 		// Luces de los cascos con la ambientación (tu nave y, al crearlos, los rivales)
 		_player.SetHullLightScale(_track.Ambience?.HullLights ?? 1f);
+		// La cabina 3D con el etalonaje de la carrera (spec docs/circuito-atmosfera.md, 5.3); al cambiar de nave con el
+		// panel de ajuste, la nueva (ViewChanged, más abajo)
+		_ambience.SetCockpitEnvironment(_player.CockpitEnvironment);
 		LoadSettings();
 		ApplySavedPaints();
 
@@ -378,6 +381,7 @@ public partial class Main : Node3D
 		// Velocidad, boost, daño, radar y minimapa: en pantalla o en la cabina, según la cámara y la nave
 		ApplyViewRules();
 		_player.ViewChanged += _ => ApplyViewRules();
+		_player.ViewChanged += _ => _ambience.SetCockpitEnvironment(_player.CockpitEnvironment);
 
 		if (_mode == GameMode.TimeTrial)
 		{
