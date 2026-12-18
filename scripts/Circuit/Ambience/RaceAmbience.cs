@@ -15,7 +15,7 @@ namespace Vectory.Circuit;
 public partial class RaceAmbience : Node3D
 {
 	public const string SkyShaderPath = "res://shaders/ambience_sky.gdshader";
-	// LUT identidad (tools/make_atmosphere_luts.py --neutral): la de ACTUAL y «NO LUT», y la de una ambientación sin LUT
+	// LUT identidad (tools/make_atmosphere_luts.py --neutral): la de una ambientación sin LUT
 	public const string NeutralLutPath = "res://circuits/ambience/lut/lut_neutral.png";
 
 	private static readonly StringName SnSkyTop = "sky_top";
@@ -229,18 +229,9 @@ public partial class RaceAmbience : Node3D
 	private AtmosphereValues _live;
 	private string _ambienceId;   // null sin ambientación: no hay atmósfera que aplicar
 	private float _lowestSurfaceY;   // cota más baja del trazado (Track.LowestSurfaceY): la base de la niebla de altura
-	private AtmosphereCompare _compare;
 	private Texture3D _ownLut;       // la LUT de la ambientación (la neutra si no lleva)
-	private Texture3D _neutralLut;   // cargada una vez al montar
 	private Godot.Environment _cockpitEnvironment;   // el de la cabina 3D que se ve, con el mismo etalonaje (5.3)
 	private Vectory.Effects.TunnelVisionView _screenView;   // la de la capa 1, con la viñeta y el grano (7)
-
-	// Modo de comparar de F3 (solo depuración, AtmosphereDebug); null, se ve el ajuste en vivo tal cual
-	public AtmosphereCompare Compare
-	{
-		get => _compare;
-		set { _compare = value; ApplyAtmosphere(); }
-	}
 
 	// La línea de F11 con los valores en vivo; null sin ambientación
 	public string AtmosphereDumpLine() => _ambienceId == null ? null : _live.DumpLine(_ambienceId);
@@ -270,8 +261,7 @@ public partial class RaceAmbience : Node3D
 		_live = AtmosphereOf(a);
 		_ambienceId = a.Id;
 		_lowestSurfaceY = lowestSurfaceY;
-		_neutralLut = GD.Load<Texture3D>(NeutralLutPath);
-		_ownLut = a.ColorLut ?? _neutralLut;
+		_ownLut = a.ColorLut ?? GD.Load<Texture3D>(NeutralLutPath);
 
 		System.Numerics.Vector3 d = AmbienceLighting.SunDirection(a.SunElevationDeg, a.SunAzimuthDeg);
 		var toSun = new Vector3(d.X, d.Y, d.Z);
@@ -322,7 +312,7 @@ public partial class RaceAmbience : Node3D
 		env.TonemapWhite = aces ? AcesWhite : TonemapWhite;
 
 		// Etalonaje (spec docs/circuito-atmosfera.md, 5.2): siempre puesto desde el montaje, después del tonemap. En carrera
-		// solo cambian la LUT (la propia o la neutra) y los Grade*, nunca adjustment_enabled: sería otro shader
+		// solo cambian los Grade* (ajuste en vivo), nunca adjustment_enabled: sería otro shader
 		env.AdjustmentEnabled = true;
 		SetGrade(env, _ownLut, _live.GradeContrast, _live.GradeSaturation, _live.GradeBrightness);
 
@@ -423,32 +413,23 @@ public partial class RaceAmbience : Node3D
 		env.AmbientLightSkyContribution = Mathf.Clamp(SkyAmbient / energy, 0f, 1f);
 	}
 
-	// Lo que se ve de la atmósfera: el ajuste en vivo o, con el modo de comparar, lo que pida (luz de antes, capas
-	// apagadas). Al montar, al cambiar un valor en vivo y con F3; nunca cada frame. Dentro del túnel, TunnelEnvironment
+	// Aplica la atmósfera del ajuste en vivo (al montar arranca con la de la ambientación): luz, etalonaje, viñeta y grano,
+	// y niebla de altura. Al montar y al cambiar un valor en vivo; nunca cada frame. Dentro del túnel, TunnelEnvironment
 	// toma el ambiente y el sol escritos aquí como su base nueva y los sigue bajando desde ellos
 	public void ApplyAtmosphere()
 	{
 		Godot.Environment env = World?.Environment;
 		if (_ambienceId == null || env == null || Sun == null || !IsInstanceValid(env) || !IsInstanceValid(Sun))
 			return;
-		AtmosphereShown shown = AtmosphereShown.All(_live);
-		if (_compare != null)
-		{
-			AtmosphereLight? baseline = AtmosphereBaseline.TryGet(_ambienceId, out AtmosphereLight before) ? before : null;
-			shown = _compare.Resolve(_live, baseline);
-		}
-		// Luz (etapa 1), etalonaje (etapa 2; con «NO LUT» o ACTUAL, la neutra y Grade* a 1) y viñeta y grano (etapa 3; a 0
-		// con ACTUAL, «NO VIGNETTE» o «NO GRAIN») y niebla de altura (etapa 4; densidad 0 con ACTUAL o «NO HEIGHT FOG»)
-		AtmosphereValues v = shown.Values;
+		AtmosphereValues v = _live;
 		env.TonemapExposure = TonemapExposureOf(v.Exposure);
 		SetAmbientEnergy(env, v.AmbientEnergy);
 		Sun.LightEnergy = v.SunEnergy * SunEnergyScale;
 		WorldStyle.SetScale(env, v.Glow * GlowScale);
 		SetHeightFog(env, v.HeightFogHeight, v.HeightFogDensity);
-		Texture3D lut = shown.OwnLut ? _ownLut : _neutralLut;
-		SetGrade(env, lut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
+		SetGrade(env, _ownLut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
 		if (_cockpitEnvironment != null && IsInstanceValid(_cockpitEnvironment))
-			SetGrade(_cockpitEnvironment, lut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
+			SetGrade(_cockpitEnvironment, _ownLut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
 		if (_screenView != null && IsInstanceValid(_screenView))
 			_screenView.SetAtmosphere(v.VignetteStrength, v.VignetteSoftness, v.GrainStrength, v.GrainSize);
 	}
@@ -466,7 +447,7 @@ public partial class RaceAmbience : Node3D
 
 	// La cabina 3D lleva el mismo etalonaje que la carrera (spec docs/circuito-atmosfera.md, 5.3, opción A): su entorno
 	// queda con adjustment_enabled para siempre (nunca se apaga: sería otro shader) y sigue lo que aplique
-	// ApplyAtmosphere (la LUT propia o la neutra, los Grade* en vivo). Solo uno, el de la cabina que se ve: al cambiar
+	// ApplyAtmosphere (la LUT de la ambientación y los Grade* en vivo). Solo uno, el de la cabina que se ve: al cambiar
 	// de nave se suelta el anterior, que se queda parado con el último etalonaje y se pone al día si se vuelve a él.
 	// Al montar y al cambiar de nave o de cámara, nunca cada frame. Sin ambientación, la cabina no se toca
 	public void SetCockpitEnvironment(Godot.Environment env)

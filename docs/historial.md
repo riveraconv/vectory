@@ -1687,6 +1687,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (piloto, sin vsync, `circuit_01`, n2 y d2, persecución y cabina, bloques de 10 s con y sin, invertidos por vuelta y cruzados por tramos de 150 m): de −0,03 a +0,004 ms; sin frames lentos ni picos nuevos.
 - Trampa: una sonda C# que escribe números con `$"{x:F3}"` sale con coma decimal (cultura del sistema): un CSV así se rompe; usa `CultureInfo.InvariantCulture`.
 
+## Atmósfera: etapa 5, cierre (0.45.4)
+
+(spec `docs/circuito-atmosfera.md` v1.0, rama `feature/track-atmosphere`): hecha y validada por el usuario jugando. La spec sigue abierta por la etapa 6.
+
+- Valores finales: los de la tabla 2.2 tal cual (luz, viñeta, grano y niebla de altura); el usuario no ha retocado nada en vivo y las LUT no se regeneran. Cabina 3D con etalonaje (opción A, etapa 2).
+- Fuera F3, Mayúsculas + F3 y sus acciones, `AtmosphereCompare`, `AtmosphereBaseline`, `AtmosphereDebug` y la luz de `AtmosphereValues` (`AtmosphereLight`, `WithLight`). `ApplyAtmosphere` aplica el ajuste en vivo tal cual; la LUT neutra solo queda para una ambientación sin LUT. Se queda el grupo de ajuste en vivo; la línea `[Atmosphere]` de F11 pasa a `TuningLabPanel` (`Ambience`).
+- Comprobado al píxel contra 0.45.3 (`circuit_01`, n2 y d2, persecución y cabina): igual salvo el suelo de d2, que ya cambia entre dos ejecuciones de la misma versión (los reflejos en pantalla).
+- Cierre: fila «Atmósfera» en el catálogo, FILM GRAIN en `settings.md` (v1.2).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

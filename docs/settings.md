@@ -1,12 +1,12 @@
 # VECTORY — Spec: Settings
 
-Versión 1.1 · 2026-11-17 · Estado: **hecha** (versión 0.20.0)
+Versión 1.2 · 2026-12-18 · Estado: **hecha** (versión 0.20.0; FILM GRAIN en 0.45.2, spec `circuito-atmosfera`)
 
 Añade la pantalla **SETTINGS**. Se entra desde el **menú principal** (deja de estar en COMING SOON) y desde la **pausa**. Tiene cinco grupos:
 
 - **GAMEPLAY**: dificultad.
 - **VIDEO**: modo de pantalla, resolución y bloom.
-- **EFFECTS**: visión túnel, líneas de velocidad, FOV por velocidad, partículas y vibración de cabina.
+- **EFFECTS**: visión túnel, líneas de velocidad, FOV por velocidad, partículas, vibración de cabina y grano.
 - **CONTROLS**: teclas de conducción, que se pueden cambiar.
 - **AUDIO**: preparado para cuando haya sonido, en COMING SOON.
 
@@ -147,6 +147,7 @@ Los textos en inglés son los de la página.
 | EFFECTS | **SPEED FOV** | 0–100 % | 100 % | Multiplica el FOV extra por velocidad y el del boost |
 | EFFECTS | **PARTICLES** | LOW / MEDIUM / HIGH | HIGH | Emisión y máximo de partículas al 25 / 50 / 100 %. En LOW, la visión túnel usa 6 muestras en vez de 16 (spec `efectos-velocidad`) |
 | EFFECTS | **COCKPIT SHAKE** | 0–100 % | 100 % | Multiplica la vibración por velocidad y boost de la spec `camara`, en las dos cámaras. A 0 % no vibra |
+| EFFECTS | **FILM GRAIN** | OFF / ON | ON | Grano fino sobre la imagen de la carrera, con la fuerza de cada ambientación (spec `circuito-atmosfera`, 7.2). OFF lo quita al momento, también desde la pausa. Se guarda en `effects.filmGrain`; la vista previa no cambia. Explicación: «Fine film grain over the race image.» |
 | CONTROLS | Teclas | Sección 6 | Las de hoy | Sección 6 |
 | AUDIO | MASTER, MUSIC, ENGINES, EFFECTS | — | — | COMING SOON. No se guardan |
 

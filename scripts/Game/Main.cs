@@ -435,7 +435,7 @@ public partial class Main : Node3D
 		// Panel de ajuste para pruebas: no existe en una exportación de release
 		if (OS.IsDebugBuild())
 		{
-			var tuningPanel = new TuningLabPanel { Name = "TuningLabPanel", Player = _player, Rivals = _rivals };
+			var tuningPanel = new TuningLabPanel { Name = "TuningLabPanel", Player = _player, Rivals = _rivals, Ambience = _ambience };
 			AddChild(tuningPanel);
 			AddChild(new AutopilotToggle { Name = "AutopilotToggle", Player = _player });
 			AddChild(new DebugOrbitCamera { Name = "DebugOrbitCamera", Player = _player });
@@ -445,8 +445,6 @@ public partial class Main : Node3D
 			testShips.Setup(_raceShips, _player, _track);
 			testShips.CountChanged += tuningPanel.SetTestShipCount;
 			tuningPanel.SetTestShipCount(testShips.Count);
-			// Modo de comparar la atmósfera (F3) y su volcado con F11: después del panel, para recibir F11 antes que él
-			AddChild(new AtmosphereDebug { Name = "AtmosphereDebug", Ambience = _ambience });
 		}
 	}
 

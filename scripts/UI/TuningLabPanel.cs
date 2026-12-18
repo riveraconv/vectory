@@ -51,6 +51,9 @@ public partial class TuningLabPanel : CanvasLayer
 	// Los rivales de la carrera (null en TIME TRIAL: sin bloque RIVALS)
 	public RivalField Rivals { get; set; }
 
+	// La atmósfera de la carrera: F11 vuelca también su línea [Atmosphere] (spec docs/circuito-atmosfera.md, 3)
+	public Vectory.Circuit.RaceAmbience Ambience { get; set; }
+
 	private const int MinRivalPace = -15;   // puntos sobre los márgenes de cada piloto
 	private const int MaxRivalPace = 5;
 	private const float RivalsRefreshTime = 0.25f;   // s entre repasos de las filas
@@ -154,6 +157,9 @@ public partial class TuningLabPanel : CanvasLayer
 		else if (@event.IsActionPressed(SnDebugTuningDump))
 		{
 			GD.Print(_lab.DumpText());
+			string atmosphere = Ambience?.AtmosphereDumpLine();
+			if (atmosphere != null)
+				GD.Print(atmosphere);
 		}
 		else if (@event.IsActionPressed(SnDebugTuningReset))
 		{

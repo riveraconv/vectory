@@ -20,19 +20,6 @@ public struct AtmosphereValues
 	public float HeightFogHeight;     // m respecto a la cota más baja del trazado
 	public float HeightFogDensity;
 
-	public AtmosphereLight Light => new(Exposure, AmbientEnergy, SunEnergy, Glow);
-
-	// Los mismos con otra luz
-	public AtmosphereValues WithLight(AtmosphereLight light)
-	{
-		AtmosphereValues v = this;
-		v.Exposure = light.Exposure;
-		v.AmbientEnergy = light.AmbientEnergy;
-		v.SunEnergy = light.SunEnergy;
-		v.Glow = light.Glow;
-		return v;
-	}
-
 	// La línea de F11 (3), con punto decimal, para pasarla al .tres
 	public readonly string DumpLine(string id)
 	{
@@ -44,6 +31,3 @@ public struct AtmosphereValues
 			$"fogheight {HeightFogHeight:F0} fogdensity {HeightFogDensity:F3}");
 	}
 }
-
-// La luz de una ambientación, en unidades de la maqueta
-public readonly record struct AtmosphereLight(float Exposure, float AmbientEnergy, float SunEnergy, float Glow);
