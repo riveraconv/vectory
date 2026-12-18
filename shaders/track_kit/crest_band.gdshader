@@ -11,6 +11,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 global uniform float vectory_time;
 global uniform float vectory_track_lights;   // luces de la pista de la ambientación (spec circuito-luz-ambiente, 4.5)
 global uniform vec4 vectory_fog;             // niebla de la ambientación: de, a (m), 1 si la hay (aditivo: se apaga con ella)
+global uniform float vectory_fog_height;          // niebla de altura: altura en el mundo (m), la de RaceAmbience
+global uniform float vectory_fog_height_density;  // …y su densidad (0 = sin ella)
 
 // Fase Φ de la seguidilla de esta franja (4.3), en [0, 1)
 instance uniform float phase = 0.0;
@@ -41,8 +43,12 @@ float seg(vec2 p, vec2 a, vec2 b) {
 
 // Lo que queda tras la niebla de profundidad de la carrera (la de Godot: smoothstep de la distancia): en aditivo, la
 // niebla de Godot sumaría su color, así que estos shaders van sin ella y se apagan solos. Sin niebla, 1
-float fog_keep(float d) {
-	return vectory_fog.z > 0.0 ? 1.0 - smoothstep(vectory_fog.x, vectory_fog.y, d) : 1.0;
+// y: la del mundo. Con la de altura (spec docs/circuito-atmosfera.md, 6.2) queda 1 − la mayor de las dos, como en la
+// niebla de Godot: max(profundidad, 1 − exp(min(0, (y − altura) · densidad))). Con densidad 0, solo la de profundidad
+float fog_keep(float d, float y) {
+	float depth = vectory_fog.z > 0.0 ? smoothstep(vectory_fog.x, vectory_fog.y, d) : 0.0;
+	float height = 1.0 - exp(min(0.0, (y - vectory_fog_height) * vectory_fog_height_density));
+	return 1.0 - max(depth, height);
 }
 
 void fragment() {
@@ -85,6 +91,6 @@ void fragment() {
 	I += (exp(-y1 * y1) + exp(-y2 * y2)) * (0.35 + flash) + 0.025 * (1.0 + 4.0 * flash);
 	I *= ends * (0.86 + 0.14 * sin(y * 90.0 - t * 7.0)) * (0.94 + 0.06 * sin(t * 37.0));
 	vec3 col = mix(band_color, warm_white, clamp(pul * 0.3 + flash * 0.5, 0.0, 0.6)) * I;
-	ALBEDO = col * layer_gain * brightness * vectory_track_lights * fog_keep(length(VERTEX));
+	ALBEDO = col * layer_gain * brightness * vectory_track_lights * fog_keep(length(VERTEX), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y);
 	ALPHA = 1.0;
 }

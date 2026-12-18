@@ -47,4 +47,4 @@ VignetteSoftness = 0.6
 GrainStrength = 0.06
 GrainSize = 1.5
 HeightFogHeight = -30.0
-HeightFogDensity = 0.0
+HeightFogDensity = 0.04

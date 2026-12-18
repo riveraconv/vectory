@@ -29,6 +29,9 @@ public partial class RaceAmbience : Node3D
 	private static readonly StringName SnClouds = "clouds";
 	private static readonly StringName SnCloudColor = "cloud_color";
 	private static readonly StringName SnCloudSpeed = "cloud_speed";
+	// Niebla de altura para los shaders en suma (spec docs/circuito-atmosfera.md, 6.2): altura en el mundo y densidad
+	private static readonly StringName SnFogHeight = "vectory_fog_height";
+	private static readonly StringName SnFogHeightDensity = "vectory_fog_height_density";
 
 	[ExportGroup("Ambientación")]
 	// Tonemap de la carrera: ACES calibrado a la maqueta (visto bueno del usuario, 4.4). Linear es el render de antes
@@ -225,6 +228,7 @@ public partial class RaceAmbience : Node3D
 
 	private AtmosphereValues _live;
 	private string _ambienceId;   // null sin ambientación: no hay atmósfera que aplicar
+	private float _lowestSurfaceY;   // cota más baja del trazado (Track.LowestSurfaceY): la base de la niebla de altura
 	private AtmosphereCompare _compare;
 	private Texture3D _ownLut;       // la LUT de la ambientación (la neutra si no lleva)
 	private Texture3D _neutralLut;   // cargada una vez al montar
@@ -252,8 +256,9 @@ public partial class RaceAmbience : Node3D
 	// Ciudad, anclajes y polvo (null sin ambientación o sin circuito)
 	public RaceScenery Scenery { get; private set; }
 
-	// El entorno de la carrera con esa ambientación; sin ella (no se pudo cargar), el de WorldStyle de siempre
-	public WorldEnvironment Build(TrackAmbience a)
+	// El entorno de la carrera con esa ambientación; sin ella (no se pudo cargar), el de WorldStyle de siempre.
+	// lowestSurfaceY: la cota más baja del trazado (Track.LowestSurfaceY), de la que cuelga la niebla de altura (6.1)
+	public WorldEnvironment Build(TrackAmbience a, float lowestSurfaceY)
 	{
 		if (a == null)
 		{
@@ -264,6 +269,7 @@ public partial class RaceAmbience : Node3D
 
 		_live = AtmosphereOf(a);
 		_ambienceId = a.Id;
+		_lowestSurfaceY = lowestSurfaceY;
 		_neutralLut = GD.Load<Texture3D>(NeutralLutPath);
 		_ownLut = a.ColorLut ?? _neutralLut;
 
@@ -306,6 +312,9 @@ public partial class RaceAmbience : Node3D
 		env.FogSkyAffect = 0f;
 		env.FogSunScatter = 0f;
 		env.FogAerialPerspective = 0f;
+		// Niebla de altura (spec docs/circuito-atmosfera.md, 6.1): la de Godot, con el color de la de profundidad y también
+		// en este modo: max(profundidad, 1 − exp(min(0, (y − altura) · densidad))). La pone ApplyAtmosphere
+		SetHeightFog(env, _live.HeightFogHeight, _live.HeightFogDensity);
 
 		env.TonemapMode = Tonemap;
 		bool aces = Tonemap == Godot.Environment.ToneMapper.Aces;
@@ -349,7 +358,8 @@ public partial class RaceAmbience : Node3D
 
 		GD.Print($"[Race] Ambience environment: {a.Id} tonemap={Tonemap} exposure={env.TonemapExposure:F2} " +
 			$"sun={Sun.LightEnergy:F2} ambient={env.AmbientLightEnergy:F2} " +
-			$"lut={(a.ColorLut != null ? a.ColorLut.ResourcePath.GetFile() : "neutral")}");
+			$"lut={(a.ColorLut != null ? a.ColorLut.ResourcePath.GetFile() : "neutral")} " +
+			$"heightfog={env.FogHeight:F1}/{env.FogHeightDensity:F3} lowest={lowestSurfaceY:F1}");
 		return World;
 	}
 
@@ -384,6 +394,25 @@ public partial class RaceAmbience : Node3D
 		env.AdjustmentBrightness = brightness;
 	}
 
+	// Niebla de altura de Godot y la de los shaders en suma (vectory_fog_height*), con la misma altura en el mundo (cota
+	// más baja del trazado + height) y densidad; 0, sin ella. Solo valores: nunca cambia de shader
+	private void SetHeightFog(Godot.Environment env, float height, float density)
+	{
+		float y = AmbienceLighting.HeightFogWorldY(_lowestSurfaceY, height);
+		float d = Mathf.Max(0f, density);
+		env.FogHeight = y;
+		env.FogHeightDensity = d;
+		RenderingServer.GlobalShaderParameterSet(SnFogHeight, y);
+		RenderingServer.GlobalShaderParameterSet(SnFogHeightDensity, d);
+	}
+
+	public override void _ExitTree()
+	{
+		// Al salir, sin niebla de altura (menú, selector y la próxima carrera)
+		RenderingServer.GlobalShaderParameterSet(SnFogHeight, 0f);
+		RenderingServer.GlobalShaderParameterSet(SnFogHeightDensity, 0f);
+	}
+
 	// Godot mezcla color × energía y cielo × energía con la contribución del cielo: para tener cielo × SkyAmbient más
 	// el hemisferio × AmbientEnergy × HemisphereScale, energía = la suma y contribución = cielo / energía (4.2)
 	private void SetAmbientEnergy(Godot.Environment env, float ambientEnergy)
@@ -409,12 +438,13 @@ public partial class RaceAmbience : Node3D
 			shown = _compare.Resolve(_live, baseline);
 		}
 		// Luz (etapa 1), etalonaje (etapa 2; con «NO LUT» o ACTUAL, la neutra y Grade* a 1) y viñeta y grano (etapa 3; a 0
-		// con ACTUAL, «NO VIGNETTE» o «NO GRAIN»). La etapa 4 toma de shown la niebla de altura
+		// con ACTUAL, «NO VIGNETTE» o «NO GRAIN») y niebla de altura (etapa 4; densidad 0 con ACTUAL o «NO HEIGHT FOG»)
 		AtmosphereValues v = shown.Values;
 		env.TonemapExposure = TonemapExposureOf(v.Exposure);
 		SetAmbientEnergy(env, v.AmbientEnergy);
 		Sun.LightEnergy = v.SunEnergy * SunEnergyScale;
 		WorldStyle.SetScale(env, v.Glow * GlowScale);
+		SetHeightFog(env, v.HeightFogHeight, v.HeightFogDensity);
 		Texture3D lut = shown.OwnLut ? _ownLut : _neutralLut;
 		SetGrade(env, lut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
 		if (_cockpitEnvironment != null && IsInstanceValid(_cockpitEnvironment))

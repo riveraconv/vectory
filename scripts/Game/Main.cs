@@ -235,7 +235,8 @@ public partial class Main : Node3D
 			_ambience = new RaceAmbience { Name = "RaceAmbience" };
 			AddChild(_ambience);
 		}
-		WorldEnvironment world = _ambience.Build(_track.Ambience);
+		// La niebla de altura cuelga de la cota más baja del trazado (spec docs/circuito-atmosfera.md, 6.1)
+		WorldEnvironment world = _ambience.Build(_track.Ambience, _track.LowestSurfaceY);
 
 		// Perfil de render del kit de circuito (solo si el circuito tiene piezas; spec docs/circuito-kit-base.md, 4.3)
 		_track.ApplyRenderProfile(world.Environment, _ambience.Sun, _ambience.TunnelSunDrop);

@@ -291,6 +291,67 @@ public class AmbienceTests
         Assert.Equal(grainSize, Float(text, "GrainSize"), 1e-6f);
     }
 
+    // Niebla de altura de la tabla 2.2 (etapa 4): altura respecto a la cota más baja del trazado y densidad
+    [Theory]
+    [InlineData("n1", -45f, 0.028f)]
+    [InlineData("n2", -30f, 0.040f)]
+    [InlineData("d1", -35f, 0.022f)]
+    [InlineData("d2", -70f, 0.012f)]
+    [InlineData("d3", -50f, 0.020f)]
+    public void Tres_HeightFog(string id, float height, float density)
+    {
+        string text = ReadTres(id);
+
+        Assert.Equal(height, Float(text, "HeightFogHeight"), 1e-6f);
+        Assert.Equal(density, Float(text, "HeightFogDensity"), 1e-6f);
+    }
+
+    // Prueba 10.4: la altura del manto en el mundo es la cota más baja del trazado + HeightFogHeight, en circuit_01 y
+    // TEST HILLS (con pendientes), y la pista queda siempre fuera del manto, también en su punto más bajo
+    public static IEnumerable<object[]> HeightFogCases() =>
+        new[] { "circuit_01", "test_hills" }.SelectMany(c => AmbienceCatalog.Ids.Select(id => new object[] { c, id }));
+
+    [Theory]
+    [MemberData(nameof(HeightFogCases))]
+    public void HeightFog_WorldY_IsLowestSurfacePlusHeight(string circuit, string id)
+    {
+        TrackFrame frame = TrackFile.Load(circuit).Frame();
+        float lowest = TrackFile.TrackY + frame.MinElevation;   // Track.LowestSurfaceY
+        string text = ReadTres(id);
+        float height = Float(text, "HeightFogHeight");
+        float density = Float(text, "HeightFogDensity");
+
+        float fogY = AmbienceLighting.HeightFogWorldY(lowest, height);
+
+        Assert.Equal(lowest + height, fogY, 1e-4f);
+        Assert.True(fogY < lowest, $"{circuit} {id}: manto a {fogY} con la pista a {lowest}");
+        Assert.Equal(0f, AmbienceLighting.HeightFogAmount(lowest, fogY, density));
+        // El suelo de la ciudad (cota más baja − 260 m) sí queda dentro (d2, la más clara: 0,9)
+        Assert.True(AmbienceLighting.HeightFogAmount(lowest - 260f, fogY, density) > 0.85f);
+    }
+
+    // TEST HILLS baja por debajo de TrackY: su manto va más bajo que el de circuit_01 (si no, la prueba de arriba no
+    // distinguiría la cota más baja de una altura fija)
+    [Fact]
+    public void HeightFog_FollowsTheLowestSurface_InTestHills()
+    {
+        float flat = TrackFile.TrackY + TrackFile.Load("circuit_01").Frame().MinElevation;
+        float hills = TrackFile.TrackY + TrackFile.Load("test_hills").Frame().MinElevation;
+
+        Assert.True(hills < flat, $"test_hills {hills}, circuit_01 {flat}");
+        Assert.True(AmbienceLighting.HeightFogWorldY(hills, -45f) < AmbienceLighting.HeightFogWorldY(flat, -45f));
+    }
+
+    // La fórmula de Godot: 1 − exp(min(0, (y − altura) · densidad)); encima del manto o con densidad 0, nada
+    [Fact]
+    public void HeightFog_Amount()
+    {
+        Assert.Equal(0f, AmbienceLighting.HeightFogAmount(-100f, -50f, 0f));
+        Assert.Equal(0f, AmbienceLighting.HeightFogAmount(-40f, -50f, 0.04f));
+        Assert.Equal(1f - MathF.Exp(-0.4f), AmbienceLighting.HeightFogAmount(-60f, -50f, 0.04f), 1e-6f);
+        Assert.Equal(0f, AmbienceLighting.HeightFogAmount(-60f, -50f, -0.04f));
+    }
+
     private sealed class FloatComparer : IEqualityComparer<float>
     {
         public bool Equals(float a, float b) => Math.Abs(a - b) < 1e-6f;

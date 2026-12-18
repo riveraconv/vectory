@@ -1677,6 +1677,16 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Medido (piloto, sin vsync, `circuit_01`, n2 y d2, persecución y cabina; bloques alternos de 10 s con y sin, en la misma sesión y repetidos en orden inverso): unos +0,01 ms; los frames lentos y los picos caen en los mismos tramos del circuito con y sin.
 - Trampa: al medir por bloques alternos en una misma vuelta, el tramo del circuito pesa más que el efecto (salía «más rápido con»); hay que repetir con el orden invertido y cruzar por tramo.
 
+## Atmósfera: etapa 4, niebla de altura (0.45.3)
+
+(spec `docs/circuito-atmosfera.md` v1.0, rama `feature/track-atmosphere`): hecha y validada por el usuario jugando.
+
+- `fog_height` = `Track.LowestSurfaceY` + `HeightFogHeight` (`AmbienceLighting.HeightFogWorldY`; `RaceAmbience.Build` recibe la cota) y `fog_height_density` con las densidades de la tabla 2.2, en `ApplyAtmosphere` (F3 CURRENT y «NO HEIGHT FOG», densidad 0; ajuste en vivo). Manto en `circuit_01` a −32…−72 m y en TEST HILLS 8 m más abajo (cota −10).
+- Los 7 shaders con `vectory_fog` llevan `fog_keep(d, y)`: 1 − max(profundidad, 1 − exp(min(0, (y − altura) · densidad))), con la Y de mundo (los del kit la sacan en el fragment con `INV_VIEW_MATRIX`; anclajes, polvo, balizas y lluvia, por varying). Globales `vectory_fog_height` y `vectory_fog_height_density`, los escribe `RaceAmbience` y los pone a 0 en su `_ExitTree`; a 0 el menú y el selector se ven igual.
+- Capturas con y sin en las 5, `circuit_01` y TEST HILLS, persecución y cámara alta (la orbital F4 no pasa de 30 m): desde arriba la ciudad se hunde en el manto, la pista nunca entra y los anclajes se apagan hacia abajo; en persecución casi no se nota.
+- Medido (piloto, sin vsync, `circuit_01`, n2 y d2, persecución y cabina, bloques de 10 s con y sin, invertidos por vuelta y cruzados por tramos de 150 m): de −0,03 a +0,004 ms; sin frames lentos ni picos nuevos.
+- Trampa: una sonda C# que escribe números con `$"{x:F3}"` sale con coma decimal (cultura del sistema): un CSV así se rompe; usa `CultureInfo.InvariantCulture`.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
