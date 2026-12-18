@@ -196,6 +196,7 @@ Cada etapa se valida con el usuario jugando, en las 5 ambientaciones, antes del 
 | **3 · Viñeta y grano** | Sección 7 y FILM GRAIN en SETTINGS, con medida (8) | Kody → Texter → Quax |
 | **4 · Niebla de altura** | Sección 6, con los shaders de `vectory_fog` | Kody → Texter → Quax |
 | **5 · Cierre** | Valores finales en los `.tres` (y LUT regeneradas si se ha tocado el etalonaje). Se quitan F3, Mayúsculas + F3 y `AtmosphereBaseline`. El grupo de ajuste en vivo se queda. Historial con lo calibrado, arquitectura, CLAUDE.md y catálogo | Kody |
+| **6 · Coste gráfico y fallo del atardecer** | Añadida por el usuario al cerrar la etapa 3. (1) Coste y consumo de la gráfica: el usuario nota que han subido. Medir frente a 0.44.3 (antes de esta spec) en tiempo de frame, frames lentos, peor frame y uso de GPU, por ambientación, en persecución y cabina, y localizar qué lo sube (atmósfera, entorno de la cabina con etalonaje, entorno gemelo del morro, lo que sea); proponer cómo bajarlo antes de tocar nada. (2) Fallo en d3 (atardecer): en el túnel, la luz que cae sobre la nave está mal. Reproducirlo con capturas antes de proponer el arreglo | Allan → Kody → Texter → Quax |
 
 ## 10. Pruebas
 
