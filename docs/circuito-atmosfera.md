@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Atmósfera
 
-Versión 1.0 · 2026-12-17 · Estado: **definido, listo para implementar paso a paso**
+Versión 1.0 · 2026-12-17 · Estado: **hecha** (0.45.0 a 0.45.5; lo que se aparta de la spec, en `docs/historial.md`)
 
 Las 5 ambientaciones de `circuito-luz-ambiente` (cerrada en 0.44.3) se ven **demasiado claras y planas**, en persecución y en cabina. Esta spec les pone encima una **capa de atmósfera**: baja la exposición y el ambiente, añade etalonaje con una tabla de color (LUT), viñeta, grano y niebla de altura bajo la pista. Cada ambientación lleva sus valores.
 

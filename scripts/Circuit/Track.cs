@@ -551,9 +551,11 @@ void fragment() {
 		}
 	}
 
-	// Una sonda alineada al marco de la pista en s, a "height" sobre el eje; solo refleja en las piezas (capa 1) y no ve
-	// las naves, las estrellas y la lluvia (RaceWeather.Layer) ni la escenografía (RaceScenery.Layer). Interior: sin cielo
-	// (las del túnel)
+	// Una sonda alineada al marco de la pista en s, a "height" sobre el eje; no ve las naves, las estrellas y la lluvia
+	// (RaceWeather.Layer) ni la escenografía (RaceScenery.Layer). Interior: sin cielo (las del túnel). Las de la pista solo
+	// reflejan en las piezas (capa 1): fuera, los cascos reflejan el cielo de la ambientación. Las del túnel también en
+	// los cascos (tu nave y los rivales), que dentro dejan de reflejar el cielo (spec docs/circuito-atmosfera.md, etapa 6:
+	// en d3 salían naranjas con el atardecer)
 	private void AddProbe(Node3D parent, string name, float s, float height, Vector3 size, bool interior, float intensity)
 	{
 		FramePoint f = Frame.At(s);
@@ -567,7 +569,9 @@ void fragment() {
 			UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
 			BoxProjection = true,
 			Interior = interior,
-			ReflectionMask = TrackLightPool.KitLayer,
+			ReflectionMask = interior
+				? TrackLightPool.KitLayer | Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer
+				: TrackLightPool.KitLayer,
 			Intensity = intensity,
 			CullMask = ~(Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer | RaceWeather.Layer
 				| RaceScenery.Layer) & 0xFFFFFu

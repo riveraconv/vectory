@@ -1696,6 +1696,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Comprobado al píxel contra 0.45.3 (`circuit_01`, n2 y d2, persecución y cabina): igual salvo el suelo de d2, que ya cambia entre dos ejecuciones de la misma versión (los reflejos en pantalla).
 - Cierre: fila «Atmósfera» en el catálogo, FILM GRAIN en `settings.md` (v1.2).
 
+## Atmósfera: etapa 6, coste gráfico y túnel en d3 (0.45.5)
+
+(spec `docs/circuito-atmosfera.md` v1.0, rama `feature/track-atmosphere`): hecha y validada por el usuario jugando. **Spec cerrada.**
+
+- Coste frente a 0.44.3 (`circuit_01`, piloto, sin vsync, 1600×900, las 5 en persecución y cabina, una toma de 44 s por versión en orden alterno, tiempo de GPU por viewport con `ViewportSetMeasureRenderTime`): de −0,12 a +0,10 ms en frame y GPU, ruido; frames de más de 16,7 ms iguales. GPU ~3,9 ms en persecución; la cabina suma ~2 ms en sus SubViewports, como antes. La atmósfera no sube el consumo; si se nota, viene de antes de esta spec.
+- Túnel en d3 (ya pasaba en 0.44.3): el casco y las alas salían naranjas porque dentro seguían reflejando el cielo del atardecer (× 0,2 en el túnel, pero muy brillante en el horizonte); las sondas solo reflejaban en las piezas. Probado en el mismo frame: ni el sol ni la LUT. Arreglo: las sondas interiores del túnel (`Track.AddProbe`, `interior`) reflejan también en `HullLayer` y `RivalLayer`; las de la pista siguen solo en el kit, así que fuera nada cambia. Al entrar, el casco cambia en 2–4 frames (antes ~6, siguiendo u).
+- Se quedan, por decisión del usuario, las manchas naranjas de las paredes del túnel en d3: son las sondas del túnel reflejando la boca al atardecer, no el sol.
+- Trampas: entre dos ejecuciones con `--fixed-fps 60` la imagen puede salir distinta (las bolas del petardeo, el suelo); compara al menos dos tiradas de la misma versión antes de culpar a un cambio. Una sonda que debe compilar en dos versiones lee lo nuevo por nombre (`Get` / `Set`).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
