@@ -1668,6 +1668,15 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Trampas: Godot aplica la LUT también a los píxeles transparentes de la cabina, que se suman al mundo en mezcla premultiplicada; con la neutra (negro → 4/255) queda un velo de ~4/255 en toda la pantalla con F3 ACTUAL o «NO LUT». Las 5 LUT reales llevan el negro a 0; ojo con una LUT futura que levante los negros o con `GradeContrast` < 1. En `--headless`, `Texture3D.get_data()` sale vacío: para comprobar una textura hay que correr con ventana. Entre dos ejecuciones con `--fixed-fps 60` el suelo no sale igual al píxel: compara solo dentro de una misma ejecución o fuera del suelo.
 - Trampa: el grupo de ajuste en vivo como `[Export]` acababa guardado en `Main.tscn` al tocarlo en el Inspector local (donde además no hace nada: `Build` lo pisa). Ahora lo declara `RaceAmbience._GetPropertyList` con uso Editor y sin Storage: solo aparece con el juego en marcha, en el árbol remoto. `_ValidateProperty` no sirve: el script no es `[Tool]` y el editor no lo ejecuta.
 
+## Atmósfera: etapa 3, viñeta y grano (0.45.2)
+
+(spec `docs/circuito-atmosfera.md` v1.0, rama `feature/track-atmosphere`): hecha y validada por el usuario jugando.
+
+- Viñeta y grano al final del shader de `TunnelVisionView` (capa 1), con uniformes: sin pasada ni shader nuevos. La viñeta reutiliza la distancia ya corregida por el aspecto del shader (la `d` de la spec) y no la multiplica TUNNEL VISION. Grano por celda de `grain_size` px con `FRAGCOORD`, 24 cambios por segundo con `TIME` (vivo en pausa) y el hash entero de `ambience_sky`; el desplazamiento por cuadro de la spec (17,31, 41,77) va ×100 en enteros. Fuerzas de la tabla 2.2 en los `.tres`. `RaceAmbience.SetScreenView` (como la cabina) le pasa lo de `ApplyAtmosphere`: F3, «NO VIGNETTE», «NO GRAIN» y ajuste en vivo.
+- FILM GRAIN en SETTINGS · EFFECTS (ON por defecto, después de COCKPIT SHAKE); con OFF el shader recibe 0 (`ActiveSettings.GrainStrength`), al momento y también en pausa. Un `settings.json` de antes da el aviso «effects.filmGrain missing» y queda en ON.
+- Medido (piloto, sin vsync, `circuit_01`, n2 y d2, persecución y cabina; bloques alternos de 10 s con y sin, en la misma sesión y repetidos en orden inverso): unos +0,01 ms; los frames lentos y los picos caen en los mismos tramos del circuito con y sin.
+- Trampa: al medir por bloques alternos en una misma vuelta, el tramo del circuito pesa más que el efecto (salía «más rápido con»); hay que repetir con el orden invertido y cruzar por tramo.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

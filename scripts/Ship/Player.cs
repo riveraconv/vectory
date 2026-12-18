@@ -1182,6 +1182,9 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Entorno de la cabina 3D de la nave que se conduce (cambia con el panel de ajuste, que avisa con ViewChanged)
 	public Godot.Environment CockpitEnvironment => _cockpit?.Environment3D;
 
+	// Visión túnel en pantalla (capa 1), que lleva también la viñeta y el grano de la atmósfera
+	public TunnelVisionView TunnelView => _tunnelView;
+
 	// Rotación de la nave visible en el mundo (rumbo + inclinación al girar): la graba el fantasma
 	public Quaternion ShipRotation => _ship.GlobalBasis.GetRotationQuaternion();
 

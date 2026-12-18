@@ -48,6 +48,7 @@ public static class SettingsCatalog
 	public const string SpeedFov = "speedFov";
 	public const string Particles = "particles";
 	public const string CockpitShake = "cockpitShake";
+	public const string FilmGrain = "filmGrain";
 
 	public static readonly string[] Difficulties = { "EASY", "NORMAL", "HARD" };
 	public static readonly string[] DisplayModes = { "WINDOWED", "FULLSCREEN", "BORDERLESS" };
@@ -83,6 +84,9 @@ public static class SettingsCatalog
 			"Amount of sparks and smoke from crashes. Lower it if the game runs slow."),
 		new SettingDef(CockpitShake, Effects, "COCKPIT SHAKE", SettingKind.Percent, null, PercentSteps,
 			"Vibration of the cockpit view at high speed and with the boost. [b]Lower it if it makes you dizzy.[/b] At 0 the cockpit stays still."),
+		// Grano de la atmósfera (spec docs/circuito-atmosfera.md, 7.2): con OFF, fuerza 0 en el shader del túnel
+		new SettingDef(FilmGrain, Effects, "FILM GRAIN", SettingKind.Toggle, null, 1,
+			"Fine film grain over the race image."),
 
 		// Las teclas (KeyBindings): Values[0] es solo la de por defecto; la actual, en SettingsModel.Keys
 		KeyRow("keyAccelerate", "ACCELERATE", "W"),

@@ -14,6 +14,11 @@ namespace Vectory.Effects;
 // TUNNEL VISION y PARTICLES mediante TunnelVisionCurves. Se procesa también en pausa, así un cambio de SETTINGS se ve
 // al momento. El shader está siempre puesto (con intensidad 0 deja la imagen igual): no se cambia en plena carrera.
 // Los parámetros solo se escriben cuando cambian.
+//
+// Al final del mismo shader, la viñeta y el grano de la atmósfera (spec docs/circuito-atmosfera.md, 7), sobre el color de
+// pantalla y después del desenfoque: no van con TUNNEL VISION (con el túnel a 0 siguen). Los valores los pone
+// RaceAmbience (SetAtmosphere); FILM GRAIN de SETTINGS se lee en cada Push (ActiveSettings.GrainStrength), así en OFF
+// el grano se va al momento, también en pausa. Con fuerza 0, cada uno se salta por uniforme.
 public partial class TunnelVisionView : CanvasLayer
 {
 	public const int LayerIndex = 1;
@@ -27,6 +32,10 @@ public partial class TunnelVisionView : CanvasLayer
 	private static readonly StringName SnMask = "mask";
 	private static readonly StringName SnHaloColor = "halo_color";
 	private static readonly StringName SnFadeEnd = "fade_end";
+	private static readonly StringName SnVignette = "vignette";
+	private static readonly StringName SnVignetteSoftness = "vignette_softness";
+	private static readonly StringName SnGrain = "grain";
+	private static readonly StringName SnGrainSize = "grain_size";
 
 	// Del prototipo (TunnelShader): la viñeta y el halo llegan enteros pasada la esquina (r = 1,15), y el halo empieza en
 	// el 55 %. El oscurecimiento y el halo se aplican en lineal, como en la maqueta (allí, antes del tonemap).
@@ -48,6 +57,21 @@ uniform vec3 halo_color = vec3(1.0, 0.34, 0.03);
 uniform vec4 mask = vec4(0.22, 0.95, 0.42, 0.55);
 uniform float fade_end = 1.15;
 uniform int samples = 16;
+// Atmósfera: viñeta (fuerza, suavidad) y grano (fuerza, celda en px de pantalla)
+uniform float vignette = 0.0;
+uniform float vignette_softness = 0.55;
+uniform float grain = 0.0;
+uniform float grain_size = 1.5;
+
+// Hash entero de la celda (el de ambience_sky y city_facade): fract(sin()) da cortes rectos en Godot
+float grain_hash(uvec2 q) {
+	uint h = (q.x * 1597334677u) ^ (q.y * 3812015801u);
+	h = h * 747796405u + 2891336453u;
+	h ^= h >> 16u;
+	h *= 2246822519u;
+	h ^= h >> 13u;
+	return float(h >> 8u) * (1.0 / 16777216.0);
+}
 
 void fragment() {
 	vec2 c = SCREEN_UV - 0.5;
@@ -78,6 +102,20 @@ void fragment() {
 		lin += halo_color * halo * smoothstep(mask.w, fade_end, r);
 		col = pow(lin, vec3(1.0 / 2.2));
 	}
+	// Viñeta de la atmósfera: r es la distancia corregida por el aspecto (0 en el centro, 1 en la esquina)
+	if (vignette > 0.0) {
+		col *= 1.0 - vignette * pow(smoothstep(1.0 - vignette_softness, 1.12, r), 1.6);
+	}
+	// Grano: una celda de grain_size px que cambia 24 veces por segundo (TIME sigue en pausa). El desplazamiento por
+	// frame de la maqueta, (17,31, 41,77), va × 100 en enteros; más fuerte en los medios tonos
+	if (grain > 0.0) {
+		uvec2 cell = uvec2(ivec2(floor(FRAGCOORD.xy / max(grain_size, 1.0))));
+		uint frame = uint(int(floor(TIME * 24.0)));
+		float n = grain_hash(cell + uvec2(frame * 1731u, frame * 4177u)) - 0.5;
+		float luma = clamp(dot(col, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+		float mid = 2.0 * luma - 1.0;
+		col += n * grain * (0.35 + 0.65 * (1.0 - mid * mid));
+	}
 	COLOR = vec4(col, 1.0);
 }
 ";
@@ -89,6 +127,12 @@ void fragment() {
 	private float _boost;
 	private CameraView _view = CameraView.Chase;
 
+	// Atmósfera de la ambientación (0: sin viñeta ni grano)
+	private float _vignette;
+	private float _vignetteSoftness = 0.55f;
+	private float _grain;
+	private float _grainSize = 1.5f;
+
 	// Lo último escrito en el shader (NaN: nada aún)
 	private float _shownIntensity = float.NaN;
 	private float _shownAberration = float.NaN;
@@ -98,6 +142,10 @@ void fragment() {
 	private float _shownDarken = float.NaN;
 	private float _shownFadeEnd = float.NaN;
 	private Vector4 _shownMask = new(float.NaN, 0f, 0f, 0f);
+	private float _shownVignette = float.NaN;
+	private float _shownVignetteSoftness = float.NaN;
+	private float _shownGrain = float.NaN;
+	private float _shownGrainSize = float.NaN;
 
 	public override void _Ready()
 	{
@@ -132,6 +180,16 @@ void fragment() {
 		_intensity = intensity;
 		_boost = boost;
 		_view = view;
+	}
+
+	// Viñeta y grano de la atmósfera (RaceAmbience.ApplyAtmosphere): al montar, con F3 y con el ajuste en vivo. El grano,
+	// el de la ambientación: FILM GRAIN lo apaga en Push
+	public void SetAtmosphere(float vignette, float vignetteSoftness, float grain, float grainSize)
+	{
+		_vignette = vignette;
+		_vignetteSoftness = vignetteSoftness;
+		_grain = grain;
+		_grainSize = grainSize;
 	}
 
 	public override void _Process(double delta)
@@ -171,6 +229,15 @@ void fragment() {
 			_shownSamples = frame.Samples;
 			_material.SetShaderParameter(SnSamples, frame.Samples);
 		}
+		if (Changed(_vignette, ref _shownVignette))
+			_material.SetShaderParameter(SnVignette, _vignette);
+		if (Changed(_vignetteSoftness, ref _shownVignetteSoftness))
+			_material.SetShaderParameter(SnVignetteSoftness, _vignetteSoftness);
+		float grain = ActiveSettings.GrainStrength(_grain);
+		if (Changed(grain, ref _shownGrain))
+			_material.SetShaderParameter(SnGrain, grain);
+		if (Changed(_grainSize, ref _shownGrainSize))
+			_material.SetShaderParameter(SnGrainSize, _grainSize);
 	}
 
 	private static bool Changed(float value, ref float shown)

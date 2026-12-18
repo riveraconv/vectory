@@ -229,6 +229,7 @@ public partial class RaceAmbience : Node3D
 	private Texture3D _ownLut;       // la LUT de la ambientación (la neutra si no lleva)
 	private Texture3D _neutralLut;   // cargada una vez al montar
 	private Godot.Environment _cockpitEnvironment;   // el de la cabina 3D que se ve, con el mismo etalonaje (5.3)
+	private Vectory.Effects.TunnelVisionView _screenView;   // la de la capa 1, con la viñeta y el grano (7)
 
 	// Modo de comparar de F3 (solo depuración, AtmosphereDebug); null, se ve el ajuste en vivo tal cual
 	public AtmosphereCompare Compare
@@ -407,8 +408,8 @@ public partial class RaceAmbience : Node3D
 			AtmosphereLight? baseline = AtmosphereBaseline.TryGet(_ambienceId, out AtmosphereLight before) ? before : null;
 			shown = _compare.Resolve(_live, baseline);
 		}
-		// Luz (etapa 1) y etalonaje (etapa 2; con «NO LUT» o ACTUAL, la neutra y Grade* a 1). Las etapas 3 y 4 toman de
-		// shown la viñeta, el grano y la niebla de altura
+		// Luz (etapa 1), etalonaje (etapa 2; con «NO LUT» o ACTUAL, la neutra y Grade* a 1) y viñeta y grano (etapa 3; a 0
+		// con ACTUAL, «NO VIGNETTE» o «NO GRAIN»). La etapa 4 toma de shown la niebla de altura
 		AtmosphereValues v = shown.Values;
 		env.TonemapExposure = TonemapExposureOf(v.Exposure);
 		SetAmbientEnergy(env, v.AmbientEnergy);
@@ -418,6 +419,19 @@ public partial class RaceAmbience : Node3D
 		SetGrade(env, lut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
 		if (_cockpitEnvironment != null && IsInstanceValid(_cockpitEnvironment))
 			SetGrade(_cockpitEnvironment, lut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
+		if (_screenView != null && IsInstanceValid(_screenView))
+			_screenView.SetAtmosphere(v.VignetteStrength, v.VignetteSoftness, v.GrainStrength, v.GrainSize);
+	}
+
+	// La vista de la capa 1 (TunnelVisionView) recibe la viñeta y el grano de ApplyAtmosphere; FILM GRAIN lo aplica
+	// ella al escribir el shader. Al montar, nunca cada frame. Sin ambientación no se toca: se queda sin viñeta ni grano
+	public void SetScreenView(Vectory.Effects.TunnelVisionView view)
+	{
+		if (_ambienceId == null || view == _screenView)
+			return;
+		_screenView = view;
+		if (view != null)
+			ApplyAtmosphere();
 	}
 
 	// La cabina 3D lleva el mismo etalonaje que la carrera (spec docs/circuito-atmosfera.md, 5.3, opción A): su entorno

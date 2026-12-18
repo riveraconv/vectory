@@ -256,6 +256,8 @@ public partial class Main : Node3D
 		// La cabina 3D con el etalonaje de la carrera (spec docs/circuito-atmosfera.md, 5.3); al cambiar de nave con el
 		// panel de ajuste, la nueva (ViewChanged, más abajo)
 		_ambience.SetCockpitEnvironment(_player.CockpitEnvironment);
+		// Viñeta y grano de la atmósfera (spec docs/circuito-atmosfera.md, 7), en el shader de la visión túnel
+		_ambience.SetScreenView(_player.TunnelView);
 		LoadSettings();
 		ApplySavedPaints();
 

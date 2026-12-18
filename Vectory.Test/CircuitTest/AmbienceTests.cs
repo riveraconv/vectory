@@ -274,6 +274,23 @@ public class AmbienceTests
         Assert.Equal(glow, Float(text, "Glow"), 1e-6f);
     }
 
+    // Viñeta y grano de la tabla 2.2 (etapa 3): fuerza y suavidad, fuerza y tamaño en px
+    [Theory]
+    [InlineData("n1", 0.38f, 0.55f, 0.045f, 1.5f)]
+    [InlineData("n2", 0.45f, 0.60f, 0.060f, 1.5f)]
+    [InlineData("d1", 0.32f, 0.60f, 0.045f, 1.5f)]
+    [InlineData("d2", 0.22f, 0.50f, 0.022f, 1.5f)]
+    [InlineData("d3", 0.32f, 0.55f, 0.035f, 1.5f)]
+    public void Tres_VignetteAndGrain(string id, float vignette, float softness, float grain, float grainSize)
+    {
+        string text = ReadTres(id);
+
+        Assert.Equal(vignette, Float(text, "VignetteStrength"), 1e-6f);
+        Assert.Equal(softness, Float(text, "VignetteSoftness"), 1e-6f);
+        Assert.Equal(grain, Float(text, "GrainStrength"), 1e-6f);
+        Assert.Equal(grainSize, Float(text, "GrainSize"), 1e-6f);
+    }
+
     private sealed class FloatComparer : IEqualityComparer<float>
     {
         public bool Equals(float a, float b) => Math.Abs(a - b) < 1e-6f;

@@ -145,11 +145,13 @@ public class SettingsTests
 		SettingsModel model = store.Settings.Options;
 		var defaults = new SettingsModel();
 
-		// Los tres que no valen, por defecto
+		// Los tres que no valen (o faltan), por defecto
 		Assert.Equal(defaults.Get(SettingsCatalog.DisplayMode), model.Get(SettingsCatalog.DisplayMode));
 		Assert.Equal(defaults.Get(SettingsCatalog.Bloom), model.Get(SettingsCatalog.Bloom));
 		Assert.Equal(defaults.Get(SettingsCatalog.SpeedFov), model.Get(SettingsCatalog.SpeedFov));
-		Assert.Equal(3, store.OptionWarnings.Count);
+		// …y FILM GRAIN, que falta (un archivo de antes de la spec circuito-atmosfera), con su aviso
+		Assert.True(store.Settings.Options.FilmGrain);
+		Assert.Equal(4, store.OptionWarnings.Count);
 
 		// Los demás, como estaban
 		Assert.Equal(Difficulty.Hard, model.Difficulty);
@@ -250,6 +252,82 @@ public class SettingsTests
 			still.Trigger(ImpactLevel.Strong);
 			Assert.True(amplitude > 0f);
 			Assert.Equal(amplitude, still.Amplitude);
+		}
+		finally
+		{
+			ActiveSettings.From(new SettingsModel());
+		}
+	}
+
+	// FILM GRAIN (spec docs/circuito-atmosfera.md, 7.2 y prueba 5 de la sección 10)
+	[Fact]
+	public void Film_grain_comes_after_cockpit_shake_and_is_on_by_default()
+	{
+		var effects = SettingsCatalog.All.Where(d => d.Group == SettingsCatalog.Effects).Select(d => d.Id).ToList();
+		Assert.Equal(effects.IndexOf(SettingsCatalog.CockpitShake) + 1, effects.IndexOf(SettingsCatalog.FilmGrain));
+		SettingDef def = SettingsCatalog.Find(SettingsCatalog.FilmGrain);
+		Assert.Equal(SettingKind.Toggle, def.Kind);
+		Assert.Equal("FILM GRAIN", def.Label);
+		Assert.Equal("Fine film grain over the race image.", def.Description);
+		Assert.False(def.ComingSoon);
+
+		var model = new SettingsModel();
+		Assert.True(model.FilmGrain);
+		Assert.Equal("ON", model.ValueText(SettingsCatalog.FilmGrain));
+	}
+
+	[Fact]
+	public void Film_grain_is_saved_and_loaded_as_true_or_false()
+	{
+		var model = new SettingsModel();
+		model.Set(SettingsCatalog.FilmGrain, 0);
+		Dictionary<string, JsonElement> sections = SettingsSerializer.Write(model);
+		Assert.Equal(JsonValueKind.False, sections["effects"].GetProperty("filmGrain").ValueKind);
+
+		var warnings = new List<string>();
+		SettingsModel loaded = SettingsSerializer.Read(sections, warnings);
+		Assert.Empty(warnings);
+		Assert.False(loaded.FilmGrain);
+
+		model.Set(SettingsCatalog.FilmGrain, 1);
+		Assert.True(SettingsSerializer.Read(SettingsSerializer.Write(model), warnings).FilmGrain);
+		Assert.Empty(warnings);
+	}
+
+	[Fact]
+	public void An_odd_film_grain_value_goes_back_to_on_with_a_warning()
+	{
+		foreach (string odd in new[] { "\"OFF\"", "0", "null" })
+		{
+			var warnings = new List<string>();
+			var sections = new Dictionary<string, JsonElement>
+			{
+				["effects"] = JsonDocument.Parse($"{{ \"tunnelVision\": 100, \"speedLines\": true, \"speedFov\": 100, " +
+					$"\"particles\": \"HIGH\", \"cockpitShake\": 100, \"filmGrain\": {odd} }}").RootElement
+			};
+			SettingsModel model = SettingsSerializer.Read(sections, warnings);
+			Assert.True(model.FilmGrain, odd);
+			Assert.Single(warnings);
+			Assert.Contains("effects.filmGrain", warnings[0]);
+		}
+	}
+
+	[Fact]
+	public void With_film_grain_off_the_shader_gets_no_grain()
+	{
+		var model = new SettingsModel();
+		try
+		{
+			ActiveSettings.From(model);
+			Assert.True(ActiveSettings.FilmGrain);
+			Assert.Equal(0.045f, ActiveSettings.GrainStrength(0.045f));
+
+			model.Set(SettingsCatalog.FilmGrain, 0);
+			ActiveSettings.From(model);
+			Assert.False(ActiveSettings.FilmGrain);
+			Assert.Equal(0f, ActiveSettings.GrainStrength(0.045f));
+			Assert.Equal(0f, ActiveSettings.GrainStrength(0.06f, false));
+			Assert.Equal(0.06f, ActiveSettings.GrainStrength(0.06f, true));
 		}
 		finally
 		{
