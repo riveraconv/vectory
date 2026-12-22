@@ -302,11 +302,11 @@ Dos campos nuevos en `TrackAmbience`, en «Luces», y un global `vectory_posts` 
 | | n1 noche | n2 lluvia | d1 bruma | d2 día limpio | d3 atardecer |
 |---|---|---|---|---|---|
 | `PostLight` | 1,00 | 1,10 | 0,35 | 0,08 | 0,65 |
-| `PostBeam` | 0,35 | 0,80 | 0,25 | 0 | 0,15 |
+| `PostBeam` | 0,05 | 0,10 | 0,06 | 0 | 0,04 |
 
 Van aparte de `TrackLights` (que de día se queda en 0,35–0,70): un poste a pleno sol tiene que verse casi apagado.
 
-**Son los de la maqueta 6, hecha antes de la atmósfera.** Con la exposición más baja y la viñeta de 0.45 lo normal es que se queden cortos o largos. Se añaden al grupo de **ajuste en vivo** de `RaceAmbience` y a la línea de F11, y los finales los decide el usuario **jugando**.
+`PostBeam` ya lleva los valores bajados tras la etapa 4 (los de la maqueta, 0,35 / 0,80 / 0,25 / 0 / 0,15, daban el cante). **Los demás son los de la maqueta 6, hecha antes de la atmósfera.** Con la exposición más baja y la viñeta de 0.45 lo normal es que se queden cortos o largos. Se añaden al grupo de **ajuste en vivo** de `RaceAmbience` y a la línea de F11, y los finales los decide el usuario **jugando**.
 
 ### 5.3 Luces reales (`LightPostPool` y `LightPostLights`, puro)
 

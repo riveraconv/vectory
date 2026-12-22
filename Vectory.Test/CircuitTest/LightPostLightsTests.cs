@@ -215,11 +215,11 @@ public class LightPostLightsTests
     // ---- 9. Los 5 .tres ----
 
     [Theory]
-    [InlineData("n1_clear_night", 1f, 0.35f)]
-    [InlineData("n2_rain_night", 1.1f, 0.8f)]
-    [InlineData("d1_amber_haze", 0.35f, 0.25f)]
+    [InlineData("n1_clear_night", 1f, 0.05f)]
+    [InlineData("n2_rain_night", 1.1f, 0.1f)]
+    [InlineData("d1_amber_haze", 0.35f, 0.06f)]
     [InlineData("d2_clear_day", 0.08f, 0f)]
-    [InlineData("d3_sunset", 0.65f, 0.15f)]
+    [InlineData("d3_sunset", 0.65f, 0.04f)]
     public void Ambiences_PostValues(string file, float light, float beam)
     {
         string[] lines = File.ReadAllLines(Path.Combine(Root(), "circuits", "ambience", file + ".tres"));

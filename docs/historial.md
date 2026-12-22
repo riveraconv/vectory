@@ -1757,6 +1757,7 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - Fuerza del charco: 0,32 era unas 6 veces la luz real en el suelo mojado. Queda en `PostPoolStrength` 0,09, `PostGantryPoolStrength` 0,055 y `PostPoolDryGain` 2,4 para el suelo seco.
   - El centro del charco va donde el eje de la luz toca la pista, y la malla lleva filas y columnas de más en los pianos.
   - `PostBeamCap` 0,25: tope del haz, entre sus dos caras.
+  - Haces mucho más bajos, a petición del usuario al verlos en el juego (después del commit de la etapa): `PostBeam` 0,05 en n1, 0,10 en n2, 0,06 en d1 y 0,04 en d3. Con el 0,80 de la maqueta en n2, media altura del cono llegaba al tope y quedaba plana, como un cono sólido.
 - Medido con todo lo de los postes, con y sin, por tramos (límite +0,6 ms): `circuit_01` +0,16 (n2) y +0,18 (d2) en persecución, +0,20 y +0,21 en cabina; `circuit_tunnel_test` menos de +0,1, con más ruido (IC 95 % de hasta +0,90) y sin medir la cabina en d2. Frames de más de 16,7 ms en 16 carreras: 9 con postes y 6 sin ellos.
 - Límites: el humo lejano detrás de un haz lo tapa; el charco se ensancha un poco al encenderse la luz real, que cubre más de 19,5 × 15 m.
 - Trampas:
