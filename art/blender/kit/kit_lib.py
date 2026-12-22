@@ -890,6 +890,12 @@ def write_manifest(path, info, contract, objs, root):
         # every = n: el punto solo vale en uno de cada n módulos (spec circuito-suelo-pianos-barrera, 4.5)
         if "every" in o:
             entry["every"] = int(o["every"])
+        # Foco (spec circuito-postes, 3.8), opcionales: medio ángulo del cono en grados y dirección en los ejes de la
+        # pieza, sin normalizar. Sin ellos, el punto es una luz omni como hasta ahora
+        if "spot_angle" in o:
+            entry["spot_angle"] = round(float(o["spot_angle"]), 4)
+        if "direction" in o:
+            entry["direction"] = r4(o["direction"])
         lights.append(entry)
     fx = []
     for name, owner in contract.get("fx", {}).items():

@@ -1,0 +1,329 @@
+{
+  "blender": "5.2.3 LTS",
+  "exported": "2026-12-22",
+  "piece": "light_posts",
+  "anchor": "edge",
+  "referenceHalfWidth": 20.0,
+  "margin": 0.0,
+  "surfaceAnchors": {},
+  "moduleLength": null,
+  "masks": {
+    "r": "wear",
+    "g": "dirt",
+    "b": "light",
+    "a": "free"
+  },
+  "materials": [
+    "M_PostPaint",
+    "M_PostMetal",
+    "M_PostLens",
+    "M_PostAccent"
+  ],
+  "objects": [
+    {
+      "name": "PostMast",
+      "role": "point",
+      "kind": "point",
+      "triangles": 2926,
+      "surfaces": [
+        {
+          "material": "M_PostPaint",
+          "triangles": 632
+        },
+        {
+          "material": "M_PostMetal",
+          "triangles": 1980
+        },
+        {
+          "material": "M_PostLens",
+          "triangles": 2
+        },
+        {
+          "material": "M_PostAccent",
+          "triangles": 312
+        }
+      ],
+      "box": {
+        "min": [
+          -5.9,
+          -0.05,
+          -0.43
+        ],
+        "max": [
+          2.07,
+          13.327,
+          0.43
+        ]
+      }
+    },
+    {
+      "name": "PostMastBase",
+      "role": "point",
+      "kind": "point",
+      "triangles": 1528,
+      "surfaces": [
+        {
+          "material": "M_PostMetal",
+          "triangles": 1528
+        }
+      ],
+      "box": {
+        "min": [
+          1.1,
+          -1.35,
+          -0.65
+        ],
+        "max": [
+          2.4,
+          0.26,
+          0.65
+        ]
+      }
+    },
+    {
+      "name": "PostGantry",
+      "role": "point",
+      "kind": "point",
+      "triangles": 13866,
+      "surfaces": [
+        {
+          "material": "M_PostPaint",
+          "triangles": 2704
+        },
+        {
+          "material": "M_PostMetal",
+          "triangles": 11148
+        },
+        {
+          "material": "M_PostLens",
+          "triangles": 10
+        },
+        {
+          "material": "M_PostAccent",
+          "triangles": 4
+        }
+      ],
+      "box": {
+        "min": [
+          -22.5,
+          -1.35,
+          -0.662
+        ],
+        "max": [
+          22.5,
+          11.75,
+          0.662
+        ]
+      }
+    },
+    {
+      "name": "PostHalo",
+      "role": "point",
+      "kind": "point",
+      "triangles": 3432,
+      "surfaces": [
+        {
+          "material": "M_PostPaint",
+          "triangles": 186
+        },
+        {
+          "material": "M_PostMetal",
+          "triangles": 2286
+        },
+        {
+          "material": "M_PostLens",
+          "triangles": 960
+        }
+      ],
+      "box": {
+        "min": [
+          -0.5602,
+          -0.05,
+          -1.0289
+        ],
+        "max": [
+          1.9662,
+          9.3716,
+          1.0289
+        ]
+      }
+    },
+    {
+      "name": "PostHaloBase",
+      "role": "point",
+      "kind": "point",
+      "triangles": 1528,
+      "surfaces": [
+        {
+          "material": "M_PostMetal",
+          "triangles": 1528
+        }
+      ],
+      "box": {
+        "min": [
+          1.1,
+          -1.35,
+          -0.65
+        ],
+        "max": [
+          2.4,
+          0.26,
+          0.65
+        ]
+      }
+    },
+    {
+      "name": "PostLedArm",
+      "role": "point",
+      "kind": "point",
+      "triangles": 2716,
+      "surfaces": [
+        {
+          "material": "M_PostPaint",
+          "triangles": 756
+        },
+        {
+          "material": "M_PostMetal",
+          "triangles": 1788
+        },
+        {
+          "material": "M_PostLens",
+          "triangles": 168
+        },
+        {
+          "material": "M_PostAccent",
+          "triangles": 4
+        }
+      ],
+      "box": {
+        "min": [
+          -4.672,
+          2.9,
+          -0.238
+        ],
+        "max": [
+          1.0,
+          12.209,
+          0.238
+        ]
+      }
+    },
+    {
+      "name": "PostLedArmBase",
+      "role": "point",
+      "kind": "point",
+      "triangles": 810,
+      "surfaces": [
+        {
+          "material": "M_PostMetal",
+          "triangles": 810
+        }
+      ],
+      "box": {
+        "min": [
+          0.53,
+          2.3,
+          -0.45
+        ],
+        "max": [
+          1.138,
+          3.1,
+          0.45
+        ]
+      }
+    }
+  ],
+  "lights": [
+    {
+      "name": "L_mast",
+      "object": "PostMast",
+      "position": [
+        -4.65,
+        12.75,
+        0.0
+      ],
+      "color": "KitPostMast",
+      "energy": 8.0,
+      "range": 70.0,
+      "spot_angle": 52.0,
+      "direction": [
+        -2.0,
+        -12.75,
+        0.0
+      ]
+    },
+    {
+      "name": "L_gantry_1",
+      "object": "PostGantry",
+      "position": [
+        9.1,
+        10.25,
+        0.0
+      ],
+      "color": "KitPostGantry",
+      "energy": 8.0,
+      "range": 70.0,
+      "spot_angle": 60.0,
+      "direction": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "name": "L_gantry_2",
+      "object": "PostGantry",
+      "position": [
+        -9.1,
+        10.25,
+        0.0
+      ],
+      "color": "KitPostGantry",
+      "energy": 8.0,
+      "range": 70.0,
+      "spot_angle": 60.0,
+      "direction": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "name": "L_halo",
+      "object": "PostHalo",
+      "position": [
+        0.46,
+        8.95,
+        0.0
+      ],
+      "color": "KitPostHalo",
+      "energy": 8.0,
+      "range": 70.0,
+      "spot_angle": 52.0,
+      "direction": [
+        -2.0,
+        -8.95,
+        0.0
+      ]
+    },
+    {
+      "name": "L_ledarm",
+      "object": "PostLedArm",
+      "position": [
+        -2.1,
+        9.95,
+        0.0
+      ],
+      "color": "KitPostLedArm",
+      "energy": 8.0,
+      "range": 70.0,
+      "spot_angle": 60.0,
+      "direction": [
+        -2.0,
+        -9.95,
+        0.0
+      ]
+    }
+  ],
+  "fx": []
+}

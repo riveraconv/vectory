@@ -1705,6 +1705,20 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Se quedan, por decisión del usuario, las manchas naranjas de las paredes del túnel en d3: son las sondas del túnel reflejando la boca al atardecer, no el sol.
 - Trampas: entre dos ejecuciones con `--fixed-fps 60` la imagen puede salir distinta (las bolas del petardeo, el suelo); compara al menos dos tiradas de la misma versión antes de culpar a un cambio. Una sonda que debe compilar en dos versiones lee lo nuevo por nombre (`Get` / `Set`).
 
+## Postes de luz: etapas 0 y 1, inventario y Blender
+
+(spec `docs/circuito-postes.md`, pasa a v1.1; rama `feature/track-posts`): hechas, validadas por el usuario con las capturas. El juego no cambia.
+
+- Decisiones del usuario tras el inventario (spec, 0.4): en A, C y E la **base va aparte y se inclina con la pista**, con el poste vertical (a 25° la placa de E quedaba 6 cm en el aire); el pórtico, solo en pista plana y con radio de 140 m o más; 260 m sin postes tras la cresta en los cuatro tipos, aceptando que con boost, pegado al borde, se atraviese un brazo.
+- Inventario: vuelo en TEST HILLS con el piloto, las tres naves: despega de 63 a 75 m antes de la cresta y aterriza hasta 243 m después (BLADE), 9,3 m de altura; con boost, calculado, hasta unos 390 m. En carrera no hay ninguna luz posicional con sombra. En cabina el casco está oculto: la sombra de tu nave solo saldrá en persecución. Capas libres en el mundo: 3–10 y 16–19.
+- `light_posts.py`: siete objetos en un `.glb` (`PostMast`, `PostHalo` y `PostLedArm` con su `…Base`, y `PostGantry` entero), poste y base con el mismo origen. `kit_lib.write_manifest` escribe `spot_angle` y `direction` si el punto los lleva; el C# aún no los lee. Colores `KitPost*` en `pending_colors`.
+- Se aparta de la spec (validado): brazo de E de 0,44 a 0,32 × 0,40; brida inclinada en el zócalo de C; la cuna del halo va por fuera y hacia arriba, para no tapar la luz desde la pista; el filo azul de A, a y = 12,95.
+- Medido: triángulos (poste + base) A 4.454, B 13.866, C 4.960 y E 3.526; A, B y C, a menos de 140 del límite. Unión a ±25° sin huecos (no se probó la pendiente a lo largo). Dos ejecuciones, mismo `.glb`; `checkpoint_gantry`, `start_finish_tower` y `barrier_panels`, iguales.
+- Referencia de tiempos, en la spec (0.4).
+- Trampas:
+  - Medir con `--audio-driver Dummy` mete picos falsos de ~17 ms unas 12 veces por segundo: hay que usar el audio real y silenciar el bus.
+  - Para la etapa 2: `kit_provisional` mezcla hacia el naranja de la cresta con la máscara A, que en los postes vale 1; y en `kit_emissive` los patrones de 8 en adelante son del túnel.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
