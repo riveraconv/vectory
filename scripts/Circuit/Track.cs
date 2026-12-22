@@ -180,6 +180,16 @@ public partial class Track : Node3D
 	[Export] public float PostGantryGateMargin = 40f;      // lo mismo, el pórtico
 	[Export] public float PostCrestBefore = 70f;           // antes de cada cresta señalizada
 	[Export] public float PostCrestAfter = 260f;           // y después
+	// Luces reales (5.3 y 5.4): energía de cada tipo, calibrada por la luminancia del suelo; × PostLight de la ambientación
+	[Export] public float PostMastLightEnergy = 135f;
+	[Export] public float PostGantryLightEnergy = 94f;
+	[Export] public float PostHaloLightEnergy = 106f;
+	[Export] public float PostLedArmLightEnergy = 102f;
+	// Ventana alrededor de tu nave, en m de s: apagada detrás, entera entre las dos de en medio y apagada delante
+	[Export] public float PostLightBehind = 30f;
+	[Export] public float PostLightFullBehind = 15f;
+	[Export] public float PostLightFullAhead = 95f;
+	[Export] public float PostLightAhead = 135f;
 
 	[ExportGroup("Kit de circuito")]
 	[Export] public float KitChunkLength = TrackChunker.DefaultChunkLength;   // m de s de cada trozo de malla (descarte por cámara)
@@ -327,6 +337,8 @@ public partial class Track : Node3D
 	private TunnelLightLayout _tunnelLights;
 	private TunnelEnvironment _tunnelEnvironment;
 	private BarrierFlashLights _flashLights;
+	// Luces reales de los postes (spec docs/circuito-postes.md, 5.3); null sin postes
+	public LightPostPool LightPostPool { get; private set; }
 
 	// Una cresta dentro de un túnel o a menos de estos metros de su entrada da aviso
 	private const float CrestTunnelMargin = 50f;
@@ -555,9 +567,27 @@ void fragment() {
 		});
 		var posts = new LightPosts { Name = "LightPosts" };
 		AddChild(posts);
-		if (posts.Build(this, def, style, plan.Spots))
-			GD.Print($"[Track] Light posts: {style}, {plan.Spots.Count} placed, {plan.Skipped.Count} skipped");
+		if (!posts.Build(this, def, style, plan.Spots))
+			return;
+		GD.Print($"[Track] Light posts: {style}, {plan.Spots.Count} placed, {plan.Skipped.Count} skipped");
+
+		var pool = new LightPostPool { Name = "LightPostLights" };
+		AddChild(pool);
+		var window = new LightPostLightSettings
+		{
+			Behind = PostLightBehind, FullBehind = PostLightFullBehind, FullAhead = PostLightFullAhead, Ahead = PostLightAhead
+		};
+		if (pool.Setup(this, def, style, plan.Spots, PostLightEnergy(style), window))
+			LightPostPool = pool;
 	}
+
+	private float PostLightEnergy(PostStyle style) => style switch
+	{
+		PostStyle.Gantry => PostGantryLightEnergy,
+		PostStyle.Halo => PostHaloLightEnergy,
+		PostStyle.LedArm => PostLedArmLightEnergy,
+		_ => PostMastLightEnergy
+	};
 
 	// Perfil de render (spec docs/circuito-kit-base.md, 4.3) en el entorno de carrera: solo con piezas del kit, que son
 	// las que reciben luz; sin ellas la carrera queda como siempre. ReflectionProbes cada ProbeSpacing m, una vez al montar,
@@ -697,6 +727,7 @@ void fragment() {
 			if (_tunnelLights != null)
 				_kitUniforms?.SetTunnelGroup(_tunnelLights.GroupWeight(s));
 			_kitLights?.SetPlayer(s, blur);
+			LightPostPool?.SetPlayer(s);
 			_tunnelEnvironment?.SetPlayer(s);
 		}
 	}

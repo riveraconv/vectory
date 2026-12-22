@@ -19,6 +19,8 @@ public struct AtmosphereValues
 	public float GrainSize;           // px de pantalla
 	public float HeightFogHeight;     // m respecto a la cota más baja del trazado
 	public float HeightFogDensity;
+	public float PostLight;           // postes de luz (spec docs/circuito-postes.md, 5.2)
+	public float PostBeam;
 
 	// La línea de F11 (3), con punto decimal, para pasarla al .tres
 	public readonly string DumpLine(string id)
@@ -28,6 +30,7 @@ public struct AtmosphereValues
 			$"[Atmosphere] {id} exposure {Exposure:F2} ambient {AmbientEnergy:F2} sun {SunEnergy:F2} glow {Glow:F2} " +
 			$"contrast {GradeContrast:F2} saturation {GradeSaturation:F2} brightness {GradeBrightness:F2} " +
 			$"vignette {VignetteStrength:F2} softness {VignetteSoftness:F2} grain {GrainStrength:F3} grainsize {GrainSize:F1} " +
-			$"fogheight {HeightFogHeight:F0} fogdensity {HeightFogDensity:F3}");
+			$"fogheight {HeightFogHeight:F0} fogdensity {HeightFogDensity:F3} " +
+			$"postlight {PostLight:F2} postbeam {PostBeam:F2}");
 	}
 }

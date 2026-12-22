@@ -133,6 +133,11 @@ public static class Palette
 	public static readonly Color KitGrate = new Color("353A42");                // rejilla de las pasarelas
 	public static readonly Color KitReflector = new Color("3B4049");            // reflector cónico del semáforo
 	public static readonly Color KitScreenBase = new Color("05070D");           // fondo apagado de las pantallas
+	// Postes de luz (spec docs/circuito-postes.md, 5.1): por tipo, el de su lente, su luz real, su charco y su haz
+	public static readonly Color KitPostMast = new Color("E4EEFF");
+	public static readonly Color KitPostGantry = new Color("C8F6FF");
+	public static readonly Color KitPostHalo = new Color("B4CCFF");
+	public static readonly Color KitPostLedArm = new Color("B8F0FF");
 	// Túnel 2.0 del kit (spec docs/circuito-tunel-wipeout.md, 5.1 y 5.3): superficies de la ficha; las líneas de luz van
 	// con KitBarrierGlow (el cian del juego)
 	public static readonly Color TunnelPanel = new Color("EEF1F5");             // paneles blancos lacados

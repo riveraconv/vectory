@@ -1732,6 +1732,22 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - El radio del pórtico va muy justo en `circuit_01` (139,5 m en un sitio): una curvatura redondeada al metro cambia el recuento.
   - `Mast` es el valor por defecto de `PostStyle`: Godot puede quitar su línea del `.tres` al guardarlo.
 
+## Postes de luz: etapa 3, materiales y luz real (0.46.1)
+
+(spec `docs/circuito-postes.md` v1.1, rama `feature/track-posts`): hecha, validada por el usuario jugando.
+
+- Materiales de 5.1 (una lente por tipo), colores `KitPost*`, patrón 12 de `kit_emissive` con `anim_min` (1,0 en C), `PostLight` y `PostBeam` en `TrackAmbience` con los valores de la tabla 5.2, global `vectory_posts`, `LightPostLights` (puro) y `LightPostPool` (6 focos, 2 con sombra).
+- **Calibrado** (n1, suelo A, luminancia lineal): E = 135 mástil, 94 pórtico, 106 halo y 102 brazo LED, los cuatro a 0,025 en el centro del charco. A da ×1,67 sobre el suelo junto a una luz de la barrera, medido con el poste apagado (encendido también aclara ese suelo: ×1,12 de media). Caída `decay` 1,6 y penumbra 1,5 en Godot, por la maqueta: la spec no las fija.
+- E y la ventana se leen al montar: cambiarlas en el Inspector pide reiniciar la carrera. `PostLight` sí va en vivo.
+- Medido (`circuit_01`, postes y luces, con y sin, por tramos): persecución +0,14 ms en n2 y +0,18 en d2; cabina n2 +0,28 con mucho ruido (IC 95 %: de −0,23 a +0,79), a repetir en la etapa 4. Sin frames lentos de más.
+- A la vista: de noche la barrera junto a un poste queda casi blanca (se suma la «bombilla», ver 10.1); en d3 la luz de los postes es la más corta; con el mástil, la sombra de tu nave casi no se ve desde el centro de la pista.
+- Trampas:
+  - Las sondas de reflejo capturaban los focos de la salida: los nodos de luz van en la capa visual 14 (la de la lluvia), que las sondas no ven.
+  - El cambio a la luz con sombra cae en el primer paso ya dentro de los 30 m, con la opacidad casi a 0, no a 0 exacto. No se nota.
+  - Si se acerca `PostCurveSpacing` por debajo de 30 m o se alarga la ventana, pueden faltar luces y un poste no alumbra, sin aviso (`LightPostLights.Unserved`).
+  - El suelo A varía mucho por los charcos de agua (0,011–0,036): hay que calibrar con la media de varios sitios.
+- Sin comprobar por las pruebas automáticas: la sombra de un rival bajo un poste y `vectory_posts` a 0 en el menú (solo se vio el menú igual).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

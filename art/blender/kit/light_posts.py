@@ -56,7 +56,6 @@ CONTRACT = {
     "lights": {"L_mast": "PostMast", "L_gantry_1": "PostGantry", "L_gantry_2": "PostGantry", "L_halo": "PostHalo",
                "L_ledarm": "PostLedArm"},
     "fx": {},
-    "pending_colors": ["KitPostMast", "KitPostGantry", "KitPostHalo", "KitPostLedArm"],
 }
 
 # Límites de triángulos, poste y base juntos (3.4 a 3.7)

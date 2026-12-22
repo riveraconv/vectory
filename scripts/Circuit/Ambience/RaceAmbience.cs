@@ -32,6 +32,8 @@ public partial class RaceAmbience : Node3D
 	// Niebla de altura para los shaders en suma (spec docs/circuito-atmosfera.md, 6.2): altura en el mundo y densidad
 	private static readonly StringName SnFogHeight = "vectory_fog_height";
 	private static readonly StringName SnFogHeightDensity = "vectory_fog_height_density";
+	// Postes de luz (spec docs/circuito-postes.md, 5.2): x PostLight, y PostBeam
+	private static readonly StringName SnPosts = "vectory_posts";
 
 	[ExportGroup("Ambientación")]
 	// Tonemap de la carrera: ACES calibrado a la maqueta (visto bueno del usuario, 4.4). Linear es el render de antes
@@ -143,6 +145,10 @@ public partial class RaceAmbience : Node3D
 	public float LiveHeightFogHeight { get => _live.HeightFogHeight; set { _live.HeightFogHeight = value; ApplyAtmosphere(); } }
 	public float LiveHeightFogDensity { get => _live.HeightFogDensity; set { _live.HeightFogDensity = value; ApplyAtmosphere(); } }
 
+	// Postes de luz (spec docs/circuito-postes.md, 5.2)
+	public float LivePostLight { get => _live.PostLight; set { _live.PostLight = value; ApplyAtmosphere(); } }
+	public float LivePostBeam { get => _live.PostBeam; set { _live.PostBeam = value; ApplyAtmosphere(); } }
+
 	private const string LiveGroup = "Atmósfera · ajuste en vivo";
 	private static readonly StringName SnLiveExposure = "LiveExposure";
 	private static readonly StringName SnLiveAmbientEnergy = "LiveAmbientEnergy";
@@ -157,6 +163,8 @@ public partial class RaceAmbience : Node3D
 	private static readonly StringName SnLiveGrainSize = "LiveGrainSize";
 	private static readonly StringName SnLiveHeightFogHeight = "LiveHeightFogHeight";
 	private static readonly StringName SnLiveHeightFogDensity = "LiveHeightFogDensity";
+	private static readonly StringName SnLivePostLight = "LivePostLight";
+	private static readonly StringName SnLivePostBeam = "LivePostBeam";
 
 	public override Godot.Collections.Array<Godot.Collections.Dictionary> _GetPropertyList()
 	{
@@ -177,6 +185,8 @@ public partial class RaceAmbience : Node3D
 		list.Add(LiveProperty(SnLiveGrainSize, PropertyHint.Range, "1,3,0.1"));
 		list.Add(LiveProperty(SnLiveHeightFogHeight, PropertyHint.Range, "-200,0,1"));
 		list.Add(LiveProperty(SnLiveHeightFogDensity, PropertyHint.Range, "0,0.1,0.001"));
+		list.Add(LiveProperty(SnLivePostLight, PropertyHint.Range, "0,1.5,0.01"));
+		list.Add(LiveProperty(SnLivePostBeam, PropertyHint.Range, "0,1,0.01"));
 		return list;
 	}
 
@@ -204,6 +214,8 @@ public partial class RaceAmbience : Node3D
 		else if (property == SnLiveGrainSize) return LiveGrainSize;
 		else if (property == SnLiveHeightFogHeight) return LiveHeightFogHeight;
 		else if (property == SnLiveHeightFogDensity) return LiveHeightFogDensity;
+		else if (property == SnLivePostLight) return LivePostLight;
+		else if (property == SnLivePostBeam) return LivePostBeam;
 		return default;
 	}
 
@@ -222,6 +234,8 @@ public partial class RaceAmbience : Node3D
 		else if (property == SnLiveGrainSize) LiveGrainSize = value.AsSingle();
 		else if (property == SnLiveHeightFogHeight) LiveHeightFogHeight = value.AsSingle();
 		else if (property == SnLiveHeightFogDensity) LiveHeightFogDensity = value.AsSingle();
+		else if (property == SnLivePostLight) LivePostLight = value.AsSingle();
+		else if (property == SnLivePostBeam) LivePostBeam = value.AsSingle();
 		else return false;
 		return true;
 	}
@@ -231,6 +245,7 @@ public partial class RaceAmbience : Node3D
 	private float _lowestSurfaceY;   // cota más baja del trazado (Track.LowestSurfaceY): la base de la niebla de altura
 	private Texture3D _ownLut;       // la LUT de la ambientación (la neutra si no lleva)
 	private Godot.Environment _cockpitEnvironment;   // el de la cabina 3D que se ve, con el mismo etalonaje (5.3)
+	private LightPostPool _postPool;   // las luces reales de los postes (null, un circuito sin ellos)
 	private Vectory.Effects.TunnelVisionView _screenView;   // la de la capa 1, con la viñeta y el grano (7)
 
 	// La línea de F11 con los valores en vivo; null sin ambientación
@@ -305,6 +320,8 @@ public partial class RaceAmbience : Node3D
 		// Niebla de altura (spec docs/circuito-atmosfera.md, 6.1): la de Godot, con el color de la de profundidad y también
 		// en este modo: max(profundidad, 1 − exp(min(0, (y − altura) · densidad))). La pone ApplyAtmosphere
 		SetHeightFog(env, _live.HeightFogHeight, _live.HeightFogDensity);
+		// Postes de luz: antes de las sondas de reflejo, que capturan sus lentes
+		SetPosts(_live.PostLight, _live.PostBeam);
 
 		env.TonemapMode = Tonemap;
 		bool aces = Tonemap == Godot.Environment.ToneMapper.Aces;
@@ -368,7 +385,9 @@ public partial class RaceAmbience : Node3D
 		GrainStrength = a.GrainStrength,
 		GrainSize = a.GrainSize,
 		HeightFogHeight = a.HeightFogHeight,
-		HeightFogDensity = a.HeightFogDensity
+		HeightFogDensity = a.HeightFogDensity,
+		PostLight = a.PostLight,
+		PostBeam = a.PostBeam
 	};
 
 	// Exposición de Godot para una de la maqueta (con ACES, la escala de calibrado)
@@ -396,11 +415,29 @@ public partial class RaceAmbience : Node3D
 		RenderingServer.GlobalShaderParameterSet(SnFogHeightDensity, d);
 	}
 
+	// Postes de luz: la lente y el haz, por el global; sus luces reales, por LightPostPool
+	private void SetPosts(float light, float beam)
+	{
+		RenderingServer.GlobalShaderParameterSet(SnPosts, new Vector2(light, beam));
+		if (_postPool != null && IsInstanceValid(_postPool))
+			_postPool.PostLight = light;
+	}
+
+	// Las luces reales de los postes siguen el PostLight del ajuste en vivo. Al montar, nunca cada frame
+	public void SetLightPosts(LightPostPool pool)
+	{
+		if (_ambienceId == null || pool == null)
+			return;
+		_postPool = pool;
+		SetPosts(_live.PostLight, _live.PostBeam);
+	}
+
 	public override void _ExitTree()
 	{
 		// Al salir, sin niebla de altura (menú, selector y la próxima carrera)
 		RenderingServer.GlobalShaderParameterSet(SnFogHeight, 0f);
 		RenderingServer.GlobalShaderParameterSet(SnFogHeightDensity, 0f);
+		RenderingServer.GlobalShaderParameterSet(SnPosts, Vector2.Zero);
 	}
 
 	// Godot mezcla color × energía y cielo × energía con la contribución del cielo: para tener cielo × SkyAmbient más
@@ -427,6 +464,7 @@ public partial class RaceAmbience : Node3D
 		Sun.LightEnergy = v.SunEnergy * SunEnergyScale;
 		WorldStyle.SetScale(env, v.Glow * GlowScale);
 		SetHeightFog(env, v.HeightFogHeight, v.HeightFogDensity);
+		SetPosts(v.PostLight, v.PostBeam);
 		SetGrade(env, _ownLut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
 		if (_cockpitEnvironment != null && IsInstanceValid(_cockpitEnvironment))
 			SetGrade(_cockpitEnvironment, _ownLut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);

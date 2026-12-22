@@ -20,7 +20,9 @@ public class AtmosphereTests
         GrainStrength = 0.022f,
         GrainSize = 1.5f,
         HeightFogHeight = -70f,
-        HeightFogDensity = 0.012f
+        HeightFogDensity = 0.012f,
+        PostLight = 0.08f,
+        PostBeam = 0.35f
     };
 
     // ---- F11 (3) ----
@@ -41,7 +43,8 @@ public class AtmosphereTests
             v.HeightFogDensity = 0f;
 
             Assert.Equal("[Atmosphere] d2 exposure 0.82 ambient 0.60 sun 3.00 glow 0.22 contrast 1.00 saturation 1.00 " +
-                "brightness 1.00 vignette 0.00 softness 0.50 grain 0.000 grainsize 1.5 fogheight -70 fogdensity 0.000",
+                "brightness 1.00 vignette 0.00 softness 0.50 grain 0.000 grainsize 1.5 fogheight -70 fogdensity 0.000 " +
+                "postlight 0.08 postbeam 0.35",
                 v.DumpLine("d2"));
         }
         finally

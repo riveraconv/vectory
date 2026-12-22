@@ -51,6 +51,9 @@ public partial class TrackAmbience : Resource
 
 	[ExportGroup("Luces")]
 	[Export] public float TrackLights = 1f;       // multiplicador de las luces de la pista (emisión y luces reales)
+	// Postes de luz (spec docs/circuito-postes.md, 5.2), aparte de TrackLights: de día se ven casi apagados
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float PostLight = 1f;   // su lente, su luz real y su charco
+	[Export(PropertyHint.Range, "0,1,0.01")] public float PostBeam = 0f;      // su haz
 	[Export] public float CityWindows = 1f;       // ventanas encendidas de la ciudad
 	[Export] public float CityNeons = 1f;         // neones de la ciudad
 	// Hormigón de la ciudad × esto. Solo de Godot (no está en la maqueta): calibrado contra ella en la etapa 4, porque

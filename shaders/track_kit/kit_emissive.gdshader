@@ -13,12 +13,16 @@
 // Túnel 2.0 (spec circuito-tunel-wipeout, 5.2; las mismas cuentas que TunnelLightPatterns): 8 cometas que corren hacia
 // delante, 9 latido (el de TunnelBeat: beat_speed y beat_frequency los pone TrackKitBuilder desde Track), 10 respiración y
 // 11 seguidilla hacia la boca. I = anim_base + anim_amp · p (light_energy no cuenta) y el color hacia blanco en el pico.
+// Postes de luz (spec circuito-postes, 5.1): 12, la lente: I = anim_base + anim_amp · vectory_posts.x (PostLight de la
+// ambientación), con anim_min como mínimo (el halo no se apaga de día).
 // Ambientación (spec circuito-luz-ambiente, 4.5): la emisión × vectory_track_lights, salvo con track_lights_exempt (el
 // semáforo y el túnel, decisión del usuario).
 shader_type spatial;
 render_mode cull_back;
 
 #include "res://shaders/track_kit/kit_common.gdshaderinc"
+
+global uniform vec2 vectory_posts;   // postes de luz de la ambientación: x luz, y haz; a 0 fuera de carrera
 
 uniform vec4 base_color : source_color = vec4(0.05, 0.055, 0.06, 1.0);
 uniform vec3 light_color = vec3(0.21, 0.906, 1.0);   // tal cual, sin pasar a lineal: como las líneas y el túnel
@@ -65,6 +69,7 @@ uniform float breath_scale = 0.15;      // rad/m
 uniform float chase_rate = 1.4;         // ciclos por segundo
 uniform float chase_length = 90.0;      // m de s por ciclo
 uniform float chase_width = 0.07;
+uniform float anim_min = 0.0;           // patrón 12: la intensidad no baja de aquí
 uniform bool track_lights_exempt = false;
 
 float tunnel_e(float x) {
@@ -91,7 +96,10 @@ void fragment() {
 	if (alpha_orange)
 		lc = mix(light_color, orange_color, COLOR.a);
 	vec3 c;
-	if (pattern >= 8) {
+	if (pattern == 12) {
+		// Antes que la rama del túnel, que se queda con los de 8 en adelante
+		c = lc * max(anim_min, anim_base + anim_amp * vectory_posts.x);
+	} else if (pattern >= 8) {
 		float p = tunnel_shape(UV2.x);
 		float i = anim_base + anim_amp * p;
 		c = mix(lc * i, lc * 0.4 + vec3(0.6), clamp(anim_amp * p / 6.0, 0.0, 0.4));

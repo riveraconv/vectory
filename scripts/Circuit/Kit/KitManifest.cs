@@ -44,6 +44,12 @@ public sealed class KitManifestLight
 	[JsonPropertyName("range")] public float Range { get; set; }
 	// Solo en uno de cada "every" módulos (spec docs/circuito-suelo-pianos-barrera.md, 4.5); 1 = en todos
 	[JsonPropertyName("every")] public int Every { get; set; } = 1;
+	// Foco (spec docs/circuito-postes.md, 3.8), opcionales: medio ángulo en grados y dirección en coordenadas de la pieza,
+	// sin normalizar. Sin ellos (0 y null), el punto es como siempre
+	[JsonPropertyName("spot_angle")] public float SpotAngle { get; set; }
+	[JsonPropertyName("direction")] public float[] Direction { get; set; }
+
+	public bool IsSpot => SpotAngle > 0f && Direction is { Length: >= 3 };
 }
 
 public sealed class KitManifestFx

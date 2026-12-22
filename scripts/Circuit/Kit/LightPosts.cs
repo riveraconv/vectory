@@ -9,7 +9,7 @@ namespace Vectory.Circuit;
 // frame. El reparto y la colocación salen de LightPostLayout.
 public partial class LightPosts : Node3D
 {
-	// Capa propia de los postes, además de la de las luces reales y las sondas (TrackKitBuilder.RealLitLayer): no
+	// Capa propia de los postes (la alumbran sus focos, LightPostPool), además de la de las luces reales y las sondas (TrackKitBuilder.RealLitLayer): no
 	// comparten la 1 ni la 2 con el resto del kit para poder quitarlos de la sombra de sus propios focos (5.3)
 	public const uint PostLayer = 1u << 15;   // la 16
 

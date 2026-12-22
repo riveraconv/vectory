@@ -416,8 +416,18 @@ Cada una se valida con el usuario antes de su commit.
 | **0 · Inventario** (hecha) | Sección 1. Informe, sin commit | Allan |
 | **1 · Blender** (hecha) | Sección 3. Se valida con capturas | Tresde → Texter (contrato) |
 | **2 · Montaje** (hecha) | Sección 4, con materiales provisionales. **0.46.0** | Kody → Texter → Quax |
-| **3 · Materiales y luz real** | Sección 5 y primera medida | Kody → Texter → Quax |
+| **3 · Materiales y luz real** (hecha) | Sección 5 y primera medida. **0.46.1** | Kody → Texter → Quax |
 | **4 · Luz pintada y haz** | Sección 6, medida final, valores definitivos y cierre | Kody → Texter → Quax |
+
+### 10.1 Prueba antes de cerrar: barrera sin «bombillas»
+
+Pedida por el usuario (2026-12-22): con los postes ve demasiadas luces. Va **después de la etapa 4 y antes de cerrar la spec y la rama**, con los postes ya alumbrando del todo.
+
+- **Se quitan** las luces redondas de la barrera (`L_BarrierGlow`, cada 24 m por lado): el punto brillante, su luz real y su brillo pintado en la barrera y en el suelo, también las naranjas de las curvas.
+- **Se queda** el labio luminoso entre los dos niveles de la barrera (la franja azul, naranja en las curvas), con sus reacciones.
+- **No se tocan** las luces del túnel, que usan el mismo grupo de luces reales (`TrackLightPool`), ni el destello de los choques.
+- Primero como **prueba que se pueda poner y quitar**, sin borrar nada, para comparar en las 5 ambientaciones, en persecución y cabina. Ojo de noche: entre poste y poste la pista puede quedar oscura, y quizá haya que subir los postes.
+- **Decide el usuario jugando.** Si se quitan del todo, se limpia el código y se actualiza `circuito-suelo-pianos-barrera`; si no, se quita la prueba.
 
 ## 11. Fuera de esta spec
 
@@ -429,6 +439,7 @@ Cada una se valida con el usuario antes de su commit.
 
 ## 12. Al cerrar
 
+- Antes, la prueba de la barrera sin «bombillas» (10.1), decidida.
 - `docs/historial.md`: valores finales, lo que se aparta de la spec y las trampas.
 - `docs/arquitectura.md`: las clases de la sección 7, el patrón 12, `vectory_posts` y los dos shaders.
 - `CLAUDE.md`: versión y última spec.

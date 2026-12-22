@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="VECTORY"
-config/version="0.46.0"
+config/version="0.46.1"
 run/main_scene="res://scenes/MainMenu.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://icon.svg"
@@ -234,4 +234,8 @@ vectory_fog_height={
 vectory_fog_height_density={
 "type": "float",
 "value": 0.0
+}
+vectory_posts={
+"type": "vec2",
+"value": Vector2(0, 0)
 }

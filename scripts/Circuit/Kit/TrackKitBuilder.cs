@@ -464,8 +464,7 @@ public static class TrackKitBuilder
 		var m = new ShaderMaterial { Shader = GD.Load<Shader>(ProvisionalShaderPath), ResourceName = name };
 		m.SetShaderParameter(SnSurfaceColor, Rgb(Palette.KitProvisionalSurface));
 		m.SetShaderParameter(SnLightColor, Rgb(Palette.KitProvisionalLight));
-		// En los postes la máscara A va libre, a 1, y no es el tramo de cresta: sus luces se quedan en el color de la luz
-		m.SetShaderParameter(SnCrestColor, Rgb(def.AutoPlace == KitAutoPlace.LightPosts ? Palette.KitProvisionalLight : Palette.CrestBarrier));
+		m.SetShaderParameter(SnCrestColor, Rgb(Palette.CrestBarrier));
 		return cache[name] = m;
 	}
 
