@@ -115,6 +115,35 @@ public sealed class TrackVisualSurface
 		return false;
 	}
 
+	// Los quiebros de los pianos que caen a ± halfLength m de s y entre dos laterales, para que una malla que siga esta
+	// superficie no los corte: en ahead, los bordes de sus tapas (m desde s); en laterals, los de su perfil
+	public void AddBreaks(float s, float halfLength, float from, float to, List<float> ahead, List<float> laterals)
+	{
+		for (int i = 0; i < _start.Length; i++)
+		{
+			float sign = _right[i] ? 1f : -1f;
+			float inner = _halfWidth + ProfileX[0];
+			if (_right[i] ? to <= inner : from >= -inner)
+				continue;
+			float start = -Ahead(s, _start[i]);
+			float end = start + _end[i] - _start[i];
+			if (end + _cap <= -halfLength || start - _cap >= halfLength)
+				continue;
+			AddInside(start - _cap, -halfLength, halfLength, ahead);
+			AddInside(start, -halfLength, halfLength, ahead);
+			AddInside(end, -halfLength, halfLength, ahead);
+			AddInside(end + _cap, -halfLength, halfLength, ahead);
+			for (int k = 0; k < ProfileX.Length; k++)
+				AddInside(sign * (_halfWidth + ProfileX[k]), from, to, laterals);
+		}
+	}
+
+	private static void AddInside(float value, float from, float to, List<float> values)
+	{
+		if (value > from && value < to)
+			values.Add(value);
+	}
+
 	// 1 dentro del tramo; en las tapas, de 0 a 1 (entrada) y de 1 a 0 (salida); 0 fuera
 	private float Weight(int i, float s)
 	{

@@ -14,6 +14,9 @@ public sealed class LightPostLightSettings
 	public float Ahead = 135f;         // …y aquí se enciende
 	public float ShadowDistance = 30f; // más cerca que esto, el poste va a una luz con sombra…
 	public float ShadowFull = 15f;     // …y aquí la sombra ya es entera
+
+	// La ventana de w para los shaders (uniforme window de post_pool), en este orden
+	public Vector4 Window => new(Behind, FullBehind, FullAhead, Ahead);
 }
 
 // Un punto de luz L_* de un poste ya colocado, en el mundo
@@ -122,7 +125,8 @@ public sealed class LightPostLights
 		return -1;
 	}
 
-	// w(d): entra por delante, sale por detrás
+	// w(d): entra por delante, sale por detrás. La luz pintada lleva 1 − w con esta misma fórmula en post_weight
+	// (shaders/track_kit/post_pool.gdshader): si cambia una, cambia la otra
 	public static float Weight(float d, LightPostLightSettings settings) =>
 		SmoothStep(-settings.Behind, -settings.FullBehind, d) * (1f - SmoothStep(settings.FullAhead, settings.Ahead, d));
 

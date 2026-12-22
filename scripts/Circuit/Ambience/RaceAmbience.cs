@@ -246,6 +246,7 @@ public partial class RaceAmbience : Node3D
 	private Texture3D _ownLut;       // la LUT de la ambientación (la neutra si no lleva)
 	private Godot.Environment _cockpitEnvironment;   // el de la cabina 3D que se ve, con el mismo etalonaje (5.3)
 	private LightPostPool _postPool;   // las luces reales de los postes (null, un circuito sin ellos)
+	private LightPosts _posts;         // y sus haces
 	private Vectory.Effects.TunnelVisionView _screenView;   // la de la capa 1, con la viñeta y el grano (7)
 
 	// La línea de F11 con los valores en vivo; null sin ambientación
@@ -415,20 +416,25 @@ public partial class RaceAmbience : Node3D
 		RenderingServer.GlobalShaderParameterSet(SnFogHeightDensity, d);
 	}
 
-	// Postes de luz: la lente y el haz, por el global; sus luces reales, por LightPostPool
+	// Postes de luz: la lente, la luz pintada y el haz, por el global; sus luces reales, por LightPostPool. Sin haz
+	// (PostBeam 0), sus conos no se dibujan: solo cambia al montar o con el ajuste en vivo
 	private void SetPosts(float light, float beam)
 	{
 		RenderingServer.GlobalShaderParameterSet(SnPosts, new Vector2(light, beam));
 		if (_postPool != null && IsInstanceValid(_postPool))
 			_postPool.PostLight = light;
+		if (_posts != null && IsInstanceValid(_posts))
+			_posts.SetBeamsVisible(beam > 0f);
 	}
 
-	// Las luces reales de los postes siguen el PostLight del ajuste en vivo. Al montar, nunca cada frame
-	public void SetLightPosts(LightPostPool pool)
+	// Las luces reales de los postes siguen el PostLight del ajuste en vivo, y sus haces, el PostBeam. Al montar, nunca
+	// cada frame
+	public void SetLightPosts(LightPostPool pool, LightPosts posts)
 	{
 		if (_ambienceId == null || pool == null)
 			return;
 		_postPool = pool;
+		_posts = posts;
 		SetPosts(_live.PostLight, _live.PostBeam);
 	}
 

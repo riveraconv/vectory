@@ -1748,6 +1748,22 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - El suelo A varía mucho por los charcos de agua (0,011–0,036): hay que calibrar con la media de varios sitios.
 - Sin comprobar por las pruebas automáticas: la sombra de un rival bajo un poste y `vectory_posts` a 0 en el menú (solo se vio el menú igual).
 
+## Postes de luz: etapa 4, luz pintada y haz (0.46.2)
+
+(spec `docs/circuito-postes.md` v1.1, rama `feature/track-posts`): hecha, validada por el usuario jugando.
+
+- `LightPostPaint` (puro), `post_pool.gdshader` (charco pintado) y `post_beam.gdshader` (haz), en trozos de 400 m como los postes. El charco usa la misma ventana que las luces reales (`LightPostLights.Window`): donde entra la real, sale el pintado. El pórtico lleva 4 charcos y 4 haces.
+- **Se aparta de la spec**:
+  - Fuerza del charco: 0,32 era unas 6 veces la luz real en el suelo mojado. Queda en `PostPoolStrength` 0,09, `PostGantryPoolStrength` 0,055 y `PostPoolDryGain` 2,4 para el suelo seco.
+  - El centro del charco va donde el eje de la luz toca la pista, y la malla lleva filas y columnas de más en los pianos.
+  - `PostBeamCap` 0,25: tope del haz, entre sus dos caras.
+- Medido con todo lo de los postes, con y sin, por tramos (límite +0,6 ms): `circuit_01` +0,16 (n2) y +0,18 (d2) en persecución, +0,20 y +0,21 en cabina; `circuit_tunnel_test` menos de +0,1, con más ruido (IC 95 % de hasta +0,90) y sin medir la cabina en d2. Frames de más de 16,7 ms en 16 carreras: 9 con postes y 6 sin ellos.
+- Límites: el humo lejano detrás de un haz lo tapa; el charco se ensancha un poco al encenderse la luz real, que cubre más de 19,5 × 15 m.
+- Trampas:
+  - Cada cuadro del charco se parte por su diagonal más alta: con la otra, quedaba hasta 1,25 cm por debajo de las tapas del piano izquierdo.
+  - El coste se mide alternando por tramos de 100 m con la fase invertida. Por bloques dentro de una vuelta salía de +0,3 a +1 ms, y era el tramo de pista.
+- Sin comprobar por las pruebas automáticas: la sombra de un rival bajo un poste, humo, chispas y fuego reales delante de un haz, y BLOOM a 0 desde SETTINGS (solo simulado).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

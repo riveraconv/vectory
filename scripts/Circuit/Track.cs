@@ -190,6 +190,14 @@ public partial class Track : Node3D
 	[Export] public float PostLightFullBehind = 15f;
 	[Export] public float PostLightFullAhead = 95f;
 	[Export] public float PostLightAhead = 135f;
+	// Luz pintada (6.1), la de los postes sin luz real: fuerza del charco, × PostLight y × (1 − la ventana de arriba).
+	// Calibrada con la luz real en el suelo mojado (el A, y los dos con lluvia); el seco devuelve hacia la cámara más luz
+	// real de lejos, y la pintada sube con él
+	[Export] public float PostPoolStrength = 0.09f;          // A, C y E
+	[Export] public float PostGantryPoolStrength = 0.055f;   // cada uno de los cuatro del pórtico
+	[Export] public float PostPoolDryGain = 2.4f;            // × esto con el suelo seco (vectory_wetness 0)
+	// Haz (6.2): tope de brillo de cada uno, en suma
+	[Export(PropertyHint.Range, "0,1,0.01")] public float PostBeamCap = 0.25f;
 
 	[ExportGroup("Kit de circuito")]
 	[Export] public float KitChunkLength = TrackChunker.DefaultChunkLength;   // m de s de cada trozo de malla (descarte por cámara)
@@ -339,6 +347,8 @@ public partial class Track : Node3D
 	private BarrierFlashLights _flashLights;
 	// Luces reales de los postes (spec docs/circuito-postes.md, 5.3); null sin postes
 	public LightPostPool LightPostPool { get; private set; }
+	// Los postes, con su luz pintada y sus haces (null, sin ellos)
+	public LightPosts LightPosts { get; private set; }
 
 	// Una cresta dentro de un túnel o a menos de estos metros de su entrada da aviso
 	private const float CrestTunnelMargin = 50f;
@@ -569,6 +579,7 @@ void fragment() {
 		AddChild(posts);
 		if (!posts.Build(this, def, style, plan.Spots))
 			return;
+		LightPosts = posts;
 		GD.Print($"[Track] Light posts: {style}, {plan.Spots.Count} placed, {plan.Skipped.Count} skipped");
 
 		var pool = new LightPostPool { Name = "LightPostLights" };
@@ -577,9 +588,15 @@ void fragment() {
 		{
 			Behind = PostLightBehind, FullBehind = PostLightFullBehind, FullAhead = PostLightFullAhead, Ahead = PostLightAhead
 		};
-		if (pool.Setup(this, def, style, plan.Spots, PostLightEnergy(style), window))
-			LightPostPool = pool;
+		if (!pool.Setup(this, def, style, plan.Spots, PostLightEnergy(style), window))
+			return;
+		LightPostPool = pool;
+		posts.BuildPaint(this, def.Object, style, plan.Spots, pool.Lights, pool.LightColor, PostPoolStrengthOf(style), PostBeamCap, window);
 	}
+
+	// La fuerza del charco del tipo con el suelo de esta carrera
+	private float PostPoolStrengthOf(PostStyle style) =>
+		(style == PostStyle.Gantry ? PostGantryPoolStrength : PostPoolStrength) * Mathf.Lerp(PostPoolDryGain, 1f, _kitUniforms?.Wetness ?? 0f);
 
 	private float PostLightEnergy(PostStyle style) => style switch
 	{

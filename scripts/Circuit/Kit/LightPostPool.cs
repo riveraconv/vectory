@@ -41,6 +41,10 @@ public partial class LightPostPool : Node3D
 		}
 	}
 
+	// Los puntos del manifiesto y el color del tipo, tras Setup: los mismos para los charcos y los haces (LightPosts)
+	public IReadOnlyList<KitManifestLight> Lights { get; private set; }
+	public Color LightColor { get; private set; }
+
 	// energy: E, la del tipo, calibrada en el juego (5.4). False, con aviso, si el manifiesto no trae focos para la pieza
 	public bool Setup(Track track, TrackPieceDef def, PostStyle style, IReadOnlyList<LightPostSpot> spots, float energy,
 		LightPostLightSettings settings)
@@ -49,7 +53,7 @@ public partial class LightPostPool : Node3D
 		KitManifestLight spot = manifest?.Lights.Find(l => l.Object == def.Object && l.IsSpot);
 		if (spot == null)
 		{
-			GD.PushWarning($"TrackKit: piece '{def.Id}': no spot lights in {def.Manifest}; its posts give no real light");
+			GD.PushWarning($"TrackKit: piece '{def.Id}': no spot lights in {def.Manifest}; its posts give no light");
 			return false;
 		}
 		if (!Palette.TryGet(spot.Color, out Color color))
@@ -57,6 +61,8 @@ public partial class LightPostPool : Node3D
 			GD.PushWarning($"TrackKit: light color '{spot.Color}' not in Palette; using Cyan");
 			color = Palette.Cyan;
 		}
+		Lights = manifest.Lights;
+		LightColor = color;
 		_points = LightPostLights.Points(manifest.Lights, def.Object, style, spots, track.Frame.At, track.TrackWidth * 0.5f);
 		_lights = new LightPostLights(_points, track.LapLength, settings);
 		_energy = energy;

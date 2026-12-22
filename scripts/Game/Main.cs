@@ -237,8 +237,8 @@ public partial class Main : Node3D
 		}
 		// La niebla de altura cuelga de la cota más baja del trazado (spec docs/circuito-atmosfera.md, 6.1)
 		WorldEnvironment world = _ambience.Build(_track.Ambience, _track.LowestSurfaceY);
-		// Luces reales de los postes con el PostLight de la ambientación (spec docs/circuito-postes.md, 5.2)
-		_ambience.SetLightPosts(_track.LightPostPool);
+		// Luces reales y haces de los postes con el PostLight y el PostBeam de la ambientación (spec docs/circuito-postes.md, 5.2)
+		_ambience.SetLightPosts(_track.LightPostPool, _track.LightPosts);
 
 		// Perfil de render del kit de circuito (solo si el circuito tiene piezas; spec docs/circuito-kit-base.md, 4.3)
 		_track.ApplyRenderProfile(world.Environment, _ambience.Sun, _ambience.TunnelSunDrop);

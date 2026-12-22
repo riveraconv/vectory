@@ -417,7 +417,7 @@ Cada una se valida con el usuario antes de su commit.
 | **1 · Blender** (hecha) | Sección 3. Se valida con capturas | Tresde → Texter (contrato) |
 | **2 · Montaje** (hecha) | Sección 4, con materiales provisionales. **0.46.0** | Kody → Texter → Quax |
 | **3 · Materiales y luz real** (hecha) | Sección 5 y primera medida. **0.46.1** | Kody → Texter → Quax |
-| **4 · Luz pintada y haz** | Sección 6, medida final, valores definitivos y cierre | Kody → Texter → Quax |
+| **4 · Luz pintada y haz** (hecha) | Sección 6, medida final y valores definitivos. **0.46.2**. El cierre, tras la prueba 10.1 | Kody → Texter → Quax |
 
 ### 10.1 Prueba antes de cerrar: barrera sin «bombillas»
 
