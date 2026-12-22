@@ -38,3 +38,4 @@ TrackWidth = 40.0
 CheckpointCount = 2
 Tunnels = PackedVector2Array(821, 1221)
 Pieces = Array[ExtResource("2_placement")]([SubResource("Resource_slab"), SubResource("Resource_floorwet"), SubResource("Resource_floorwipeout"), SubResource("Resource_kerbs"), SubResource("Resource_barrier")])
+PostStyle = 2

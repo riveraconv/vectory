@@ -77,6 +77,11 @@ public partial class TrackDefinition : Resource
 	// Semilla de la ciudad (spec 5.1); 0 = la de por defecto (el hash del Id)
 	[Export] public int CitySeed = 0;
 
+	// Postes de luz (spec docs/circuito-postes.md, 4.1): el tipo de este circuito y los tramos (inicio, fin) sin postes,
+	// en m desde la meta; con el fin antes que el inicio, el tramo la cruza. Solo visual: no entra en la firma.
+	[Export] public PostStyle PostStyle = PostStyle.Mast;
+	[Export] public Vector2[] PostExclusions = System.Array.Empty<Vector2>();
+
 	// Comprueba que los datos permiten generar un circuito
 	public bool IsValid(out string error)
 	{

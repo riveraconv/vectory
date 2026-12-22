@@ -37,3 +37,4 @@ Clockwise = true
 TrackWidth = 40.0
 CheckpointCount = 3
 Pieces = Array[ExtResource("2_placement")]([SubResource("Resource_slab"), SubResource("Resource_floorwet"), SubResource("Resource_floorwipeout"), SubResource("Resource_kerbs"), SubResource("Resource_barrier")])
+PostStyle = 3

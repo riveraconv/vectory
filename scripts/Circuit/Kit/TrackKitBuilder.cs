@@ -216,27 +216,7 @@ public static class TrackKitBuilder
 		// Colocada a la izquierda, la pieza va reflejada (+x hacia fuera por la izquierda); a la derecha o en Ambos, como
 		// siempre
 		bool left = placement.Side == KitSide.Left;
-		var mesh = new ArrayMesh();
-		foreach (KeyValuePair<(string Object, string Material), KitSurface> s in piece.Surfaces)
-		{
-			if (s.Key.Object != piece.Def.Object)
-				continue;
-			// Reflejada una vez: así se coloca con una rotación sin reflejo (TrackBender.PointFrame)
-			KitSurface m = TrackBender.PointSurface(s.Value, left);
-			var data = new KitMeshData();
-			for (int i = 0; i < m.Positions.Length; i++)
-			{
-				data.Positions.Add(m.Positions[i]);
-				data.Normals.Add(i < m.Normals.Length ? m.Normals[i] : NVec3.UnitY);
-				data.Uvs.Add(i < m.Uvs.Length ? m.Uvs[i] : NVec2.Zero);
-				data.Uvs2.Add(new NVec2(placement.At, placement.Lateral));
-				data.Colors.Add(i < m.Colors.Length ? m.Colors[i] : NVec4.Zero);
-				data.S.Add(placement.At);
-			}
-			data.Indices.AddRange(m.Indices);
-			mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, WithTangents(Arrays(data)));
-			mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, MaterialFor(piece.Def, s.Key.Material, materials, track));
-		}
+		ArrayMesh mesh = PointMesh(piece, piece.Def.Object, left, new NVec2(placement.At, placement.Lateral), materials, track);
 		if (mesh.GetSurfaceCount() == 0)
 			return;
 
@@ -262,6 +242,53 @@ public static class TrackKitBuilder
 			NVec3 world = TrackBender.PointLocal(new NVec3(l.Position[0], l.Position[1], l.Position[2]), origin, x, y, z, left);
 			lights.Add(new KitLightPoint(world, placement.At, l.Energy, l.Range, l.Color, placement.Lateral >= 0f ? 1 : -1));
 		}
+	}
+
+	// La malla de un objeto puntual, para colocarla con TrackBender.PointFrame; left: la del lado izquierdo (PointSurface)
+	private static ArrayMesh PointMesh(Loaded piece, string obj, bool left, NVec2 uv2, Dictionary<string, Material> materials,
+		Track track)
+	{
+		var mesh = new ArrayMesh();
+		foreach (KeyValuePair<(string Object, string Material), KitSurface> s in piece.Surfaces)
+		{
+			if (s.Key.Object != obj)
+				continue;
+			// Reflejada una vez: así se coloca con una rotación sin reflejo (TrackBender.PointFrame)
+			KitSurface m = TrackBender.PointSurface(s.Value, left);
+			var data = new KitMeshData();
+			for (int i = 0; i < m.Positions.Length; i++)
+			{
+				data.Positions.Add(m.Positions[i]);
+				data.Normals.Add(i < m.Normals.Length ? m.Normals[i] : NVec3.UnitY);
+				data.Uvs.Add(i < m.Uvs.Length ? m.Uvs[i] : NVec2.Zero);
+				data.Uvs2.Add(uv2);
+				data.Colors.Add(i < m.Colors.Length ? m.Colors[i] : NVec4.Zero);
+			}
+			data.Indices.AddRange(m.Indices);
+			mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, WithTangents(Arrays(data)));
+			mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, MaterialFor(piece.Def, s.Key.Material, materials, track));
+		}
+		return mesh;
+	}
+
+	// Mallas de varios objetos de una ficha puntual, para quien las coloca por su cuenta (LightPosts, con MultiMesh): en el
+	// orden de wanted, cada una para su lado. Null, con aviso, si la pieza no se puede cargar o le falta un objeto
+	public static ArrayMesh[] PointMeshes(Track track, TrackPieceDef def, IReadOnlyList<(string Object, bool Left)> wanted)
+	{
+		Loaded piece = Load(def, new Dictionary<string, Loaded>());
+		if (piece == null)
+			return null;
+		var materials = new Dictionary<string, Material>();
+		var meshes = new ArrayMesh[wanted.Count];
+		for (int i = 0; i < meshes.Length; i++)
+		{
+			meshes[i] = PointMesh(piece, wanted[i].Object, wanted[i].Left, NVec2.Zero, materials, track);
+			if (meshes[i].GetSurfaceCount() > 0)
+				continue;
+			GD.PushWarning($"TrackKit: piece '{def.Id}': object '{wanted[i].Object}' not in {def.Glb}; not placed");
+			return null;
+		}
+		return meshes;
 	}
 
 	private static Vector3 G(NVec3 v) => new(v.X, v.Y, v.Z);
@@ -437,7 +464,8 @@ public static class TrackKitBuilder
 		var m = new ShaderMaterial { Shader = GD.Load<Shader>(ProvisionalShaderPath), ResourceName = name };
 		m.SetShaderParameter(SnSurfaceColor, Rgb(Palette.KitProvisionalSurface));
 		m.SetShaderParameter(SnLightColor, Rgb(Palette.KitProvisionalLight));
-		m.SetShaderParameter(SnCrestColor, Rgb(Palette.CrestBarrier));
+		// En los postes la máscara A va libre, a 1, y no es el tramo de cresta: sus luces se quedan en el color de la luz
+		m.SetShaderParameter(SnCrestColor, Rgb(def.AutoPlace == KitAutoPlace.LightPosts ? Palette.KitProvisionalLight : Palette.CrestBarrier));
 		return cache[name] = m;
 	}
 

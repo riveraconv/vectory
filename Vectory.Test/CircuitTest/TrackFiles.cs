@@ -20,6 +20,9 @@ public sealed class TrackFile
     public Vector2[] ElevationKeys = Array.Empty<Vector2>();
     public Vector2[] BankKeys = Array.Empty<Vector2>();
     public Vector2[] Tunnels = Array.Empty<Vector2>();
+    public float[] CrestWarnings = Array.Empty<float>();
+    public Vector2[] PostExclusions = Array.Empty<Vector2>();
+    public PostStyle PostStyle = PostStyle.Mast;
 
     // Altura de la pista en la carrera (Track.DefaultTrackY): la de la firma de los fantasmas
     public const float TrackY = -2f;
@@ -33,6 +36,11 @@ public sealed class TrackFile
         file.ElevationKeys = Vector2Array(text, "ElevationKeys");
         file.BankKeys = Vector2Array(text, "BankKeys");
         file.Tunnels = Vector2Array(text, "Tunnels");
+        file.CrestWarnings = FloatArray(text, "CrestWarnings", "PackedFloat32Array");
+        file.PostExclusions = Vector2Array(text, "PostExclusions");
+        // Un campo antes de "script =" del recurso TrackDefinition se ignora: solo cuenta lo de después
+        string resource = text[text.LastIndexOf("script = ", StringComparison.Ordinal)..];
+        file.PostStyle = (PostStyle)(int)FloatField(resource, "PostStyle", (float)file.PostStyle);
 
         Match center = Regex.Match(text, @"ImageCenter = Vector2\(([^,]+),([^)]+)\)");
         if (center.Success)
@@ -61,12 +69,15 @@ public sealed class TrackFile
 
     private static Vector2[] Vector2Array(string text, string name)
     {
-        Match m = Regex.Match(text, $@"^{name} = PackedVector2Array\(([^)]*)\)", RegexOptions.Multiline);
-        if (!m.Success)
-            return Array.Empty<Vector2>();
-        float[] values = m.Groups[1].Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+        float[] values = FloatArray(text, name, "PackedVector2Array");
         return Enumerable.Range(0, values.Length / 2).Select(i => new Vector2(values[2 * i], values[2 * i + 1])).ToArray();
+    }
+
+    private static float[] FloatArray(string text, string name, string type)
+    {
+        Match m = Regex.Match(text, $@"^{name} = {type}\(([^)]*)\)", RegexOptions.Multiline);
+        return !m.Success ? Array.Empty<float>()
+            : m.Groups[1].Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Float).ToArray();
     }
 
     private static float FloatField(string text, string name, float fallback)

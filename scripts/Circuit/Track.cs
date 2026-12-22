@@ -163,6 +163,24 @@ public partial class Track : Node3D
 	// Vacío = la de SELECT CIRCUIT (o la sorteada con RANDOM)
 	[Export(PropertyHint.Enum, ",n1,n2,d1,d2,d3")] public string ForceAmbience = "";
 
+	// Postes de luz (spec docs/circuito-postes.md, 4.2 a 4.4), en m de s salvo donde se dice
+	[ExportGroup("Postes de luz")]
+	// Depuración (4.1): fija un tipo por encima del PostStyle del circuito. FromCircuit, sin forzar
+	[Export] public ForcedPostStyle ForcePostStyle = ForcedPostStyle.FromCircuit;
+	[Export] public float PostCurveSpacing = 30f;          // por fuera de las curvas
+	[Export] public float PostStraightSpacing = 60f;       // en las rectas, alternando lados
+	[Export] public float PostGantrySpacing = 120f;
+	[Export] public float PostGantryMinGap = 80f;          // entre dos pórticos
+	[Export] public float PostGantrySearchStep = 5f;       // si su sitio no vale, busca hueco cada tantos m…
+	[Export] public float PostGantrySearchMax = 40f;       // …hasta estos, hacia delante y hacia atrás
+	[Export] public float PostGantryMaxBank = 0.1f;        // grados
+	[Export] public float PostGantryMinRadius = 140f;
+	[Export] public float PostTunnelMargin = 40f;          // de las bocas de los túneles
+	[Export] public float PostGateMargin = 12f;            // de la meta y los checkpoints
+	[Export] public float PostGantryGateMargin = 40f;      // lo mismo, el pórtico
+	[Export] public float PostCrestBefore = 70f;           // antes de cada cresta señalizada
+	[Export] public float PostCrestAfter = 260f;           // y después
+
 	[ExportGroup("Kit de circuito")]
 	[Export] public float KitChunkLength = TrackChunker.DefaultChunkLength;   // m de s de cada trozo de malla (descarte por cámara)
 	[Export(PropertyHint.Range, "0,1,0.01")] public float KitWetness = 0f;   // humedad global sin suelo que la fije (vectory_wetness)
@@ -503,6 +521,42 @@ void fragment() {
 				AddChild(_flashLights);
 			}
 		}
+		BuildLightPosts();
+	}
+
+	// Postes de luz (spec docs/circuito-postes.md, 4): los del tipo del circuito, o el forzado. Van al montar, antes que las
+	// sondas de reflejo (ApplyRenderProfile), que los capturan. No entran en KitPlacements
+	private void BuildLightPosts()
+	{
+		PostStyle style = LightPostLayout.Resolve(ForcePostStyle, Definition.PostStyle);
+		if (style == PostStyle.None)
+			return;
+		TrackPieceDef def = _kitRegistry.Find(LightPostLayout.PieceId(style));
+		if (def == null)
+		{
+			GD.PushWarning($"Track: '{Definition.DisplayName}': light post '{LightPostLayout.PieceId(style)}' not found; no light posts");
+			return;
+		}
+		var warnings = new List<string>();
+		LightPostTrack data = LightPostTrack.From(Frame);
+		data.Tunnels = Tunnels;
+		data.Checkpoints = CheckpointDistances;
+		data.Crests = CrestWarnings;
+		data.Exclusions = LightPostLayout.ValidateExclusions(ToNumerics(Definition.PostExclusions), LapLength, warnings);
+		foreach (string warning in warnings)
+			GD.PushWarning($"Track: '{Definition.DisplayName}': {warning}");
+		LightPostPlan plan = LightPostLayout.Plan(style, data, new LightPostSettings
+		{
+			CurveSpacing = PostCurveSpacing, StraightSpacing = PostStraightSpacing, GantrySpacing = PostGantrySpacing,
+			GantryMinGap = PostGantryMinGap, GantrySearchStep = PostGantrySearchStep, GantrySearchMax = PostGantrySearchMax,
+			GantryMaxBank = PostGantryMaxBank, GantryMinRadius = PostGantryMinRadius, TunnelMargin = PostTunnelMargin,
+			GateMargin = PostGateMargin, GantryGateMargin = PostGantryGateMargin, CrestBefore = PostCrestBefore,
+			CrestAfter = PostCrestAfter
+		});
+		var posts = new LightPosts { Name = "LightPosts" };
+		AddChild(posts);
+		if (posts.Build(this, def, style, plan.Spots))
+			GD.Print($"[Track] Light posts: {style}, {plan.Spots.Count} placed, {plan.Skipped.Count} skipped");
 	}
 
 	// Perfil de render (spec docs/circuito-kit-base.md, 4.3) en el entorno de carrera: solo con piezas del kit, que son
@@ -720,7 +774,8 @@ void fragment() {
 		var pieces = new List<(string Id, KitAutoPlace Auto)>();
 		foreach (TrackPieceDef def in _kitRegistry.Defs.Values)
 		{
-			if (def.AutoPlace == KitAutoPlace.None)
+			// Los postes de luz no son colocaciones del kit: BuildLightPosts
+			if (def.AutoPlace is KitAutoPlace.None or KitAutoPlace.LightPosts)
 				continue;
 			// Puntuales y, de los túneles, también la pieza por tramos (spec circuito-tunel-wipeout, 4.2)
 			if (def.Kind == KitPieceKind.Point || (def.AutoPlace == KitAutoPlace.Tunnels && def.Kind == KitPieceKind.Spans))

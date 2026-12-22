@@ -1719,6 +1719,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - Medir con `--audio-driver Dummy` mete picos falsos de ~17 ms unas 12 veces por segundo: hay que usar el audio real y silenciar el bus.
   - Para la etapa 2: `kit_provisional` mezcla hacia el naranja de la cresta con la máscara A, que en los postes vale 1; y en `kit_emissive` los patrones de 8 en adelante son del túnel.
 
+## Postes de luz: etapa 2, montaje (0.46.0)
+
+(spec `docs/circuito-postes.md` v1.1, rama `feature/track-posts`): hecha, validada por el usuario jugando.
+
+- `PostStyle` y `PostExclusions` en `TrackDefinition` (fuera de la firma), `Track.ForcePostStyle`, cuatro fichas `post_*.tres` (`TrackPieceDef.BaseObject`: la base), el puro `LightPostLayout` y el nodo `LightPosts` (MultiMesh por lado y trozo de 400 m, capas 16 y 13). No entran en `KitPlacements` y sus `L_*` no los lee nadie hasta la etapa 3. Materiales provisionales.
+- Salen los de la tabla 4.6: `circuit_01` 88 mástiles, TEST OVAL 36 halos, TEST HILLS 44 brazos LED y Circuit_Tunnel-Test 15 pórticos.
+- Medido (`circuit_01`, RACE con el piloto, persecución, sin vsync, 1600×900, con y sin postes por tramos de 100 m y fases invertidas): +0,07 ms de media en n2 y en d2, dentro del ruido (IC 95 %: de −0,18 a +0,34), sin frames lentos de más. En cabina, sin medir. Con `ForcePostStyle = None`, el mundo igual que antes.
+- Trampas:
+  - Bloques de tiempo A B B A en una sola vuelta daban de +0,3 a +1 ms: era el tramo del circuito, no los postes. Hay que alternar por tramo de s y repetir con la fase invertida.
+  - En una sonda `SceneTree`, los hijos que crea `Track._Ready` aún no existen al acabar `_initialize`: hay que buscarlos en `_process` y comprobar que el cambio se aplica (una medida salió comparando lo mismo con lo mismo).
+  - El radio del pórtico va muy justo en `circuit_01` (139,5 m en un sitio): una curvatura redondeada al metro cambia el recuento.
+  - `Mast` es el valor por defecto de `PostStyle`: Godot puede quitar su línea del `.tres` al guardarlo.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -40,3 +40,4 @@ BankKeys = PackedVector2Array(300, 0, 360, -25, 711, -25, 771, 0, 1371, 0, 1431,
 CurveWarnings = PackedVector2Array(300, 530, 1371, 1600)
 CrestWarnings = PackedFloat32Array(996.3)
 Pieces = Array[ExtResource("2_placement")]([SubResource("Resource_slab"), SubResource("Resource_floorwet"), SubResource("Resource_floorwipeout"), SubResource("Resource_kerbs"), SubResource("Resource_barrier")])
+PostStyle = 4

@@ -276,7 +276,7 @@ Calculado fuera del juego con el código y los datos del repo (v1.1). Si el mont
 
 | Circuito | A, C o E | en curva / en recta | Quitados | B |
 |---|---|---|---|---|
-| `circuit_01` | **88** | 52 / 36 | 4 (meta y checkpoints) | 33 de 35 |
+| `circuit_01` | **88** | 52 / 36 | 4 (meta y checkpoints) | 31 de 35 |
 | TEST OVAL | **36** | 24 / 12 | 2 | 9 de 13 |
 | TEST HILLS | **44** | 32 / 12 | 6 (4, por la cresta) | 10 de 18 |
 | Circuit_Tunnel-Test | **41** | 31 / 10 | 9 (7, por el túnel) | 15 de 18 |
@@ -415,7 +415,7 @@ Cada una se valida con el usuario antes de su commit.
 |---|---|---|
 | **0 · Inventario** (hecha) | Sección 1. Informe, sin commit | Allan |
 | **1 · Blender** (hecha) | Sección 3. Se valida con capturas | Tresde → Texter (contrato) |
-| **2 · Montaje** | Sección 4, con materiales provisionales. **0.46.0** | Kody → Texter → Quax |
+| **2 · Montaje** (hecha) | Sección 4, con materiales provisionales. **0.46.0** | Kody → Texter → Quax |
 | **3 · Materiales y luz real** | Sección 5 y primera medida | Kody → Texter → Quax |
 | **4 · Luz pintada y haz** | Sección 6, medida final, valores definitivos y cierre | Kody → Texter → Quax |
 

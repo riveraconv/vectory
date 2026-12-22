@@ -39,6 +39,9 @@ public partial class TrackPieceDef : Resource
 
 	// Spec docs/circuito-meta-salida.md, 7: se coloca sola (meta, checkpoints o puestos de parrilla), sin ir en Pieces
 	[Export] public KitAutoPlace AutoPlace = KitAutoPlace.None;
+	// Spec docs/circuito-postes.md, 4.3: objeto del .glb con la base de un poste de luz, que se inclina con la pista
+	// mientras Object sigue vertical. Vacío = la pieza es de un solo objeto (el pórtico)
+	[Export] public string BaseObject = "";
 	// Sus puntos L_* encienden luces reales (TrackLightPool). Las de la meta y los checkpoints, de momento no (12)
 	[Export] public bool RealLights = true;
 	// Spec docs/circuito-tunel-wipeout.md, 5.3: sus puntos L_* son las luces del túnel (TunnelLightLayout), aparte de la
