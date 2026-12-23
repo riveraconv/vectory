@@ -156,6 +156,7 @@ public partial class Main : Node3D
 	private PauseMenu _pause;
 	private MenuModel _resultsMenu;
 	private RaceAmbience _ambience;
+	private ContactShadows _shadows;
 
 	private GameMode _mode;
 	private RecordStore _records;
@@ -415,6 +416,10 @@ public partial class Main : Node3D
 		if (_mode == GameMode.Race)
 			SetupStandings();
 
+		_shadows = new ContactShadows { Name = "ContactShadows" };
+		AddChild(_shadows);
+		_shadows.Setup(_track, _track.Ambience?.IsNight ?? true, 1 + (_rivals?.Ships.Count ?? 0));
+
 		int rivalCount = _rivals == null ? 0 : _rivals.Ships.Count;
 		for (int ri = 0; ri < rivalCount; ri++)
 			WatchRivalForKit(_rivals.Ships[ri].Car);
@@ -473,6 +478,7 @@ public partial class Main : Node3D
 			UpdateGhost();
 			UpdateTrackSfx();
 			UpdateKitShips();
+			UpdateContactShadows();
 			_ambience.Weather?.SetPlayer(_player.PlanVelocity, _player.TrackDistance, _player.HasTrackDistance);
 			_radar.Update((float)delta, ToNumerics(_player.GlobalPosition), _player.PlanForward, _raceShips.Ships);
 			var self = new System.Numerics.Vector2(_player.GlobalPosition.X, _player.GlobalPosition.Z);
@@ -537,6 +543,21 @@ public partial class Main : Node3D
 					KerbHit(1 + ri));
 			else
 				_track.ClearKitShip(1 + ri);
+		}
+	}
+
+	// Sombra de contacto de cada nave (spec docs/circuito-luz-naves.md, 4). En cabina, la tuya no se dibuja
+	private void UpdateContactShadows()
+	{
+		if (_shadows == null)
+			return;
+		_shadows.SetShip(0, _player.Hull, _player.Physics.Surface, _player.Physics.HasSurface && _player.View != CameraView.Cockpit);
+		int rivals = _rivals?.Ships.Count ?? 0;
+		for (int ri = 0; ri < rivals; ri++)
+		{
+			RivalShip ship = _rivals.Ships[ri];
+			ShipPhysics physics = ship.Car.Physics;
+			_shadows.SetShip(1 + ri, ship.Hull, physics.Surface, physics.HasSurface && ship.Visible);
 		}
 	}
 

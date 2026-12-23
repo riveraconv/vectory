@@ -215,9 +215,15 @@ public partial class Spaceship : Node3D
 		_hull3D?.SetDamage(level, timeTrial);
 	}
 
+	// Silueta para la sombra de contacto (spec docs/circuito-luz-naves.md, 4) y la carpeta de su imagen; sin casco 3D, null
+	public HullManifestShadow ShadowShape => _hull3D?.Manifest?.Shadow;
+	public string ShadowFolder => _hull3D?.Profile.ManifestPath.GetBaseDir();
+	public float HullOpacity { get; private set; } = 1f;
+
 	// Opacidad del casco 3D (parpadeo tras recolocar); el wireframe no la usa
 	public void SetHullOpacity(float opacity)
 	{
+		HullOpacity = opacity;
 		_hull3D?.SetOpacity(opacity);
 	}
 

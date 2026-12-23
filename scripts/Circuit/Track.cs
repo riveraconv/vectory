@@ -214,6 +214,11 @@ public partial class Track : Node3D
 	[ExportGroup("Luz sobre naves")]
 	// La del labio en los cascos, × la de arriba (spec docs/circuito-luz-naves.md, 3.2). Vale en marcha
 	[Export] public float HullLipEnergy = 10f;
+	// Sombra de contacto (4): opacidad en vuelo normal, m a los que se va, m a los que mide el doble y × de día
+	[Export(PropertyHint.Range, "0,1,0.01")] public float ContactShadowOpacity = 0.95f;
+	[Export] public float ContactShadowFadeHeight = 9f;
+	[Export] public float ContactShadowGrowHeight = 5f;
+	[Export(PropertyHint.Range, "0,1,0.01")] public float ContactShadowDay = 0.75f;
 
 	[ExportGroup("Pianos")]
 	[Export] public float KerbMinRadius = 600f;         // m: curvas más abiertas no llevan piano
@@ -258,6 +263,11 @@ public partial class Track : Node3D
 	public KerbContactSettings KerbContactSettings => new()
 	{
 		Lateral = KerbContactLateral, RiseTime = KerbHitRise, FallTime = KerbHitFall
+	};
+
+	public Vectory.Ship.ContactShadow HullShadow => new()
+	{
+		Opacity = ContactShadowOpacity, FadeHeight = ContactShadowFadeHeight, GrowHeight = ContactShadowGrowHeight, DayFactor = ContactShadowDay
 	};
 
 	// Longitud de la vuelta medida sobre el eje (m)

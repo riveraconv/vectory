@@ -99,6 +99,30 @@ public sealed class TrackVisualSurface
 		return profile * best;
 	}
 
+	// La mayor altura extra en un rectángulo: s ± halfS m y entre dos laterales (from ≤ to). Exacta: el perfil sube hasta su
+	// cresta y baja, así que su mayor valor está en la cresta o en el lateral del rectángulo más cercano a ella
+	public float MaxExtra(float s, float halfS, float from, float to)
+	{
+		float best = 0f;
+		for (int i = 0; i < _start.Length; i++)
+		{
+			float sign = _right[i] ? 1f : -1f;
+			float crest = sign * (_halfWidth + ProfileX[2]);
+			float lateral = Math.Clamp(crest, from, to);
+			if (lateral * sign < 0f)
+				continue;
+			float profile = Profile(lateral);
+			if (profile <= best)
+				continue;
+			float length = _end[i] - _start[i];
+			float middle = -Ahead(s, _start[i] + length * 0.5f);   // m de s al centro del tramo
+			float outside = MathF.Abs(middle) - length * 0.5f - halfS;   // m que faltan para tocarlo
+			float weight = outside <= 0f ? 1f : _cap <= 0f ? 0f : MathF.Max(0f, 1f - outside / _cap);
+			best = MathF.Max(best, profile * weight);
+		}
+		return best;
+	}
+
 	// Si (s, lateral) está dentro de un tramo (sin las tapas) del lado de ese lateral, con su lado
 	public bool InSpan(float s, float lateral, out KitSide side)
 	{

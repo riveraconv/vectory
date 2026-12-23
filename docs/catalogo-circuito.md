@@ -66,7 +66,7 @@ Las piezas que son **holograma puro** (sin nada que modelar, como la señal de c
 3. **Spec de meta, semáforo, parrilla y checkpoints** (`circuito-meta-salida`), con sus sonidos. Hecha.
 4. **Spec de la señal de cresta** (`circuito-cresta`), con su sonido. Hecha.
 5. **Spec del túnel 2.0** (`circuito-tunel-wipeout`), con el cambio de `sonido-9` (v1.3). Hecha.
-6. **Iluminación genérica**, en tres specs: `circuito-luz-ambiente` (ambientaciones, sorteo, ciudad B; hecha, con su capa `circuito-atmosfera`, también hecha), `circuito-postes` (Blender de los 4 tipos, reparto y luz; **hecha**) y `circuito-luz-naves` (casco y cabina con la luz del circuito, sombra de contacto; **en curso, etapas 1 y 2 hechas**).
+6. **Iluminación genérica**, en tres specs: `circuito-luz-ambiente` (ambientaciones, sorteo, ciudad B; hecha, con su capa `circuito-atmosfera`, también hecha), `circuito-postes` (Blender de los 4 tipos, reparto y luz; **hecha**) y `circuito-luz-naves` (casco y cabina con la luz del circuito, sombra de contacto; **en curso, etapas 1 a 3 hechas**).
 7. El resto de piezas, una spec por elemento.
 
 Ajustes (SETTINGS) se deja para cuando esté casi todo.

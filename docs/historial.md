@@ -1800,6 +1800,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Arreglo aparte, antes de esta etapa: la cúpula de VECTOR parpadeaba. El cristal y su pasada camaleón eran transparentes, a la misma distancia y con la misma prioridad, y Godot los ordenaba según el ángulo. **Regla**: una pasada transparente sobre otro material transparente lleva siempre `RenderPriority` mayor. Sin comprobar: la perla y el camaleón de la pintura con la nave dañada, que podrían empatar con la pasada del daño.
 - Trampa: tras `Respawn` la nave parpadea translúcida también parada; las capturas de cascos hay que hacerlas en un frame opaco.
 
+## Luz sobre naves: etapa 3, sombra de contacto (0.47.2)
+
+(spec `docs/circuito-luz-naves.md` 4, rama `feature/ship-lighting`): hecha, validada por el usuario jugando.
+
+- Un plano por nave (tuya y rivales) con la silueta de su casco, con los valores de la spec: opacidad 0,95 (× 0,75 de día), se va a 9 m y mide el doble a 5 m. Sustituye a la sección 8 de `efectos-8-luces`.
+- **Añadido a la spec**: el shader acerca el plano 0,25 m a la cámara, solo en profundidad (en pantalla no se mueve), para que el suelo no asome por los extremos en las hondonadas.
+- El orden de dibujo va por `SortingOffset` (−150.000: tras los charcos de los postes, −200.000, y antes de los haces, −100.000). Con `RenderPriority` negativa saldría antes que los charcos.
+- La posición sale de la nave dibujada, no del punto de superficie, que puede ser del paso anterior (1,7 m a 100 m/s).
+- Coste, alternando dentro de la misma carrera (persecución, parrilla completa): n2 +0,06 ms (IC −0,08 a +0,20) y d2 +0,06 (−0,21 a +0,32). Frames de más de 16,7 ms: n2, 7 con y 8 sin; **d2, 14 con y 7 sin** (de unos 6.000). Seguramente es azar: **repetir en la etapa 5 con más tomas**.
+- Sin comprobar por las pruebas automáticas: la vista de cabina.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
