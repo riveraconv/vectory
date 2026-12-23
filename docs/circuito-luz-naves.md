@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Luz sobre naves
 
-Versión 1.0 · 2026-12-23 · Estado: **en curso** (etapas 1 a 4 hechas y validadas; sigue la 5)
+Versión 1.0 · 2026-12-23 · Estado: **cerrada** (0.47.4, etapas 1 a 5 hechas)
 
 Tercera y última spec de la **iluminación genérica** del catálogo, después de `circuito-luz-ambiente` (con `circuito-atmosfera`) y `circuito-postes`. Hace que las naves **parezcan estar dentro del circuito**: les da el sol o la luna, los postes y la barrera, la cabina nota las luces al pasar y cada nave lleva su sombra de contacto.
 

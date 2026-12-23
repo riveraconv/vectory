@@ -508,7 +508,9 @@ Intensidad (unidades de la maqueta, ver la nota de unidades del principio):
 - En la **vista de cabina** de tu nave, los chorros sí se ven por delante, **inclinados 45° hacia arriba**, como en el casco, y más discretos (v1.2). Las piezas del casco, no; las de la copia del morro, sí (también la trampilla de BLADE).
 - Si el retroempuje de `efectos-6` ya está hecho con otros puntos del morro, se cambian a estos vacíos y se quitan los viejos.
 
-## 8. Sombra de contacto (aplazada)
+## 8. Sombra de contacto (hecha en `circuito-luz-naves`)
+
+> **Hecha en la 0.47.2 con `docs/circuito-luz-naves.md`, sección 4**, que manda sobre lo de abajo: otra opacidad, otra altura a la que se va y otra escala.
 
 > **v1.2: aplazada a la spec del suelo.** No hay suelo ni brillo de levitación sobre los que se vea. Lo de abajo queda como referencia; en esta spec solo se sacan las siluetas (sección 3.3).
 

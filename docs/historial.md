@@ -1821,6 +1821,20 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Coste en vista de cabina, alternando dentro de la misma carrera: n2 +0,02 ms (IC −0,67 a +0,76), frames de más de 16,7 ms 8 con y 8 sin. d2, primeras tomas: +0,15 ms (−0,23 a +0,62), 29 con y 3 sin, 28 de ellos en una sola toma; repetido con 4 tomas: +0,06 (−0,10 a +0,22), 10 con y 12 sin. No parece cosa de las luces.
 - **Sin explicar**: en una toma de d2, un parón único de unos 0,6 s al empezar la segunda vuelta. No salió en ninguna otra; **vigilarlo en la etapa 5**.
 
+## Luz sobre naves: etapa 5, medida y cierre (0.47.4)
+
+(spec `docs/circuito-luz-naves.md` 7 y 8, rama `feature/ship-lighting`): cerrada. No cambia nada del juego.
+
+- Coste de postes en los cascos, labio, sombra de contacto y cabina juntos, alternando dentro de la misma carrera (parrilla completa, 1600 × 900, 4 tomas de 45 s por caso; el sol del casco no entra, porque no añade luces). Límite, +0,5 ms:
+  - `circuit_01`: persecución n2 +0,22 y d2 +0,21; cabina n2 +0,20 y d2 +0,19.
+  - `circuit_tunnel_test`: persecución n2 +0,13 y d2 +0,09; cabina n2 +0,15 y d2 +0,14.
+- Frames de más de 16,7 ms, sumando los 8 casos: 106 con y 106 sin. Sombra de contacto sola, d2: +0,04 ms, 11 con y 16 sin; lo de la etapa 3 era azar.
+- El parón de 0,6 s de la etapa 4 no ha vuelto a salir en 36 tomas. Sin causa conocida.
+- **Encontrado, ajeno a esta spec**: en las 36 tomas hay un frame de 21 a 37 ms en el último tramo antes de la meta, con y sin las luces. Ya salía en medidas de 0.46.3. **Pendiente de buscar la causa.**
+- Capturas, casco visto por detrás, media de las 3 naves: bajo un poste, +53 % sobre entre postes en n1 y +56 % en n2. Quemado bajo el poste, 0,8 % en n1 y 1,5 % en n2 (límite 2); HAMMER sola, con pintura blanca, 2,6 % en n2.
+- Trampa: para capturar cascos tras `Respawn`, poner `Player.RespawnBlinkOpacity` a 1 desde el script; así no salen translúcidos. La persecución no centra la nave: medir con el recorte sobre el casco.
+- Sin comprobar por las pruebas automáticas: el destello de un choque sobre el casco.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
