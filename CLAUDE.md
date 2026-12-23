@@ -111,6 +111,7 @@ Claude (chat) deja lo nuevo en C:\Users\Endeavour\Desktop\VECTORY components:
 - Sound/ → material de audio.
 - Tracks/ → referencias de circuitos.
 Antes de trabajar una spec, comprueba si hay versión nueva ahí. Copia lo nuevo al repo antes de empezar.
+**Los archivos nuevos de una spec (specs, inventarios, maquetas, fichas, catálogo) van siempre en la rama nueva donde se va a trabajar**, nunca en la rama anterior. Antes de escribir o copiar nada, mira en qué rama estás; si aún es la de la spec anterior o `develop`, pide al usuario que cree la nueva y espera.
 
 ### Datos para los testers
 - Ejecutable de Godot (.NET): `D:\Programas\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`
