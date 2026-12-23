@@ -157,6 +157,7 @@ public partial class Main : Node3D
 	private MenuModel _resultsMenu;
 	private RaceAmbience _ambience;
 	private ContactShadows _shadows;
+	private readonly CockpitMirrorLight[] _cockpitLights = new CockpitMirrorLight[CockpitMirrorLight.Count];
 
 	private GameMode _mode;
 	private RecordStore _records;
@@ -479,6 +480,7 @@ public partial class Main : Node3D
 			UpdateTrackSfx();
 			UpdateKitShips();
 			UpdateContactShadows();
+			UpdateCockpitLights();
 			_ambience.Weather?.SetPlayer(_player.PlanVelocity, _player.TrackDistance, _player.HasTrackDistance);
 			_radar.Update((float)delta, ToNumerics(_player.GlobalPosition), _player.PlanForward, _raceShips.Ships);
 			var self = new System.Numerics.Vector2(_player.GlobalPosition.X, _player.GlobalPosition.Z);
@@ -544,6 +546,15 @@ public partial class Main : Node3D
 			else
 				_track.ClearKitShip(1 + ri);
 		}
+	}
+
+	// Las luces de la pista en la cabina 3D (spec docs/circuito-luz-naves.md, 5), solo con ella a la vista
+	private void UpdateCockpitLights()
+	{
+		if (!_track.HasKitPieces || _player.View != CameraView.Cockpit || !_player.HasTrackDistance)
+			return;
+		_track.FillCockpitLights(_cockpitLights, _player.TrackDistance);
+		_player.SetCockpitTrackLights(_cockpitLights);
 	}
 
 	// Sombra de contacto de cada nave (spec docs/circuito-luz-naves.md, 4). En cabina, la tuya no se dibuja

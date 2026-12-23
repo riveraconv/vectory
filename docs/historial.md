@@ -1811,6 +1811,16 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Coste, alternando dentro de la misma carrera (persecución, parrilla completa): n2 +0,06 ms (IC −0,08 a +0,20) y d2 +0,06 (−0,21 a +0,32). Frames de más de 16,7 ms: n2, 7 con y 8 sin; **d2, 14 con y 7 sin** (de unos 6.000). Seguramente es azar: **repetir en la etapa 5 con más tomas**.
 - Sin comprobar por las pruebas automáticas: la vista de cabina.
 
+## Luz sobre naves: etapa 4, cabina (0.47.3)
+
+(spec `docs/circuito-luz-naves.md` 5, rama `feature/ship-lighting`): hecha, validada por el usuario jugando.
+
+- 4 luces espejo sin sombra en el mundo de la cabina: 2 de paso (postes o túnel) y 2 del labio. Se colocan en los ejes de la cámara de la cabina, así que cada una entra desde donde se ve por el cristal. También dan en la copia del morro. Solo se actualizan en vista de cabina.
+- **Ajustes respecto a la spec, vistos en capturas**: el pórtico lleva además × `CockpitGantry` 0,6 (sus dos luces casi doblaban el brillo de la cabina de BLADE); el túnel usa `CockpitTunnel` 8 en vez de `CockpitPass` 0,25 (caen con el cuadrado de la distancia y no se veían); el labio lleva también el factor de la nave.
+- De día apenas se nota: los postes alumbran muy poco.
+- Coste en vista de cabina, alternando dentro de la misma carrera: n2 +0,02 ms (IC −0,67 a +0,76), frames de más de 16,7 ms 8 con y 8 sin. d2, primeras tomas: +0,15 ms (−0,23 a +0,62), 29 con y 3 sin, 28 de ellos en una sola toma; repetido con 4 tomas: +0,06 (−0,10 a +0,22), 10 con y 12 sin. No parece cosa de las luces.
+- **Sin explicar**: en una toma de d2, un parón único de unos 0,6 s al empezar la segunda vuelta. No salió en ninguna otra; **vigilarlo en la etapa 5**.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -18,7 +18,7 @@ public partial class LightPostPool : Node3D
 	private const uint CasterLayers = TrackKitBuilder.KitLayers | Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer;
 	// Caída con la distancia y hacia el borde del cono: las de la maqueta 6 (decay 1,6 y penumbra 0,55), con las fórmulas
 	// de Godot
-	private const float DistanceAttenuation = 1.6f;
+	public const float DistanceAttenuation = 1.6f;
 	private const float AngleAttenuation = 1.5f;
 
 	private LightPostLights _lights;
@@ -45,6 +45,11 @@ public partial class LightPostPool : Node3D
 	// Los puntos del manifiesto y el color del tipo, tras Setup: los mismos para los charcos y los haces (LightPosts)
 	public IReadOnlyList<KitManifestLight> Lights { get; private set; }
 	public Color LightColor { get; private set; }
+	// Para las luces de paso de la cabina (CockpitPassLights): los puntos, su energía a peso 1 y su alcance
+	public IReadOnlyList<LightPostPoint> Points => _points;
+	public float FullEnergy => _energy * _postLight;
+	public float Range { get; private set; }
+	public int PerPost { get; private set; }   // puntos de luz de cada poste: 2 en el pórtico
 
 	// energy: E, la del tipo, calibrada en el juego (5.4). False, con aviso, si el manifiesto no trae focos para la pieza
 	public bool Setup(Track track, TrackPieceDef def, PostStyle style, IReadOnlyList<LightPostSpot> spots, float energy,
@@ -64,7 +69,9 @@ public partial class LightPostPool : Node3D
 		}
 		Lights = manifest.Lights;
 		LightColor = color;
+		Range = spot.Range;
 		_points = LightPostLights.Points(manifest.Lights, def.Object, style, spots, track.Frame.At, track.TrackWidth * 0.5f);
+		PerPost = spots.Count > 0 ? _points.Count / spots.Count : 0;
 		_lights = new LightPostLights(_points, track.LapLength, settings);
 		_energy = energy;
 		_nodes = new SpotLight3D[LightPostLights.Slots];

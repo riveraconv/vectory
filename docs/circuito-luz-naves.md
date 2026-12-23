@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Luz sobre naves
 
-Versión 1.0 · 2026-12-23 · Estado: **en curso** (etapas 1 a 3 hechas y validadas; sigue la 4)
+Versión 1.0 · 2026-12-23 · Estado: **en curso** (etapas 1 a 4 hechas y validadas; sigue la 5)
 
 Tercera y última spec de la **iluminación genérica** del catálogo, después de `circuito-luz-ambiente` (con `circuito-atmosfera`) y `circuito-postes`. Hace que las naves **parezcan estar dentro del circuito**: les da el sol o la luna, los postes y la barrera, la cabina nota las luces al pasar y cada nave lleva su sombra de contacto.
 
@@ -141,7 +141,8 @@ La cabina se dibuja en un **mundo 3D aparte**, y ninguna luz de la pista le lleg
 - **Postes**: entran los puntos a menos de 28 m por delante o por detrás, con peso 0 a 28 m y 1 a 10 m. Los postes van a 30 m o más, así que **nunca hacen falta más de 2** (el pórtico lleva 2 puntos). Una luz cambia de poste solo con peso 0.
 - **Túnel**: una luz por lado, en la media de sus 4 luces según su energía, con la suma de sus energías. Sus luces entran unos 30 m antes de la boca y un poste puede estar a 40: para que no coincidan, el poste se funde a 0 en los 10 m anteriores a ese tramo, y al salir, al revés.
 - **Energía** = la de fuera × `CockpitPass` (de partida **0,25**) × el factor de la nave: VECTOR 1, BLADE 1, HAMMER 0,6 (su cabina tiene techo y, sin sombra, la luz lo atraviesa).
-- Las de labio usan `CockpitLip`, de partida **0,25**.
+- **Ajustado en la etapa 4**: el pórtico, con dos luces, lleva además × `CockpitGantry` (0,6), y el túnel usa `CockpitTunnel` (8) en vez de `CockpitPass`: sus luces caen con el cuadrado de la distancia y con 0,25 no se veían.
+- Las de labio usan `CockpitLip`, de partida **0,25**, también × el factor de la nave.
 - La **copia del morro** comparte ese mundo y también las recibe: tiene que verse a la vez que en la cabina.
 - En la **cámara exterior** no se actualizan.
 

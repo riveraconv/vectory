@@ -122,6 +122,8 @@ public partial class Cockpit3DView : CanvasLayer
 	private OmniLight3D _sparkRearHigh;
 	private OmniLight3D _sparkRearLow;
 	private OmniLight3D _sparkFront;
+	// Las de la pista copiadas aquí (spec docs/circuito-luz-naves.md, 5). También dan en la copia del morro
+	private readonly OmniLight3D[] _mirror = new OmniLight3D[CockpitMirrorLight.Count];
 	private Godot.Environment _environment;
 	// El de la pasada de la copia del morro: gemelo del de la cabina y sin etalonaje (spec docs/circuito-atmosfera.md,
 	// 5.3); el casco 3D lo cambia por el suyo al pintar la copia (ShipHull3D.ApplyNoseEnvironment)
@@ -749,6 +751,36 @@ public partial class Cockpit3DView : CanvasLayer
 		_sparkRearHigh = NewOmni("SparkRearHigh", RearHighLightPosition, spark, SparkLightRange, SparkLightDecay);
 		_sparkRearLow = NewOmni("SparkRearLow", RearLowLightPosition, spark, SparkLightRange, SparkLightDecay);
 		_sparkFront = NewOmni("SparkFront", FrontLightPosition, spark, SparkLightRange, SparkLightDecay);
+		for (int i = 0; i < _mirror.Length; i++)
+		{
+			_mirror[i] = new OmniLight3D { Name = $"TrackLight{i}", LightEnergy = 0f, Visible = false };
+			_viewport.AddChild(_mirror[i]);
+		}
+	}
+
+	// Las luces de la pista, cada frame con la cabina a la vista. toCockpit: del mundo de la carrera a los ejes de su cámara,
+	// así cada luz viene justo de donde se la ve por el cristal
+	public void SetTrackLights(CockpitMirrorLight[] lights, in Transform3D toCockpit)
+	{
+		if (!_built)
+			return;
+		Transform3D here = _camera.Transform * toCockpit;
+		for (int i = 0; i < _mirror.Length; i++)
+		{
+			OmniLight3D light = _mirror[i];
+			CockpitMirrorLight from = lights[i];
+			bool on = from.Energy > 0f;
+			if (light.Visible != on)
+				light.Visible = on;
+			if (!on)
+				continue;
+			light.Position = here * from.Position;
+			light.LightColor = from.Color;
+			light.LightEnergy = from.Energy * _layout.Scene.TrackLight;
+			light.OmniRange = from.Range;
+			light.OmniAttenuation = from.Attenuation;
+			light.LightSpecular = from.Specular;
+		}
 	}
 
 	private static uint ToHex(Color c) =>

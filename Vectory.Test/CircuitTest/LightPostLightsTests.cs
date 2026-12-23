@@ -17,7 +17,7 @@ public class LightPostLightsTests
     private static string ObjectOf(PostStyle style) => "Post" + style;
 
     // Los puntos de luz de un circuito con ese tipo, como los monta Track.BuildLightPosts
-    private static List<LightPostPoint> Points(string name, PostStyle style, out float lap)
+    internal static List<LightPostPoint> Points(string name, PostStyle style, out float lap)
     {
         TrackFile file = TrackFile.Load(name);
         TrackFrame frame = file.Frame();

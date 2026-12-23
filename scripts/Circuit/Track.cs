@@ -219,6 +219,12 @@ public partial class Track : Node3D
 	[Export] public float ContactShadowFadeHeight = 9f;
 	[Export] public float ContactShadowGrowHeight = 5f;
 	[Export(PropertyHint.Range, "0,1,0.01")] public float ContactShadowDay = 0.75f;
+	// Lo que llega a la cabina 3D (5), × la energía de fuera: de los postes al pasar (los pórticos, con dos luces, ×
+	// CockpitGantry), del túnel (sus luces caen más con la distancia y piden más) y del labio. Valen en marcha
+	[Export] public float CockpitPass = 0.25f;
+	[Export] public float CockpitGantry = 0.6f;
+	[Export] public float CockpitTunnel = 8f;
+	[Export] public float CockpitLip = 0.25f;
 
 	[ExportGroup("Pianos")]
 	[Export] public float KerbMinRadius = 600f;         // m: curvas más abiertas no llevan piano
@@ -355,6 +361,7 @@ public partial class Track : Node3D
 	public float TunnelSunFactor => _tunnelEnvironment?.SunFactor ?? 1f;
 	private BarrierFlashLights _flashLights;
 	private HullLipLightPool _hullLipLights;
+	private CockpitPassLights _cockpitPass;
 	// Luces reales de los postes (spec docs/circuito-postes.md, 5.3); null sin postes
 	public LightPostPool LightPostPool { get; private set; }
 	// Los postes, con su luz pintada y sus haces (null, sin ellos)
@@ -552,6 +559,35 @@ void fragment() {
 			}
 		}
 		BuildLightPosts();
+		if (LightPostPool != null || _tunnelLights != null)
+			_cockpitPass = new CockpitPassLights(LightPostPool?.Points, _tunnelLights, LapLength);
+	}
+
+	// Las luces de la pista que se copian en la cabina 3D (spec docs/circuito-luz-naves.md, 5), con tu nave en s: dos de
+	// paso (postes o túnel) y las dos del labio. lights: CockpitMirrorLight.Count
+	public void FillCockpitLights(Vectory.Ship.CockpitMirrorLight[] lights, float s)
+	{
+		_cockpitPass?.Update(s);
+		for (int i = 0; i < CockpitPassLights.Slots; i++)
+		{
+			lights[i] = default;
+			float strength = _cockpitPass?.StrengthOf(i) ?? 0f;
+			if (strength > 0f)
+			{
+				System.Numerics.Vector3 p = _cockpitPass.PositionOf(i);
+				bool tunnel = _cockpitPass.InTunnel;
+				lights[i] = new Vectory.Ship.CockpitMirrorLight
+				{
+					Position = new Vector3(p.X, p.Y, p.Z),
+					Color = tunnel ? Palette.TunnelLight : LightPostPool.LightColor,
+					Energy = strength * (tunnel ? CockpitTunnel : LightPostPool.FullEnergy * CockpitPass * (LightPostPool.PerPost > 1 ? CockpitGantry : 1f)),
+					Range = tunnel ? TunnelLightRange : LightPostPool.Range,
+					Attenuation = tunnel ? TunnelLightAttenuation : LightPostPool.DistanceAttenuation,
+					Specular = 0.5f
+				};
+			}
+			lights[CockpitPassLights.Slots + i] = _hullLipLights?.PlayerLight(i, CockpitLip) ?? default;
+		}
 	}
 
 	// Postes de luz (spec docs/circuito-postes.md, 4): los del tipo del circuito, o el forzado. Van al montar, antes que las

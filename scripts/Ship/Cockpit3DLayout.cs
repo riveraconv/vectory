@@ -107,7 +107,8 @@ public sealed record Cockpit3DScene(
 	float LampFactor = 1f,
 	float HemisphereStrength = Cockpit3DScene.VectorHemisphereStrength,
 	float AmbientStrength = Cockpit3DScene.VectorAmbientStrength,
-	float NoseReflections = 1f)   // reflejos de la copia del morro del casco (spec docs/cabinas-3d-4-morros.md, 4.3)
+	float NoseReflections = 1f,   // reflejos de la copia del morro del casco (spec docs/cabinas-3d-4-morros.md, 4.3)
+	float TrackLight = 1f)        // × las luces de la pista que se copian en la cabina (spec docs/circuito-luz-naves.md, 5)
 {
 	public const float VectorHemisphereStrength = 0.6f;
 	public const float VectorAmbientStrength = 0.45f;
@@ -266,7 +267,8 @@ public static class Cockpit3DLayouts
 		},
 		new Cockpit3DScene(IndustrialPalette.KeyLight, IndustrialPalette.HemisphereSky, IndustrialPalette.HemisphereGround,
 			IndustrialPalette.Ambient, IndustrialPalette.ScreenLight, IndustrialPalette.BoostLight, IndustrialPalette.DamageLight,
-			1.2f, IndustrialPalette.LampLight, IndustrialKeyFactor, IndustrialLampFactor, 0.55f, 0.5f),
+			1.2f, IndustrialPalette.LampLight, IndustrialKeyFactor, IndustrialLampFactor, 0.55f, 0.5f,
+			TrackLight: IndustrialTrackLight),
 		Cockpit3DFont.Vt323,
 		true,
 		IndustrialPalette.Role,
@@ -291,6 +293,7 @@ public static class Cockpit3DLayouts
 	// contra el prototipo. Sus proporciones en los prototipos (2,2 / 2,6 y 0,9 / 0,08) dejaban la cabina mucho más clara:
 	// la lámpara, × 11 tal cual, sobre todo en el salpicadero.
 	public const float IndustrialKeyFactor = 0.5f;
+	public const float IndustrialTrackLight = 0.6f;   // cabina con techo: sin sombra, la luz lo atraviesa
 	public const float IndustrialLampFactor = 3f;
 
 	// Textos fijos de HAMMER, como labelPlane del prototipo: lienzo de 256 px de ancho y alto max(16, redondeo(256 × alto /

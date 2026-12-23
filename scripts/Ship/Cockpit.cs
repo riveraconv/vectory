@@ -177,6 +177,9 @@ public partial class Cockpit : Node3D
 		_view3D?.SetCrashLight(left, right, energy, tint, front, rear, endEnergy);
 	}
 
+	// Las luces de la pista que se notan dentro (spec docs/circuito-luz-naves.md, 5), en el mundo de la carrera
+	public void SetTrackLights(CockpitMirrorLight[] lights) => _view3D?.SetTrackLights(lights, Camera.GlobalTransform.AffineInverse());
+
 	// Daños: grietas y manchas en el cristal de todas las cabinas (también las que no se ven, por F10)
 	public void SetGlassDamage(int level, int seed)
 	{

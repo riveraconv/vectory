@@ -2194,6 +2194,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		RearGrazeRumble = CrashRearGrazeRumble
 	}, new System.Random());
 
+	// Luces de la pista copiadas en la cabina 3D (spec docs/circuito-luz-naves.md, 5)
+	public void SetCockpitTrackLights(CockpitMirrorLight[] lights) => _cockpit.SetTrackLights(lights);
+
 	// Golpe de choque que suena en tu nave (spec docs/sonido-8-choques.md): lo decide Main con CollisionSoundGate
 	public void PlayHitSound(HitSoundKind kind, HitSoundLevel level) => _engineSound?.TriggerHit(kind, level);
 
