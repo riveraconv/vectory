@@ -337,6 +337,8 @@ public partial class Track : Node3D
 	private TrackLightPool _kitLights;
 	private TunnelLightLayout _tunnelLights;
 	private TunnelEnvironment _tunnelEnvironment;
+	// Lo que le queda al sol dentro del túnel del kit, con la s de tu nave; 1 fuera o sin túnel
+	public float TunnelSunFactor => _tunnelEnvironment?.SunFactor ?? 1f;
 	private BarrierFlashLights _flashLights;
 	// Luces reales de los postes (spec docs/circuito-postes.md, 5.3); null sin postes
 	public LightPostPool LightPostPool { get; private set; }

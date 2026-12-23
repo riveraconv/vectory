@@ -10,9 +10,10 @@ namespace Vectory.Circuit;
 // de su sombra, según la s de tu nave; el reparto es de LightPostLights (puro). ShadowEnabled no cambia nunca.
 public partial class LightPostPool : Node3D
 {
-	// Alumbran todas las piezas del kit, también la barrera (la capa de pista la llevan todas), y los postes; nunca los
-	// cascos ni la ciudad
-	private const uint LitLayers = Vectory.Ship.ShipWorldLights.TrackLightLayer | LightPosts.PostLayer;
+	// Alumbran todas las piezas del kit, también la barrera (la capa de pista la llevan todas), los postes y los cascos (el
+	// tuyo y los de los rivales, spec docs/circuito-luz-naves.md, 2.2); nunca la ciudad
+	private const uint LitLayers = Vectory.Ship.ShipWorldLights.TrackLightLayer | LightPosts.PostLayer
+		| Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer;
 	// Dan sombra las piezas y las naves, no los postes (capas 13 y 16)
 	private const uint CasterLayers = TrackKitBuilder.KitLayers | Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer;
 	// Caída con la distancia y hacia el borde del cono: las de la maqueta 6 (decay 1,6 y penumbra 0,55), con las fórmulas

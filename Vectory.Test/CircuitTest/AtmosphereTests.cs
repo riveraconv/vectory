@@ -22,7 +22,9 @@ public class AtmosphereTests
         HeightFogHeight = -70f,
         HeightFogDensity = 0.012f,
         PostLight = 0.08f,
-        PostBeam = 0.35f
+        PostBeam = 0.35f,
+        HullSun = 1.1f,
+        HullLights = 0.7f
     };
 
     // ---- F11 (3) ----
@@ -44,7 +46,7 @@ public class AtmosphereTests
 
             Assert.Equal("[Atmosphere] d2 exposure 0.82 ambient 0.60 sun 3.00 glow 0.22 contrast 1.00 saturation 1.00 " +
                 "brightness 1.00 vignette 0.00 softness 0.50 grain 0.000 grainsize 1.5 fogheight -70 fogdensity 0.000 " +
-                "postlight 0.08 postbeam 0.35",
+                "postlight 0.08 postbeam 0.35 hullsun 1.10 hulllights 0.70",
                 v.DumpLine("d2"));
         }
         finally

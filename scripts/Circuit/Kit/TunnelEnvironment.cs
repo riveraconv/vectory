@@ -23,6 +23,9 @@ public partial class TunnelEnvironment : Node
 	// La luz de la niebla baja con el mismo factor que el cielo (TrackAmbience.TunnelFogFollowsSky); si no, no se toca
 	public bool FogFollowsSky;
 
+	// Lo que le queda al sol con u (1 fuera): para el sol propio de los cascos (spec docs/circuito-luz-naves.md, 2.1)
+	public float SunFactor { get; private set; } = 1f;
+
 	private float _s;
 	private bool _hasPlayer;
 	private bool _known;
@@ -74,7 +77,8 @@ public partial class TunnelEnvironment : Node
 		float u = _hasPlayer ? TunnelAmbient.Inside(_s, Tunnels) : 0f;
 		float ambientWanted = u > 0f ? _ambientBase * TunnelAmbient.Ambient(u, AmbientDrop) : _ambientBase;
 		float skyWanted = u > 0f ? _skyBase * TunnelAmbient.Sky(u, SkyDrop) : _skyBase;
-		float sunWanted = u > 0f ? _sunBase * AmbienceLighting.TunnelSun(u, SunDrop) : _sunBase;
+		SunFactor = u > 0f ? AmbienceLighting.TunnelSun(u, SunDrop) : 1f;
+		float sunWanted = _sunBase * SunFactor;
 		float fogWanted = FogFollowsSky && u > 0f ? _fogBase * TunnelAmbient.Sky(u, SkyDrop) : _fogBase;
 		if (ambientWanted != ambient)
 			Environment.AmbientLightEnergy = ambientWanted;

@@ -149,6 +149,10 @@ public partial class RaceAmbience : Node3D
 	public float LivePostLight { get => _live.PostLight; set { _live.PostLight = value; ApplyAtmosphere(); } }
 	public float LivePostBeam { get => _live.PostBeam; set { _live.PostBeam = value; ApplyAtmosphere(); } }
 
+	// Cascos (spec docs/circuito-luz-naves.md, 2.5)
+	public float LiveHullSun { get => _live.HullSun; set { _live.HullSun = value; ApplyAtmosphere(); } }
+	public float LiveHullLights { get => _live.HullLights; set { _live.HullLights = value; ApplyAtmosphere(); } }
+
 	private const string LiveGroup = "Atmósfera · ajuste en vivo";
 	private static readonly StringName SnLiveExposure = "LiveExposure";
 	private static readonly StringName SnLiveAmbientEnergy = "LiveAmbientEnergy";
@@ -165,6 +169,8 @@ public partial class RaceAmbience : Node3D
 	private static readonly StringName SnLiveHeightFogDensity = "LiveHeightFogDensity";
 	private static readonly StringName SnLivePostLight = "LivePostLight";
 	private static readonly StringName SnLivePostBeam = "LivePostBeam";
+	private static readonly StringName SnLiveHullSun = "LiveHullSun";
+	private static readonly StringName SnLiveHullLights = "LiveHullLights";
 
 	public override Godot.Collections.Array<Godot.Collections.Dictionary> _GetPropertyList()
 	{
@@ -187,6 +193,8 @@ public partial class RaceAmbience : Node3D
 		list.Add(LiveProperty(SnLiveHeightFogDensity, PropertyHint.Range, "0,0.1,0.001"));
 		list.Add(LiveProperty(SnLivePostLight, PropertyHint.Range, "0,1.5,0.01"));
 		list.Add(LiveProperty(SnLivePostBeam, PropertyHint.Range, "0,1,0.01"));
+		list.Add(LiveProperty(SnLiveHullSun, PropertyHint.Range, "0,3,0.01"));
+		list.Add(LiveProperty(SnLiveHullLights, PropertyHint.Range, "0,3,0.01"));
 		return list;
 	}
 
@@ -216,6 +224,8 @@ public partial class RaceAmbience : Node3D
 		else if (property == SnLiveHeightFogDensity) return LiveHeightFogDensity;
 		else if (property == SnLivePostLight) return LivePostLight;
 		else if (property == SnLivePostBeam) return LivePostBeam;
+		else if (property == SnLiveHullSun) return LiveHullSun;
+		else if (property == SnLiveHullLights) return LiveHullLights;
 		return default;
 	}
 
@@ -236,11 +246,18 @@ public partial class RaceAmbience : Node3D
 		else if (property == SnLiveHeightFogDensity) LiveHeightFogDensity = value.AsSingle();
 		else if (property == SnLivePostLight) LivePostLight = value.AsSingle();
 		else if (property == SnLivePostBeam) LivePostBeam = value.AsSingle();
+		else if (property == SnLiveHullSun) LiveHullSun = value.AsSingle();
+		else if (property == SnLiveHullLights) LiveHullLights = value.AsSingle();
 		else return false;
 		return true;
 	}
 
 	private AtmosphereValues _live;
+	private Vector3 _toSun = Vector3.Up;
+	private Color _sunColor = Colors.White;
+	private Color _hullSky = Colors.White;
+	private Vectory.Ship.Player _hullPlayer;          // los cascos que siguen a la ambientación: el tuyo…
+	private Vectory.Rivals.RivalField _hullRivals;    // …y los de los rivales (null, sin ellos)
 	private string _ambienceId;   // null sin ambientación: no hay atmósfera que aplicar
 	private float _lowestSurfaceY;   // cota más baja del trazado (Track.LowestSurfaceY): la base de la niebla de altura
 	private Texture3D _ownLut;       // la LUT de la ambientación (la neutra si no lleva)
@@ -281,6 +298,11 @@ public partial class RaceAmbience : Node3D
 
 		System.Numerics.Vector3 d = AmbienceLighting.SunDirection(a.SunElevationDeg, a.SunAzimuthDeg);
 		var toSun = new Vector3(d.X, d.Y, d.Z);
+		_toSun = toSun;
+		_sunColor = a.SunColor;
+		// El color del hemisferio de arriba, con su canal más alto a 1: solo el tono, la energía va aparte
+		float top = Mathf.Max(a.AmbientSky.R, Mathf.Max(a.AmbientSky.G, a.AmbientSky.B));
+		_hullSky = top > 0f ? new Color(a.AmbientSky.R / top, a.AmbientSky.G / top, a.AmbientSky.B / top) : Colors.White;
 
 		var material = new ShaderMaterial { Shader = GD.Load<Shader>(SkyShaderPath) };
 		material.SetShaderParameter(SnSkyTop, a.SkyTop);
@@ -388,7 +410,9 @@ public partial class RaceAmbience : Node3D
 		HeightFogHeight = a.HeightFogHeight,
 		HeightFogDensity = a.HeightFogDensity,
 		PostLight = a.PostLight,
-		PostBeam = a.PostBeam
+		PostBeam = a.PostBeam,
+		HullSun = a.HullSun,
+		HullLights = a.HullLights
 	};
 
 	// Exposición de Godot para una de la maqueta (con ACES, la escala de calibrado)
@@ -471,11 +495,31 @@ public partial class RaceAmbience : Node3D
 		WorldStyle.SetScale(env, v.Glow * GlowScale);
 		SetHeightFog(env, v.HeightFogHeight, v.HeightFogDensity);
 		SetPosts(v.PostLight, v.PostBeam);
+		ApplyHullLights();
 		SetGrade(env, _ownLut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
 		if (_cockpitEnvironment != null && IsInstanceValid(_cockpitEnvironment))
 			SetGrade(_cockpitEnvironment, _ownLut, v.GradeContrast, v.GradeSaturation, v.GradeBrightness);
 		if (_screenView != null && IsInstanceValid(_screenView))
 			_screenView.SetAtmosphere(v.VignetteStrength, v.VignetteSoftness, v.GrainStrength, v.GrainSize);
+	}
+
+	// Las naves de la carrera reciben el sol o la luna de la ambientación y la fuerza de sus luces propias (spec
+	// docs/circuito-luz-naves.md, 2). Al montar (tu nave antes de crear los rivales, que toman sus luces de ella) y al
+	// cambiar un valor en vivo, nunca cada frame. Sin ambientación, los cascos se quedan con sus luces de siempre
+	public void SetShips(Vectory.Ship.Player player, Vectory.Rivals.RivalField rivals)
+	{
+		_hullPlayer = player;
+		_hullRivals = rivals;
+		ApplyHullLights();
+	}
+
+	private void ApplyHullLights()
+	{
+		if (_ambienceId == null || _hullPlayer == null || !IsInstanceValid(_hullPlayer))
+			return;
+		_hullPlayer.SetHullAmbience(_live.HullLights, new Vectory.Ship.HullSunLight(_toSun, _sunColor, _live.HullSun, _hullSky));
+		if (_hullRivals != null && IsInstanceValid(_hullRivals))
+			_hullRivals.SetHullLights(_hullPlayer.BuildHull3DSettings());
 	}
 
 	// La vista de la capa 1 (TunnelVisionView) recibe la viñeta y el grano de ApplyAtmosphere; FILM GRAIN lo aplica

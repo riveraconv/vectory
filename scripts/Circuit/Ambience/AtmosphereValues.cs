@@ -21,6 +21,8 @@ public struct AtmosphereValues
 	public float HeightFogDensity;
 	public float PostLight;           // postes de luz (spec docs/circuito-postes.md, 5.2)
 	public float PostBeam;
+	public float HullSun;             // sol de los cascos y sus luces propias (spec docs/circuito-luz-naves.md, 2.5)
+	public float HullLights;
 
 	// La línea de F11 (3), con punto decimal, para pasarla al .tres
 	public readonly string DumpLine(string id)
@@ -31,6 +33,6 @@ public struct AtmosphereValues
 			$"contrast {GradeContrast:F2} saturation {GradeSaturation:F2} brightness {GradeBrightness:F2} " +
 			$"vignette {VignetteStrength:F2} softness {VignetteSoftness:F2} grain {GrainStrength:F3} grainsize {GrainSize:F1} " +
 			$"fogheight {HeightFogHeight:F0} fogdensity {HeightFogDensity:F3} " +
-			$"postlight {PostLight:F2} postbeam {PostBeam:F2}");
+			$"postlight {PostLight:F2} postbeam {PostBeam:F2} hullsun {HullSun:F2} hulllights {HullLights:F2}");
 	}
 }

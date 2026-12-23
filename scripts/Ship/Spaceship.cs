@@ -185,6 +185,8 @@ public partial class Spaceship : Node3D
 		_hull3D?.ApplySettings(settings);
 	}
 
+	public void SetHullSunFactor(float factor) => _hull3D?.SetSunFactor(factor);
+
 	// Pintura de los cascos 3D de un estilo: una combinación de su catálogo (HullPaints). Se aplica si el casco actual es
 	// de ese estilo; si no, se guarda para cuando lo sea.
 	public void SetHullPaint(HullStyle style, int combination)

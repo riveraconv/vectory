@@ -254,8 +254,8 @@ public partial class Main : Node3D
 			_player = new Player { Name = "Player" };
 			AddChild(_player);
 		}
-		// Luces de los cascos con la ambientación (tu nave y, al crearlos, los rivales)
-		_player.SetHullLightScale(_track.Ambience?.HullLights ?? 1f);
+		// Sol y luces de los cascos con la ambientación (tu nave y, al crearlos, los rivales)
+		_ambience.SetShips(_player, null);
 		// La cabina 3D con el etalonaje de la carrera (spec docs/circuito-atmosfera.md, 5.3); al cambiar de nave con el
 		// panel de ajuste, la nueva (ViewChanged, más abajo)
 		_ambience.SetCockpitEnvironment(_player.CockpitEnvironment);
@@ -409,6 +409,8 @@ public partial class Main : Node3D
 			AddChild(_rivals);
 			_rivals.Setup(_lineup, _track, _player, _race, _raceShips, BuildRivalContext(), RivalPaceOffset / 100f, RivalCooldownPace,
 				BuildContactDamageSettings(), PassableAfterRespawn);
+			// Desde aquí, el ajuste en vivo de la ambientación también llega a sus cascos
+			_ambience.SetShips(_player, _rivals);
 		}
 		if (_mode == GameMode.Race)
 			SetupStandings();
@@ -520,6 +522,8 @@ public partial class Main : Node3D
 	{
 		if (!_track.HasKitPieces)
 			return;
+		_player.SetHullSunFactor(_track.TunnelSunFactor);
+		_rivals?.SetHullSunFactor(_track.TunnelSunFactor);
 		if (_player.HasTrackDistance)
 			_track.SetKitShip(0, _player.TrackDistance, _player.TrackLateral, _player.Speed, true, KerbHit(0));
 		else

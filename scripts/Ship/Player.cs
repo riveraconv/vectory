@@ -253,16 +253,22 @@ public partial class Player : CharacterBody3D, IContactShip
 
 	private static readonly Hull3DSettings Hull3DDefaults = new();
 
-	// Luces del casco × esto (las tres): lo pone la carrera con su ambientación (TrackAmbience.HullLights, spec
-	// circuito-luz-ambiente), para que el casco no se apague ni se queme con su cielo y su ambiente. 1 sin ambientación
+	// Luces propias del casco × esto y su sol o luna: los pone la carrera con su ambientación (TrackAmbience.HullLights y
+	// HullSun, spec docs/circuito-luz-naves.md, 2). 1 y null sin ambientación
 	public float HullLightScale { get; private set; } = 1f;
 
+	public HullSunLight? HullSun { get; private set; }
+
 	// Antes de crear los rivales (toman las luces de aquí)
-	public void SetHullLightScale(float scale)
+	public void SetHullAmbience(float scale, HullSunLight sun)
 	{
 		HullLightScale = scale;
+		HullSun = sun;
 		_ship?.SetHull3DSettings(BuildHull3DSettings());
 	}
+
+	// El sol del casco dentro del túnel (Track.TunnelSunFactor), cada frame
+	public void SetHullSunFactor(float factor) => _ship?.SetHullSunFactor(factor);
 
 	// Luces, brillo de levitación, iridiscencia y anticolisión del casco 3D (grupo Casco 3D): también los de los rivales
 	public Hull3DSettings BuildHull3DSettings()
@@ -273,6 +279,7 @@ public partial class Player : CharacterBody3D, IContactShip
 			RimEnergy = HullRimEnergy,
 			FillEnergy = HullFillEnergy,
 			LightScale = HullLightScale,
+			Sun = HullSun,
 			AmbientEnergy = HullAmbientEnergy,
 			IridescenceStrength = HullIridescence,
 			Strobe = new StrobeSettings

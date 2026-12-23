@@ -62,7 +62,11 @@ public partial class TrackAmbience : Resource
 	// Resplandor de la ciudad de noche (emisión en todas las fachadas con el tono medio de las ventanas). Solo de Godot:
 	// imita el halo del bloom de la maqueta, que en el juego no se puede abrir sin tocar la pista (etapa 4)
 	[Export] public float CityGlow = 0f;
-	// Luces propias de los cascos (HullLightRig) × esto, para que con este cielo y este ambiente no se apaguen ni se
+	// Sol o luna de los cascos (spec docs/circuito-luz-naves.md, 2.1): energía de Godot de su luz principal, que en carrera
+	// va fija en el mundo con la dirección y el color de esta ambientación. La de la pista no les da: con el sol bajo, la
+	// barrera los dejaría a la sombra casi toda la vuelta
+	[Export] public float HullSun = 0.75f;
+	// Contraluz y relleno propios de los cascos (HullLightRig) × esto, para que con este cielo y este ambiente no se apaguen ni se
 	// quemen respecto a antes de las ambientaciones. Solo de Godot (no está en la maqueta); lo fino, en circuito-luz-naves
 	[Export] public float HullLights = 1f;
 

@@ -22,6 +22,7 @@ public partial class RivalField : Node3D
 	private readonly List<TrafficShip> _traffic = new();
 	private readonly List<bool> _airborne = new();
 	private float _lapLength;
+	private HullLightRig _lights;   // el juego de luces que comparten sus cascos
 	private RaceShipList _raceShips;
 	private IContactShip _player;
 	private ContactDamageSettings _contactDamage = ContactDamageSettings.Default;
@@ -40,6 +41,11 @@ public partial class RivalField : Node3D
 	// Ajuste global de depuración sobre los márgenes de todos los pilotos (fracción; 0 = los de cada piloto)
 	public float PaceOffset { get; private set; }
 
+	// Las luces de los cascos con la ambientación (ajuste en vivo) y su sol dentro del túnel, con el factor de tu nave: es
+	// un solo juego de luces para todos (spec docs/circuito-luz-naves.md, 2.1)
+	public void SetHullLights(Hull3DSettings settings) => _lights?.Apply(settings);
+	public void SetHullSunFactor(float factor) => _lights?.SetSunFactor(factor);
+
 	// Después de añadirlo al árbol: con el circuito ya generado, el jugador ya creado y la carrera ya montada
 	public void Setup(IReadOnlyList<RivalEntry> lineup, Track track, Player player, RaceSession race, RaceShipList raceShips,
 		RivalRaceContext context, float paceOffset, float cooldownPace, ContactDamageSettings contactDamage, float passableTime)
@@ -56,9 +62,9 @@ public partial class RivalField : Node3D
 			player.BuildFlickerSettings(), player.BuildIndustrialLampSettings(), player.BuildThrusterSettings(), player.BuildTrailSettings(),
 			player.BuildLightSettings(), player.BuildSonicConeSettings());
 
-		var lights = new HullLightRig { Name = "RivalHullLights", Layer = ShipHull3D.RivalLayer };
-		lights.Apply(hullSettings);
-		player.AddChild(lights);
+		_lights = new HullLightRig { Name = "RivalHullLights", Layer = ShipHull3D.RivalLayer };
+		_lights.Apply(hullSettings);
+		player.AddChild(_lights);
 
 		ulong start = Time.GetTicksUsec();
 		var pilots = new PilotCache(context.Frame, context.TrackWidth, context.Physics, AutopilotSettings.Default);

@@ -16,9 +16,11 @@ public sealed class Hull3DSettings
 	public float RimEnergy { get; init; } = 1.3f / Mathf.Pi;
 	public float FillEnergy { get; init; } = 0.55f / Mathf.Pi;
 	public float AmbientEnergy { get; init; } = 0.3f;
-	// Las tres luces × esto en el mundo de la carrera (la ambientación, TrackAmbience.HullLights); la copia del morro en
-	// la cabina, con su entorno de siempre, no lo lleva
+	// Las luces propias × esto en el mundo de la carrera (la ambientación, TrackAmbience.HullLights): con Sun, el contraluz
+	// y el relleno; sin él, las tres. La copia del morro en la cabina, con su entorno de siempre, no lo lleva
 	public float LightScale { get; init; } = 1f;
+	// Sol o luna de la carrera (spec docs/circuito-luz-naves.md, 2.1): lo hace la luz principal. null, la de siempre
+	public HullSunLight? Sun { get; init; }
 	// Fuerza del cambio de color de perla y camaleón
 	public float IridescenceStrength { get; init; } = 1f;
 	// Anticolisión (solo los cascos que la tienen: BLADE)
@@ -263,6 +265,9 @@ void fragment() {
 		// Al final del árbol: la WorldEnvironment de la escena se crea en el _Ready de Main, después de este nodo
 		CallDeferred(MethodName.SetUpWorldReflections);
 	}
+
+	// El sol del casco × esto: baja dentro del túnel, como el de la pista. Cada frame; solo escribe si cambia
+	public void SetSunFactor(float factor) => _lights?.SetSunFactor(factor);
 
 	public void ApplySettings(Hull3DSettings settings)
 	{

@@ -1777,6 +1777,18 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Trampa: las sondas de reflejo capturan una sola vez; si se cambia la luz del labio en marcha, los reflejos no se enteran.
 - Sin comprobar por las pruebas automáticas: la entrada y la salida del túnel en marcha, el destello de un choque sobre la luz nueva y el rendimiento en las demás ambientaciones.
 
+## Luz sobre naves: etapa 1, sol, postes y luces propias (0.47.0)
+
+(spec `docs/circuito-luz-naves.md` 2, rama `feature/ship-lighting`): hecha, validada por el usuario jugando.
+
+- La luz principal de los cascos hace de sol o luna en carrera: fija en el mundo, con la dirección y el color de la ambientación y energía `HullSun`; se apaga en el túnel. No se usa el sol de la pista porque al atardecer la barrera taparía las naves con 34 m de sombra. Los postes y el destello de choque alumbran también los cascos, tuyos y de los rivales.
+- **Ajuste por el usuario**: el contraluz naranja de siempre, con las luces propias más bajas, parecía un sol donde no lo había, también en el túnel. En carrera va con el color del cielo (`AmbientSky`), sin brillos, y se apaga en el túnel. Menú, selector y copia del morro en cabina siguen igual.
+- `HullSun` / `HullLights`: n1 1,45 / 1,15; n2 1,6 / 1,2; d1 1,15 / 0,8; d2 1,1 / 0,7; d3 1,3 / 0,7. De noche las propias no bajan a la mitad justa: BLADE se perdía entre postes.
+- Medido en `circuit_01`, media de las 3 naves vistas por detrás: entre postes, 71 % del brillo de 0.46.3 en n1 y 69 % en n2 (el mínimo de la spec era 70); bajo un poste, +60 y +65 % sobre entre postes. Quemado, menos del 0,5 %.
+- Coste, alternando dentro de la misma carrera (persecución, antes del ajuste del contraluz, que no añade luces): n2 +0,18 ms (IC −0,38 a +0,75) y d2 +0,09 (−0,35 a +0,50), sin más frames lentos.
+- Trampa: comparar carreras distintas daba +2 ms falsos; el coste de una luz se mide alternándola dentro de la misma carrera.
+- Sin comprobar por las pruebas automáticas: el destello de un choque sobre el casco y el coste en cabina.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

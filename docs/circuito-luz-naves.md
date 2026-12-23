@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Luz sobre naves
 
-Versión 1.0 · 2026-12-23 · Estado: **escrita, pendiente de que la revise el usuario**
+Versión 1.0 · 2026-12-23 · Estado: **en curso** (etapa 1 hecha y validada; sigue la 2)
 
 Tercera y última spec de la **iluminación genérica** del catálogo, después de `circuito-luz-ambiente` (con `circuito-atmosfera`) y `circuito-postes`. Hace que las naves **parezcan estar dentro del circuito**: les da el sol o la luna, los postes y la barrera, la cabina nota las luces al pasar y cada nave lleva su sombra de contacto.
 
@@ -55,7 +55,7 @@ En su lugar, en carrera, la **luz principal** de `HullLightRig` pasa a hacer de 
 - **Túnel**: × (1 − 0,95 · u), con la misma u que el sol de la pista. Los rivales comparten un juego de luces, así que usan la u de tu nave.
 - **Sin luces nuevas ni sombras nuevas.** Vale para tu nave y para el juego de los rivales.
 
-El **contraluz** y el **relleno** siguen como están, colgados de la nave, y son los que escala `HullLights`.
+El **contraluz** y el **relleno** siguen colgados de la nave y son los que escala `HullLights`. El contraluz deja su naranja de siempre: con la principal más baja parecía un sol que no estaba, también en el túnel (visto por el usuario jugando). En carrera va con el color del cielo de la ambientación (`AmbientSky`), sin brillos, y se apaga en el túnel con el sol.
 
 Fuera de carrera (menú, selector y holograma) y en la **copia del morro** de la cabina, la luz principal queda como hoy.
 
@@ -69,17 +69,17 @@ Fuera de carrera (menú, selector y holograma) y en la **copia del morro** de la
 
 `BarrierFlashLights` añade las mismas dos capas. Es la luz naranja que ya sale al rozar la barrera.
 
-### 2.4 Valores de partida
+### 2.4 Valores
 
-| Ambientación | `HullSun` (nuevo) | `HullLights` (hoy → partida) | Lo que se tiene que notar |
+| Ambientación | `HullSun` (nuevo) | `HullLights` (0.46.3 → ahora) | Lo que se tiene que notar |
 |---|---|---|---|
-| n1 · Noche despejada | 0,75 | 2 → **1** | Luna fría tenue, y el paso bajo cada poste |
-| n2 · Noche con lluvia | 0,60 | 2 → **1** | Casi sin luna: mandan los postes y el labio |
-| d1 · Bruma ámbar | 0,80 | 1 → **0,7** | Luz cálida baja, contraste suave |
+| n1 · Noche despejada | 1,45 | 2 → **1,15** | Luna fría tenue, y el paso bajo cada poste |
+| n2 · Noche con lluvia | 1,6 | 2 → **1,2** | Casi sin luna: mandan los postes y el labio |
+| d1 · Bruma ámbar | 1,15 | 1 → **0,8** | Luz cálida baja, contraste suave |
 | d2 · Día limpio | 1,10 | 1 → **0,7** | Sol blanco desde arriba, sombra marcada en el propio casco |
 | d3 · Atardecer | 1,30 | 1 → **0,7** | Naranja rasante por un lado y el otro frío |
 
-Hoy la luz principal es 0,76 de día y 1,53 de noche. Son energías de Godot, puestas **a ojo**: se ajustan con capturas y luego jugando.
+En 0.46.3 la luz principal era 0,76 de día y 1,53 de noche. Son energías de Godot, **ajustadas con capturas** en la etapa 1 (`circuit_01`, suelo A) para cumplir los límites de abajo; lo fino, jugando. De noche las propias no se quedan en la mitad justa: con 1, BLADE se perdía entre postes.
 
 **Límites al ajustar** (casco visto por detrás, media de VECTOR, BLADE y HAMMER con su pintura por defecto):
 - Quemado (luminancia > 245) por debajo del **2 %** en las cinco, también justo bajo un poste. Hoy, con los postes, saldría un 8 % en n1.

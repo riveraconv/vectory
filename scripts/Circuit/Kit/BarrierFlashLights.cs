@@ -26,7 +26,8 @@ public partial class BarrierFlashLights : Node3D
 				Name = i == (int)BarrierSide.Left ? "FlashLeft" : "FlashRight",
 				LightColor = Palette.BarrierFlash,
 				ShadowEnabled = false,
-				LightCullMask = TrackKitBuilder.KitLayers,
+				// Las piezas y los cascos (spec docs/circuito-luz-naves.md, 2.3)
+				LightCullMask = TrackKitBuilder.KitLayers | Vectory.Ship.ShipHull3D.HullLayer | Vectory.Ship.ShipHull3D.RivalLayer,
 				OmniRange = Range,
 				LightEnergy = 0f,
 				Visible = false
