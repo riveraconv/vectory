@@ -1789,6 +1789,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Trampa: comparar carreras distintas daba +2 ms falsos; el coste de una luz se mide alternándola dentro de la misma carrera.
 - Sin comprobar por las pruebas automáticas: el destello de un choque sobre el casco y el coste en cabina.
 
+## Luz sobre naves: etapa 2, el labio en los cascos (0.47.1)
+
+(spec `docs/circuito-luz-naves.md` 3, rama `feature/ship-lighting`): hecha, validada por el usuario jugando.
+
+- 9 `OmniLight3D` sin sombra que solo tocan cascos: 2 en tu nave, una por barrera, y 1 por rival, en su barrera más cercana y a la mitad. Azul, o naranja en la barrera exterior de las curvas y en las crestas, con el fundido de la franja.
+- **Se aparta de la spec**: `HullLipEnergy` 10 en vez de 15 (de noche y pegado a la barrera, HAMMER se velaba) y `LightSpecular` 0,25 (sin sombra, la luz cruza la nave y con el entero salían destellos en las toberas del lado contrario).
+- Coste, alternando dentro de la misma carrera (persecución, parrilla completa): n2 +0,11 ms (IC −0,12 a +0,36) y d2 −0,04 (−0,51 a +0,43), sin más frames lentos.
+- Límites: en BLADE se nota poco, por oscuro; desde atrás el costado casi no asoma; en los rivales es muy discreta.
+- Arreglo aparte, antes de esta etapa: la cúpula de VECTOR parpadeaba. El cristal y su pasada camaleón eran transparentes, a la misma distancia y con la misma prioridad, y Godot los ordenaba según el ángulo. **Regla**: una pasada transparente sobre otro material transparente lleva siempre `RenderPriority` mayor. Sin comprobar: la perla y el camaleón de la pintura con la nave dañada, que podrían empatar con la pasada del daño.
+- Trampa: tras `Respawn` la nave parpadea translúcida también parada; las capturas de cascos hay que hacerlas en un frame opaco.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

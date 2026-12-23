@@ -211,6 +211,10 @@ public partial class Track : Node3D
 	// La que da la franja al panel, al suelo y a los pianos, × TrackLights^1,5 (spec docs/circuito-postes.md, 10.1)
 	[Export] public float BarrierLipLight = 2f;
 
+	[ExportGroup("Luz sobre naves")]
+	// La del labio en los cascos, × la de arriba (spec docs/circuito-luz-naves.md, 3.2). Vale en marcha
+	[Export] public float HullLipEnergy = 10f;
+
 	[ExportGroup("Pianos")]
 	[Export] public float KerbMinRadius = 600f;         // m: curvas más abiertas no llevan piano
 	[Export] public float KerbMinCurveLength = 40f;
@@ -340,6 +344,7 @@ public partial class Track : Node3D
 	// Lo que le queda al sol dentro del túnel del kit, con la s de tu nave; 1 fuera o sin túnel
 	public float TunnelSunFactor => _tunnelEnvironment?.SunFactor ?? 1f;
 	private BarrierFlashLights _flashLights;
+	private HullLipLightPool _hullLipLights;
 	// Luces reales de los postes (spec docs/circuito-postes.md, 5.3); null sin postes
 	public LightPostPool LightPostPool { get; private set; }
 	// Los postes, con su luz pintada y sus haces (null, sin ellos)
@@ -527,6 +532,13 @@ void fragment() {
 					Height = FlashLightHeight, Gap = FlashLightGap
 				};
 				AddChild(_flashLights);
+				_hullLipLights = new HullLipLightPool
+				{
+					Name = "HullLipLights", Track = this, LipLight = _kitUniforms.LipLight,
+					Lights = new HullLipLights(Frame, BarrierOffset, CurveOrange, _kitUniforms.CrestSpans, _kitUniforms.CrestFade,
+						TrackKitUniforms.MaxShips)
+				};
+				AddChild(_hullLipLights);
 			}
 		}
 		BuildLightPosts();
@@ -722,6 +734,7 @@ void fragment() {
 	public void SetKitShip(int slot, float s, float lateral, float speed, bool player, float kerbHit = 0f)
 	{
 		_kitUniforms?.SetShip(slot, s, lateral, speed, player, kerbHit);
+		_hullLipLights?.SetShip(slot, s, lateral);
 		if (player)
 		{
 			_crestBands?.SetPlayer(s);
@@ -731,7 +744,11 @@ void fragment() {
 		}
 	}
 
-	public void ClearKitShip(int slot) => _kitUniforms?.ClearShip(slot);
+	public void ClearKitShip(int slot)
+	{
+		_kitUniforms?.ClearShip(slot);
+		_hullLipLights?.ClearShip(slot);
+	}
 
 	public bool HasKitPieces => _kitUniforms != null;
 

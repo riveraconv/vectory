@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Luz sobre naves
 
-Versión 1.0 · 2026-12-23 · Estado: **en curso** (etapa 1 hecha y validada; sigue la 2)
+Versión 1.0 · 2026-12-23 · Estado: **en curso** (etapas 1 y 2 hechas y validadas; sigue la 3)
 
 Tercera y última spec de la **iluminación genérica** del catálogo, después de `circuito-luz-ambiente` (con `circuito-atmosfera`) y `circuito-postes`. Hace que las naves **parezcan estar dentro del circuito**: les da el sol o la luna, los postes y la barrera, la cabina nota las luces al pasar y cada nave lleva su sombra de contacto.
 
@@ -108,7 +108,7 @@ Son `OmniLight3D` sin sombra, atenuación 1, creadas al montar: **9 como mucho**
 ### 3.2 Dónde y cuánto
 
 - **Posición**: sobre la franja, en la `s` de su nave: a 1,34 m de alto y 0,4 m por dentro de la cara de la barrera. Al estar en la barrera de verdad, **la cercanía sale sola**: cuanto más te arrimas, más luz; en el centro de la pista (20 m), nada; en los saltos se pierde con la altura.
-- **Energía** = `HullLipEnergy` × fuerza × la del labio (`Track.BarrierLipLight` × TrackLights^1,5). De partida, `HullLipEnergy` = **15** (30 con el `BarrierLipLight` 2 de hoy, en n1). A ojo.
+- **Energía** = `HullLipEnergy` × fuerza × la del labio (`Track.BarrierLipLight` × TrackLights^1,5). `HullLipEnergy` = **10** (20 con el `BarrierLipLight` 2 de hoy, en n1), ajustada con capturas: con 15, de noche y pegado a la barrera, HAMMER se velaba. Brillo (`LightSpecular`) a **0,25**: sin sombra, la luz cruza la nave y con el entero salían destellos en las toberas del lado contrario.
 - **Color**: el azul del labio, y su naranja en curvas (`CurveOrangeSpans`, solo la barrera exterior) y en las crestas, con el mismo fundido que la franja.
 - **Cambio de lado en los rivales**: solo cerca del centro, donde la luz ya vale 0. No puede saltar.
 - **Rivales lejanos**: × 1 hasta 90 m de tu nave y 0 a 120 m.
