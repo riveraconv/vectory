@@ -27,4 +27,3 @@ Materials = Dictionary[String, Material]({
 })
 Replaces = PackedStringArray("finish_gate")
 AutoPlace = 1
-RealLights = false

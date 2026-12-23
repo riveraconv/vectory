@@ -1,6 +1,6 @@
 // KitPaint (spec docs/circuito-kit-base.md, 4.1): paneles lacados. Dieléctrico de rugosidad media; el desgaste (R) deja
 // ver el metal de debajo y la suciedad (G) oscurece y vuelve mate. Los colores los pone TrackKitBuilder desde Palette.
-// Barniz (clearcoat) para los pianos y brillo pintado de las luces de la barrera (circuito-suelo-pianos-barrera, 5.1 y
+// Barniz (clearcoat) para los pianos y luz pintada del labio de la barrera (circuito-suelo-pianos-barrera, 5.1 y
 // decisión de la etapa 3): glow_amount 0 lo apaga. Destello de la barrera (8.1): emisión flash_color × flash_amount ×
 // la intensidad, más fuerte abajo y apagada hacia flash_top (la altura por el perfil, UV.x); flash_amount 0 lo apaga.
 // Trim sheet (túnel 2.0, spec circuito-tunel-wipeout 5.1): con trim_on, color × trim_color, rugosidad × trim_rough y la
@@ -23,15 +23,13 @@ uniform float dirt_roughness = 0.9;
 uniform float clearcoat_amount = 0.0;
 uniform float clearcoat_roughness_value = 0.15;
 uniform vec3 glow_color = vec3(0.29, 0.49, 1.0);
-uniform vec3 orange_color = vec3(1.0, 0.616, 0.196);   // las luces de la fila en los tramos de curva (15.1.4)
+uniform vec3 orange_color = vec3(1.0, 0.616, 0.196);   // la luz del labio en los tramos de curva (15.1.4)
 uniform float glow_amount = 0.0;
 uniform float glow_specular = 0.0;    // parte que no depende del albedo: el reflejo que dan las reales
 uniform float glow_facing = 0.0;        // 0 hacia arriba, 1 cara de la barrera
 uniform bool glow_height_from_uv = false;   // la barrera: UV.x es la altura por el perfil
-uniform vec2 glow_offset = vec2(0.4, 1.34);
+uniform vec2 glow_offset = vec2(0.54, 1.34);
 uniform float glow_range = 16.0;
-uniform vec2 glow_shape = vec2(1.0);          // (a lo largo, aplastado en alto) de la mancha
-uniform bool glow_painted_only = false;       // pieza sin luces reales (la barrera): pinta también las cercanas
 // La barrera: su cara es vertical y la x' de UV2 no cambia en ella, así que el detalle va sobre (s, altura por el
 // perfil) en vez de UV2; si no, el ruido se estira de arriba abajo en franjas
 uniform bool detail_on_face = false;
@@ -99,8 +97,7 @@ void fragment() {
 	vec3 emission = vec3(0.0);
 	if (glow_amount > 0.0) {
 		emission = (ALBEDO + vec3(glow_specular)) * glow_amount
-			* kit_barrier_glow_shaped(UV2.x, UV2.y, h, glow_facing, glow_offset, glow_range, glow_shape, glow_painted_only,
-				glow_color, orange_color)
+			* kit_lip_glow(UV2.x, UV2.y, h, glow_facing, glow_offset, glow_range, glow_color, orange_color)
 			* (1.0 - clamp(flash * flash_tint, 0.0, 1.0));   // en el destello manda el naranja
 	}
 	emission += flash_color * flash_amount * flash;

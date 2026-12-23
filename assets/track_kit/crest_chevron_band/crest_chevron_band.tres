@@ -8,5 +8,4 @@ Id = "crest_chevron_band"
 Kind = 2
 Replaces = PackedStringArray("crest_beacons_lines")
 AutoPlace = 4
-RealLights = false
 Scene = "res://assets/track_kit/crest_chevron_band/crest_chevron_band.tscn"

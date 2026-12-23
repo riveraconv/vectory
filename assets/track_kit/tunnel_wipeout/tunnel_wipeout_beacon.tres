@@ -14,4 +14,3 @@ Materials = Dictionary[String, Material]({
 "M_TunnelBeacon": ExtResource("2_m_tunnelbeacon")
 })
 AutoPlace = 5
-RealLights = false

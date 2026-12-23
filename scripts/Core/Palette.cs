@@ -100,7 +100,7 @@ public static class Palette
 	public static readonly Color KitProbeMetal = new Color(0.62f, 0.64f, 0.67f);
 	public static readonly Color KitProbeRubber = new Color(0.05f, 0.05f, 0.055f);
 	public static readonly Color KitProbeBase = new Color(0.045f, 0.05f, 0.058f);   // base oscura bajo la luz incrustada
-	// Barrera B (spec docs/circuito-suelo-pianos-barrera.md, 4.5): luces reales azules de la barrera (L_BarrierGlow)
+	// Barrera B (spec docs/circuito-suelo-pianos-barrera.md, 4.5): luz azul que da el labio de la barrera
 	public static readonly Color KitBarrierGlow = new Color("4A7DFF");
 	// Suelo, pianos y barrera (spec docs/circuito-suelo-pianos-barrera.md, 3–5): colores de la maqueta. Las luces (vec3 de
 	// KitEmissive) van tal cual, como las líneas
@@ -123,7 +123,7 @@ public static class Palette
 	public static readonly Color KitCrestBand = new Color("FF9D32");            // chevrons de la señal de cresta (circuito-cresta, 4)
 	public static readonly Color KitCrestBandWhite = new Color(1f, 0.93f, 0.8f);   // blanco cálido del pulso de la señal de cresta
 	public static readonly Color KitChevron = new Color("FF8A2A");              // chevrons holográficos de curva (15.1)
-	public static readonly Color KitCurveOrange = new Color("FF9D32");          // franja y fila de luces en los tramos de curva (15.1.4)
+	public static readonly Color KitCurveOrange = new Color("FF9D32");          // franja del labio y su luz en los tramos de curva (15.1.4)
 	// Meta, semáforo, parrilla y checkpoints (spec docs/circuito-meta-salida.md, 2.2 y 4.5)
 	public static readonly Color KitStructureDark = new Color("1A1E26");        // Oscuro: cordones, cajas, carteles
 	public static readonly Color KitPanelLight = new Color("B4B9C2");           // Claro: paneles de la torre

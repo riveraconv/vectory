@@ -97,7 +97,7 @@ public partial class Track : Node3D
 	[Export] public float TunnelLightAttenuation = TunnelLightLayout.DefaultAttenuation;   // caída (2, cuadrática)
 	[Export] public float TunnelLightBefore = TunnelLightLayout.DefaultBefore;             // m antes de la boca de entrada: empieza el tramo de luces
 	[Export] public float TunnelLightAfter = TunnelLightLayout.DefaultAfter;               // m después de la de salida: acaba
-	[Export] public float TunnelLightGroupFade = TunnelLightLayout.DefaultGroupFade;       // m de fundido de la fila de la barrera en los extremos del tramo
+	[Export] public float TunnelLightGroupFade = TunnelLightLayout.DefaultGroupFade;       // m de los extremos del tramo en los que las luces del túnel aún no entran
 	[Export] public float TunnelLightBeatBoost = TunnelLightLayout.DefaultBeatBoost;       // energía × (1 + esto · latido)
 	[Export(PropertyHint.Range, "0,1,0.01")] public float TunnelAmbientDrop = TunnelAmbient.DefaultAmbientDrop;   // luz ambiente dentro × (1 − esto · u)
 	[Export(PropertyHint.Range, "0,1,0.01")] public float TunnelSkyDrop = TunnelAmbient.DefaultSkyDrop;           // cielo en los reflejos × (1 − esto · u)
@@ -204,19 +204,12 @@ public partial class Track : Node3D
 	[Export(PropertyHint.Range, "0,1,0.01")] public float KitWetness = 0f;   // humedad global sin suelo que la fije (vectory_wetness)
 	[Export] public TrackRenderProfile RenderProfile = new();
 	[Export] public float KitBarrierHeight = 2.96f;     // labio de la barrera del kit, el del segundo nivel (base de las balizas de cresta)
-	[Export] public float KitPaintedGlow = 1.5f;   // brillo de las luces pintadas de la barrera × la energía de las reales
-	[Export] public float KitBlurFrom = 70f;       // m/s: desde aquí las luces de la barrera se difuminan con la velocidad
-	[Export] public float KitBlurTo = 110f;        // m/s: aquí ya están del todo (solo las pintadas, estiradas)
-	[Export] public float KitBlurStretch = 1f;     // con el difuminado entero, la estela de detrás es 1 + esto veces más larga
 	[Export] public float KitChevronSpacing = CurveChevronLayout.DefaultSpacing;   // m entre chevrons de la barrera del kit
 	[Export] public float CurveOrangeFade = CurveOrangeSpans.DefaultFade;        // m de fundido del naranja al entrar y salir
 
-	[ExportGroup("Luces de la barrera")]
-	// Parpadeo propio de cada luz, en toda la vuelta (decisión del usuario, etapa 3 de circuito-suelo-pianos-barrera)
-	[Export] public float BarrierBlinkPeriod = 1.6f;    // s
-	[Export(PropertyHint.Range, "0.05,0.95,0.01")] public float BarrierBlinkDuty = 0.72f;   // parte encendida
-	[Export] public float BarrierBlinkFade = 0.18f;     // s de fundido
-	[Export(PropertyHint.Range, "0,1,0.01")] public float BarrierBlinkLow = 0f;   // brillo apagada
+	[ExportGroup("Luz del labio de la barrera")]
+	// La que da la franja al panel, al suelo y a los pianos, × TrackLights^1,5 (spec docs/circuito-postes.md, 10.1)
+	[Export] public float BarrierLipLight = 2f;
 
 	[ExportGroup("Pianos")]
 	[Export] public float KerbMinRadius = 600f;         // m: curvas más abiertas no llevan piano
@@ -484,8 +477,7 @@ void fragment() {
 		{
 			var kit = new Node3D { Name = "KitPieces" };
 			AddChild(kit);
-			List<KitLightPoint> lights = TrackKitBuilder.Build(kit, this, KitPlacements, _kitRegistry, KitChunkLength,
-				out KitLightRow row, out List<KitLightPoint> tunnelPoints);
+			List<KitLightPoint> tunnelPoints = TrackKitBuilder.Build(kit, this, KitPlacements, _kitRegistry, KitChunkLength);
 			// Luces reales del túnel (spec circuito-tunel-wipeout, 5.3): las 8 del grupo pasan a ellas dentro de su tramo
 			if (tunnelPoints.Count > 0)
 			{
@@ -499,31 +491,23 @@ void fragment() {
 					_tunnelLights = null;
 			}
 			TrackPieceDef floor = FloorPiece();
-			var blink = new KitBlinkSettings
-			{
-				Period = BarrierBlinkPeriod, Duty = BarrierBlinkDuty, Fade = BarrierBlinkFade, Low = BarrierBlinkLow
-			};
 			// Ambientación (spec circuito-luz-ambiente, 4.5): con lluvia, los dos suelos mojados; las luces de la pista
-			// × TrackLights (emisión) y las reales de la barrera y su brillo pintado × TrackLights^1,5
+			// × TrackLights (emisión) y la luz pintada del labio de la barrera × TrackLights^1,5
 			float trackLights = Ambience?.TrackLights ?? 1f;
-			float realLights = AmbienceLighting.RealLightScale(trackLights);
 			float floorWetness = floor != null && floor.Wetness >= 0f ? floor.Wetness : KitWetness;
 			_kitUniforms = new TrackKitUniforms
 			{
 				Name = "KitUniforms", Track = this, Wetness = Ambience != null ? AmbienceLighting.Wetness(Ambience.Wet, floorWetness) : floorWetness,
-				LightRow = row, LightEnergy = lights.Count > 0 ? lights[0].Energy * KitPaintedGlow * realLights : 0f, Blink = blink, BlurStretch = KitBlurStretch,
-				Orange = CurveOrange, TrackLights = trackLights,
+				LipLight = HasKitBarrier ? BarrierLipLight * AmbienceLighting.RealLightScale(trackLights) : 0f,
+				Orange = CurveOrange, CrestSpans = CrestStripe.Spans(CrestWarnings, CrestBarrierHalfLength), CrestFade = CrestStripeFade, TrackLights = trackLights,
 				Fog = Ambience != null ? new Vector4(Ambience.FogBegin, Mathf.Max(Ambience.FogEnd, Ambience.FogBegin + 1f), 1f, 0f) : Vector4.Zero
 			};
 			AddChild(_kitUniforms);
-			bool barrierLights = lights.Count > 0 && row.IsValid;
-			if (barrierLights || _tunnelLights != null)
+			if (_tunnelLights != null)
 			{
-				_kitLights = new TrackLightPool { Name = "KitLights", Track = this, Blink = blink, BarrierEnergyScale = realLights };
+				_kitLights = new TrackLightPool { Name = "KitLights", Track = this };
 				AddChild(_kitLights);
-				_kitLights.Setup(barrierLights ? lights : new List<KitLightPoint>(), LapLength, row.IsValid ? row.Spacing : 1f,
-					CurveOrange);
-				_kitLights.SetupTunnel(_tunnelLights, Palette.TunnelLight, TunnelLightRange, TunnelLightAttenuation);
+				_kitLights.Setup(_tunnelLights, Palette.TunnelLight, TunnelLightRange, TunnelLightAttenuation);
 			}
 			BuildScreens(kit);
 			BuildCrestBands();
@@ -739,11 +723,7 @@ void fragment() {
 		if (player)
 		{
 			_crestBands?.SetPlayer(s);
-			float blur = KitLightPatterns.SpeedBlur(speed, KitBlurFrom, KitBlurTo);
-			_kitUniforms?.SetBlur(blur);
-			if (_tunnelLights != null)
-				_kitUniforms?.SetTunnelGroup(_tunnelLights.GroupWeight(s));
-			_kitLights?.SetPlayer(s, blur);
+			_kitLights?.SetPlayer(s);
 			LightPostPool?.SetPlayer(s);
 			_tunnelEnvironment?.SetPlayer(s);
 		}

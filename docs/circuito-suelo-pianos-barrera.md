@@ -183,6 +183,8 @@ Sustituye al tramo naranja de líneas de `elementos-circuito` 9.3.
 
 ### 4.5 Luces reales
 
+> **Quitadas el 2026-12-23** (`circuito-postes` 10.1): ya no hay luces redondas en la barrera, ni reales ni pintadas, ni su parpadeo ni su difuminado. La luz la da la franja del labio (`kit_lip_glow`, `Track.BarrierLipLight`). Lo que sigue, y lo que se dice de la «fila de luces» en el resto de la spec, queda como historia.
+
 - La pieza lleva un punto **`L_BarrierGlow`** en (x 0,4; y 1,34; z 2), con color **`#4A7DFF`**, energía **8** (v1.2; antes 6) y alcance **16 m**, y la propiedad nueva **`every`**: solo vale en uno de cada n módulos. **v1.2: `every = 6`, cada 24 m por lado, enfrentadas** (antes `every = 3`, cada 12 m).
 - `TrackLightPool` sube a **8 luces** y su reparto pasa a ser el de la maqueta, **por lado**: el punto de luz del tramo de 12 m en el que está la nave, el **anterior** y los **dos siguientes**, cuatro por lado.
 - Energía de cada una: `E × max(0, 1 − dd²) × (1 + 0,6 · exp(−((ls − s − 10) / 26)²)) × parpadeo`, con `dd = |ls − s| / (2 × separación)` (v1.2: con 2,6 una luz entraba a 0,44 y saltaba), `ls` la `s` del punto y `s` la de tu nave. Así entran y salen sin saltos y no hace falta otro fundido.

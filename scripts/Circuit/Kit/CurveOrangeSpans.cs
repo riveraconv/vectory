@@ -87,7 +87,7 @@ public sealed class CurveOrangeSpans
 		return o;
 	}
 
-	// El color de una luz de la fila en s y su lado: mix(base, naranja, o)
+	// El color de la luz del labio en s y su lado: mix(base, naranja, o)
 	public Vector3 LightColor(Vector3 baseColor, Vector3 orange, float s, KitSide side) =>
 		Vector3.Lerp(baseColor, orange, Factor(s, side));
 

@@ -20,4 +20,3 @@ Materials = Dictionary[String, Material]({
 "M_PostAccent": ExtResource("5_m_postaccent")
 })
 AutoPlace = 6
-RealLights = false

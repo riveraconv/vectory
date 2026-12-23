@@ -1,6 +1,6 @@
 # VECTORY — Spec: Circuito · Postes de luz
 
-Versión 1.1 (tras el inventario, ver 0.4) · 2026-12-22 · Estado: **definido, listo para implementar paso a paso**
+Versión 1.1 (tras el inventario, ver 0.4) · 2026-12-22 · Estado: **cerrada** (0.46.3; todas las etapas hechas y validadas)
 
 Segunda de las tres specs de la **iluminación genérica** del catálogo. La primera (`circuito-luz-ambiente`) y su capa de atmósfera (`circuito-atmosfera`) están cerradas en 0.45.5. La tercera, `circuito-luz-naves`, va después y se apoya en esta.
 
@@ -365,6 +365,7 @@ Los postes que no tienen luz real la llevan pintada. **Una malla por circuito** 
 | `LightPostLayout` + `LightPostSettings` + `LightPostSpot` | Pura | Reparto y zonas prohibidas (4.2 y 4.4) |
 | `LightPostLights` | Pura | Peso, reparto de las 6 luces y opacidad de la sombra (5.3). Búferes fijos |
 | `LightPosts` | Nodo, hijo de `Track` | `MultiMesh`, charcos y haces. Nada por frame |
+| `LightPostPaint` | Pura | Charcos y haces: puntos de luz, malla y conos (6) |
 | `LightPostPool` | Nodo | Las 6 `SpotLight3D` |
 
 Grupo **«Postes de luz»** en el Inspector de `Track`: separaciones, márgenes de 4.4, `E` por tipo, ventana de `w`, fuerza del charco y tope del haz. Los valores validados pasan al código.
@@ -419,15 +420,14 @@ Cada una se valida con el usuario antes de su commit.
 | **3 · Materiales y luz real** (hecha) | Sección 5 y primera medida. **0.46.1** | Kody → Texter → Quax |
 | **4 · Luz pintada y haz** (hecha) | Sección 6, medida final y valores definitivos. **0.46.2**. El cierre, tras la prueba 10.1 | Kody → Texter → Quax |
 
-### 10.1 Prueba antes de cerrar: barrera sin «bombillas»
+### 10.1 Barrera sin «bombillas»
 
-Pedida por el usuario (2026-12-22): con los postes ve demasiadas luces. Va **después de la etapa 4 y antes de cerrar la spec y la rama**, con los postes ya alumbrando del todo.
+Hecha. Pedida por el usuario (2026-12-22): con los postes veía demasiadas luces. Probada con un interruptor y **decidida (2026-12-23): las redondas se quitan del todo**. Como sin ellas todo quedaba bastante oscuro, **alumbra el labio**.
 
-- **Se quitan** las luces redondas de la barrera (`L_BarrierGlow`, cada 24 m por lado): el punto brillante, su luz real y su brillo pintado en la barrera y en el suelo, también las naranjas de las curvas.
-- **Se queda** el labio luminoso entre los dos niveles de la barrera (la franja azul, naranja en las curvas), con sus reacciones.
-- **No se tocan** las luces del túnel, que usan el mismo grupo de luces reales (`TrackLightPool`), ni el destello de los choques.
-- Primero como **prueba que se pueda poner y quitar**, sin borrar nada, para comparar en las 5 ambientaciones, en persecución y cabina. Ojo de noche: entre poste y poste la pista puede quedar oscura, y quizá haya que subir los postes.
-- **Decide el usuario jugando.** Si se quitan del todo, se limpia el código y se actualiza `circuito-suelo-pianos-barrera`; si no, se quita la prueba.
+- **Quitado**: `L_BarrierGlow` (también de la pieza), sus luces reales, su brillo pintado, el parpadeo y el difuminado por velocidad. `TrackLightPool` solo lleva ya las luces del túnel.
+- **Se queda** el labio con sus reacciones, los chevrones, las luces del túnel y el destello de los choques.
+- **Luz del labio** (`kit_lip_glow`, global `vectory_lip_light`): pintada por los shaders, sin luces reales. Un tubo continuo en la franja que alumbra el panel, el borde del suelo y los pianos hasta 16 m. Sigue la ola de la franja y su naranja, en las curvas y en las crestas. `Track.BarrierLipLight` × TrackLights^1,5.
+- **Intensidad**: `BarrierLipLight` = **2**, elegida por el usuario jugando entre 0, 0,5, 1, 2 y 4. **0.46.3**.
 
 ## 11. Fuera de esta spec
 

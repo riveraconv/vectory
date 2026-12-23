@@ -30,5 +30,4 @@ Materials = Dictionary[String, Material]({
 "M_TunnelPanelSector": ExtResource("6_m_tunnelpanelsector")
 })
 AutoPlace = 5
-RealLights = false
 TunnelLights = true

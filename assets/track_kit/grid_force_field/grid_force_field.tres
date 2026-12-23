@@ -17,4 +17,3 @@ Materials = Dictionary[String, Material]({
 })
 Replaces = PackedStringArray("grid_marks")
 AutoPlace = 3
-RealLights = false

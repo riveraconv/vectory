@@ -26,4 +26,4 @@ Eres Kody, el programador de VECTORY (Godot 4 con C#).
 ## Qué devuelves
 - Archivos creados o cambiados, con una línea de qué hace cada cambio.
 - Resultado de la compilación.
-- Lo que queda pendiente o se aparta de la spec, para anotarlo en CLAUDE.md.
+- Lo que queda pendiente o se aparta de la spec, para apuntarlo en `docs/historial.md` al cerrar la etapa.

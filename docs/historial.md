@@ -1765,6 +1765,18 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - El coste se mide alternando por tramos de 100 m con la fase invertida. Por bloques dentro de una vuelta salía de +0,3 a +1 ms, y era el tramo de pista.
 - Sin comprobar por las pruebas automáticas: la sombra de un rival bajo un poste, humo, chispas y fuego reales delante de un haz, y BLOOM a 0 desde SETTINGS (solo simulado).
 
+## Postes de luz: cierre, la barrera sin «bombillas» (0.46.3)
+
+(spec `docs/circuito-postes.md` 10.1, rama `feature/track-posts`): hecha, con la intensidad elegida por el usuario jugando. Cierra la spec.
+
+- **Decisión del usuario**: con los postes había demasiadas luces, así que las redondas de la barrera se quitan del todo (código, shaders y `L_BarrierGlow` de la pieza). Sin ellas quedaba todo bastante oscuro: ahora alumbra el labio. Deja sin efecto la fila de luces de `circuito-suelo-pianos-barrera` (4.5), con su parpadeo y su estela.
+- `kit_lip_glow`: luz pintada y continua sobre el panel, el borde del suelo y los pianos, hasta 16 m, naranja en curvas y crestas. `Track.BarrierLipLight` = 2, elegido entre 0, 0,5, 1, 2 y 4. `glow_amount` del panel, de 0,7 a 0,2: con 0,7 se quemaba y tapaba la franja y los chevrones.
+- `TrackLightPool` solo lleva las luces del túnel y no se crea en los circuitos sin él.
+- Medido contra la versión anterior (n2, carreras alternas): persecución 5,6 ms frente a 6,5 en `circuit_01` y 6,7 frente a 7,2 en `circuit_tunnel_test`; cabina 7,4 frente a 7,6 (8 pasadas). Entre pasadas de la misma versión hay hasta 3 ms: no se ve coste de más, pero no se descarta un cambio pequeño.
+- Límite: el labio solo alumbra los bordes; el centro de la pista entre postes sigue oscuro de noche.
+- Trampa: las sondas de reflejo capturan una sola vez; si se cambia la luz del labio en marcha, los reflejos no se enteran.
+- Sin comprobar por las pruebas automáticas: la entrada y la salida del túnel en marcha, el destello de un choque sobre la luz nueva y el rendimiento en las demás ambientaciones.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

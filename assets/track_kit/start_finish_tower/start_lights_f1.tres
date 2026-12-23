@@ -21,4 +21,3 @@ Materials = Dictionary[String, Material]({
 })
 Replaces = PackedStringArray("start_lights")
 AutoPlace = 1
-RealLights = false

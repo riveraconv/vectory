@@ -10,23 +10,22 @@ public sealed class TunnelLightSettings
 	public float Energy = TunnelLightLayout.DefaultEnergy;
 	public float Before = TunnelLightLayout.DefaultBefore;       // m antes de la boca de entrada en los que empieza el tramo
 	public float After = TunnelLightLayout.DefaultAfter;         // m después de la de salida en los que acaba
-	public float GroupFade = TunnelLightLayout.DefaultGroupFade; // m de fundido de la fila de la barrera al entrar y salir del tramo
+	public float GroupFade = TunnelLightLayout.DefaultGroupFade; // m de los extremos del tramo con el grupo aún apagado
 	public float BeatBoost = TunnelLightLayout.DefaultBeatBoost;
 	public float BeatSpeed = TunnelBeat.DefaultSpeed;
 	public float BeatFrequency = TunnelBeat.DefaultFrequency;
 }
 
 // Luces reales dentro del túnel (spec docs/circuito-tunel-wipeout.md, 5.3), sin Godot. Con tu nave de a − 40 a b + 25 de
-// un túnel (inicio a, fin b), el grupo de 8 luces pasa de la fila de la barrera a los puntos L_TunnelLight_*: 4 a lo
+// un túnel (inicio a, fin b), el grupo de 8 luces de TrackLightPool está en los puntos L_TunnelLight_*: 4 a lo
 // largo × 2 lados. Con d = s − a y los puntos de un lado cada p m (8 con módulos de 24; en ls = (j + ½) · p), j0 =
 // floor(d / p) − 1 y los puntos j0…j0 + 3 que existan. Energía E · w · (1 + 0,3 · beat(s del punto)), con w = max(0, 1 −
 // ((ls − d − 8) / 19,2)²) y el latido de TunnelBeat (el mismo de la línea del techo).
 // Sin saltos (decisiones de la etapa 3): el punto que entra en el grupo lo hace a 2,5 p por delante, donde w aún vale
 // 0,61; sube de 0 a w entre 2,5 p y 2 p (de 20 a 16 m con p = 8). El que sale lo hace a 1,5 p por detrás, ya con w = 0
 // con p = 8; con túneles cortos (p menor) baja también a 0 entre −p y −1,5 p. En d = 100 o d = −10 (spec, prueba 13) no
-// cambia nada. El fundido de 0,25 s de la spec ya no existe: la fila de la barrera se apaga con GroupWeight, de 0 a 1
-// en los primeros GroupFade m del tramo y de 1 a 0 en los últimos, donde las del túnel todavía están a 0; el grupo pasa
-// a ellas con GroupWeight = 1. Sin basura por frame: búferes fijos.
+// cambia nada. El fundido de 0,25 s de la spec ya no existe: GroupWeight va de 0 a 1 en los primeros GroupFade m del
+// tramo y de 1 a 0 en los últimos, donde las del túnel todavía están a 0, y el grupo solo se enciende con él a 1. Sin basura por frame: búferes fijos.
 public sealed class TunnelLightLayout
 {
 	public const int PerSide = 4;
@@ -170,8 +169,8 @@ public sealed class TunnelLightLayout
 		return -1;
 	}
 
-	// Cuánto ha pasado el grupo al túnel (0 fuera del tramo, 1 dentro): la fila de la barrera se apaga con esto (las
-	// reales bajan a w · (1 − g) y los shaders pintan el resto). Con 1, TrackLightPool usa las del túnel
+	// Cuánto ha pasado el grupo al túnel (0 fuera del tramo, 1 dentro): con 1, TrackLightPool enciende sus
+	// luces
 	public float GroupWeight(float s)
 	{
 		int t = TunnelAt(s, out float d);

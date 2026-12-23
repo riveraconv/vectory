@@ -1,6 +1,6 @@
 {
   "blender": "5.2.3 LTS",
-  "exported": "2026-12-09",
+  "exported": "2026-12-23",
   "piece": "barrier_panels",
   "anchor": "edge",
   "referenceHalfWidth": 20.0,
@@ -47,20 +47,6 @@
       }
     }
   ],
-  "lights": [
-    {
-      "name": "L_BarrierGlow",
-      "object": "BarrierPanelsModule",
-      "position": [
-        0.4,
-        1.34,
-        2.0
-      ],
-      "color": "KitBarrierGlow",
-      "energy": 8.0,
-      "range": 16.0,
-      "every": 6
-    }
-  ],
+  "lights": [],
   "fx": []
 }

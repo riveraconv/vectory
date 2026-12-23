@@ -343,7 +343,7 @@ public class TunnelWipeoutTests
     }
 
     [Fact]
-    public void Fichas_ModuleBySpansAndBeaconPointBothAutoPlacedOnTunnelsWithoutRealLights()
+    public void Fichas_ModuleBySpansAndBeaconPointBothAutoPlacedOnTunnels()
     {
         string module = RepoFile("assets", "track_kit", "tunnel_wipeout", "tunnel_wipeout.tres");
         string beacon = RepoFile("assets", "track_kit", "tunnel_wipeout", "tunnel_wipeout_beacon.tres");
@@ -352,13 +352,11 @@ public class TunnelWipeoutTests
         Assert.Equal(((int)KitPieceKind.Spans).ToString(), Field(module, "Kind"));
         Assert.Equal(((int)KitAutoPlace.Tunnels).ToString(), Field(module, "AutoPlace"));
         Assert.Equal("\"TunnelWipeoutModule\"", Field(module, "Object"));
-        Assert.Equal("false", Field(module, "RealLights"));
 
         Assert.Equal("\"tunnel_wipeout_beacon\"", Field(beacon, "Id"));
         Assert.Equal(((int)KitPieceKind.Point).ToString(), Field(beacon, "Kind"));
         Assert.Equal(((int)KitAutoPlace.Tunnels).ToString(), Field(beacon, "AutoPlace"));
         Assert.Equal("\"TunnelWipeoutBeacon\"", Field(beacon, "Object"));
-        Assert.Equal("false", Field(beacon, "RealLights"));
     }
 
     [Theory]

@@ -9,8 +9,8 @@
 # (0,5; 0) → (0,5; 1,25) → (0,58; 1,42) → (0,58; 1,50) → (0,5; 1,56) → (0,5; 2,66) → (0,58; 2,80) → (0,58; 2,88) →
 # (0,5; 2,92) → (0,53; 2,95) → (0,95; 2,96) → (1,05; 2,88) → (1,05; 0). Sin más luces arriba. Junta en cada extremo del módulo
 # (ranura de 2 cm y 8 mm de hondo con bisel, más oscura: G), 4 tornillos por junta (a 8 cm de ella, a 0,31 y 1,69 m por
-# el perfil desde abajo, en cada nivel), franja azul enrasada en el bisel de la junta y el punto de luz L_BarrierGlow (uno de
-# cada 6 módulos: cada 24 m).
+# el perfil desde abajo, en cada nivel), y franja azul enrasada en el bisel de la junta. Sin puntos de luz: la que
+# da la franja la pintan los shaders (spec docs/circuito-postes.md, 10.1).
 # Los chevrons de curva ya no son de esta pieza: desde la etapa 5 son hologramas generados por código (15.1).
 import math
 import os
@@ -36,7 +36,7 @@ CONTRACT = {
         "BarrierPanelsModule": {"role": "module", "kind": "continuous",
                                 "materials": ["M_BarrierPanelsPanel", "M_BarrierPanelsStripe"]},
     },
-    "lights": {"L_BarrierGlow": "BarrierPanelsModule"},
+    "lights": {},
     "fx": {},
 }
 
@@ -81,8 +81,6 @@ BOLT_FROM_JOINT = 0.08
 BOLT_ARC = (0.31, 1.13, 1.82, 2.55)   # por el perfil, desde abajo: dos por nivel
 BEVEL = 0.008
 
-LIGHT = (0.4, 1.34, 2.0)           # L_BarrierGlow
-LIGHT_EVERY = 6                    # una cada 24 m por lado (decisión del usuario en la etapa 3: eran 12 m)
 
 
 # ---------- Máscaras (R desgaste, G suciedad, B luz incrustada, A libre) ----------
@@ -186,8 +184,6 @@ def build_module():
 
 def build(mats, root, collection):
     module = kit.mesh_object("BarrierPanelsModule", build_module(), mats, root, collection, bevel=BEVEL)
-    kit.point("L_BarrierGlow", module, collection, LIGHT, color="KitBarrierGlow", energy=8.0, range=16.0,
-              every=LIGHT_EVERY)
     return {"BarrierPanelsModule": module}
 
 
@@ -203,18 +199,12 @@ def preview_colors(mats):
     kit.preview_color(mats["M_BarrierPanelsStripe"], kit.hex_linear("#3B6CFF"), emission=2.2)
 
 
-# Barrera en los dos lados; luces reales en los puntos L_BarrierGlow (uno de cada 6 módulos)
+# Barrera en los dos lados
 def preview_set(objs):
     hw = kit.TRACK_HALF_WIDTH
     module = objs["BarrierPanelsModule"]
     placements = kit.preview_run(module, M, hw, False) + kit.preview_run(module, M, -hw, True)
-    lights = []
-    color = kit.hex_linear("#4A7DFF")
-    for k, z0 in enumerate(kit.steps(-20.0, 120.0, M)[:-1]):
-        if k % LIGHT_EVERY == 0:
-            for side in (-1, 1):
-                lights.append(((side * (hw + LIGHT[0]), LIGHT[1], z0 + LIGHT[2]), color, 60.0))
-    return placements, lights
+    return placements, []
 
 
 def previews(scene, out, objs, mats):

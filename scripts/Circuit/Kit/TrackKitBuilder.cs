@@ -34,21 +34,18 @@ public static class TrackKitBuilder
 	// Las piezas van en la capa 1 (la de las luces del kit y las sondas de reflejo) y en la de pista, la que iluminan las
 	// luces de las naves (spec circuito-suelo-pianos-barrera, 8.6)
 	public const uint KitLayers = 1u | Vectory.Ship.ShipWorldLights.TrackLightLayer;
-	// Capa que iluminan las luces reales de la barrera (TrackLightPool). La llevan todas las piezas menos las de
-	// TrackPieceDef.PaintedLightsOnly (la barrera: sus luces, solo pintadas, alargadas en horizontal)
+	// Capa de las luces reales de la pista y de lo que reflejan las sondas. La llevan todas las piezas menos las de
+	// TrackPieceDef.PaintedLightsOnly (la barrera)
 	public const uint RealLitLayer = 1u << 12;
 
 	private static uint LayersOf(TrackPieceDef def) => def != null && def.PaintedLightsOnly ? KitLayers : KitLayers | RealLitLayer;
 
-	// Devuelve los puntos de luz (L_*) de las piezas colocadas, ya en el mundo, para TrackLightPool, y en row la fila de
-	// luces de la primera pieza continua que las lleva (la barrera), para el brillo pintado de los shaders. Los de las
-	// piezas con TrackPieceDef.TunnelLights (el túnel, spec circuito-tunel-wipeout 5.3) van aparte, en tunnelLights
+	// Devuelve los puntos de luz (L_*) de las piezas con TrackPieceDef.TunnelLights (el túnel, spec circuito-tunel-wipeout
+	// 5.3), ya en el mundo, para TrackLightPool
 	public static List<KitLightPoint> Build(Node3D parent, Track track, IReadOnlyList<KitPlacement> placements,
-		TrackKitRegistry registry, float chunkLength, out KitLightRow row, out List<KitLightPoint> tunnelLights)
+		TrackKitRegistry registry, float chunkLength)
 	{
 		var lights = new List<KitLightPoint>();
-		tunnelLights = new List<KitLightPoint>();
-		row = default;
 		if (placements.Count == 0)
 			return lights;
 
@@ -65,14 +62,12 @@ public static class TrackKitBuilder
 				continue;
 			if (placement.Kind == KitPieceKind.Point)
 			{
-				AddPoint(parent, track, piece, placement, materials, points++, lights);
+				AddPoint(parent, track, piece, placement, materials, points++);
 				continue;
 			}
 			if (!bent.TryGetValue(piece.Def.Id, out Dictionary<string, KitMeshData> byMaterial))
 				bent[piece.Def.Id] = byMaterial = new Dictionary<string, KitMeshData>();
-			BendPlacement(track, piece, placement, byMaterial, piece.Def.TunnelLights ? tunnelLights : lights);
-			if (!row.IsValid && placement.Kind == KitPieceKind.Continuous)
-				row = LightRow(track, piece);
+			BendPlacement(track, piece, placement, byMaterial, lights);
 		}
 
 		foreach (KeyValuePair<string, Dictionary<string, KitMeshData>> pair in bent)
@@ -104,21 +99,6 @@ public static class TrackKitBuilder
 	}
 
 	// ---------- Continuas y por tramos ----------
-
-	// La fila de una pieza continua con un punto de luz: cada "every" módulos, en su z escalada
-	private static KitLightRow LightRow(Track track, Loaded piece)
-	{
-		foreach (KitManifestLight l in piece.Manifest.Lights)
-		{
-			if (l.Object != piece.Def.Object || l.Position.Length < 3)
-				continue;
-			KitRun run = TrackKitLayout.Continuous(track.LapLength, piece.Manifest.ModuleLength ?? 0f);
-			int every = System.Math.Max(1, l.Every);
-			return new KitLightRow(every * run.ModuleLength, run.Start + l.Position[2] * run.Scale,
-				(run.Count + every - 1) / every);
-		}
-		return default;
-	}
 
 	private static void BendPlacement(Track track, Loaded piece, KitPlacement placement,
 		Dictionary<string, KitMeshData> byMaterial, List<KitLightPoint> lights)
@@ -175,8 +155,8 @@ public static class TrackKitBuilder
 		List<KitLightPoint> lights)
 	{
 		// Sus luces, con el mismo doblado que sus vértices y el anclaje de la pieza; su lado, el de su x ya doblada (en una
-		// sección entera cada mitad tiene el suyo). Sin RealLights ni TunnelLights, ninguna
-		foreach (KitManifestLight l in piece.Def.RealLights || piece.Def.TunnelLights ? piece.Manifest.Lights : NoLights)
+		// sección entera cada mitad tiene el suyo). Sin TunnelLights, ninguna
+		foreach (KitManifestLight l in piece.Def.TunnelLights ? piece.Manifest.Lights : NoLights)
 		{
 			if (l.Object != obj || l.Position.Length < 3 || module % System.Math.Max(1, l.Every) != 0)
 				continue;
@@ -211,7 +191,7 @@ public static class TrackKitBuilder
 	// ---------- Puntuales ----------
 
 	private static void AddPoint(Node3D parent, Track track, Loaded piece, KitPlacement placement,
-		Dictionary<string, Material> materials, int index, List<KitLightPoint> lights)
+		Dictionary<string, Material> materials, int index)
 	{
 		// Colocada a la izquierda, la pieza va reflejada (+x hacia fuera por la izquierda); a la derecha o en Ambos, como
 		// siempre
@@ -230,18 +210,6 @@ public static class TrackKitBuilder
 			Transform = new Transform3D(new Basis(G(x), G(y), G(z)), G(origin)),
 			Layers = LayersOf(piece.Def)
 		});
-
-		// Sus luces: un punto (px, py, pz) de la pieza sin reflejar queda en origen − x·px + y·py + z·pz (a la izquierda,
-		// + x·px)
-		if (!piece.Def.RealLights)
-			return;
-		foreach (KitManifestLight l in piece.Manifest.Lights)
-		{
-			if (l.Object != piece.Def.Object || l.Position.Length < 3)
-				continue;
-			NVec3 world = TrackBender.PointLocal(new NVec3(l.Position[0], l.Position[1], l.Position[2]), origin, x, y, z, left);
-			lights.Add(new KitLightPoint(world, placement.At, l.Energy, l.Range, l.Color, placement.Lateral >= 0f ? 1 : -1));
-		}
 	}
 
 	// La malla de un objeto puntual, para colocarla con TrackBender.PointFrame; left: la del lado izquierdo (PointSurface)

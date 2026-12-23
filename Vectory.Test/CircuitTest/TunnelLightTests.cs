@@ -293,17 +293,6 @@ public class TunnelLightTests
     }
 
     [Fact]
-    public void Lights_ThePainedRowTakesWhatTheRealOnesLose()
-    {
-        // Fuera del tramo, el difuminado es el de la velocidad tal cual (circuitos sin túnel: idénticos)
-        Assert.Equal(0.37f, TrackLightPool.CombinedBlur(0.37f, 0f));
-        // Dentro, todas pintadas
-        Assert.Equal(1f, TrackLightPool.CombinedBlur(0f, 1f));
-        Assert.Equal(1f, TrackLightPool.CombinedBlur(0.5f, 1f));
-        Assert.Equal(0.75f, TrackLightPool.CombinedBlur(0.5f, 0.5f), 5);
-    }
-
-    [Fact]
     public void Lights_NoPointsNoLights()
     {
         var layout = new TunnelLightLayout(new List<TrackSpan> { new(1000f, 1400f) }, new List<KitLightPoint>(), Lap);
@@ -355,7 +344,6 @@ public class TunnelLightTests
             sink += layout.GroupWeight(s) + layout.EnergyOf(0) + (layout.UsesTunnel(s) ? 1f : 0f);
             float u = TunnelAmbient.Inside(s, tunnels);
             sink += TunnelAmbient.Ambient(u) + TunnelAmbient.Sky(u);
-            sink += TrackLightPool.CombinedBlur(0.2f, layout.GroupWeight(s));
         }
         JitWarmup.Run(Step);
         long before = GC.GetAllocatedBytesForCurrentThread();

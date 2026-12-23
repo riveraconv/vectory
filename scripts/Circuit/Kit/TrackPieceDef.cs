@@ -33,8 +33,8 @@ public partial class TrackPieceDef : Resource
 	[Export] public bool CurveHolograms = false;
 	// Material cuya máscara A recibe el tramo de cresta (CrestStripe): 1 en naranja, 0 fuera
 	[Export] public string CrestMaterial = "";
-	// Sin las luces reales de la barrera (TrackLightPool): sus materiales pintan el brillo de todas (la barrera, para que
-	// en su cara la luz quede alargada en horizontal y no suba y baje por todo el alto)
+	// Fuera de TrackKitBuilder.RealLitLayer: sin reflejos de las sondas (la barrera; la luz de su labio la pintan los
+	// shaders)
 	[Export] public bool PaintedLightsOnly = false;
 
 	// Spec docs/circuito-meta-salida.md, 7: se coloca sola (meta, checkpoints o puestos de parrilla), sin ir en Pieces
@@ -42,10 +42,8 @@ public partial class TrackPieceDef : Resource
 	// Spec docs/circuito-postes.md, 4.3: objeto del .glb con la base de un poste de luz, que se inclina con la pista
 	// mientras Object sigue vertical. Vacío = la pieza es de un solo objeto (el pórtico)
 	[Export] public string BaseObject = "";
-	// Sus puntos L_* encienden luces reales (TrackLightPool). Las de la meta y los checkpoints, de momento no (12)
-	[Export] public bool RealLights = true;
-	// Spec docs/circuito-tunel-wipeout.md, 5.3: sus puntos L_* son las luces del túnel (TunnelLightLayout), aparte de la
-	// fila de la barrera; TrackLightPool pasa el grupo a ellas cuando tu nave está en el tramo del túnel
+	// Spec docs/circuito-tunel-wipeout.md, 5.3: sus puntos L_* son las luces del túnel (TunnelLightLayout), que TrackLightPool
+	// enciende cuando tu nave está en su tramo
 	[Export] public bool TunnelLights = false;
 
 	// Spec docs/circuito-cresta.md, 9: pieza holográfica sin .glb ni manifiesto, con su escena propia. TrackKitBuilder no

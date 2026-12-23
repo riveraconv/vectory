@@ -19,4 +19,3 @@ Materials = Dictionary[String, Material]({
 "M_PostLens": ExtResource("4_m_postlenshalo")
 })
 AutoPlace = 6
-RealLights = false

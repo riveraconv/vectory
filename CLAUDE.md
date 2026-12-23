@@ -34,11 +34,11 @@ Este archivo es solo lo que vale para cualquier tarea. Lo demás está aparte y 
 - Los parámetros de ajuste van como `[Export]` en el Inspector, agrupados, y sus valores definitivos pasan a ser los valores por defecto del código. Excepción: lo propio de cada nave (`ShipTuning`, encuadre de las cámaras, semiancho de colisión, perfil visual) sale de su definición (`ShipDefinition`), no del Inspector.
 - Física sin el motor de Godot: la nave, las barreras y los contactos entre naves son lógica propia respecto al eje de la pista (`ShipPhysics`, `BarrierCollision`, `ShipContactSolver`).
 
-Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, barreras, carrera, clasificación), `Autopilot/` (piloto y trazada, base de los rivales), `Balance/` (simulador de equilibrio, puro), `tools/` (`BalanceRunner`), `Audio/` (sonido del motor sintetizado, tu nave y rivales), `Rivals/` (pilotos, perfiles, dificultad, rivales en carrera), `Contact/` (choques entre naves, rebufo), `Radar/` (radar y minimapa), `Effects/` (efectos de choque, derrape, aterrizaje, humo y fuego de daños), `Settings/`, `Core/` (`Palette`, `TimeFormat`, `VersionFormat`), `Game/`, `Ghost/`, `Records/`, `Menu/`, `Ship/` (naves, física, cascos y cabinas 3D, daño), `UI/`. Tests en `Vectory.Test/`.
+Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, barreras, carrera, clasificación), `Autopilot/` (piloto y trazada, base de los rivales), `Balance/` (simulador de equilibrio, puro), `Audio/` (sonido del motor sintetizado, tu nave y rivales), `Rivals/` (pilotos, perfiles, dificultad, rivales en carrera), `Contact/` (choques entre naves, rebufo), `Radar/` (radar y minimapa), `Effects/` (efectos de choque, derrape, aterrizaje, humo y fuego de daños), `Settings/`, `Core/` (`Palette`, `TimeFormat`, `VersionFormat`), `Game/`, `Ghost/`, `Records/`, `Menu/`, `Ship/` (naves, física, cascos y cabinas 3D, daño), `UI/`. En la raíz, `tools/` (`BalanceRunner`) y los tests en `Vectory.Test/`.
 
 ## Estilo visual
 
-- Circuitos, entorno, efectos, menús y HUD de las esquinas: solo líneas y aristas luminosas, fondo oscuro, bloom moderado. Excepción: las piezas del kit de circuito, sólidas con PBR (`shaders/track_kit/`); los túneles son piezas del kit (`tunnel_wipeout`), con PBR como el resto. Naves y cabinas: 3D realista con PBR, cada nave con su estilo (VECTOR carreras, BLADE militar, HAMMER industrial) y su paleta propia.
+- Circuitos (lo que no es pieza del kit), efectos, menús y HUD de las esquinas: solo líneas y aristas luminosas, fondo oscuro, bloom moderado. Entorno de la carrera: cielo, luz y megaciudad sólida según la ambientación (`circuits/ambience/`), también de día y al atardecer. Piezas del kit de circuito: sólidas con PBR (`shaders/track_kit/`); los túneles son piezas del kit (`tunnel_wipeout`), con PBR como el resto. Naves y cabinas: 3D realista con PBR, cada nave con su estilo (VECTOR carreras, BLADE militar, HAMMER industrial) y su paleta propia.
 - **`Palette.cs` es la única fuente de colores.** No escribas colores a mano en otros scripts. Verde, rojo y amarillo solo para el delta de TIME TRIAL y los daños; blanco solo para mezclar en destellos y la marca de parrilla del jugador.
 - Respeta el estilo de indentación de cada archivo.
 
@@ -76,7 +76,7 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 
 ## Estado
 
-- Versión **0.46.2**. En curso: `docs/circuito-postes.md` (postes de luz; hechas las etapas 0 a 4; antes de cerrar falta la prueba de la barrera sin «bombillas», 10.1). Última spec cerrada: `docs/circuito-atmosfera.md` (capa de atmósfera sobre las 5 ambientaciones: exposición y ambiente más bajos, etalonaje con LUT también en la cabina 3D, viñeta, grano con FILM GRAIN en SETTINGS y niebla de altura bajo la cota más baja del trazado; dentro del túnel los cascos reflejan sus sondas). La anterior, `docs/circuito-luz-ambiente.md` (5 ambientaciones elegidas en SELECT CIRCUIT o sorteadas, entorno propio de la carrera con cielo, sol o luna con sombras, niebla y tonemap ACES, estrellas, lluvia, megaciudad, anclajes y polvo). El detalle de todo lo hecho, en `docs/historial.md`.
+- Versión **0.46.3**. Última spec cerrada: `docs/circuito-postes.md` (cuatro postes de luz, un tipo por circuito, con reparto automático, 6 luces reales alrededor de tu nave, charcos pintados y haz tenue; la barrera pierde sus luces redondas y alumbra su labio). La anterior, `docs/circuito-atmosfera.md` (capa de atmósfera sobre las 5 ambientaciones: exposición y ambiente más bajos, etalonaje con LUT también en la cabina 3D, viñeta, grano con FILM GRAIN en SETTINGS y niebla de altura bajo la cota más baja del trazado; dentro del túnel los cascos reflejan sus sondas). Siguiente del catálogo: `circuito-luz-naves` (sin spec en el repo). El detalle de todo lo hecho, en `docs/historial.md`.
 - Capas de pantalla en carrera: visión túnel 1, cabina 3D 2, HUD 3, pausa 10, depuración 11.
 - El resto de `docs/efectos-velocidad.md` (FOV +14°, partículas de las toberas) sigue **sin implementar**. No se tocan hasta que el usuario lo diga.
 - Pendiente: un suelo de pista y de túnel que reciba luz (la luz en pista y los focos de `efectos-8-luces` esperan en la capa 2, y su sombra de contacto, aplazada); CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, reajustar la dificultad de los rivales cuando haya circuitos nuevos; las mejoras del sonido, por el orden de `docs/sonido-1c-motor-5b.md`, 7, y el grupo AUDIO de SETTINGS.
@@ -91,7 +91,7 @@ Justo antes de que toque el commit, pídeme permiso para apuntarla y:
 
 ## Subagentes
 
-Hay subagentes en `.claude/agents/`. El agente principal reparte el trabajo y, al acabar cada uno, anota en este CLAUDE.md lo que se ha hecho (los subagentes no lo editan).
+Hay subagentes en `.claude/agents/`. El agente principal hace el trabajo, delega cuando compensa y, al cerrar la etapa, apunta lo hecho como dice «Al cerrar una etapa» (los subagentes no editan este archivo).
 
 - **Tresde** (Blender): modelado y exportación .glb vía Blender MCP, siguiendo la spec. Blender tiene que estar abierto con el addon MCP conectado.
 - **Kody** (código): implementación C#/Godot de una spec o un paso de ella.
@@ -99,8 +99,8 @@ Hay subagentes en `.claude/agents/`. El agente principal reparte el trabajo y, a
 - **Texter** (test de código): build, pruebas unitarias y revisión del cambio contra la spec.
 - **Quax** (test del juego): arranca el juego en segundo plano y analiza logs.
 
-Flujo normal de una spec: Kody → Texter → Quax. Si falla algo, vuelve a Kody con el informe.
-Las piezas 3D: Tresde exporta → Kody las integra → Quax comprueba que cargan.
+Cada subagente tiene que ponerse en contexto desde cero, así que delega solo lo grande y separable: el modelado a Tresde, una etapa completa a Kody, una investigación amplia a Allan. Lo que se resuelva con pocas lecturas o ediciones, hazlo tú. Da el encargo completo a la primera y no rehagas lo que te devuelvan.
+La revisión de otro agente es fija: todo cambio de código de una spec, lo escriba Kody o tú, pasa por Texter y después por Quax. Si falla algo, vuelve con el informe a quien lo escribió. Las piezas 3D, una vez integradas, pasan por Quax, que comprueba que cargan.
 Las maquetas y las decisiones de diseño se hacen fuera (chat de Claude), no aquí.
 Nadie hace commits: git lo lleva el usuario a mano.
 
@@ -110,8 +110,8 @@ Claude (chat) deja lo nuevo en C:\Users\Endeavour\Desktop\VECTORY components:
 - Designs/ → maquetas y fichas (.html). Pasan a designs/ del repo.
 - Sound/ → material de audio.
 - Tracks/ → referencias de circuitos.
-Antes de trabajar una spec, comprueba si hay versión nueva ahí. Copia lo nuevo al repo y luego reparte a quien toque.
+Antes de trabajar una spec, comprueba si hay versión nueva ahí. Copia lo nuevo al repo antes de empezar.
 
 ### Datos para los testers
-- Ejecutable de Godot (.NET): <"D:\Programas\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe">
+- Ejecutable de Godot (.NET): `D:\Programas\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`
 - Escena principal: <"res://scenes/MainMenu.tscn">

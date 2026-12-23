@@ -27,4 +27,3 @@ Materials = Dictionary[String, Material]({
 })
 Replaces = PackedStringArray("checkpoint_gates")
 AutoPlace = 2
-RealLights = false

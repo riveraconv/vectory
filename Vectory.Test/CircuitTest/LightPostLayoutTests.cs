@@ -471,7 +471,6 @@ public class LightPostLayoutTests
 
         Assert.Equal(id, Field("Id"));
         Assert.Equal(((int)KitAutoPlace.LightPosts).ToString(), Field("AutoPlace"));
-        Assert.Equal("false", Field("RealLights"));
         Assert.Equal("", Field("Replaces"));
         Assert.Equal(KitManifestObject.Point, manifest.Object(Field("Object")).Role);
         if (style == PostStyle.Gantry)

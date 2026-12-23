@@ -7,13 +7,10 @@ global uniform float vectory_time;      // s de carrera; se congela en pausa
 global uniform float vectory_wetness;   // humedad global (0–1)
 global uniform sampler2D vectory_ships; // 8 × 2: fila 0 por nave (s, lateral, velocidad, 1 jugador / 0 rival / −1 vacío); fila 1, R su contacto con el piano
 global uniform vec4 vectory_player;          // tu nave: s, largo de la vuelta, medio ancho de la pista, 1 si hay nave
-global uniform vec4 vectory_barrier_lights;  // fila de luces de la barrera: separación, s de la primera, cuántas, energía
-global uniform vec4 vectory_blink;           // parpadeo de esas luces: periodo, parte encendida, fundido (s), brillo apagada
-global uniform vec4 vectory_motion;          // x difuminado por velocidad 0–1 (las reales bajan a w · (1 − x)), y estiramiento
+global uniform float vectory_lip_light;           // luz que da el labio de la barrera al panel, al suelo y a los pianos; 0, ninguna
 global uniform vec4 vectory_barrier_flash_left;   // destello de la barrera izquierda: s del impacto, radio, intensidad máxima
 global uniform vec4 vectory_barrier_flash_right;  // ídem derecha
-global uniform sampler2D vectory_orange_spans;    // tramos naranjas de curva (15.1.4): por texel inicio, largo, lado (+1 derecha, −1 izquierda), fundido
-global uniform sampler2D vectory_orange_lights;   // factor naranja de cada luz de la fila de la barrera: R derecha, G izquierda
+global uniform sampler2D vectory_orange_spans;    // tramos naranjas de curva (15.1.4): por texel inicio, largo, lado (+1 derecha, −1 izquierda; 0, cresta, los dos), fundido
 global uniform float vectory_track_lights;        // luces de la pista de la ambientación (spec circuito-luz-ambiente, 4.5); 1 fuera de carrera
 
 uniform float detail_scale = 0.35;      // m: tamaño del grano del detalle procedural
@@ -177,27 +174,16 @@ float kit_crest_beat() {
 	return 2.2 * (1.2 + 0.3 * sin(6.2831853 * 0.8 * vectory_time));
 }
 
-// Parpadeo de la luz n.º j de un lado (KitLightPatterns.Blink)
-float kit_blink(float j, bool left) {
-	float period = max(vectory_blink.x, 0.05);
-	float f = clamp(vectory_blink.z / period, 1e-4, 0.5);
-	float duty = clamp(vectory_blink.y, f, 1.0 - f);
-	float phase = fract(j * 0.618034 + (left ? 0.5 : 0.0));
-	float u = fract(vectory_time / period + phase);
-	float on = smoothstep(0.0, f, u) * (1.0 - smoothstep(duty, duty + f, u));
-	return mix(vectory_blink.w, 1.0, on);
-}
-
 // Naranja de los tramos de curva en (s, lateral) (15.1.4, CurveOrangeSpans.Factor): de 0 a 1 con el fundido de la
-// entrada y la salida, solo en el lado del tramo
-float kit_orange(float s, float lateral) {
+// entrada y la salida, solo en el lado del tramo. crest: también los tramos de cresta, en los dos lados
+float kit_orange_spans(float s, float lateral, bool crest) {
 	float side = lateral >= 0.0 ? 1.0 : -1.0;
 	float lap = vectory_player.y;
 	int n = textureSize(vectory_orange_spans, 0).x;
 	float o = 0.0;
 	for (int i = 0; i < n; i++) {
 		vec4 span = texelFetch(vectory_orange_spans, ivec2(i, 0), 0);
-		if (span.y <= 0.0 || span.z != side)
+		if (span.y <= 0.0 || (span.z != side && !(crest && span.z == 0.0)))
 			continue;
 		float q = s - span.x;
 		if (lap > 0.0)
@@ -210,63 +196,29 @@ float kit_orange(float s, float lateral) {
 	return o;
 }
 
-// El factor naranja de la luz n.º j de la fila, de su lado
-float kit_light_orange(float j, bool left) {
-	vec2 o = texelFetch(vectory_orange_lights, ivec2(int(j), 0), 0).rg;
-	return left ? o.g : o.r;
+float kit_orange(float s, float lateral) {
+	return kit_orange_spans(s, lateral, false);
 }
 
-// Brillo pintado de la fila de luces de la barrera (decisión del usuario, etapa 3: encendidas en toda la vuelta, cada una
-// con su parpadeo) sobre una superficie en (s, lateral, altura). Las tres más cercanas de su lado, como una OmniLight3D
-// (atenuación de Godot con decay 1), menos lo que ya dan las reales junto a tu nave (BarrierLightLayout: 1 − w) y con
-// su mismo empuje. facing: 0 superficie hacia arriba (suelo, piano), 1 cara de la barrera (sin término de ángulo).
-// offset: (m por fuera del borde, altura) de la luz; range: su alcance. Devuelve la energía que llega (× color × albedo).
-// shape: (estiramiento a lo largo, aplastado en alto) de la mancha; painted_only: sin luces reales en esta pieza (la
-// barrera), así pinta también las de junto a tu nave. Cada luz suma con su color: mix(color, orange, su factor naranja)
-// (15.1.4). Devuelve energía × color
-vec3 kit_barrier_glow_shaped(float s, float lateral, float height, float facing, vec2 offset, float range, vec2 shape,
-		bool painted_only, vec3 color, vec3 orange) {
-	float sp = vectory_barrier_lights.x;
-	float count = vectory_barrier_lights.z;
-	if (sp <= 0.0 || count < 1.0)
+// Luz del labio de la barrera (spec docs/circuito-postes.md, 10.1): la franja alumbra como un tubo continuo el panel, el
+// borde del suelo y los pianos, sin luces reales. lip: (m por fuera del borde, altura) de la franja; range: m a los que
+// se apaga del todo. facing: 0 superficie hacia arriba (suelo, piano), 1 cara de la barrera. Sigue la ola de la franja y
+// su naranja, en curvas y crestas. Devuelve energía × color (× albedo, quien la use)
+vec3 kit_lip_glow(float s, float lateral, float height, float facing, vec2 lip, float range, vec3 color, vec3 orange) {
+	if (vectory_lip_light <= 0.0)
 		return vec3(0.0);
-	float lap = vectory_player.y;
 	float side = lateral >= 0.0 ? 1.0 : -1.0;
-	float first = vectory_barrier_lights.y;
-	float dl = lateral - side * (vectory_player.z + offset.x);
-	float dh = (height - offset.y) * shape.y;
-	float j0 = floor((s - first) / sp + 0.5);
-	// Difuminado con la velocidad: estela hacia atrás de cada luz (contra la marcha, hacia tu nave), nítida por delante;
-	// baja algo su pico para no ganar luz
-	float blur = vectory_motion.x;
-	float stretch = max(vectory_motion.y, 1.0);
-	vec3 total = vec3(0.0);
-	// Las luces que llegan: hasta range · stretch m a lo largo (sin estirar, la del tramo y sus dos vecinas)
-	int reach = clamp(int(ceil(range * stretch * shape.x / sp - 0.5)), 1, 4);
-	for (int k = -reach; k <= reach; k++) {
-		float j = mod(j0 + float(k), count);
-		float ls = first + j * sp;
-		float ds = kit_wrap(s - ls, lap) / shape.x;
-		if (ds < 0.0)
-			ds /= stretch;
-		float d = sqrt(ds * ds + dl * dl + dh * dh);
-		float nd = d / range;
-		nd = max(1.0 - nd * nd * nd * nd, 0.0);
-		float att = nd * nd / max(d, 0.05);
-		// En la cara de la barrera la luz real va casi rasante: se ve por su reflejo, no por el difuso
-		float ndl = mix(clamp(-dh / max(d, 1e-3), 0.0, 1.0), 1.0, facing);
-		float share = 1.0;
-		float boost = 1.0;
-		if (vectory_player.w > 0.0) {
-			float dp = kit_wrap(ls - vectory_player.x, lap);
-			float dd = abs(dp) / (2.0 * sp);
-			share = painted_only ? 1.0 : 1.0 - max(0.0, 1.0 - dd * dd) * (1.0 - blur);
-			float x = (dp - 10.0) / 26.0;
-			boost = 1.0 + 0.6 * exp(-x * x);
-		}
-		total += att * ndl * share * boost * kit_blink(j, side < 0.0) * mix(color, orange, kit_light_orange(j, side < 0.0));
-	}
-	return total * vectory_barrier_lights.w * inversesqrt(0.5 + 0.5 * stretch);
+	float dl = lateral - side * (vectory_player.z + lip.x);
+	float dh = height - lip.y;
+	float d = sqrt(dl * dl + dh * dh);
+	float nd = d / range;
+	nd = max(1.0 - nd * nd * nd * nd, 0.0);
+	if (nd <= 0.0)
+		return vec3(0.0);
+	// Un tubo largo cae con la distancia, no con su cuadrado. En el panel, que lo lleva encima, sin término de ángulo
+	float ndl = mix(clamp(-dh / max(d, 1e-3), 0.0, 1.0), 1.0, facing);
+	float att = nd * nd * ndl / max(d, 0.25);
+	return att * kit_ship_wave(s, 1.0, 0.7) * vectory_lip_light * mix(color, orange, kit_orange_spans(s, lateral, true));
 }
 
 // Destello naranja de la barrera (circuito-suelo-pianos-barrera 8.1, BarrierFlash.IntensityAt): el del lado de lateral
@@ -295,8 +247,4 @@ float kit_kerb_joint(float s, float lateral, float base_i, float gain, float wid
 		sum += hit * exp(-ds * ds);
 	}
 	return base_i + gain * sum * (0.7 + 0.3 * sin(60.0 * vectory_time));
-}
-
-vec3 kit_barrier_glow(float s, float lateral, float height, float facing, vec2 offset, float range, vec3 color, vec3 orange) {
-	return kit_barrier_glow_shaped(s, lateral, height, facing, offset, range, vec2(1.0), false, color, orange);
 }
