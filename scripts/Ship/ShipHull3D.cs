@@ -1204,6 +1204,10 @@ void fragment() {
 				if (iris > 0f)
 				{
 					ShaderMaterial pass = NewIridescencePass();
+					// Cristal: los dos son transparentes y están a la misma distancia; con la misma prioridad, Godot
+					// los pinta en cualquier orden y a ratos el cristal tapa el color
+					if (material.Transparency != BaseMaterial3D.TransparencyEnum.Disabled)
+						pass.RenderPriority = material.RenderPriority + 1;
 					material.NextPass = pass;
 					_materialIris.Add((pass, iris));
 				}

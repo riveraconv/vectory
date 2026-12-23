@@ -265,7 +265,7 @@ void fragment() {
 		{
 			if (glass.GetSurfaceOverrideMaterial(i) is not BaseMaterial3D material)
 				continue;
-			var pass = new ShaderMaterial { Shader = _hullShader, RenderPriority = 1 };
+			var pass = new ShaderMaterial { Shader = _hullShader };
 			pass.SetShaderParameter(CenterParam, box.GetCenter());
 			pass.SetShaderParameter(SizeParam, new Vector3(su, sv, 0f));
 			pass.SetShaderParameter(AxisUParam, u);
@@ -274,6 +274,8 @@ void fragment() {
 			while (last.NextPass != null)
 				last = last.NextPass;
 			last.NextPass = pass;
+			// Siempre encima de lo que lleve debajo: empatados, el orden cambia con el ángulo
+			pass.RenderPriority = last.RenderPriority + 1;
 			Apply(pass, 0, 0, CockpitGlassSettings.Hull);
 			passes.Add(pass);
 		}
