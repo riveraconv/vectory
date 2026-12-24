@@ -162,4 +162,21 @@ public class HeadlightsTests
         Assert.Equal((long)'B', keys.Get("keyLights"));   // la A la tiene CAMERA
         Assert.False(keys.HasDuplicates);
     }
+
+    [Theory]
+    [InlineData("vector")]
+    [InlineData("blade")]
+    [InlineData("hammer")]
+    public void The_single_spot_of_a_rival_is_centred_and_keeps_all_the_light(string ship)
+    {
+        HullManifest manifest = ship == "vector" ? Hull3DTests.Manifest : ship == "blade" ? Hull3DBladeTests.Manifest : Hull3DHammerTests.Manifest;
+        HullStyle style = ship == "vector" ? HullStyle.Racing : ship == "blade" ? HullStyle.Military : HullStyle.Industrial;
+        var spots = ShipSpots.From(manifest, style).ToList();
+        ShipSpotDef one = ShipSpots.Merge(spots);
+        Assert.Equal(spots.Sum(s => s.Intensity), one.Intensity, 0.01f);
+        Assert.Equal(0f, one.Lens.X, 0.01f);
+        Assert.Equal(0f, one.Direction.X, 0.01f);
+        Assert.True(one.Direction.Y < 0f);
+        Assert.InRange(one.HalfAngle, spots.Min(s => s.HalfAngle) - 0.001f, spots.Max(s => s.HalfAngle) + 0.001f);
+    }
 }

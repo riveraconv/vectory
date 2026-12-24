@@ -1,6 +1,6 @@
 # VECTORY — Spec: Faros (cortas, largas y apagadas)
 
-Versión 1.0 · 2026-12-24 · Estado: **en curso** (etapas 1 y 2 hechas y validadas, 0.48.1; falta la 3)
+Versión 1.0 · 2026-12-24 · Estado: **cerrada** (3 etapas hechas y validadas, 0.48.2)
 
 Los faros de las naves alumbran de verdad la pista, con un aspecto parecido al de la luz de los postes, y se pueden cambiar con un botón.
 
@@ -25,7 +25,7 @@ Los faros de las naves alumbran de verdad la pista, con un aspecto parecido al d
 - **Mancha pintada** por nave: un `Decal` de Godot que solo suma emisión, proyectado hacia abajo sobre las piezas del kit (capa 2). Se adapta solo a cuestas, peraltes y pianos. No alumbra naves, ciudad ni postes.
 - **Forma de las cortas** (`HeadlightPool`, puro): dos lóbulos, uno por faro, que nacen junto al morro, se abren con la distancia y se pierden sin borde visible.
 - **Medidas**, ajustadas con capturas: 36 × 75 m, empieza 2 m por detrás de los faros y su fuerza es `PoolEnergy` 0,07. Tiene que ser ancha: en persecución la nave tapa casi todo lo que hay delante.
-- **Focos reales**: los mismos, con `SpotEnergyScale` 1/15 (antes 1/220) y el borde del cono más suave (`SpotEdge` 0,5). Dan la textura del suelo y los charcos cerca del morro, y alumbran la barrera y el túnel. No se añade ninguna luz.
+- **Focos reales**: los mismos (en los rivales, uno por nave desde la etapa 3; ver 4), con `SpotEnergyScale` 1/15 (antes 1/220) y el borde del cono más suave (`SpotEdge` 0,5). Dan la textura del suelo y los charcos cerca del morro, y alumbran la barrera y el túnel. No se añade ninguna luz.
 - **Descartado**: solo con focos, aunque salgan 5 u 8 m más arriba. El suelo es tan oscuro que casi no se nota con energía 150.
 - La mancha sigue al factor de los faros que ya existe: parpadea con el daño y se apaga con la nave atravesable. Se va con la altura al volar.
 
@@ -44,6 +44,9 @@ Los faros de las naves alumbran de verdad la pista, con un aspecto parecido al d
 
 - Coste con las 8 naves, alternando dentro de la misma carrera, sin tubería en la consola: menos de **+0,5 ms** y sin más frames lentos.
 - Las texturas de la mancha se crean al montar: nada de crear ni cambiar texturas o shaders en carrera.
+- **Un foco real por rival**, centrado y con la luz de todas sus lentes (`ShipSpots.Merge`); tu nave conserva uno por lente. Los focos que se mueven son lo más caro: con 2 o 4 por rival, los faros costaban +1,06 ms en cortas y +0,76 en largas (`circuit_01`, n1, persecución). Las manchas cuestan +0,11 y las largas +0,03.
+- Medido con ello, todos los faros frente a ninguno: `circuit_01` n1 en persecución, +0,26 ms en cortas y +0,27 en largas; `circuit_tunnel_test` n2 en cabina con largas, +0,28. Error, ±0,05. Frames de más de 16,7 ms: 3 con faros de 14 141 y ninguno sin ellos de 14 831.
+- Encender de día, con la L o al entrar en el túnel: sin tirón (peor frame, 11,4 ms).
 
 ## 5. Fuera de alcance
 

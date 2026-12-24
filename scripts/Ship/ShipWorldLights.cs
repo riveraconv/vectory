@@ -44,6 +44,7 @@ void fragment() {
 	private readonly OmniLight3D[] _track = new OmniLight3D[4];
 	private readonly float[] _trackWritten = { -1f, -1f, -1f, -1f };
 	private readonly List<ShipSpotDef> _spots = new();
+	private readonly List<ShipSpotDef> _lights = new();   // los focos reales; en los rivales, uno por nave
 	private readonly List<SpotLight3D> _spotLights = new();
 	private readonly List<MeshInstance3D> _beams = new();
 	private readonly List<NVector3> _beamAxes = new();
@@ -74,7 +75,12 @@ void fragment() {
 		_spots.AddRange(ShipSpots.From(manifest, style));
 		var material = new ShaderMaterial { Shader = new Shader { Code = BeamShader } };
 		material.SetShaderParameter("fade_power", _settings.BeamFadePower);
-		foreach (ShipSpotDef spot in _spots)
+		// Los tuyos, uno por lente; los rivales, uno solo por nave
+		if (highBeams || _spots.Count < 2)
+			_lights.AddRange(_spots);
+		else
+			_lights.Add(ShipSpots.Merge(_spots));
+		foreach (ShipSpotDef spot in _lights)
 		{
 			NVector3 at = ShipSpots.LightPosition(spot, _settings);
 			NVector3 target = ShipSpots.Target(spot, _settings, trackY);
@@ -97,7 +103,9 @@ void fragment() {
 			_spotLow.Add(light.Transform);
 			_spotHigh.Add(new Transform3D(Basis.Identity, ToGodot(at))
 				.LookingAt(ToGodot(ShipSpots.Target(spot, _settings.HighReach, trackY)), Vector3.Up));
-
+		}
+		foreach (ShipSpotDef spot in _spots)
+		{
 			NVector3 axis = ShipSpots.BeamAxis(spot, _settings, trackY);
 			var beam = new MeshInstance3D
 			{
@@ -111,7 +119,7 @@ void fragment() {
 			_beams.Add(beam);
 			_beamAxes.Add(axis);
 		}
-		_spotWritten = new float[_spots.Count];
+		_spotWritten = new float[_lights.Count];
 		_beamWritten = new float[_spots.Count];
 		Array.Fill(_spotWritten, -1f);
 		Array.Fill(_beamWritten, -1f);
@@ -213,16 +221,19 @@ void fragment() {
 		float without = _settings.BeamWithoutBloom;
 		float bloom = without + (1f - without) * Mathf.Clamp(ActiveSettings.Bloom, 0f, 1f);
 		float view = (CockpitView ? _settings.BeamCockpit : 1f) * bloom;
-		for (int i = 0; i < _spots.Count; i++)
+		for (int i = 0; i < _lights.Count; i++)
 		{
-			ShipSpotDef spot = _spots[i];
-			float energy = spot.Intensity * _settings.SpotEnergyScale * state.HeadlightFactor * spotGain;
+			float energy = _lights[i].Intensity * _settings.SpotEnergyScale * state.HeadlightFactor * spotGain;
 			if (MathF.Abs(energy - _spotWritten[i]) > Epsilon * MathF.Max(1f, energy) || (energy == 0f && _spotWritten[i] != 0f))
 			{
 				_spotLights[i].LightEnergy = energy;
 				_spotLights[i].Visible = energy > 0f;
 				_spotWritten[i] = energy;
 			}
+		}
+		for (int i = 0; i < _spots.Count; i++)
+		{
+			ShipSpotDef spot = _spots[i];
 			float alpha = ShipSpots.BeamOpacity(spot, _settings) * state.HeadlightFactor * beamGain * view
 				* ShipSpots.BeamCameraFactor(eye, spot.Lens, _beamAxes[i], spot.HalfAngle, _settings);
 			// siempre visible, con opacidad 0 si va apagado: encenderlo en carrera no compila su shader

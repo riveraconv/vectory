@@ -1859,6 +1859,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Trampa: tras un F10, el casco y las luces nuevos pueden no llamarse `Hull3D` ni `WorldLights`, porque el nodo viejo aún está. Desde un script, buscarlos por su contenido (`HighBeamPool*` solo está en tu nave), no por el nombre.
 - Otra vez `Handle is not initialized`: dos veces en una sonda, en `GD.Load` del casco de un rival (`ShipHull3D.LoadModel`), con dos juegos a la vez. La carrera siguió bien. Causa sin conocer.
 
+## Faros: etapa 3, medida y cierre (0.48.2)
+
+(spec `docs/luces-faros.md` 4, rama `feature/ship-headlights`): hecha y validada por el usuario. Spec cerrada.
+
+- **Los focos que se mueven son lo caro**, no las manchas: con 2 o 4 por rival, los faros costaban +1,06 ms en cortas y +0,76 en largas (n1, persecución), casi todo de CPU. Ya estaban antes de esta spec. Manchas, +0,11; largas, +0,03; haces, +0,11.
+- Cada rival lleva ahora un solo foco, centrado y con la luz de todas sus lentes (`ShipSpots.Merge`; ángulo medio según la luz de cada una). Sustituye, en los rivales, a los focos de `efectos-8-luces` 7.4. Tu nave no cambia, y los haces siguen siendo uno por lente.
+- Después, todos los faros frente a ninguno: +0,26 a +0,28 ms (±0,05) en `circuit_01` n1 y `circuit_tunnel_test` n2. Frames de más de 16,7 ms: 3 de 14 141 con faros, 0 de 14 831 sin ellos. El ángulo de HAMMER se estrechó después de medir.
+- Encender de día, con la L o al entrar en el túnel: sin tirón.
+- **Cómo medir**: con bloques de 1,5 s el ruido era de ±0,5 ms. Vale con bloques de 0,4 s en orden ABBA, sin los 4 primeros frames de cada uno, y dos tomas con la fase contraria, para comparar los mismos tramos.
+- Sin comprobar bien con capturas: un HAMMER y un VECTOR rivales juntos y de cerca.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

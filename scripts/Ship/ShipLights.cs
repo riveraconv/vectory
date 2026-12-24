@@ -678,6 +678,24 @@ public static class ShipSpots
 		return spots;
 	}
 
+	// Todos en uno, centrado y con la luz de todos: el de los rivales. Cada foco que se mueve cuesta CPU, porque Godot busca en
+	// cada frame qué piezas alumbra (spec docs/luces-faros.md, 4)
+	public static ShipSpotDef Merge(IReadOnlyList<ShipSpotDef> spots)
+	{
+		Vector3 lens = Vector3.Zero;
+		Vector2 direction = Vector2.Zero;
+		float angle = 0f, total = 0f;
+		for (int i = 0; i < spots.Count; i++)
+		{
+			ShipSpotDef s = spots[i];
+			lens += s.Lens * s.Intensity;
+			direction += Vector2.Normalize(s.Direction) * s.Intensity;
+			angle += s.HalfAngle * s.Intensity;
+			total += s.Intensity;
+		}
+		return new ShipSpotDef(lens / total, Vector2.Normalize(direction), angle / total, total, false);
+	}
+
 	// Punto de la pista al que apunta: SpotReach por delante de la lente en su dirección en planta, a la altura de la
 	// pista (trackY: la y de la pista en los ejes de la nave)
 	public static Vector3 Target(in ShipSpotDef spot, ShipLightSettings s, float trackY) => Target(spot, s.SpotReach, trackY);
