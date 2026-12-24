@@ -79,7 +79,7 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 - Versión **0.47.4**. Ninguna spec en curso. Última cerrada: `docs/circuito-luz-naves.md` (sol o luna, postes, destello y labio de la barrera sobre los cascos, sombra de contacto y luces de paso en la cabina 3D). La anterior, `docs/circuito-postes.md` (cuatro postes de luz, un tipo por circuito, con reparto automático, 6 luces reales alrededor de tu nave, charcos pintados y haz tenue; la barrera pierde sus luces redondas y alumbra su labio). El detalle de todo lo hecho, en `docs/historial.md`.
 - Capas de pantalla en carrera: visión túnel 1, cabina 3D 2, HUD 3, pausa 10, depuración 11.
 - El resto de `docs/efectos-velocidad.md` (FOV +14°, partículas de las toberas) sigue **sin implementar**. No se tocan hasta que el usuario lo diga.
-- Pendiente: un frame de unos 30 ms antes de la meta, en todas las vueltas medidas y anterior a `circuito-luz-naves` (causa sin buscar); un suelo de pista y de túnel que reciba luz (la luz en pista y los focos de `efectos-8-luces` esperan en la capa 2); CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, reajustar la dificultad de los rivales cuando haya circuitos nuevos; las mejoras del sonido, por el orden de `docs/sonido-1c-motor-5b.md`, 7, y el grupo AUDIO de SETTINGS.
+- Pendiente: un suelo de pista y de túnel que reciba luz (la luz en pista y los focos de `efectos-8-luces` esperan en la capa 2); CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, reajustar la dificultad de los rivales cuando haya circuitos nuevos; las mejoras del sonido, por el orden de `docs/sonido-1c-motor-5b.md`, 7, y el grupo AUDIO de SETTINGS.
 
 ## Al cerrar una etapa
 

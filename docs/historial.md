@@ -1830,7 +1830,7 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - `circuit_tunnel_test`: persecución n2 +0,13 y d2 +0,09; cabina n2 +0,15 y d2 +0,14.
 - Frames de más de 16,7 ms, sumando los 8 casos: 106 con y 106 sin. Sombra de contacto sola, d2: +0,04 ms, 11 con y 16 sin; lo de la etapa 3 era azar.
 - El parón de 0,6 s de la etapa 4 no ha vuelto a salir en 36 tomas. Sin causa conocida.
-- **Encontrado, ajeno a esta spec**: en las 36 tomas hay un frame de 21 a 37 ms en el último tramo antes de la meta, con y sin las luces. Ya salía en medidas de 0.46.3. **Pendiente de buscar la causa.**
+- **Falso tirón en la meta**: en las 36 tomas, y ya en las de 0.46.3, salía un frame de 21 a 37 ms al cruzarla. No es del juego: al completar vuelta, `GD.Print` escribe dos mensajes seguidos y, con la consola leída por una tubería (`| grep`), la escritura se queda esperando. Arrancado sin tubería, 14 cruces sin rivales a 5 ms como mucho, y 4 vueltas con la parrilla completa a 13,8 junto a la meta. La comparación con y sin luces sigue valiendo (caía igual en las dos), pero los frames lentos reales son menos. El parón de 0,6 s de la etapa 4 puede ser lo mismo; sin demostrar. Sin probar: lanzado desde el editor.
 - Capturas, casco visto por detrás, media de las 3 naves: bajo un poste, +53 % sobre entre postes en n1 y +56 % en n2. Quemado bajo el poste, 0,8 % en n1 y 1,5 % en n2 (límite 2); HAMMER sola, con pintura blanca, 2,6 % en n2.
 - Trampa: para capturar cascos tras `Respawn`, poner `Player.RespawnBlinkOpacity` a 1 desde el script; así no salen translúcidos. La persecución no centra la nave: medir con el recorte sobre el casco.
 - Sin comprobar por las pruebas automáticas: el destello de un choque sobre el casco.
