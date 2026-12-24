@@ -1835,6 +1835,18 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Trampa: para capturar cascos tras `Respawn`, poner `Player.RespawnBlinkOpacity` a 1 desde el script; así no salen translúcidos. La persecución no centra la nave: medir con el recorte sobre el casco.
 - Sin comprobar por las pruebas automáticas: el destello de un choque sobre el casco.
 
+## Faros: etapa 1, luz en el suelo (0.48.0)
+
+(spec `docs/luces-faros.md` 2, rama `feature/ship-headlights`): hecha, validada por el usuario jugando. De momento los faros van siempre encendidos, también de día.
+
+- Cada nave, la tuya y los rivales, pinta una mancha de luz en el suelo: un `Decal` que solo suma emisión, en la capa 2 (la de las piezas del kit), 36 × 75 m, `PoolEnergy` 0,07. Parpadea con el daño, se apaga con la nave atravesable y se atenúa al volar.
+- Los focos de antes, sin añadir ninguno, van a `SpotEnergyScale` 1/15 (antes 1/220) y con el borde más suave (`SpotEdge` 0,5): dan la textura del suelo cerca del morro y alumbran barrera y túnel.
+- **Descartado**: alumbrar el suelo solo con los focos, aun subiéndolos 5 u 8 m. Es casi negro y la luz le llega de lado: con energía 150 apenas se nota.
+- La mancha tiene que ser ancha: en persecución la nave tapa casi todo lo que hay delante. La primera, de 22 × 44 m, casi no se veía.
+- Comprobado con capturas: noche, lluvia y día, parrilla con 8 naves, túnel, y cuestas, peralte y salto de TEST HILLS.
+- Pendiente: en el túnel de día, con BLADE, se nota poco (etapa 2); medir el coste con las 8 naves (etapa 3).
+- Trampa: `Player` lee la tecla de cámara en `_UnhandledKeyInput`, así que desde un script hay que mandar un `InputEventKey` (C), no un `InputEventAction`.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

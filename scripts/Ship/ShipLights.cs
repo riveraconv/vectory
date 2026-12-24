@@ -113,7 +113,11 @@ public sealed class ShipLightSettings
 	// Faros (7.4): el foco 0,9 m por encima y 0,8 m por detrás de su vacío, apuntando a la pista 15 m por delante; las
 	// intensidades de la tabla, en unidades de la maqueta (Godot: × SpotEnergyScale, a ojo con el suelo)
 	public float SpotRise = 0.9f, SpotBack = 0.8f, SpotReach = 15f, SpotRange = 70f, SpotAttenuation = 2f;
-	public float SpotEnergyScale = 1f / 220f;
+	public float SpotEnergyScale = 1f / 15f;
+	public float SpotEdge = 0.5f;   // caída hacia el borde del cono: por debajo de 1, sin borde marcado
+	// Mancha de luz en el suelo (spec docs/luces-faros.md, 2): emisión en su punto más fuerte, a cuántos metros por delante de los
+	// faros empieza (negativo, por detrás) y la altura sobre la de vuelo a la que ya no se ve
+	public float PoolEnergy = 0.07f, PoolAhead = -2f, PoolFadeHeight = 9f;
 	public float WorkLensGain = 1.6f;   // las lentes de los focos de trabajo de HAMMER, con los faros
 
 	// Haz visible (7.4): cono de 10 m, de 5 cm en la lente a tan(semiángulo) × 0,75 × 10 al final
@@ -278,6 +282,8 @@ public sealed class ShipLightState
 
 	// Faros (7.4): factor de los focos y del haz (1 con todo encendido; el encendido y el daño, en la etapa 4)
 	public float HeadlightFactor { get; private set; } = 1f;
+	// La mancha de los faros en el suelo: el mismo factor, que además se va con la altura
+	public float HeadlightPoolFactor { get; private set; } = 1f;
 
 	// Retro (7.5): energía de la luz de cada tobera y ángulo de la trampilla (rad)
 	public float RetroLight { get; private set; }
@@ -423,6 +429,7 @@ public sealed class ShipLightState
 			? _s.HullBrakeEnergy * (_s.HullBrakeBase + Brake + _s.HullBrakeBoost * bt) * pw * Damage.BrakeAverage
 			: 0f;
 		HeadlightFactor = pw * Damage.Average;
+		HeadlightPoolFactor = HeadlightFactor * HeadlightPool.HeightFactor(_last.Altitude, _s.PoolFadeHeight);
 		HullBrakeColor = TrackRearColor;
 
 		float retro = Math.Clamp(_last.Retro, 0f, 1f);

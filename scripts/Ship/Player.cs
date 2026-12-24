@@ -352,6 +352,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export] public float LightHullBrakeEnergy = LightDefaults.HullBrakeEnergy; // EB: luz de freno sobre el casco
 	[Export] public float LightTrackEnergyScale = LightDefaults.TrackEnergyScale; // luz en pista: unidades de la maqueta → Godot
 	[Export] public float LightSpotEnergyScale = LightDefaults.SpotEnergyScale;   // focos: unidades de la maqueta → Godot
+	[Export] public float LightPoolEnergy = LightDefaults.PoolEnergy;             // mancha de los faros en el suelo
 	[Export] public float LightBeamOpacity = LightDefaults.BeamOpacity;         // haz visible de los faros
 	[Export] public float LightWorkBeamOpacity = LightDefaults.WorkBeamOpacity; // haz de los focos de trabajo (HAMMER)
 	[Export] public float LightRetroEnergy = LightDefaults.RetroLightEnergy;    // ER: luz del retro sobre el morro
@@ -396,6 +397,7 @@ public partial class Player : CharacterBody3D, IContactShip
 			HullBrakeEnergy = LightHullBrakeEnergy,
 			TrackEnergyScale = LightTrackEnergyScale,
 			SpotEnergyScale = LightSpotEnergyScale,
+			PoolEnergy = LightPoolEnergy,
 			BeamOpacity = LightBeamOpacity,
 			WorkBeamOpacity = LightWorkBeamOpacity,
 			RetroLightEnergy = LightRetroEnergy

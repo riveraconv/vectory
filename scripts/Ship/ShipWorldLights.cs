@@ -10,11 +10,11 @@ namespace Vectory.Ship;
 // focos de los faros y su haz visible. Hijo de su Spaceship (no del casco, que en cabina va oculto: desde la cabina tus
 // faros y tu luz en pista se ven). Sin reglas: lo que pone sale del ShipLightState de HullLights.
 //
-// La luz en pista y los focos solo iluminan la capa TrackLightLayer, que hoy no tiene nada: el suelo de pista y del túnel
-// que reciba luz lo hará otra spec (v1.2, sección 7.2). Hasta entonces se dejan preparados y no se ven; el haz, sí.
+// La luz en pista y los focos solo iluminan la capa TrackLightLayer, la de las piezas del kit. Al suelo los focos le llegan
+// casi de lado, así que su mancha de luz va pintada: un Decal que solo suma emisión (spec docs/luces-faros.md, 2).
 public partial class ShipWorldLights : Node3D
 {
-	// Capa que iluminan la luz en pista y los focos: la del suelo que reciba luz (ninguno todavía)
+	// Capa que iluminan la luz en pista, los focos y su mancha: la llevan las piezas del kit (TrackKitBuilder.KitLayers)
 	public const uint TrackLightLayer = 1u << 1;
 
 	private const string BeamShader = @"
@@ -33,6 +33,11 @@ void fragment() {
 
 	private static readonly StringName SnBeam = "beam";
 	private const float Epsilon = 0.01f;
+	private const int PoolPixelsX = 128, PoolPixelsZ = 256;
+	private const float PoolBoxHeight = 16f;   // m: la caja del Decal, centrada en la pista, para que quepan las cuestas
+
+	// La misma para todas las naves: se crea al montar la primera
+	private static ImageTexture _poolTexture;
 
 	private HullLights _source;
 	private ShipLightSettings _settings;
@@ -44,6 +49,8 @@ void fragment() {
 	private readonly List<NVector3> _beamAxes = new();
 	private float[] _spotWritten;
 	private float[] _beamWritten;
+	private Decal _pool;
+	private float _poolWritten = -1f;
 
 	// Vista de cabina de tu nave: el haz, a la mitad
 	public bool CockpitView { get; set; }
@@ -73,6 +80,7 @@ void fragment() {
 				SpotRange = _settings.SpotRange,
 				SpotAttenuation = _settings.SpotAttenuation,
 				SpotAngle = Mathf.RadToDeg(spot.HalfAngle),
+				SpotAngleAttenuation = _settings.SpotEdge,
 				ShadowEnabled = false,
 				LightCullMask = TrackLightLayer,
 				LightColor = new Color(_settings.SpotColor.X, _settings.SpotColor.Y, _settings.SpotColor.Z),
@@ -101,6 +109,40 @@ void fragment() {
 		_beamWritten = new float[_spots.Count];
 		Array.Fill(_spotWritten, -1f);
 		Array.Fill(_beamWritten, -1f);
+		CreatePool(trackY);
+	}
+
+	private void CreatePool(float trackY)
+	{
+		if (_spots.Count == 0)
+			return;
+		var shape = new HeadlightPool();
+		if (_poolTexture == null)
+		{
+			byte[] pixels = shape.Pixels(PoolPixelsX, PoolPixelsZ);
+			var rgb = new byte[pixels.Length * 3];
+			for (int i = 0; i < pixels.Length; i++)
+				rgb[i * 3] = rgb[i * 3 + 1] = rgb[i * 3 + 2] = pixels[i];
+			_poolTexture = ImageTexture.CreateFromImage(Image.CreateFromData(PoolPixelsX, PoolPixelsZ, false, Image.Format.Rgb8, rgb));
+		}
+		_pool = new Decal
+		{
+			Name = "HeadlightPool",
+			// La fila 0 de la textura es la más lejana, hacia −Z
+			Position = new Vector3(0f, trackY, _spots[0].Lens.Z - _settings.PoolAhead - shape.Length * 0.5f),
+			Size = new Vector3(shape.Width, PoolBoxHeight, shape.Length),
+			TextureEmission = _poolTexture,
+			Modulate = new Color(_settings.SpotColor.X, _settings.SpotColor.Y, _settings.SpotColor.Z),
+			EmissionEnergy = 0f,
+			AlbedoMix = 0f,
+			// Solo lo que mira hacia arriba: en la cara de la barrera saldría estirada
+			NormalFade = 0.5f,
+			UpperFade = 0.01f,
+			LowerFade = 0.01f,
+			CullMask = TrackLightLayer,
+			Visible = false
+		};
+		AddChild(_pool);
 	}
 
 	private OmniLight3D NewOmni(string name, NVector3 position, float range)
@@ -130,6 +172,14 @@ void fragment() {
 		WriteOmni(1, state.TrackRight * scale, state.TrackRightColor);
 		WriteOmni(2, state.TrackRear * scale, state.TrackRearColor);
 		WriteOmni(3, state.TrackNozzle * scale, state.TrackNozzleColor);
+
+		float pool = _settings.PoolEnergy * state.HeadlightPoolFactor;
+		if (_pool != null && MathF.Abs(pool - _poolWritten) > 0.0005f)
+		{
+			_pool.EmissionEnergy = pool;
+			_pool.Visible = pool > 0.0005f;
+			_poolWritten = pool;
+		}
 
 		Camera3D camera = GetViewport().GetCamera3D();
 		NVector3 eye = camera != null ? ToNumerics(ToLocal(camera.GlobalPosition)) : new NVector3(0f, 0f, 1e4f);
