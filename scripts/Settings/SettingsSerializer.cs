@@ -84,11 +84,13 @@ public static class SettingsSerializer
 		string section = SectionOf(SettingsCatalog.Controls);
 		if (sections == null || !sections.TryGetValue(section, out JsonElement obj))
 			return;
+		var missing = new List<string>();
 		foreach (KeyAction action in KeyBindings.Actions.Where(a => !a.Fixed))
 		{
 			if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(action.Id, out JsonElement element))
 			{
 				warnings?.Add($"{section}.{action.Id} missing; using the default");
+				missing.Add(action.Id);
 				continue;
 			}
 			if (element.ValueKind != JsonValueKind.String)
@@ -100,6 +102,9 @@ public static class SettingsSerializer
 			if (!KeyNames.TryParse(text, out long key) || !keys.Set(action.Id, key))
 				warnings?.Add($"{section}.{action.Id} '{text}' is not a valid key; using the default");
 		}
+		// Una acción nueva que no está en el archivo no le quita la tecla a otra: toma una libre
+		foreach (string id in missing)
+			keys.MoveIfTaken(id);
 		if (keys.HasDuplicates)
 		{
 			warnings?.Add($"{section}: two actions share a key; using the default keys");

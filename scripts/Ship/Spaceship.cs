@@ -56,6 +56,7 @@ public partial class Spaceship : Node3D
 	private ShipLightSettings _lightSettings;
 	private int _lightSeed;
 	private ShipWorldLights _worldLights;
+	private bool _highBeams;
 	private HullLights _worldLightsSource;
 
 	// La y de la pista en los ejes de la nave: la altura de vuelo, hacia abajo (spec docs/efectos-8-luces.md, 7.4)
@@ -104,8 +105,10 @@ public partial class Spaceship : Node3D
 
 	// Enciende las luces de la nave en su casco 3D (realce, halos, freno, giro, faros y daño). seed: elige sus
 	// luces muertas con daño 3, siempre las mismas. Antes o después de _Ready.
-	public void EnableLights(ShipLightSettings settings, int seed = 0)
+	// highBeams: con largas (la tuya)
+	public void EnableLights(ShipLightSettings settings, int seed = 0, bool highBeams = false)
 	{
+		_highBeams = highBeams;
 		_lightSettings = settings ?? ShipLightSettings.Default;
 		_lightSeed = seed;
 		if (_hull3D != null)
@@ -127,7 +130,7 @@ public partial class Spaceship : Node3D
 			return;
 		_worldLights = new ShipWorldLights { Name = "WorldLights", CockpitView = !_exteriorVisible };
 		AddChild(_worldLights);
-		_worldLights.Setup(source, _lightSettings, _hull3D.Manifest, _hull3D.Profile.Style, TrackY);
+		_worldLights.Setup(source, _lightSettings, _hull3D.Manifest, _hull3D.Profile.Style, TrackY, _highBeams);
 	}
 
 	// Lo que la nave sabe de la carrera, para sus luces (altura, parrilla, atravesable, TIME TRIAL)

@@ -36,8 +36,8 @@ void fragment() {
 	private const int PoolPixelsX = 128, PoolPixelsZ = 256;
 	private const float PoolBoxHeight = 16f;   // m: la caja del Decal, centrada en la pista, para que quepan las cuestas
 
-	// La misma para todas las naves: se crea al montar la primera
-	private static ImageTexture _poolTexture;
+	// Las mismas para todas las naves (cortas y largas): se crean al montar la primera
+	private static ImageTexture _poolTexture, _highTexture;
 
 	private HullLights _source;
 	private ShipLightSettings _settings;
@@ -49,14 +49,18 @@ void fragment() {
 	private readonly List<NVector3> _beamAxes = new();
 	private float[] _spotWritten;
 	private float[] _beamWritten;
-	private Decal _pool;
-	private float _poolWritten = -1f;
+	private Decal _pool, _highPool;   // la de las largas, solo si la nave las lleva
+	private float _poolWritten, _highPoolWritten;
+	private readonly List<Transform3D> _spotLow = new(), _spotHigh = new();
+	private float _highWritten;
 
 	// Vista de cabina de tu nave: el haz, a la mitad
 	public bool CockpitView { get; set; }
 
+	// highBeams: la nave lleva largas (la tuya; los rivales no las usan).
 	// source: las luces del casco de la nave; trackY: la y de la pista en los ejes de la nave (la altura de vuelo, negativa)
-	public void Setup(HullLights source, ShipLightSettings settings, HullManifest manifest, HullStyle style, float trackY)
+	public void Setup(HullLights source, ShipLightSettings settings, HullManifest manifest, HullStyle style, float trackY,
+		bool highBeams = false)
 	{
 		_source = source;
 		_settings = settings ?? ShipLightSettings.Default;
@@ -90,6 +94,9 @@ void fragment() {
 			light.Transform = new Transform3D(Basis.Identity, ToGodot(at)).LookingAt(ToGodot(target), Vector3.Up);
 			AddChild(light);
 			_spotLights.Add(light);
+			_spotLow.Add(light.Transform);
+			_spotHigh.Add(new Transform3D(Basis.Identity, ToGodot(at))
+				.LookingAt(ToGodot(ShipSpots.Target(spot, _settings.HighReach, trackY)), Vector3.Up));
 
 			NVector3 axis = ShipSpots.BeamAxis(spot, _settings, trackY);
 			var beam = new MeshInstance3D
@@ -97,8 +104,7 @@ void fragment() {
 				Name = "Beam",
 				Mesh = BuildCone(_settings.BeamStartRadius, ShipSpots.BeamEndRadius(spot, _settings), _settings.BeamLength),
 				MaterialOverride = material,
-				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-				Visible = false
+				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
 			};
 			beam.Transform = new Transform3D(BasisAlong(ToGodot(axis)), ToGodot(spot.Lens));
 			AddChild(beam);
@@ -109,29 +115,38 @@ void fragment() {
 		_beamWritten = new float[_spots.Count];
 		Array.Fill(_spotWritten, -1f);
 		Array.Fill(_beamWritten, -1f);
-		CreatePool(trackY);
-	}
-
-	private void CreatePool(float trackY)
-	{
 		if (_spots.Count == 0)
 			return;
-		var shape = new HeadlightPool();
-		if (_poolTexture == null)
+		var low = new HeadlightPool();
+		_poolTexture ??= PoolTexture(low);
+		_pool = NewPool("HeadlightPool", low, _poolTexture, trackY);
+		if (highBeams)
 		{
-			byte[] pixels = shape.Pixels(PoolPixelsX, PoolPixelsZ);
-			var rgb = new byte[pixels.Length * 3];
-			for (int i = 0; i < pixels.Length; i++)
-				rgb[i * 3] = rgb[i * 3 + 1] = rgb[i * 3 + 2] = pixels[i];
-			_poolTexture = ImageTexture.CreateFromImage(Image.CreateFromData(PoolPixelsX, PoolPixelsZ, false, Image.Format.Rgb8, rgb));
+			HeadlightPool high = HeadlightPool.HighBeam;
+			_highTexture ??= PoolTexture(high);
+			_highPool = NewPool("HighBeamPool", high, _highTexture, trackY);
 		}
-		_pool = new Decal
+	}
+
+	private static ImageTexture PoolTexture(in HeadlightPool shape)
+	{
+		byte[] pixels = shape.Pixels(PoolPixelsX, PoolPixelsZ);
+		var rgb = new byte[pixels.Length * 3];
+		for (int i = 0; i < pixels.Length; i++)
+			rgb[i * 3] = rgb[i * 3 + 1] = rgb[i * 3 + 2] = pixels[i];
+		return ImageTexture.CreateFromImage(Image.CreateFromData(PoolPixelsX, PoolPixelsZ, false, Image.Format.Rgb8, rgb));
+	}
+
+	// Siempre visible, también con los faros apagados: encenderlos en carrera solo cambia su energía
+	private Decal NewPool(string name, in HeadlightPool shape, ImageTexture texture, float trackY)
+	{
+		var pool = new Decal
 		{
-			Name = "HeadlightPool",
+			Name = name,
 			// La fila 0 de la textura es la más lejana, hacia −Z
 			Position = new Vector3(0f, trackY, _spots[0].Lens.Z - _settings.PoolAhead - shape.Length * 0.5f),
 			Size = new Vector3(shape.Width, PoolBoxHeight, shape.Length),
-			TextureEmission = _poolTexture,
+			TextureEmission = texture,
 			Modulate = new Color(_settings.SpotColor.X, _settings.SpotColor.Y, _settings.SpotColor.Z),
 			EmissionEnergy = 0f,
 			AlbedoMix = 0f,
@@ -139,10 +154,18 @@ void fragment() {
 			NormalFade = 0.5f,
 			UpperFade = 0.01f,
 			LowerFade = 0.01f,
-			CullMask = TrackLightLayer,
-			Visible = false
+			CullMask = TrackLightLayer
 		};
-		AddChild(_pool);
+		AddChild(pool);
+		return pool;
+	}
+
+	private static void WritePool(Decal pool, float energy, ref float written)
+	{
+		if (pool == null || (MathF.Abs(energy - written) <= 0.0005f && (energy > 0f || written == 0f)))
+			return;
+		pool.EmissionEnergy = energy;
+		written = energy;
 	}
 
 	private OmniLight3D NewOmni(string name, NVector3 position, float range)
@@ -173,13 +196,17 @@ void fragment() {
 		WriteOmni(2, state.TrackRear * scale, state.TrackRearColor);
 		WriteOmni(3, state.TrackNozzle * scale, state.TrackNozzleColor);
 
-		float pool = _settings.PoolEnergy * state.HeadlightPoolFactor;
-		if (_pool != null && MathF.Abs(pool - _poolWritten) > 0.0005f)
+		float high = state.HighBeam;
+		WritePool(_pool, _settings.PoolEnergy * state.HeadlightPoolFactor, ref _poolWritten);
+		WritePool(_highPool, _settings.HighPoolEnergy * high * state.HeadlightPoolFactor, ref _highPoolWritten);
+		if (high != _highWritten)
 		{
-			_pool.EmissionEnergy = pool;
-			_pool.Visible = pool > 0.0005f;
-			_poolWritten = pool;
+			for (int i = 0; i < _spotLights.Count; i++)
+				_spotLights[i].Transform = _spotLow[i].InterpolateWith(_spotHigh[i], high);
+			_highWritten = high;
 		}
+		float spotGain = 1f + (_settings.HighSpotGain - 1f) * high;
+		float beamGain = 1f + (_settings.HighBeamGain - 1f) * high;
 
 		Camera3D camera = GetViewport().GetCamera3D();
 		NVector3 eye = camera != null ? ToNumerics(ToLocal(camera.GlobalPosition)) : new NVector3(0f, 0f, 1e4f);
@@ -189,20 +216,20 @@ void fragment() {
 		for (int i = 0; i < _spots.Count; i++)
 		{
 			ShipSpotDef spot = _spots[i];
-			float energy = spot.Intensity * _settings.SpotEnergyScale * state.HeadlightFactor;
-			if (MathF.Abs(energy - _spotWritten[i]) > Epsilon * MathF.Max(1f, energy))
+			float energy = spot.Intensity * _settings.SpotEnergyScale * state.HeadlightFactor * spotGain;
+			if (MathF.Abs(energy - _spotWritten[i]) > Epsilon * MathF.Max(1f, energy) || (energy == 0f && _spotWritten[i] != 0f))
 			{
 				_spotLights[i].LightEnergy = energy;
 				_spotLights[i].Visible = energy > 0f;
 				_spotWritten[i] = energy;
 			}
-			float alpha = ShipSpots.BeamOpacity(spot, _settings) * state.HeadlightFactor * view
+			float alpha = ShipSpots.BeamOpacity(spot, _settings) * state.HeadlightFactor * beamGain * view
 				* ShipSpots.BeamCameraFactor(eye, spot.Lens, _beamAxes[i], spot.HalfAngle, _settings);
-			if (MathF.Abs(alpha - _beamWritten[i]) > 0.0005f)
+			// siempre visible, con opacidad 0 si va apagado: encenderlo en carrera no compila su shader
+			if (MathF.Abs(alpha - _beamWritten[i]) > 0.0005f || (alpha == 0f && _beamWritten[i] != 0f))
 			{
 				NVector3 c = _settings.SpotColor;
 				_beams[i].SetInstanceShaderParameter(SnBeam, new Vector4(c.X, c.Y, c.Z, alpha));
-				_beams[i].Visible = alpha > 0.0005f;
 				_beamWritten[i] = alpha;
 			}
 		}

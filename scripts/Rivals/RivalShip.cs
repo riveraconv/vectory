@@ -66,6 +66,9 @@ public partial class RivalShip : Node3D
 
 	public RivalCar Car => _car;
 
+	// Sus faros (spec docs/luces-faros.md, 3), siempre en automático: la noche y el túnel los pone Main
+	public Headlights Headlights { get; } = new();
+
 	// Golpes de choque y roce (spec docs/sonido-8-choques.md, 6): los decide Main con CollisionSoundGate
 	public void PlayHitSound(HitSoundKind kind, HitSoundLevel level) => _sound?.TriggerHit(kind, level);
 	public void CutHitSound(HitSoundKind kind) => _sound?.CutHit(kind);
@@ -206,11 +209,14 @@ public partial class RivalShip : Node3D
 				TopSpeed = _car.Ship.Technical.MaxSpeed,
 				DamageLevel = _damageLevel
 			});
+			Headlights.Update((float)delta);
 			_ship.FeedLightContext(new ShipLightContext
 			{
 				Altitude = physics.HasSurface ? physics.Surface.Height - Circuit.Track.ShipHover : 0f,
 				OnGrid = _car.Phase == RivalPhase.PreStart,
-				Passable = _car.Passable.FromRespawn
+				Passable = _car.Passable.FromRespawn,
+				HeadlightsOut = 1f - Headlights.On,
+				Day = !Headlights.Night
 			});
 			_ship.FeedTrails((float)delta, new WingTrailMotion { Velocity = d.Velocity, Drifting = d.Drifting, SlipAngle = d.SlipAngle });
 			_cone.Feed(d.RealSpeed, _car.Ship.Technical.MaxSpeed, _car.Boost.IsImpulseActive, (float)delta);

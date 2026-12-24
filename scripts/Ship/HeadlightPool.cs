@@ -17,6 +17,12 @@ public readonly record struct HeadlightPool
 	public float LobeOffset { get; init; } = 1.5f;   // m del centro a cada lóbulo al principio
 	public float LobeAngle { get; init; } = 0.08f;   // m más hacia fuera por metro de distancia
 
+	// Largas: más lejos y más estrecha
+	public static HeadlightPool HighBeam => new()
+	{
+		Width = 26f, Length = 150f, Rise = 25f, Falloff = 1.2f, LobeWidth = 3f, LobeSpread = 0.05f, LobeOffset = 1f, LobeAngle = 0.015f
+	};
+
 	// 0–1, sin normalizar al máximo: x, m hacia un lado del centro; z, m por delante del principio de la mancha
 	public float At(float x, float z)
 	{

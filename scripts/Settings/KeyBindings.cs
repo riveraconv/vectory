@@ -46,6 +46,7 @@ public sealed class KeyBindings
 		new KeyAction("keyBoost", "boost", KeyNames.Shift),
 		new KeyAction("keyDrift", "drift", ' '),
 		new KeyAction("keyCamera", "camera", 'C'),
+		new KeyAction("keyLights", "lights", 'L'),
 		new KeyAction("keyPause", "pause", Escape, Fixed: true)
 	});
 
@@ -117,6 +118,19 @@ public sealed class KeyBindings
 			Changed?.Invoke(id);
 		}
 		return true;
+	}
+
+	// Si otra acción tiene su tecla, pasa a la primera letra libre
+	public void MoveIfTaken(string id)
+	{
+		long key = Get(id);
+		if (!Actions.Any(a => a.Id != id && _keys[a.Id] == key))
+			return;
+		for (char c = 'A'; c <= 'Z'; c++)
+		{
+			if (OwnerOf(c) == null && Set(id, c))
+				return;
+		}
 	}
 
 	// Si hay dos acciones con la misma tecla (un archivo tocado a mano)

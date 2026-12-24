@@ -625,10 +625,10 @@ public class SettingsTests
 		Assert.Equal('A', model.Keys.Get("keySteerLeft"));
 		Assert.Equal('D', model.Keys.Get("keySteerRight"));
 		Assert.Equal(KeyNames.Shift, model.Keys.Get("keyBoost"));
-		Assert.Equal(6, warnings.Count);   // 4 que no valen + DRIFT y CAMERA, que faltan
+		Assert.Equal(7, warnings.Count);   // 4 que no valen + DRIFT, CAMERA y LIGHTS, que faltan
 
 		warnings.Clear();
-		sections["controls"] = JsonDocument.Parse("{ \"keyAccelerate\": \"S\", \"keyBrake\": \"S\", \"keySteerLeft\": \"A\", \"keySteerRight\": \"D\", \"keyBoost\": \"SHIFT\", \"keyDrift\": \"SPACE\", \"keyCamera\": \"C\" }").RootElement;
+		sections["controls"] = JsonDocument.Parse("{ \"keyAccelerate\": \"S\", \"keyBrake\": \"S\", \"keySteerLeft\": \"A\", \"keySteerRight\": \"D\", \"keyBoost\": \"SHIFT\", \"keyDrift\": \"SPACE\", \"keyCamera\": \"C\", \"keyLights\": \"L\" }").RootElement;
 		model = SettingsSerializer.Read(sections, warnings);
 		Assert.Equal('W', model.Keys.Get("keyAccelerate"));
 		Assert.Equal('S', model.Keys.Get("keyBrake"));

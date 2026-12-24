@@ -161,13 +161,16 @@ void fragment() {
 	}
 
 	// En este paso: altura sobre la pista (por encima de la de vuelo), si está en la parrilla, si es atravesable tras
-	// recolocarla y si la carrera es TIME TRIAL
+	// recolocarla, si la carrera es TIME TRIAL y sus faros
 	public void SetContext(in ShipLightContext context)
 	{
 		_input.Altitude = context.Altitude;
 		_input.OnGrid = context.OnGrid;
 		_input.Passable = context.Passable;
 		_input.TimeTrial = context.TimeTrial;
+		_input.HeadlightsOut = context.HeadlightsOut;
+		_input.HighBeam = context.HighBeam;
+		_input.Day = context.Day;
 	}
 
 	// Lo que hace la nave en este paso (el mismo que reciben las toberas)

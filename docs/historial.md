@@ -1847,6 +1847,18 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Pendiente: en el túnel de día, con BLADE, se nota poco (etapa 2); medir el coste con las 8 naves (etapa 3).
 - Trampa: `Player` lee la tecla de cámara en `_UnhandledKeyInput`, así que desde un script hay que mandar un `InputEventKey` (C), no un `InputEventAction`.
 
+## Faros: etapa 2, modos, tecla L y túneles (0.48.1)
+
+(spec `docs/luces-faros.md` 3, rama `feature/ship-headlights`): hecha y validada por el usuario.
+
+- `Headlights` (puro), uno por nave: automático (cortas de noche y dentro de los túneles, apagadas de día) o lo elegido con la L, que manda hasta el final de la carrera. Los rivales, siempre en automático y sin largas.
+- Largas: otra mancha, de 26 × 150 m (`HighPoolEnergy` 0,18), solo en tu nave, y focos a 45 m con × 5 de energía. Con 0,12 apenas se distinguían de las cortas.
+- De día, la mancha va × `PoolDayGain` 2. Con 4, el suelo del túnel quedaba de color arena con VECTOR. Con BLADE sigue siendo suave, sobre todo en `d3`.
+- Manchas y haz siempre visibles, a 0 si van apagados, para no compilar nada en plena carrera. Los focos sí se ocultan. Sin medir todavía: el peor frame al encender de día (etapa 3).
+- SETTINGS: fila LIGHTS. **Una acción nueva que falta en el archivo ya no borra las teclas del jugador**: si otra acción usa su tecla, toma la primera letra libre (`KeyBindings.MoveIfTaken`). Antes, dos acciones con la misma tecla devolvían todas a las de serie.
+- Trampa: tras un F10, el casco y las luces nuevos pueden no llamarse `Hull3D` ni `WorldLights`, porque el nodo viejo aún está. Desde un script, buscarlos por su contenido (`HighBeamPool*` solo está en tu nave), no por el nombre.
+- Otra vez `Handle is not initialized`: dos veces en una sonda, en `GD.Load` del casco de un rival (`ShipHull3D.LoadModel`), con dos juegos a la vez. La carrera siguió bien. Causa sin conocer.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

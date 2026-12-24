@@ -422,6 +422,10 @@ public partial class Main : Node3D
 		_shadows.Setup(_track, _track.Ambience?.IsNight ?? true, 1 + (_rivals?.Ships.Count ?? 0));
 
 		int rivalCount = _rivals == null ? 0 : _rivals.Ships.Count;
+		bool night = _track.Ambience?.IsNight ?? true;
+		_player.Headlights.Night = night;
+		for (int ri = 0; ri < rivalCount; ri++)
+			_rivals.Ships[ri].Headlights.Night = night;
 		for (int ri = 0; ri < rivalCount; ri++)
 			WatchRivalForKit(_rivals.Ships[ri].Car);
 		_allFlashes = new BarrierFlash[1 + rivalCount];
@@ -660,7 +664,8 @@ public partial class Main : Node3D
 	}
 
 	// Túneles (spec docs/sonido-9-tuneles.md, 3 y 5): u de dentro y cruces de las bocas de cada nave, cada paso: la tuya en la
-	// plaza 0 y cada rival en la suya (1 + su índice). Un rival recolocado no suena a cruce
+	// plaza 0 y cada rival en la suya (1 + su índice). Un rival recolocado no suena a cruce.
+	// También los faros en automático, que se encienden dentro (spec docs/luces-faros.md, 3).
 	private void UpdateTunnelSounds()
 	{
 		if (_tunnelHearing == null)
@@ -668,6 +673,7 @@ public partial class Main : Node3D
 		Vectory.Audio.TunnelCrossing crossing = _tunnelHearing.Update(0, _player.TrackDistance, _player.HasTrackDistance,
 			out float inside);
 		_player.TunnelSound(inside, crossing);
+		_player.Headlights.Tunnel = inside;
 		if (_rivals == null)
 			return;
 		int count = System.Math.Min(_rivals.Ships.Count, _tunnelRespawns.Length - 1);
@@ -683,6 +689,7 @@ public partial class Main : Node3D
 			}
 			crossing = _tunnelHearing.Update(slot, car.TrackDistance, car.Physics.HasSurface, out inside);
 			ship.TunnelSound(inside, crossing);
+			ship.Headlights.Tunnel = inside;
 		}
 	}
 

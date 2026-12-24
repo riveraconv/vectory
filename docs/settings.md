@@ -222,6 +222,7 @@ Los textos en inglés son los de la página.
 | BOOST | boost | SHIFT |
 | DRIFT | derrape | SPACE |
 | CAMERA | cambiar de cámara | C |
+| LIGHTS | faros: cortas, largas y apagadas (`luces-faros`) | L |
 | PAUSE | pausa | ESC (fija) |
 
 - Los nombres de las acciones del mapa de entrada son los que diga el inventario. Si una de la tabla no existe como acción, se avisa.

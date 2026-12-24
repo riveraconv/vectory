@@ -96,6 +96,7 @@ public static class SettingsCatalog
 		KeyRow("keyBoost", "BOOST", "SHIFT"),
 		KeyRow("keyDrift", "DRIFT", "SPACE"),
 		KeyRow("keyCamera", "CAMERA", "C"),
+		KeyRow("keyLights", "LIGHTS", "L"),
 		KeyRow("keyPause", "PAUSE", "ESC", true),
 
 		new SettingDef("audioMaster", Audio, "MASTER", SettingKind.Percent, null, 8, "", ComingSoon: true),

@@ -1,6 +1,6 @@
 # VECTORY — Spec: Faros (cortas, largas y apagadas)
 
-Versión 1.0 · 2026-12-24 · Estado: **en curso** (etapa 1 hecha y validada, 0.48.0)
+Versión 1.0 · 2026-12-24 · Estado: **en curso** (etapas 1 y 2 hechas y validadas, 0.48.1; falta la 3)
 
 Los faros de las naves alumbran de verdad la pista, con un aspecto parecido al de la luz de los postes, y se pueden cambiar con un botón.
 
@@ -28,16 +28,17 @@ Los faros de las naves alumbran de verdad la pista, con un aspecto parecido al d
 - **Focos reales**: los mismos, con `SpotEnergyScale` 1/15 (antes 1/220) y el borde del cono más suave (`SpotEdge` 0,5). Dan la textura del suelo y los charcos cerca del morro, y alumbran la barrera y el túnel. No se añade ninguna luz.
 - **Descartado**: solo con focos, aunque salgan 5 u 8 m más arriba. El suelo es tan oscuro que casi no se nota con energía 150.
 - La mancha sigue al factor de los faros que ya existe: parpadea con el daño y se apaga con la nave atravesable. Se va con la altura al volar.
-- Hasta la etapa 2, los faros están siempre encendidos en cortas, también de día.
 
 ## 3. Modos, botón y túneles (etapa 2)
 
-- `HeadlightMode` (puro): modo automático según la ambientación y el túnel, y el elegido a mano.
-- De día, en el túnel, la mancha se nota poco con BLADE: hay que mirarlo aquí, con un factor propio si hace falta.
-- **Largas**: mancha más larga, estrecha y fuerte, focos con más energía y haz más visible.
-- **Apagadas**: sin mancha, focos ni haz, y con las lentes de los faros apagadas en el casco y en la copia del morro.
-- Los cambios van con un fundido corto. En los túneles, con la rampa que ya usan el sonido y la luz de ambiente.
-- Con el botón, el modo se reinicia al empezar otra carrera; no se guarda.
+- `Headlights` (puro), uno por nave: el modo automático, según la ambientación y el túnel, y el elegido a mano.
+- El botón pasa de cortas a largas y a apagadas, empezando por lo que se ve en ese momento. De día y fuera de un túnel, la primera pulsación enciende las cortas.
+- **Largas**: suman otra mancha de 26 × 150 m, más estrecha (`HighPoolEnergy` 0,18); los focos apuntan a 45 m con 5 veces más energía, y el haz y las lentes brillan más. Solo las lleva tu nave.
+- **Apagadas**: sin mancha, focos ni haz, y con las lentes de los faros (y los focos de trabajo de HAMMER) apagadas, también en la copia del morro.
+- Los cambios van con un fundido de 0,15 s. En los túneles, con la rampa que ya usan el sonido y la luz de ambiente.
+- De día, la mancha × `PoolDayGain` 2, para que se vea en el túnel.
+- La elección se pierde al empezar otra carrera; no se guarda. La tecla sí: fila LIGHTS en CONTROLS. Si un archivo de ajustes anterior ya usa la L en otra acción, LIGHTS toma una letra libre.
+- Las manchas y el haz están siempre puestos, a 0 si van apagados: encenderlas en carrera no compila nada nuevo.
 
 ## 4. Rendimiento y cierre (etapa 3)
 

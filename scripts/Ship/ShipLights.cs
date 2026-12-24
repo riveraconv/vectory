@@ -118,6 +118,11 @@ public sealed class ShipLightSettings
 	// Mancha de luz en el suelo (spec docs/luces-faros.md, 2): emisión en su punto más fuerte, a cuántos metros por delante de los
 	// faros empieza (negativo, por detrás) y la altura sobre la de vuelo a la que ya no se ve
 	public float PoolEnergy = 0.07f, PoolAhead = -2f, PoolFadeHeight = 9f;
+	// De día, la mancha × esto: con esa exposición y ese suelo, la de noche no se ve
+	public float PoolDayGain = 2f;
+	// Largas (spec docs/luces-faros.md, 3): su mancha, que se suma a la de las cortas; los focos apuntan más lejos y dan más, y el
+	// haz y las lentes, × lo suyo
+	public float HighPoolEnergy = 0.18f, HighReach = 45f, HighSpotGain = 5f, HighBeamGain = 2f, HighLensGain = 1.5f;
 	public float WorkLensGain = 1.6f;   // las lentes de los focos de trabajo de HAMMER, con los faros
 
 	// Haz visible (7.4): cono de 10 m, de 5 cm en la lente a tan(semiángulo) × 0,75 × 10 al final
@@ -189,6 +194,9 @@ public struct ShipLightInput
 	public int DamageLevel; // 0–3
 	public bool TimeTrial;  // sin parpadeo con daño
 	public bool Passable;   // atravesable tras recolocarla: sin luz en pista, luz de freno en el casco ni faros
+	public float HeadlightsOut;   // faros: 0 encendidos, 1 apagados
+	public float HighBeam;        // 0 cortas, 1 largas
+	public bool Day;              // ambientación de día
 }
 
 // Lo que la nave sabe de la carrera, para sus luces (secciones 7.3, 9 y 11)
@@ -198,6 +206,9 @@ public struct ShipLightContext
 	public bool OnGrid;      // en la parrilla, antes del GO
 	public bool Passable;    // atravesable tras recolocarla
 	public bool TimeTrial;
+	public float HeadlightsOut;   // faros: 0 encendidos, 1 apagados
+	public float HighBeam;        // 0 cortas, 1 largas
+	public bool Day;              // ambientación de día
 }
 
 // Estado de las luces de una nave (secciones 5, 6 y 7.1): freno kB, carga del giro G y, de cada luz, su intensidad y
@@ -282,7 +293,9 @@ public sealed class ShipLightState
 
 	// Faros (7.4): factor de los focos y del haz (1 con todo encendido; el encendido y el daño, en la etapa 4)
 	public float HeadlightFactor { get; private set; } = 1f;
-	// La mancha de los faros en el suelo: el mismo factor, que además se va con la altura
+	// Largas: 0 cortas, 1 largas
+	public float HighBeam => _last.HighBeam;
+	// La mancha de los faros en el suelo: el mismo factor, que además se va con la altura y de día sube
 	public float HeadlightPoolFactor { get; private set; } = 1f;
 
 	// Retro (7.5): energía de la luz de cada tobera y ángulo de la trampilla (rad)
@@ -386,6 +399,8 @@ public sealed class ShipLightState
 				if (d.Side != 0 && d.Side == InnerSide)
 					value *= 1f + _s.TurnInner * Turn;
 				value *= Damage.Factor(i);
+				if (d.Type is ShipLightType.Head or ShipLightType.Work)
+					value *= (1f - _last.HeadlightsOut) * (1f + (_s.HighLensGain - 1f) * _last.HighBeam);
 			}
 			_intensity[i] = value;
 			_color[i] = color;
@@ -428,8 +443,9 @@ public sealed class ShipLightState
 		HullBrakeEnergy = HasBrakeLights
 			? _s.HullBrakeEnergy * (_s.HullBrakeBase + Brake + _s.HullBrakeBoost * bt) * pw * Damage.BrakeAverage
 			: 0f;
-		HeadlightFactor = pw * Damage.Average;
-		HeadlightPoolFactor = HeadlightFactor * HeadlightPool.HeightFactor(_last.Altitude, _s.PoolFadeHeight);
+		HeadlightFactor = pw * Damage.Average * (1f - _last.HeadlightsOut);
+		HeadlightPoolFactor = HeadlightFactor * HeadlightPool.HeightFactor(_last.Altitude, _s.PoolFadeHeight)
+			* (_last.Day ? _s.PoolDayGain : 1f);
 		HullBrakeColor = TrackRearColor;
 
 		float retro = Math.Clamp(_last.Retro, 0f, 1f);
@@ -664,10 +680,13 @@ public static class ShipSpots
 
 	// Punto de la pista al que apunta: SpotReach por delante de la lente en su dirección en planta, a la altura de la
 	// pista (trackY: la y de la pista en los ejes de la nave)
-	public static Vector3 Target(in ShipSpotDef spot, ShipLightSettings s, float trackY)
+	public static Vector3 Target(in ShipSpotDef spot, ShipLightSettings s, float trackY) => Target(spot, s.SpotReach, trackY);
+
+	// A otra distancia (las largas, HighReach)
+	public static Vector3 Target(in ShipSpotDef spot, float reach, float trackY)
 	{
 		Vector2 d = Vector2.Normalize(spot.Direction);
-		return new Vector3(spot.Lens.X + d.X * s.SpotReach, trackY, spot.Lens.Z + d.Y * s.SpotReach);
+		return new Vector3(spot.Lens.X + d.X * reach, trackY, spot.Lens.Z + d.Y * reach);
 	}
 
 	// Dónde va la luz: por encima y por detrás de la lente

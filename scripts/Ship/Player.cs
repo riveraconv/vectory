@@ -42,6 +42,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	private static readonly StringName SnBoost = "boost";
 	private static readonly StringName SnBrake = "brake";
 	private static readonly StringName SnCamera = "camera";
+	private static readonly StringName SnLights = "lights";
 	private static readonly StringName SnDrift = "drift";
 	private static readonly StringName SnSteerLeft = "steer_left";
 	private static readonly StringName SnSteerRight = "steer_right";
@@ -353,6 +354,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export] public float LightTrackEnergyScale = LightDefaults.TrackEnergyScale; // luz en pista: unidades de la maqueta → Godot
 	[Export] public float LightSpotEnergyScale = LightDefaults.SpotEnergyScale;   // focos: unidades de la maqueta → Godot
 	[Export] public float LightPoolEnergy = LightDefaults.PoolEnergy;             // mancha de los faros en el suelo
+	[Export] public float LightPoolDayGain = LightDefaults.PoolDayGain;           // …de día, × esto
+	[Export] public float LightHighPoolEnergy = LightDefaults.HighPoolEnergy;     // mancha de las largas
 	[Export] public float LightBeamOpacity = LightDefaults.BeamOpacity;         // haz visible de los faros
 	[Export] public float LightWorkBeamOpacity = LightDefaults.WorkBeamOpacity; // haz de los focos de trabajo (HAMMER)
 	[Export] public float LightRetroEnergy = LightDefaults.RetroLightEnergy;    // ER: luz del retro sobre el morro
@@ -398,6 +401,8 @@ public partial class Player : CharacterBody3D, IContactShip
 			TrackEnergyScale = LightTrackEnergyScale,
 			SpotEnergyScale = LightSpotEnergyScale,
 			PoolEnergy = LightPoolEnergy,
+			PoolDayGain = LightPoolDayGain,
+			HighPoolEnergy = LightHighPoolEnergy,
 			BeamOpacity = LightBeamOpacity,
 			WorkBeamOpacity = LightWorkBeamOpacity,
 			RetroLightEnergy = LightRetroEnergy
@@ -1181,6 +1186,9 @@ public partial class Player : CharacterBody3D, IContactShip
 	// El cuadro de mando enseña el daño (RACE). En TIME TRIAL no hay daños: se queda apagado.
 	public bool CockpitDamageEnabled { get; set; }
 
+	// Tus faros (spec docs/luces-faros.md, 3): la noche y el túnel los pone Main; el botón, aquí
+	public Headlights Headlights { get; } = new();
+
 	// Vista de cámara actual y su cambio con la tecla C
 	public CameraView View => _chaseView ? CameraView.Chase : CameraView.Cockpit;
 	public event System.Action<CameraView> ViewChanged;
@@ -1280,7 +1288,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship = new Spaceship { Name = "Spaceship", Visual = Definition.Visual, Use3DHull = true };
 		_ship.SetHull3DSettings(BuildHull3DSettings());
 		_ship.EnableThrusters(BuildThrusterSettings(), 0f);
-		_ship.EnableLights(BuildLightSettings());
+		_ship.EnableLights(BuildLightSettings(), highBeams: true);
 		// La pintura aún no decide el color de la estela (spec docs/efectos-7-estelas.md, 7)
 		_ship.EnableTrails(BuildTrailSettings(), WingTrailPalette.For(Definition.Id, -1));
 		AddChild(_ship);
@@ -1536,6 +1544,10 @@ public partial class Player : CharacterBody3D, IContactShip
 			_chaseView = !_chaseView;
 			ApplyView();
 			ViewChanged?.Invoke(View);
+		}
+		else if (@event.IsActionPressed(SnLights))
+		{
+			Headlights.Next();
 		}
 	}
 
@@ -1846,12 +1858,16 @@ public partial class Player : CharacterBody3D, IContactShip
 			Boost = Boost.IsImpulseActive,
 			SpeedKmh = Dynamics.RealSpeed * KmhPerMs
 		};
+		Headlights.Update((float)GetPhysicsProcessDeltaTime());
 		_ship.FeedLightContext(new ShipLightContext
 		{
 			Altitude = Physics.HasSurface ? Physics.Surface.Height - Circuit.Track.ShipHover : 0f,
 			OnGrid = _race != null && _race.State == RaceState.PreStart,
 			Passable = Passable.FromRespawn,
-			TimeTrial = _race != null && _race.IsFlyingStart
+			TimeTrial = _race != null && _race.IsFlyingStart,
+			HeadlightsOut = 1f - Headlights.On,
+			HighBeam = Headlights.High,
+			Day = !Headlights.Night
 		});
 	}
 
