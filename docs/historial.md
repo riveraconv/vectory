@@ -1986,6 +1986,22 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Para una sonda en otro circuito: instancia `Main.tscn` y pon `Track.Definition` antes de añadirla al árbol. Vale mientras el menú no haya elegido circuito.
 - Sin comprobar con sonda: el boost cancelado con S (solo tests) y BLADE y HAMMER en marcha. El coste, en la etapa 4. `CollisionTimingTests` puede fallar si corre otra tanda a la vez; suelto pasa.
 
+## Movimiento en pista: etapa 3, cámaras (0.50.2)
+
+(spec `docs/naves-8-movimiento.md` 4, rama `feature/ship-ride-motion`): hecha y validada por el usuario jugando.
+
+- `ChaseCameraLife` (persecución) y `CockpitRide` (cabina), puros. `RideMotion` les da `Acceleration` y `Drift`. Ajustes `Chase*` en el Inspector de `Player`, grupo «Ride»; `ChaseLife` a 0 es la cámara de antes. Todo va también × `RideAmount`.
+- **Concreta la spec**:
+  - En derrape se apaga también el FOV extra del boost (la tabla de 4.1 no lo dice, la prueba 12 sí), y va × SPEED FOV, como el de siempre.
+  - Junto a la barrera se recorta la apertura y, si no basta, lo que se retrasa. Queda a 1,2 m de ella. Solo se quita lo nuevo: donde la cámara de siempre ya estaba, ahí se queda.
+  - Con COCKPIT SHAKE a 0, la vista ya no baja al aterrizar (antes, siempre).
+  - Los chorros del retro van ahora con la cabina, que se mueve con el 35 % del casco.
+- `LandingCompression` se queda solo para `RideAmount` a 0.
+- **Medido en el juego** (VECTOR): en cabina, cabeceo de ±3° y tirón de 12 cm como mucho; en el salto de TEST HILLS, la cámara cambia hasta 13 cm por paso respecto a la nave, al aterrizar.
+- **Trampa**: con peralte, `SurfacePoint.Lateral` es el del punto en vertical bajo la posición, no el de su sección. A 4 m de altura y 25° engaña 1,8 m: para algo alto, `Dot(posición − Frame.Position, Frame.Right)`.
+- Trampa de las sondas: al chocar, la nave gira de golpe y la cámara, medida en sus ejes, salta varios metros. Pasa igual con `ChaseLife` a 0: no es la cámara. El piloto tarda unos 19 s en llegar al salto de TEST HILLS.
+- Sin comprobar con sonda: el túnel, y BLADE y HAMMER.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

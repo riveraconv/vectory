@@ -1,4 +1,5 @@
 using Godot;
+using Vectory.Circuit;
 
 namespace Vectory.Ship;
 
@@ -31,6 +32,9 @@ public partial class ChaseCamera : Camera3D
 	private Vector2 _vibration;
 	private float _push;
 	private float _fovExtra;
+	private ChaseCameraLife _life = new();
+	private TrackFrame _track;
+	private float _barrierOffset;
 
 	// Efectos de cámara (spec docs/camara.md): vibración (m, en el plano de la vista), empuje hacia
 	// atrás (m) y FOV extra (grados) del boost. Se aplican la próxima vez que se coloque.
@@ -39,6 +43,15 @@ public partial class ChaseCamera : Camera3D
 		_vibration = vibration;
 		_push = push;
 		_fovExtra = fovExtra;
+	}
+
+	// Vida en marcha (spec docs/naves-8-movimiento.md, 4.1): la actualiza el Player. La pista, para no salirse por la barrera
+	public void SetLife(ChaseCameraLife life) => _life = life;
+
+	public void SetTrack(TrackFrame track, float barrierOffset)
+	{
+		_track = track;
+		_barrierOffset = barrierOffset;
 	}
 
 	// Sacudida (desplazamiento en el plano de la vista, en m, y giro sobre la vista, en rad).
@@ -61,7 +74,7 @@ public partial class ChaseCamera : Camera3D
 		_up = up.Normalized();
 		Place(targetPosition, speedFactor, s);
 		_fov = Mathf.Lerp(s.BaseFov, s.MaxFov, speedFactor);
-		Fov = _fov + _fovExtra;
+		Fov = _fov + _fovExtra + _life.Fov;
 	}
 
 	// Sigue al objetivo con suavizado. speedFactor va de 0 a 1.
@@ -77,8 +90,10 @@ public partial class ChaseCamera : Camera3D
 
 		float targetFov = Mathf.Lerp(s.BaseFov, s.MaxFov, speedFactor);
 		_fov = Mathf.Lerp(_fov, targetFov, t);
-		Fov = _fov + _fovExtra;
+		Fov = _fov + _fovExtra + _life.Fov;
 	}
+
+	private static System.Numerics.Vector3 ToNumerics(Vector3 v) => new(v.X, v.Y, v.Z);
 
 	private void Place(Vector3 targetPosition, float speedFactor, in ChaseCameraSettings s)
 	{
@@ -86,10 +101,15 @@ public partial class ChaseCamera : Camera3D
 		var camBasis = new Basis(Vector3.Up, _camYaw);
 		if (!_up.IsEqualApprox(Vector3.Up))
 			camBasis = new Basis(new Quaternion(Vector3.Up, _up)) * camBasis;
-		var offset = new Vector3(0f, s.Height, s.Distance + speedFactor * s.ExtraDistance + _push);
+		var offset = new Vector3(_life.Side, s.Height - _life.FlightDrop,
+			s.Distance + speedFactor * s.ExtraDistance + _push + _life.Push + _life.Distance);
+		var look = new Vector3(s.LookTarget.X + _life.Look, s.LookTarget.Y - _life.FlightDrop, s.LookTarget.Z);
 
-		GlobalPosition = targetPosition + camBasis * offset;
-		LookAt(targetPosition + camBasis * s.LookTarget, camBasis * Vector3.Up);
+		Vector3 position = targetPosition + camBasis * offset;
+		System.Numerics.Vector3 trim = _life.Trim(_track, _barrierOffset, ToNumerics(position), ToNumerics(camBasis.X), ToNumerics(camBasis.Y),
+			ToNumerics(camBasis.Z));
+		GlobalPosition = position + new Vector3(trim.X, trim.Y, trim.Z);
+		LookAt(targetPosition + camBasis * look, camBasis * Vector3.Up);
 
 		Vector2 planeOffset = _shakeOffset + _vibration;
 		if (planeOffset != Vector2.Zero || _shakeRoll != 0f)

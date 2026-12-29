@@ -53,6 +53,8 @@ public partial class Cockpit : Node3D
 	private Vector2 _vibration;
 	private float _push;
 	private float _fovExtra;
+	private float _ridePitch;        // movimiento en marcha (CockpitRide): rad y m
+	private float _rideBack;
 	private Vector3 _idleOffset;     // idle de la nave (spec docs/naves-7-idle.md, 4.7): la parte que se nota dentro
 	private Vector3 _idleRotation;
 	private AirLinesView _airLines;
@@ -122,6 +124,13 @@ public partial class Cockpit : Node3D
 		ApplyCamera();
 	}
 
+	// Movimiento en marcha (spec docs/naves-8-movimiento.md, 4.2): cabeceo (rad) y tirón (m). Se aplica con SetEffects.
+	public void SetRide(float pitch, float back)
+	{
+		_ridePitch = pitch;
+		_rideBack = back;
+	}
+
 	// Idle de la nave: desplazamiento (m) y giro (rad) de la vista, encima de lo demás. Va en cada frame, no en cada paso.
 	public void SetIdle(Vector3 offset, Vector3 rotation)
 	{
@@ -141,8 +150,8 @@ public partial class Cockpit : Node3D
 	private void PlaceCamera()
 	{
 		Vector2 offset = _shakeOffset + _vibration;
-		Camera.Position = CameraPosition + new Vector3(offset.X, offset.Y, _push) + _idleOffset;
-		Camera.Rotation = new Vector3(Pitch, 0f, _shakeRoll + _bank) + _idleRotation;
+		Camera.Position = CameraPosition + new Vector3(offset.X, offset.Y, _push + _rideBack) + _idleOffset;
+		Camera.Rotation = new Vector3(Pitch + _ridePitch, 0f, _shakeRoll + _bank) + _idleRotation;
 	}
 
 	// Líneas de aire del rebufo (spec docs/rivales-4-personalidades.md, 4.2): solo en la vista de cabina

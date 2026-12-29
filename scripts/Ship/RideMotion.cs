@@ -111,7 +111,7 @@ public sealed class RideMotion
 	private const float WhipInterval = 0.5f;      // s
 
 	// Cabeceo y avance (3.5). Aceleraciones de todo el gas y todo el freno, en m/s²
-	private const float FullThrottle = 25f, FullBrake = 46f;
+	public const float FullThrottle = 25f, FullBrake = 46f;
 	private const float AccelerationMargin = 1.2f;   // tope de la que cuenta, sobre las de arriba
 	private const float AccelerationTime = 0.07f;
 	private const float ThrottleAdvance = 0.22f, BrakeSetback = 0.35f;   // m
@@ -179,6 +179,10 @@ public sealed class RideMotion
 
 	// La inclinación sin lo que vibra a más de 10 Hz (el temblor del boost y parte de la vida a tope): la graba el fantasma
 	public float SteadyRoll { get; private set; }
+
+	// Para las cámaras: la aceleración suavizada (m/s², 0 con el boost) y el derrape (de 0 a 1)
+	public float Acceleration => _acceleration;
+	public float Drift => _drift;
 
 	// Latigazos desde que existe
 	public int Whips { get; private set; }
@@ -400,7 +404,7 @@ public sealed class RideMotion
 
 	private float Wave(double hertz, double phase) => (float)Math.Sin(Turn * hertz * (_time + _phase) + phase);
 
-	private static float SmoothStep(float from, float to, float x)
+	public static float SmoothStep(float from, float to, float x)
 	{
 		float t = Math.Clamp((x - from) / (to - from), 0f, 1f);
 		return t * t * (3f - 2f * t);

@@ -331,6 +331,28 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,2,0.01")] public float RideLife = RideSettings.Default.Life;         // vida a tope
 	[Export(PropertyHint.Range, "0,2,0.01")] public float RideSuspension = RideSettings.Default.Suspension;   // crestas, valles y aterrizajes
 
+	// Cámara de persecución en marcha (spec docs/naves-8-movimiento.md, 4.1); con RideAmount a 0 tampoco se ve
+	[Export(PropertyHint.Range, "0,2,0.01")] public float ChaseLife = ChaseLifeSettings.Default.Life;   // general; 0 = la cámara de antes
+	[Export] public float ChaseThrottleBack = ChaseLifeSettings.Default.ThrottleBack;   // m que se retrasa con gas
+	[Export] public float ChaseBrakeIn = ChaseLifeSettings.Default.BrakeIn;             // m que se acerca al frenar
+	[Export] public float ChaseOpen = ChaseLifeSettings.Default.Open;                   // m hacia fuera en la curva
+	[Export] public float ChaseLookIn = ChaseLifeSettings.Default.LookIn;               // m que mira hacia dentro
+	[Export] public float ChaseBoostPush = ChaseLifeSettings.Default.BoostPush;         // m más con el boost
+	[Export] public float ChaseBoostFov = ChaseLifeSettings.Default.BoostFov;           // grados más con el boost
+	[Export(PropertyHint.Range, "0,1,0.01")] public float ChaseFlightFollow = ChaseLifeSettings.Default.FlightFollow;   // parte del vuelo que sigue
+
+	private ChaseLifeSettings BuildChaseLifeSettings() => new()
+	{
+		Life = ChaseLife * RideAmount,
+		ThrottleBack = ChaseThrottleBack,
+		BrakeIn = ChaseBrakeIn,
+		Open = ChaseOpen,
+		LookIn = ChaseLookIn,
+		BoostPush = ChaseBoostPush,
+		BoostFov = ChaseBoostFov * ActiveSettings.SpeedFov,   // como el FOV del boost de siempre
+		FlightFollow = ChaseFlightFollow
+	};
+
 	public RideSettings BuildRideSettings() => new()
 	{
 		BankNormal = RideBankNormal,
@@ -1159,6 +1181,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	private IdlePose _shownIdle;
 	private Cockpit _cockpit;
 	private ChaseCamera _chaseCam;
+	private readonly ChaseCameraLife _chaseLife = new();
+	private readonly CockpitRide _cockpitRide = new();
 	private RaceSession _race;
 
 	private bool _chaseView = true;
@@ -1378,6 +1402,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.SetNoseCopy(_cockpit.NoseCopy);
 
 		_chaseCam = new ChaseCamera { Name = "ChaseCamera" };
+		_chaseCam.SetLife(_chaseLife);
 		AddChild(_chaseCam);
 
 		_tunnelView = new TunnelVisionView { Name = "TunnelVision" };
@@ -1431,12 +1456,14 @@ public partial class Player : CharacterBody3D, IContactShip
 		if (track != null && track.IsBuilt)
 		{
 			_physics.SetTrack(track.Frame, track.BarrierOffset);
+			_chaseCam.SetTrack(track.Frame, track.BarrierOffset);
 			_trackFrame = track.Frame;
 			_trackWidth = track.TrackWidth;
 		}
 		else
 		{
 			_physics.SetTrack(null, 0f);
+			_chaseCam.SetTrack(null, 0f);
 			_trackFrame = null;
 		}
 	}
@@ -1855,8 +1882,7 @@ public partial class Player : CharacterBody3D, IContactShip
 			TopSpeed = topSpeed,
 			Drifting = Dynamics.Drifting,
 			WallGap = surface ? WallGap.Gap(_physics.Surface.Lateral, _physics.BarrierOffset, ExteriorVisual.CollisionHalfWidth) : WallGap.Far,
-			// Perpendicular a la pista y con la altura ya puesta: Surface.Height es de antes de subir o bajar en este paso
-			Height = surface ? (GlobalPosition.Y - _physics.Surface.SurfaceY) * _physics.Surface.Frame.Normal.Y : Track.ShipHover,
+			Height = surface ? SurfaceHeight() : Track.ShipHover,
 			Acceleration = _physics.MotorAcceleration,
 			Boosting = Boost.IsImpulseActive,
 			BoostStarts = Boost.ImpulseStarts,
@@ -1868,8 +1894,11 @@ public partial class Player : CharacterBody3D, IContactShip
 		}, BuildRideSettings(), dt);
 	}
 
+	// Altura de la nave perpendicular a la pista, con la de este paso ya puesta: Surface.Height es de antes de subir o bajar
+	private float SurfaceHeight() => (GlobalPosition.Y - _physics.Surface.SurfaceY) * _physics.Surface.Frame.Normal.Y;
+
 	// Movimiento en marcha (solo visual). bank: la inclinación de antes, que con la compresión del aterrizaje es lo que se ve
-	// con RideAmount a 0; la cabina baja siempre con esa compresión. Al pisar el piano, el casco vibra arriba y abajo (la
+	// con RideAmount a 0. La cabina lleva una parte de la altura y el lateral del casco (CockpitRide), con COCKPIT SHAKE. Al pisar el piano, el casco vibra arriba y abajo (la
 	// cabina no: en ella vibra la cámara)
 	private void ApplyShipVisual(float bank)
 	{
@@ -1879,10 +1908,11 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.Rotation = new Vector3(pose.Pitch, pose.Yaw, pose.Roll);
 		_steadyRotation = new Vector3(pose.Pitch, pose.Yaw, bank + (_ride.SteadyRoll - bank) * RideAmount);
 		_ship.Position = new Vector3(pose.Lateral, kerb + pose.Rise, pose.Back);
-		// En cabina, los chorros del retro se quedan donde estaban sin este movimiento
+		Vector3 cockpit = new Vector3(_ride.Pose.Lateral, _ride.Pose.Rise, 0f) * (CockpitRide.BodyShare * ActiveSettings.CockpitShake);
+		_cockpit.Position = new Vector3(0f, -drop, 0f).Lerp(cockpit, RideAmount);
+		// En cabina, los chorros del retro van con ella y no con el casco
 		_ship.SetThrusterOffset(_chaseView ? Transform3D.Identity
-			: _ship.Transform.AffineInverse() * new Transform3D(Basis.FromEuler(new Vector3(0f, 0f, bank)), new Vector3(0f, kerb - drop, 0f)));
-		_cockpit.Position = new Vector3(0f, -drop, 0f);
+			: _ship.Transform.AffineInverse() * new Transform3D(Basis.FromEuler(new Vector3(0f, 0f, bank)), _cockpit.Position + new Vector3(0f, kerb, 0f)));
 	}
 
 	// Idle en cada frame, para que se vea suave a más de 60 Hz. Con la pausa no avanza. En marcha, a 0, no escribe nada.
@@ -2267,6 +2297,16 @@ public partial class Player : CharacterBody3D, IContactShip
 		_cockpitBank.Update(shipBankTarget, s, dt);
 		_vibration.Update(Dynamics.RealSpeed, topSpeed, boosting, s, dt);
 		_boostCamera.Update(boosting, s, dt);
+		_chaseLife.Update(new ChaseLifeInput
+		{
+			Acceleration = _ride.Acceleration,
+			Steer = Dynamics.Steer,
+			Speed = Dynamics.RealSpeed,
+			Drift = _ride.Drift,
+			BoostAmount = _boostCamera.Eased,
+			FlightHeight = _physics.HasSurface && Vertical.Airborne ? SurfaceHeight() - Track.ShipHover : 0f
+		}, BuildChaseLifeSettings(), dt);
+		_cockpitRide.Update(_ride.Pose, ActiveSettings.CockpitShake * RideAmount, dt);
 		ApplyCameraEffects(s);
 
 		// Visión túnel (spec docs/efectos-9-vision-tunel.md): f con la punta base, b el de la cámara (0,25 s / 0,5 s)
@@ -2294,6 +2334,8 @@ public partial class Player : CharacterBody3D, IContactShip
 		_boostCamera.Reset();
 		_tunnel.Reset();
 		_sonicCone.Reset();
+		_chaseLife.Reset();
+		_cockpitRide.Reset();
 		ApplyCameraEffects(BuildCameraEffects());
 		PushTunnel();
 	}
@@ -2306,6 +2348,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_chaseCam.SetEffects(new Vector2(chase.X, chase.Y), _boostCamera.Push(CameraView.Chase, s), fovExtra);
 		// La cabina hereda el ladeo de la pista del cuerpo; con un factor menor que 1 se quita esa parte
 		float trackBank = (1f - s.CockpitTrackBankFactor) * _attitude.Roll;
+		_cockpit.SetRide(_cockpitRide.Pitch, _cockpitRide.Back);
 		_cockpit.SetEffects(_cockpitBank.Angle - trackBank, new Vector2(cockpit.X, cockpit.Y), _boostCamera.Push(CameraView.Cockpit, s), fovExtra);
 
 		// La cabina 3D se mueve por su cuenta a partir de los mismos datos, sin sus metros
@@ -2317,7 +2360,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		CockpitCameraPose pose = CockpitCameraMotion.Compute(input, settings);
 		// El temblor del roce también mueve la cabina por dentro, a la mitad (el mundo ya se mueve con SetShake)
 		System.Numerics.Vector2 rumble = CrashFeel.RumbleOffset(ActiveSettings.CockpitShake * 0.5f);
-		pose = pose with { Position = pose.Position + new System.Numerics.Vector3(rumble.X, rumble.Y, 0f) };
+		pose = _cockpitRide.Apply(pose with { Position = pose.Position + new System.Numerics.Vector3(rumble.X, rumble.Y, 0f) });
 		_cockpit.Update3D(pose, BuildCockpit3DSettings());
 	}
 
