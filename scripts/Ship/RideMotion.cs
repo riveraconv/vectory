@@ -12,6 +12,9 @@ public readonly record struct RidePose(float Lateral, float Rise, float Back, fl
 		Mix(a.Lateral, b.Lateral, t), Mix(a.Rise, b.Rise, t), Mix(a.Back, b.Back, t),
 		Mix(a.Roll, b.Roll, t), Mix(a.Pitch, b.Pitch, t), Mix(a.Yaw, b.Yaw, t));
 
+	public static RidePose operator +(in RidePose a, in RidePose b) =>
+		new(a.Lateral + b.Lateral, a.Rise + b.Rise, a.Back + b.Back, a.Roll + b.Roll, a.Pitch + b.Pitch, a.Yaw + b.Yaw);
+
 	public static RidePose operator *(in RidePose a, float f) =>
 		new(a.Lateral * f, a.Rise * f, a.Back * f, a.Roll * f, a.Pitch * f, a.Yaw * f);
 
@@ -28,7 +31,14 @@ public struct RideInput
 	public bool Drifting;
 	public float WallGap;    // m del costado de la nave a la barrera más cercana
 	public float Height;     // m del origen de la nave a la pista
-	public float Rise;       // m que ya sube o baja el casco por otra cosa (la compresión del aterrizaje)
+	public float Acceleration;          // m/s² del motor, sin los golpes: gas positivo, freno negativo
+	public bool Boosting;               // impulso del boost en curso
+	public int BoostStarts;             // impulsos empezados (ShipBoost.ImpulseStarts)
+	public bool BoostBraked;            // el último impulso que acabó se canceló frenando
+	public float SurfaceAcceleration;   // m/s² hacia arriba de la superficie bajo la nave: positiva en un valle; en el aire, −gravedad
+	public bool Airborne;
+	public float ClimbSpeed;            // en el aire, m/s hacia arriba respecto a la superficie
+	public float LandingSpeed;          // si aterriza en este paso, su velocidad de caída (m/s)
 }
 
 // Ajustes del movimiento en marcha, los mismos para todas las naves (grupo «Ride» del Inspector del Player)
@@ -38,11 +48,27 @@ public struct RideSettings
 	public float BankDrift;    // grados, en derrape
 	public float Rebound;      // rebote de los muelles (el del morro no cambia) y latigazo: 1 = entero, 0 = sin ellos
 
-	public static readonly RideSettings Default = new() { BankNormal = 25f, BankDrift = 33f, Rebound = 1f };
+	// 1 = entero, 0 = sin él
+	public float Pitch;        // cabeceo y avance con gas y freno
+	public float Boost;        // tirón y temblor del boost
+	public float Life;         // vida a tope
+	public float Suspension;   // crestas, valles y aterrizajes
+
+	public static readonly RideSettings Default = new()
+	{
+		BankNormal = 25f,
+		BankDrift = 33f,
+		Rebound = 1f,
+		Pitch = 1f,
+		Boost = 1f,
+		Life = 1f,
+		Suspension = 1f
+	};
 }
 
 // Movimiento en marcha del casco dibujado (spec docs/naves-8-movimiento.md, 3), una instancia por nave: inclinación con golpe y
-// rebote, morro hacia dentro, deriva hacia fuera, latigazo al cambiar de lado, cola suelta en el derrape y altura mínima.
+// rebote, morro hacia dentro, deriva hacia fuera, latigazo al cambiar de lado, cola suelta en el derrape, cabeceo con gas y
+// freno, tirón del boost, vida a tope, suspensión y altura mínima.
 // Qué hace cada nave sale de su ficha (RideProfile). No toca la física. Lógica pura.
 public sealed class RideMotion
 {
@@ -84,7 +110,37 @@ public sealed class RideMotion
 	private const float WhipHop = 1.15f;          // m/s
 	private const float WhipInterval = 0.5f;      // s
 
-	// Muelle de altura (3.8): aquí solo lo mueve el saltito
+	// Cabeceo y avance (3.5). Aceleraciones de todo el gas y todo el freno, en m/s²
+	private const float FullThrottle = 25f, FullBrake = 46f;
+	private const float AccelerationMargin = 1.2f;   // tope de la que cuenta, sobre las de arriba
+	private const float AccelerationTime = 0.07f;
+	private const float ThrottleAdvance = 0.22f, BrakeSetback = 0.35f;   // m
+	private const float MaxPitch = 12f * DegToRad;
+	private const float AirGain = 1.2f, AirMax = 11.5f * DegToRad, AirPitch = 1.1f * DegToRad;
+	private const float AirMinSpeed = 20f;           // m/s
+
+	// Tirón del boost (3.5)
+	private const float CrouchTime = 0.11f;          // s
+	private const float CrouchDepth = 0.16f, CrouchPitch = 2.4f * DegToRad, CrouchBack = 0.22f;
+	private const float KickForward = 1.35f, KickPitch = 6.2f * DegToRad;
+	private const float KickCancelTime = 0.1f;       // s: lo que queda al cancelarlo
+	private const float KickEnd = 10f;               // s: ya no queda nada
+	private const float TrembleTime = 0.12f;
+
+	// Vida a tope (3.7), en km/h
+	private const float LifeFrom = 130f, LifeFull = 380f;
+
+	// Suspensión (3.8)
+	private const float SuspensionTravel = 0.013f;   // m por m/s²
+	private const float SuspensionDown = 0.5f, SuspensionUp = 0.35f;
+	private const float SuspensionPitch = 0.0011f, SuspensionMaxPitch = 2.9f * DegToRad;
+	private const float SurfaceTime = 0.07f;         // s: la curvatura de la pista da saltos de un paso a otro
+	private const float LandingMinSpeed = 0.3f;
+	private const float LandingDrop = 0.75f, LandingMaxDrop = 5.5f;
+	private const float LandingNod = 0.16f, LandingMaxNod = 1.6f;
+	private const float HeightFloor = -0.75f, FloorBounce = 0.2f;
+
+	// Muelle de altura (3.8)
 	private const float HeightOmega = 7.5f;
 	private const float HeightDamping = 0.42f;
 
@@ -98,7 +154,14 @@ public sealed class RideMotion
 	private RideProfile _profile;
 	private double _time;
 	private float _drift;
-	private Spring _roll, _yaw, _slide, _height;
+	private Spring _roll, _yaw, _slide, _height, _pitch, _advance;
+	private float _acceleration;
+	private float _surface;      // SurfaceAcceleration suavizada, para el cabeceo directo
+	private int _boostStarts;
+	private bool _boosting;
+	private float _kickTime = KickEnd;   // s desde que arrancó el último boost
+	private RidePose _kickRest;          // lo que quedaba del tirón anterior, que se va
+	private float _tremble;
 	private int _order;          // lado de la última orden que ha pasado de WhipOrder
 	private bool _whipReady;     // la orden acaba de cambiar de lado: aún puede dar su latigazo
 	private float _whipWait;
@@ -114,6 +177,9 @@ public sealed class RideMotion
 
 	public RidePose Pose { get; private set; }
 
+	// La inclinación sin lo que vibra a más de 10 Hz (el temblor del boost y parte de la vida a tope): la graba el fantasma
+	public float SteadyRoll { get; private set; }
+
 	// Latigazos desde que existe
 	public int Whips { get; private set; }
 
@@ -121,7 +187,13 @@ public sealed class RideMotion
 	public void Reset()
 	{
 		_drift = 0f;
-		_roll = _yaw = _slide = _height = default;
+		_roll = _yaw = _slide = _height = _pitch = _advance = default;
+		_acceleration = 0f;
+		_surface = 0f;
+		_kickTime = KickEnd;
+		_kickRest = default;
+		_tremble = 0f;
+		SteadyRoll = 0f;
 		_order = 0;
 		_whipReady = false;
 		_whipWait = 0f;
@@ -164,6 +236,8 @@ public sealed class RideMotion
 		if (!(dt > 0f))
 			return;
 		dt = MathF.Min(dt, MaxDelta);
+		Boost(input);
+		Land(input.LandingSpeed, settings.Suspension * _profile.Suspension);
 		int steps = (int)MathF.Ceiling(dt / MaxStep);
 		float h = dt / steps;
 		for (int i = 0; i < steps; i++)
@@ -200,17 +274,107 @@ public sealed class RideMotion
 			_profile.BankOmega * YawOmega, YawDamping, dt);
 		_slide.Step(steer * _profile.SlideOut * (1f + _drift) * SmoothStep(SlideFrom, SlideFull, kmh),
 			_profile.BankOmega * SlideOmega, damping, dt);
-		_height.Step(0f, HeightOmega, Damping(HeightDamping, rebound), dt);
+
+		// Cabeceo y avance: con el boost manda su tirón
+		float acceleration = input.Boosting ? 0f
+			: Math.Clamp(input.Acceleration, -FullBrake * AccelerationMargin, FullThrottle * AccelerationMargin);
+		_acceleration += (acceleration - _acceleration) * (1f - MathF.Exp(-dt / AccelerationTime));
+		float throttle = MathF.Max(0f, _acceleration) / FullThrottle * settings.Pitch;
+		float brake = MathF.Max(0f, -_acceleration) / FullBrake * settings.Pitch;
+		float pitchTarget = (throttle * _profile.ThrottlePitch - brake * _profile.BrakePitch) * DegToRad;
+		if (input.Airborne)
+			pitchTarget += AirGain * Math.Clamp(MathF.Atan2(input.ClimbSpeed, MathF.Max(input.Speed, AirMinSpeed)), -AirMax, AirMax) + AirPitch;
+		float pitchDamping = Damping(_profile.PitchDamping, rebound);
+		_pitch.Step(pitchTarget, _profile.PitchOmega, pitchDamping, dt);
+		_advance.Step(brake * BrakeSetback - throttle * ThrottleAdvance, _profile.PitchOmega, pitchDamping, dt);
+
+		// Suspensión: el valle la comprime y la cresta la estira
+		float suspension = settings.Suspension * _profile.Suspension;
+		_surface += (input.SurfaceAcceleration - _surface) * (1f - MathF.Exp(-dt / SurfaceTime));
+		_height.Step(Math.Clamp(-SuspensionTravel * input.SurfaceAcceleration * suspension, -SuspensionDown, SuspensionUp),
+			HeightOmega, Damping(HeightDamping, rebound), dt);
+		if (_height.X < HeightFloor)
+		{
+			_height.X = HeightFloor;
+			_height.Velocity *= -FloorBounce;
+		}
+		float surfacePitch = Math.Clamp(-SuspensionPitch * _surface * suspension, -SuspensionMaxPitch, SuspensionMaxPitch);
+
+		// Boost y vida a tope
+		_kickTime = MathF.Min(KickEnd, _kickTime + dt);
+		_kickRest *= MathF.Exp(-dt / KickCancelTime);
+		_tremble += ((input.Boosting ? 1f : 0f) - _tremble) * (1f - MathF.Exp(-dt / TrembleTime));
+		float boost = settings.Boost * _profile.BoostKick;
+		float life = settings.Life * _profile.Life * SmoothStep(LifeFrom, LifeFull, kmh);
+		RidePose extra = (Kick(_kickTime) + _kickRest) * boost + Life() * life;
+		extra = extra with { Rise = extra.Rise + TrembleRise() * _tremble * boost };
+		float fastRoll = TrembleRoll() * _tremble * boost + LifeFastRoll() * life;
 
 		// Cola suelta en el derrape
 		float swayRoll = _drift * (2.6f * Wave(1.35, 0.0) + 1.3f * Wave(2.9, 1.0)) * DegToRad;
 		float swayYaw = _drift * (1.8f * Wave(1.05, 2.0) + 0.8f * Wave(2.3, 0.0)) * DegToRad;
 
 		// La otra nave (F10) entra desde donde estaba la anterior. El muro manda sobre el resultado, no sobre los muelles
-		float roll = Math.Clamp(_roll.X + swayRoll + _carry.Roll, -limit, limit);
-		float rise = _height.X + _carry.Rise;
-		_clearance.Update(input.Height + input.Rise + rise, roll, 0f, dt);
-		Pose = new RidePose((_slide.X + _carry.Lateral) * wall, rise + _clearance.Lift, 0f, roll, 0f, (_yaw.X + swayYaw + _carry.Yaw) * wall);
+		float slowRoll = _roll.X + swayRoll + extra.Roll + _carry.Roll;
+		float roll = Math.Clamp(slowRoll + fastRoll, -limit, limit);
+		SteadyRoll = Math.Clamp(slowRoll, -limit, limit);
+		float pitch = Math.Clamp(MaxPitch * MathF.Tanh((_pitch.X + surfacePitch + extra.Pitch) / MaxPitch) + _carry.Pitch, -MaxPitch, MaxPitch);
+		float rise = _height.X + extra.Rise + _carry.Rise;
+		_clearance.Update(input.Height + rise, roll, pitch, dt);
+		Pose = new RidePose((_slide.X + extra.Lateral + _carry.Lateral) * wall, rise + _clearance.Lift,
+			_advance.X + extra.Back + _carry.Back, roll, pitch, (_yaw.X + swayYaw + _carry.Yaw) * wall);
+	}
+
+	// Arranque y final del boost. Lo que quede del tirón anterior no se corta: se va en KickCancelTime
+	private void Boost(in RideInput input)
+	{
+		bool started = input.BoostStarts != _boostStarts;
+		_boostStarts = input.BoostStarts;
+		bool cancelled = (_boosting || started) && !input.Boosting && input.BoostBraked;
+		_boosting = input.Boosting;
+		if (!started && !cancelled)
+			return;
+		_kickRest += Kick(_kickTime);
+		_kickTime = cancelled ? KickEnd : 0f;
+	}
+
+	// Tirón del boost a los t segundos de arrancar: se agacha y sale
+	private static RidePose Kick(float t)
+	{
+		if (t >= KickEnd)
+			return default;
+		if (t < CrouchTime)
+		{
+			float a = MathF.Sin(t / CrouchTime * MathF.PI * 0.5f);
+			return new RidePose(0f, -CrouchDepth * a, CrouchBack * a, 0f, -CrouchPitch * a, 0f);
+		}
+		float e = t - CrouchTime;
+		float push = (1f - MathF.Exp(-e / 0.07f)) * MathF.Exp(-e / 0.55f);
+		return new RidePose(0f, -CrouchDepth * MathF.Exp(-e / 0.12f), CrouchBack * MathF.Exp(-e / 0.07f) - KickForward * push, 0f,
+			-CrouchPitch * MathF.Exp(-e / 0.06f) + KickPitch * push, 0f);
+	}
+
+	private float TrembleRise() => 0.011f * Wave(23.0, 0.0) + 0.007f * Wave(31.0, 1.0);
+
+	private float TrembleRoll() => (0.32f * Wave(19.0, 0.0) + 0.2f * Wave(27.0, 2.0)) * DegToRad;
+
+	private float LifeFastRoll() => 0.12f * Wave(14.3, 0.0) * DegToRad;
+
+	// Vida a tope: no para quieta ni en las rectas
+	private RidePose Life() => new(
+		0.07f * Wave(0.47, 2.0) + 0.03f * Wave(1.13, 0.0),
+		0.075f * Wave(0.83, 0.0) + 0.035f * Wave(1.71, 1.3) + 0.006f * Wave(16.7, 0.0),
+		0f,
+		(1.1f * Wave(0.61, 0.5) + 0.5f * Wave(1.37, 2.0)) * DegToRad,
+		(0.45f * Wave(0.83, 1.2) + 0.2f * Wave(1.9, 0.0)) * DegToRad,
+		0f);
+
+	private void Land(float speed, float suspension)
+	{
+		if (speed < LandingMinSpeed)
+			return;
+		_height.Velocity -= MathF.Min(LandingMaxDrop, LandingDrop * speed) * suspension;
+		_pitch.Velocity -= MathF.Min(LandingMaxNod, LandingNod * speed) * suspension;
 	}
 
 	// Al pasar la orden al lado contrario, con la nave aún tumbada hacia el viejo

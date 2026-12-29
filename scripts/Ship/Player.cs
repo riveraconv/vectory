@@ -326,11 +326,20 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export] public float RideBankDrift = RideSettings.Default.BankDrift;    // grados en derrape
 	[Export(PropertyHint.Range, "0,2,0.01")] public float RideRebound = RideSettings.Default.Rebound;   // rebote (el del morro no) y latigazo
 
+	[Export(PropertyHint.Range, "0,2,0.01")] public float RidePitch = RideSettings.Default.Pitch;       // cabeceo y avance con gas y freno
+	[Export(PropertyHint.Range, "0,2,0.01")] public float RideBoost = RideSettings.Default.Boost;       // tirón y temblor del boost
+	[Export(PropertyHint.Range, "0,2,0.01")] public float RideLife = RideSettings.Default.Life;         // vida a tope
+	[Export(PropertyHint.Range, "0,2,0.01")] public float RideSuspension = RideSettings.Default.Suspension;   // crestas, valles y aterrizajes
+
 	public RideSettings BuildRideSettings() => new()
 	{
 		BankNormal = RideBankNormal,
 		BankDrift = RideBankDrift,
-		Rebound = RideRebound
+		Rebound = RideRebound,
+		Pitch = RidePitch,
+		Boost = RideBoost,
+		Life = RideLife,
+		Suspension = RideSuspension
 	};
 
 	[ExportGroup("Toberas")]   // llama de las toberas (spec docs/efectos-6-toberas.md, 10); también la de los rivales
@@ -1260,8 +1269,10 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Visión túnel en pantalla (capa 1), que lleva también la viñeta y el grano de la atmósfera
 	public TunnelVisionView TunnelView => _tunnelView;
 
-	// Rotación de la nave en el mundo (rumbo + inclinación al girar), sin el idle, que va dentro de ella: la graba el fantasma
-	public Quaternion ShipRotation => _ship.GlobalBasis.GetRotationQuaternion();
+	// Rotación de la nave en el mundo (rumbo + movimiento en marcha), sin el idle, que va dentro de ella, ni lo que vibra a más
+	// de 10 Hz: la graba el fantasma, a 20 Hz (spec docs/naves-8-movimiento.md, 5.2)
+	public Quaternion ShipRotation => (GlobalBasis * Basis.FromEuler(_steadyRotation)).GetRotationQuaternion();
+	private Vector3 _steadyRotation;
 
 	// Hacia dónde apunta el morro, en planta (X, Z del mundo): el frente del radar y el minimapa
 	public System.Numerics.Vector2 PlanForward => Dynamics.Forward;
@@ -1636,6 +1647,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	private void ApplyView()
 	{
 		_ship.SetExteriorVisible(_chaseView);
+		if (_chaseView)
+			_ship.SetThrusterOffset(Transform3D.Identity);   // sin esperar al paso de física: las llamas saldrían sueltas
 		_cockpit.ApplyRules(ViewRules);
 		if (_chaseView)
 			_chaseCam.MakeCurrent();
@@ -1830,6 +1843,10 @@ public partial class Player : CharacterBody3D, IContactShip
 	private void UpdateRide(in ShipInput input, float topSpeed, float dt)
 	{
 		bool surface = _physics.HasSurface;
+		bool airborne = surface && Vertical.Airborne;
+		FramePoint frame = _physics.Surface.Frame;
+		// Lo que sube o baja la superficie bajo la nave (m/s²); en el aire, la caída libre, así no salta al despegar
+		float along = surface ? NVec2.Dot(Dynamics.Velocity, new NVec2(frame.PlanTangent.X, frame.PlanTangent.Z)) : 0f;
 		_ride.Update(new RideInput
 		{
 			Steer = Dynamics.Steer,
@@ -1840,20 +1857,31 @@ public partial class Player : CharacterBody3D, IContactShip
 			WallGap = surface ? WallGap.Gap(_physics.Surface.Lateral, _physics.BarrierOffset, ExteriorVisual.CollisionHalfWidth) : WallGap.Far,
 			// Perpendicular a la pista y con la altura ya puesta: Surface.Height es de antes de subir o bajar en este paso
 			Height = surface ? (GlobalPosition.Y - _physics.Surface.SurfaceY) * _physics.Surface.Frame.Normal.Y : Track.ShipHover,
-			Rise = -_compression.Offset(BuildLandingSettings())
+			Acceleration = _physics.MotorAcceleration,
+			Boosting = Boost.IsImpulseActive,
+			BoostStarts = Boost.ImpulseStarts,
+			BoostBraked = Boost.LastImpulseEnd == BoostEnd.Braked,
+			SurfaceAcceleration = airborne ? -Gravity : frame.Curvature * along * along,
+			Airborne = airborne,
+			ClimbSpeed = airborne ? Vertical.VerticalSpeed - ShipVertical.SurfaceVerticalSpeed(frame.Normal, Dynamics.Velocity) : 0f,
+			LandingSpeed = Vertical.Landed ? Vertical.LandingSpeed : 0f
 		}, BuildRideSettings(), dt);
 	}
 
-	// Movimiento en marcha y compresión del aterrizaje (solo visual; la cabina también baja). bank: la inclinación de antes,
-	// la que se ve con RideAmount a 0. Al pisar el piano, el
-	// casco vibra arriba y abajo (la cabina no: en ella vibra la cámara)
+	// Movimiento en marcha (solo visual). bank: la inclinación de antes, que con la compresión del aterrizaje es lo que se ve
+	// con RideAmount a 0; la cabina baja siempre con esa compresión. Al pisar el piano, el casco vibra arriba y abajo (la
+	// cabina no: en ella vibra la cámara)
 	private void ApplyShipVisual(float bank)
 	{
 		float drop = _compression.Offset(BuildLandingSettings());
 		float kerb = KerbShake.Hull(_kerbHit, _kerbTime, _kerbAmplitude);
-		RidePose pose = RidePose.Lerp(new RidePose(0f, 0f, 0f, bank, 0f, 0f), _ride.Pose, RideAmount);
+		RidePose pose = RidePose.Lerp(new RidePose(0f, -drop, 0f, bank, 0f, 0f), _ride.Pose, RideAmount);
 		_ship.Rotation = new Vector3(pose.Pitch, pose.Yaw, pose.Roll);
-		_ship.Position = new Vector3(pose.Lateral, kerb - drop + pose.Rise, pose.Back);
+		_steadyRotation = new Vector3(pose.Pitch, pose.Yaw, bank + (_ride.SteadyRoll - bank) * RideAmount);
+		_ship.Position = new Vector3(pose.Lateral, kerb + pose.Rise, pose.Back);
+		// En cabina, los chorros del retro se quedan donde estaban sin este movimiento
+		_ship.SetThrusterOffset(_chaseView ? Transform3D.Identity
+			: _ship.Transform.AffineInverse() * new Transform3D(Basis.FromEuler(new Vector3(0f, 0f, bank)), new Vector3(0f, kerb - drop, 0f)));
 		_cockpit.Position = new Vector3(0f, -drop, 0f);
 	}
 

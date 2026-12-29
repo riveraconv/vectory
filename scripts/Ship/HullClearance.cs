@@ -10,6 +10,7 @@ public sealed class HullClearance
 	public const float MinHeight = 0.45f;       // m sobre la pista
 	private const float RiseTime = 0.035f;      // s: al subir y al volver
 	private const float ReturnTime = 0.16f;
+	private const float MaxLag = 0.08f;         // m que puede ir por detrás al subir: con un golpe fuerte, el suavizado no llega
 
 	private Vector3[] _points;
 
@@ -49,5 +50,6 @@ public sealed class HullClearance
 	{
 		float need = MathF.Max(0f, MinHeight - (height + LowestPoint(_points, roll, pitch)));
 		Lift += (need - Lift) * (1f - MathF.Exp(-dt / (need > Lift ? RiseTime : ReturnTime)));
+		Lift = MathF.Max(Lift, need - MaxLag);
 	}
 }

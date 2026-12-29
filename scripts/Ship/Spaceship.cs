@@ -43,6 +43,7 @@ public partial class Spaceship : Node3D
 	// Llamas de las toberas (spec docs/efectos-6-toberas.md): solo si la nave las pide (carrera, fantasma y menú; el
 	// holograma y las naves de prueba, no)
 	private ThrusterFlames _thrusters;
+	private Transform3D _thrusterOffset = Transform3D.Identity;
 	private ThrusterFxSettings _thrusterSettings;
 	private float _thrusterPhase;
 	private bool _thrusterFull;
@@ -93,9 +94,20 @@ public partial class Spaceship : Node3D
 		if (_hull3D != null)
 			_hull3D.Transform = _idle;
 		if (_thrusters != null)
-			_thrusters.Transform = _idle;
+			_thrusters.Transform = _thrusterOffset * _idle;
 		if (_liftThrusters != null)
 			_liftThrusters.Transform = _idle;
+	}
+
+	// Dónde van las toberas dentro de la nave, además del idle. En cabina solo se ven los chorros del retro, que tienen que ir
+	// con la vista y no con lo que se mueve el casco (Player)
+	public void SetThrusterOffset(in Transform3D offset)
+	{
+		if (offset == _thrusterOffset)
+			return;
+		_thrusterOffset = offset;
+		if (_thrusters != null)
+			_thrusters.Transform = _thrusterOffset * _idle;
 	}
 
 	// Lo que flota el casco dentro de la nave

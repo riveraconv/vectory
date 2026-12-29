@@ -11,7 +11,7 @@ using Xunit.Abstractions;
 
 namespace Vectory.Test.ShipTests;
 
-// Movimiento del casco en marcha (spec docs/naves-8-movimiento.md, 3.1 a 3.4, 3.6, 3.9 y 8)
+// Movimiento del casco en marcha (spec docs/naves-8-movimiento.md, 3 y 8)
 public class RideMotionTests
 {
     private const float Dt60 = 1f / 60f;
@@ -21,6 +21,9 @@ public class RideMotionTests
     private readonly ITestOutputHelper _output;
 
     public RideMotionTests(ITestOutputHelper output) => _output = output;
+
+    // Sin la vida a tope, para ver solo lo que se mide
+    private static readonly RideSettings Calm = RideSettings.Default with { Life = 0f };
 
     private static ShipVisualProfile Visual(string ship) => ship switch
     {
@@ -45,12 +48,12 @@ public class RideMotionTests
         Height = 2f
     };
 
-    private static void Run(RideMotion motion, RideInput input, float seconds, float dt = Dt60, Action? each = null)
+    private static void Run(RideMotion motion, RideInput input, float seconds, float dt = Dt60, Action? each = null, RideSettings? settings = null)
     {
         int frames = (int)MathF.Round(seconds / dt);
         for (int i = 0; i < frames; i++)
         {
-            motion.Update(input, RideSettings.Default, dt);
+            motion.Update(input, settings ?? Calm, dt);
             each?.Invoke();
         }
     }
@@ -68,7 +71,7 @@ public class RideMotionTests
         {
             RideMotion motion = Motion(ship);
             float highest = 0f;
-            Run(motion, Input(side), 4f, each: () => highest = MathF.Max(highest, side * Roll(motion)));
+            Run(motion, Input(side), 4f, each: () => highest = MathF.Max(highest, side * Roll(motion)), settings: RideSettings.Default);
             _output.WriteLine($"{ship}: peak {highest:0.0}, settled {side * Roll(motion):0.0}");
             Assert.InRange(side * Roll(motion), settled - 2f, settled + 2f);
             Assert.InRange(highest, settled, peak + 0.01f);
@@ -84,7 +87,7 @@ public class RideMotionTests
     {
         RideMotion motion = Motion(ship);
         float highest = 0f;
-        Run(motion, Input(1f, 0.8f, drifting: true), 20f, each: () => highest = MathF.Max(highest, Roll(motion)));
+        Run(motion, Input(1f, 0.8f, drifting: true), 20f, each: () => highest = MathF.Max(highest, Roll(motion)), settings: RideSettings.Default);
         _output.WriteLine($"{ship}: peak {highest:0.0}");
         Assert.InRange(highest, Visual(ship).Ride.BankScale * 33f, peak + 0.01f);
     }
@@ -252,12 +255,200 @@ public class RideMotionTests
         Assert.Equal(0f, motion.Pose.Lateral);
     }
 
+    private static float Pitch(RideMotion motion) => motion.Pose.Pitch * RadToDeg;
+
+    // Prueba 6: gas a fondo desde parado y frenada a fondo desde la punta
+    [Fact]
+    public void Throttle_LiftsTheNose_AndBraking_DropsIt()
+    {
+        float Brake(string ship, float brake)
+        {
+            RideMotion motion = Motion(ship);
+            float up = 0f, down = 0f, back = 0f, forward = 0f;
+            RideInput input = Input(0f, 0.1f);
+            input.Acceleration = 25f;
+            Run(motion, input, 1.5f, each: () => { up = MathF.Max(up, Pitch(motion)); forward = MathF.Min(forward, motion.Pose.Back); });
+            // Desde la punta y con la vida a tope, como se midió la maqueta
+            input = Input(0f);
+            Run(motion, input, 3f, settings: RideSettings.Default);
+            input.Acceleration = -brake;
+            Run(motion, input, 1.5f, settings: RideSettings.Default, each: () => { down = MathF.Min(down, Pitch(motion)); back = MathF.Max(back, motion.Pose.Back); });
+            _output.WriteLine($"{ship}: up {up:0.0}, down {down:0.0}, forward {forward:0.00}, back {back:0.00}");
+            Assert.InRange(up, 3f, 6.5f);
+            Assert.InRange(-down, 5f, 9.5f);
+            Assert.InRange(-forward, 0.2f, 0.35f);
+            Assert.InRange(back, 0.3f, 0.55f);
+            return -down;
+        }
+
+        float vector = Brake("vector", 45f), blade = Brake("blade", 45.9f), hammer = Brake("hammer", 43.2f);
+        Assert.True(hammer > vector);
+        Assert.True(vector > blade);
+    }
+
+    private static RideInput Boost(int starts, bool boosting = true, bool braked = false)
+    {
+        RideInput input = Input(0f, 0.5f);
+        input.Boosting = boosting;
+        input.BoostStarts = starts;
+        input.BoostBraked = braked;
+        return input;
+    }
+
+    // Prueba 7
+    [Theory]
+    [InlineData("vector")]
+    [InlineData("blade")]
+    [InlineData("hammer")]
+    public void Boost_CrouchesFirst_ThenShootsForward_AndComesBack(string ship)
+    {
+        RideMotion motion = Motion(ship);
+        Run(motion, Boost(1), 0.1f);
+        Assert.True(motion.Pose.Rise < -0.08f);
+        Assert.True(motion.Pose.Back > 0.1f);
+        Assert.True(motion.Pose.Pitch < 0f);
+
+        float forward = 0f;
+        Run(motion, Boost(1), 2.4f, each: () => forward = MathF.Max(forward, -motion.Pose.Back));
+        _output.WriteLine($"{ship}: forward {forward:0.00}");
+        Assert.InRange(forward, 0.7f, 1.2f);
+        Run(motion, Boost(1, false), 0.5f);
+        Assert.InRange(motion.Pose.Back, -0.05f, 0.05f);
+        Assert.InRange(motion.Pose.Rise, -0.05f, 0.05f);
+    }
+
+    // Con el boost activo, el gas no cabecea: manda el tirón
+    [Fact]
+    public void Boost_IgnoresTheAcceleration()
+    {
+        RideMotion a = Motion("vector"), b = Motion("vector");
+        RideInput pushing = Boost(1);
+        pushing.Acceleration = 100f;
+        Run(a, Boost(1), 1f);
+        Run(b, pushing, 1f);
+        Assert.Equal(a.Pose, b.Pose);
+    }
+
+    [Fact]
+    public void Boost_CancelledByBraking_GoesAwayFast_WithoutAJump()
+    {
+        RideMotion cancelled = Motion("vector"), whole = Motion("vector");
+        Run(cancelled, Boost(1), 0.3f);
+        Run(whole, Boost(1), 0.3f);
+        float before = cancelled.Pose.Back;
+        Assert.True(before < -0.6f);
+        Run(cancelled, Boost(1, false, true), Dt60);
+        Assert.InRange(cancelled.Pose.Back - before, 0f, 0.2f);
+        Run(cancelled, Boost(1, false, true), 0.4f);
+        Assert.InRange(cancelled.Pose.Back, -0.05f, 0.05f);
+
+        // Si acaba solo, el tirón sigue hasta el final
+        Run(whole, Boost(1, false), 0.4f);
+        Assert.True(whole.Pose.Back < -0.2f);
+    }
+
+    // Otro boost antes de que acabe el tirón: sigue desde donde estaba
+    [Fact]
+    public void Boost_Again_DoesNotJump()
+    {
+        RideMotion motion = Motion("vector");
+        Run(motion, Boost(1), 0.4f);
+        float before = motion.Pose.Back;
+        Run(motion, Boost(2), Dt60);
+        Assert.InRange(motion.Pose.Back - before, 0f, 0.25f);
+    }
+
+    // 3.7: a tope no para quieta; despacio, sí
+    [Fact]
+    public void Life_OnlyAtSpeed_AndLessInBlade()
+    {
+        float Range(string ship, float ratio)
+        {
+            RideMotion motion = Motion(ship);
+            float highest = 0f;
+            Run(motion, Input(0f, ratio), 10f, each: () => highest = MathF.Max(highest, MathF.Abs(motion.Pose.Rise)), settings: RideSettings.Default);
+            return highest;
+        }
+
+        Assert.Equal(0f, Range("vector", 0.3f));   // 119 km/h
+        float vector = Range("vector", 1f);
+        Assert.InRange(vector, 0.06f, 0.12f);
+        Assert.True(Range("blade", 1f) < vector * 0.7f);
+    }
+
+    // 3.8: el valle la comprime y levanta el morro menos; la cresta, al revés
+    [Fact]
+    public void Suspension_ValleyCompresses_AndCrestStretches()
+    {
+        RideInput valley = Input(0f), crest = Input(0f);
+        valley.SurfaceAcceleration = 20f;
+        crest.SurfaceAcceleration = -12f;
+        RideMotion a = Motion("vector"), b = Motion("vector");
+        Run(a, valley, 4f);
+        Run(b, crest, 4f);
+        Assert.Equal(-0.26f, a.Pose.Rise, 2);
+        Assert.Equal(0.156f, b.Pose.Rise, 2);
+        Assert.Equal(-0.022f * RadToDeg, Pitch(a), 1);
+        Assert.Equal(0.0132f * RadToDeg, Pitch(b), 1);
+    }
+
+    // La curvatura de la pista da saltos: el cabeceo, no
+    [Fact]
+    public void SuspensionPitch_DoesNotJump()
+    {
+        RideMotion motion = Motion("vector");
+        RideInput input = Input(0f);
+        input.SurfaceAcceleration = 25f;
+        Run(motion, input, 2f);
+        float before = Pitch(motion);
+        input.SurfaceAcceleration = -14f;
+        Run(motion, input, Dt60);
+        Assert.InRange(Pitch(motion) - before, 0f, 0.7f);
+    }
+
+    [Theory]
+    [InlineData(0.2f, 0f, 0.001f)]
+    [InlineData(4f, 0.1f, 0.45f)]
+    [InlineData(30f, 0.25f, 0.76f)]
+    public void Landing_SinksAndBounces(float speed, float min, float max)
+    {
+        foreach (string ship in new[] { "vector", "blade", "hammer" })
+        {
+            RideMotion motion = Motion(ship);
+            RideInput input = Input(0f);
+            input.LandingSpeed = speed;
+            motion.Update(input, Calm, Dt60);
+            input.LandingSpeed = 0f;
+            float lowest = motion.Pose.Rise;
+            Run(motion, input, 3f, each: () => lowest = MathF.Min(lowest, motion.Pose.Rise));
+            Assert.InRange(-lowest, min, max);
+            Assert.InRange(motion.Pose.Rise, -0.02f, 0.02f);
+        }
+    }
+
+    // El motor frena en el paso; un golpe contra el muro no cuenta, y en el aire tampoco hay gas
+    [Fact]
+    public void MotorAcceleration_IsThrottleAndBrake()
+    {
+        var physics = new ShipPhysics();
+        physics.Place(Vector3.Zero, 0f, 50f, default);
+        ShipTuning tuning = VectorTuning.Values;
+        physics.BeginStep(new ShipInput { Brake = true }, false, true, tuning, ShipPhysicsSettings.Default, Dt60);
+        Assert.Equal(-45f, physics.MotorAcceleration, 1);
+        physics.BeginStep(new ShipInput { Accelerate = true }, false, true, tuning, ShipPhysicsSettings.Default, Dt60);
+        Assert.InRange(physics.MotorAcceleration, 5f, 25f);
+        physics.ApplyShipContact(default, 0.5f, 0f, false, false, 0f, 0f);
+        physics.BeginStep(default, false, true, tuning, ShipPhysicsSettings.Default, Dt60);
+        Assert.Equal(-5f, physics.MotorAcceleration, 1);
+    }
+
     // Órdenes al azar, como las da el teclado: el giro va hacia la orden a 8 por segundo
     private static IEnumerable<RideInput> RandomDrive(int seed, float seconds, float dt)
     {
         var random = new Random(seed);
-        float steer = 0f, order = 0f, ratio = 1f, left = 0f, gap = 5f;
-        bool drifting = false;
+        float steer = 0f, order = 0f, ratio = 1f, left = 0f, gap = 5f, accel = 0f, surface = 0f, landing = 0f, climb = 0f;
+        bool drifting = false, boosting = false, airborne = false;
+        int boosts = 0;
         for (float t = 0f; t < seconds; t += dt)
         {
             left -= dt;
@@ -268,10 +459,26 @@ public class RideMotionTests
                 ratio = 0.1f + 1.15f * (float)random.NextDouble();
                 drifting = random.Next(3) == 0;
                 gap = 6f * (float)random.NextDouble();
+                accel = random.Next(3) switch { 0 => -46f, 1 => 25f, _ => 0f };
+                bool boost = random.Next(4) == 0;
+                boosts += boost && !boosting ? 1 : 0;
+                boosting = boost;
+                airborne = random.Next(4) == 0;
+                climb = airborne ? -15f + 30f * (float)random.NextDouble() : 0f;
+                surface = airborne ? -14f : -14f + 45f * (float)random.NextDouble();
+                landing = random.Next(5) == 0 ? 8f * (float)random.NextDouble() : 0f;
             }
             steer += Math.Clamp(order - steer, -8f * dt, 8f * dt);
             RideInput input = Input(steer, ratio, drifting, gap);
             input.Order = order;
+            input.Acceleration = accel;
+            input.Boosting = boosting;
+            input.BoostStarts = boosts;
+            input.SurfaceAcceleration = surface;
+            input.Airborne = airborne;
+            input.ClimbSpeed = climb;
+            input.LandingSpeed = landing;
+            landing = 0f;
             yield return input;
         }
     }
@@ -317,7 +524,14 @@ public class RideMotionTests
                 float side = (k % 4) switch { 0 => 1f, 1 => -1f, 2 => 0f, _ => 1f };
                 for (int i = 0; i < fps * 3 / 4; i++)
                 {
-                    motion.Update(Input(side, 0.9f, k % 4 == 3), RideSettings.Default, 1f / fps);
+                    RideInput input = Input(side, 0.9f, k % 4 == 3);
+                    // Y el peso: freno, gas, boost en un valle y aterrizaje
+                    input.Acceleration = (k % 4) switch { 0 => -46f, 1 => 25f, _ => 0f };
+                    input.Boosting = k % 4 == 2;
+                    input.BoostStarts = (k + 2) / 4;
+                    input.SurfaceAcceleration = k % 4 == 2 ? 15f : 0f;
+                    input.LandingSpeed = k % 4 == 3 && i == 0 ? 4f : 0f;
+                    motion.Update(input, RideSettings.Default, 1f / fps);
                     if ((i + 1) % (fps / 12) == 0)
                         poses.Add(motion.Pose);
                 }
@@ -336,6 +550,8 @@ public class RideMotionTests
                 Assert.InRange((a[i].Yaw - other.Yaw) * RadToDeg, -0.5f, 0.5f);
                 Assert.InRange(a[i].Lateral - other.Lateral, -0.02f, 0.02f);
                 Assert.InRange(a[i].Rise - other.Rise, -0.02f, 0.02f);
+                Assert.InRange((a[i].Pitch - other.Pitch) * RadToDeg, -0.5f, 0.5f);
+                Assert.InRange(a[i].Back - other.Back, -0.02f, 0.02f);
             }
         }
     }
@@ -370,6 +586,113 @@ public class RideMotionTests
         Assert.InRange((motion.Pose.Roll - before.Roll) * RadToDeg, -5f, 5f);
         Run(motion, Input(1f), 4f);
         Assert.InRange(Roll(motion), 23f, 27f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Boost_AfterReset_OrChangingShip_DoesNotStartAgain(bool reset)
+    {
+        RideMotion motion = Motion("vector");
+        Run(motion, Boost(3), 0.05f);
+        if (reset)
+            motion.Reset();
+        else
+            motion.SetShip(Visual("hammer").Ride, Visual("hammer").RideExtremes);
+        float lowest = 0f;
+        Run(motion, Boost(3, false), 2f, each: () => lowest = MathF.Min(lowest, motion.Pose.Rise));
+        if (reset)
+            Assert.InRange(lowest, -0.01f, 0f);
+        Assert.InRange(motion.Pose.Back, -0.05f, 0.05f);
+    }
+
+    // Boost y freno en el mismo paso: no hay tirón
+    [Fact]
+    public void Boost_BrakedInTheSameStep_DoesNotKick()
+    {
+        RideMotion motion = Motion("vector");
+        float back = 0f;
+        Run(motion, Boost(1, false, true), 1f, each: () => back = MathF.Max(back, MathF.Abs(motion.Pose.Back)));
+        Assert.InRange(back, 0f, 0.001f);
+    }
+
+    // 3.5: subiendo levanta el morro, cayendo lo baja, con tope, y al despegar no salta
+    [Fact]
+    public void Air_NoseFollowsTheFall()
+    {
+        float Settle(float climb, float speedRatio = 1f)
+        {
+            RideMotion motion = Motion("vector");
+            RideInput input = Input(0f, speedRatio);
+            Run(motion, input, 1f);
+            float before = Pitch(motion);
+            input.Airborne = true;
+            input.SurfaceAcceleration = -14f;
+            input.ClimbSpeed = climb;
+            Run(motion, input, Dt60);
+            Assert.InRange(Pitch(motion) - before, -1.5f, 1.5f);
+            Run(motion, input, 4f);
+            return Pitch(motion);
+        }
+
+        float up = Settle(10f), level = Settle(0f), down = Settle(-10f);
+        Assert.True(up > level + 3f);
+        Assert.True(down < level - 3f);
+        Assert.Equal(Settle(-60f), Settle(-90f), 2);
+        Assert.InRange(Settle(-90f), -12f, -8f);
+    }
+
+    [Fact]
+    public void Landing_DropsTheNose()
+    {
+        RideMotion motion = Motion("hammer");
+        RideInput input = Input(0f);
+        input.LandingSpeed = 6f;
+        motion.Update(input, Calm, Dt60);
+        input.LandingSpeed = 0f;
+        float lowest = 0f;
+        Run(motion, input, 1f, each: () => lowest = MathF.Min(lowest, Pitch(motion)));
+        Assert.InRange(lowest, -11f, -2f);
+    }
+
+    // Cada ajuste a 0 quita lo suyo
+    [Fact]
+    public void SettingsAtZero_RemoveEachEffect()
+    {
+        RideMotion motion = Motion("vector");
+        RideSettings off = RideSettings.Default with { Pitch = 0f, Boost = 0f, Life = 0f, Suspension = 0f };
+        RideInput input = Boost(1);
+        input.Speed = input.TopSpeed;
+        input.SurfaceAcceleration = 20f;
+        input.LandingSpeed = 5f;
+        Run(motion, input, 0.5f, settings: off);
+        input.Boosting = false;
+        input.Acceleration = -46f;
+        Run(motion, input, 0.5f, settings: off, each: () =>
+        {
+            Assert.Equal(0f, motion.Pose.Pitch, 4);
+            Assert.Equal(0f, motion.Pose.Back, 4);
+            Assert.Equal(0f, motion.Pose.Rise, 4);
+        });
+    }
+
+    // 5.2: lo que graba el fantasma no lleva lo que vibra deprisa
+    [Fact]
+    public void SteadyRoll_HasNoTremble()
+    {
+        RideMotion motion = Motion("vector");
+        RideInput input = Boost(1);
+        input.Speed = input.TopSpeed;
+        Run(motion, input, 1f, settings: RideSettings.Default);
+        float difference = 0f, step = 0f, last = motion.SteadyRoll;
+        Run(motion, input, 1f, settings: RideSettings.Default, each: () =>
+        {
+            difference = MathF.Max(difference, MathF.Abs(motion.Pose.Roll - motion.SteadyRoll) * RadToDeg);
+            step = MathF.Max(step, MathF.Abs(motion.SteadyRoll - last) * RadToDeg);
+            last = motion.SteadyRoll;
+        });
+        Assert.InRange(difference, 0.2f, 0.8f);
+        Assert.InRange(step, 0f, 0.2f);
     }
 
     // Prueba 15: con la cantidad a 0 sale la pose de antes, sin un bit de diferencia

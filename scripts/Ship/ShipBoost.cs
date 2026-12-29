@@ -47,6 +47,9 @@ public class ShipBoost
 
 	public bool IsImpulseActive => Phase != BoostPhase.None;
 
+	// Impulsos empezados desde que existe (Reset no los cuenta)
+	public int ImpulseStarts { get; private set; }
+
 	// Impulsos acabados desde que existe (Reset no los cuenta) y cómo acabó el último: quien lo escucha compara el contador
 	// con el último que vio, así no se pierde ninguno aunque en un frame entren varios pasos
 	public int ImpulseEnds { get; private set; }
@@ -79,6 +82,7 @@ public class ShipBoost
 			return false;
 
 		Charges--;
+		ImpulseStarts++;
 		CooldownRemaining = t.Cooldown;
 		Phase = BoostPhase.Ramp;
 		ImpulseRemaining = MathF.Max(0f, t.SpeedGain);

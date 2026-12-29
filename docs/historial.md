@@ -1970,6 +1970,22 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Límite conocido: con F10 en plena curva la nave se endereza un instante (solo depuración).
 - Sin comprobar con sonda: BLADE y HAMMER en marcha, cuestas y peraltes, túnel y TIME TRIAL. `WallAirTests.Mix_DoesNotAllocate` falló en una pasada completa y suelto pasa, como el de los postes.
 
+## Movimiento en pista: etapa 2, peso (0.50.1)
+
+(spec `docs/naves-8-movimiento.md` 3.5, 3.7, 3.8, 3.9 y 5.2, rama `feature/ship-ride-motion`): hecha y validada por el usuario jugando. Solo en tu nave.
+
+- `RideMotion` suma cabeceo y avance con gas y freno, tirón y temblor del boost, vida a tope, suspensión y aterrizaje. `ShipPhysics.MotorAcceleration` da la aceleración del motor sin los golpes, y `ShipBoost.ImpulseStarts`, los arranques. En el Inspector, `RidePitch`, `RideBoost`, `RideLife` y `RideSuspension`.
+- `LandingCompression` ya no mueve el casco: queda para la cabina (hasta la etapa 3) y para `RideAmount` a 0.
+- **Se aparta de la spec o la concreta**: lo acordado en la etapa 0 (−14 en el aire, cabeceo de la suspensión suavizado 0,07 s, aceleración antes de los golpes), y además:
+  - La altura mínima no puede ir más de 8 cm por detrás al subir: solo con el suavizado de 3.9, un golpe fuerte dejaba una punta de HAMMER a 0,19 m. Ahora, 0,37 m como poco.
+  - En cabina, los chorros del retro no siguen al casco (`Spaceship.SetThrusterOffset`), para que no bailen delante de la vista.
+  - Lo del fantasma (5.2) se adelanta a esta etapa, para no guardar el temblor en los récords: `Player.ShipRotation` usa `RideMotion.SteadyRoll`, sin nada de más de 10 Hz.
+  - Junto al muro también se apaga el vaivén lateral de la vida a tope.
+- **Medido en el juego** (VECTOR): morro +4,9° al salir y −7° al frenar; el boost baja 0,16 m y avanza 0,84; en TEST HILLS, el aterrizaje fuerte hunde 0,68 m y mete el morro 8,5°, a 1,7° por paso como mucho.
+- **Trampa de los tests**: los márgenes de la sección 8 se midieron en la maqueta, con la vida a tope puesta. Sin ella, la frenada de BLADE se queda en 4,9° y no llega a los 5°.
+- Para una sonda en otro circuito: instancia `Main.tscn` y pon `Track.Definition` antes de añadirla al árbol. Vale mientras el menú no haya elegido circuito.
+- Sin comprobar con sonda: el boost cancelado con S (solo tests) y BLADE y HAMMER en marcha. El coste, en la etapa 4. `CollisionTimingTests` puede fallar si corre otra tanda a la vez; suelto pasa.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

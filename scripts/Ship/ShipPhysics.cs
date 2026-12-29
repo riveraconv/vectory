@@ -153,6 +153,10 @@ public sealed class ShipPhysics
 	// Contacto con la barrera en el último paso
 	public BarrierTouch LastBarrierTouch { get; private set; }
 
+	// Lo que ha cambiado la velocidad del motor en el último paso (m/s²): gas, freno, boost y pérdidas, sin los golpes. En el
+	// aire, 0. Solo para lo que se ve
+	public float MotorAcceleration { get; private set; }
+
 	// Del eje de la pista a cada barrera (m)
 	public float BarrierOffset => _barrierOffset;
 
@@ -232,10 +236,12 @@ public sealed class ShipPhysics
 		// En el suelo, la pendiente cambia la punta y la aceleración, y el peralte el agarre y el giro
 		// (en llano los factores son 1); en el aire, sin W/S ni agarre y con el giro reducido.
 		Recovery.Update(dt);
+		float speedBefore = Dynamics.Speed;
 		if (airborne)
 			Dynamics.StepAirborne(input, baseTuning, dt, boostGain, s.AirTurn, Recovery.Factor);
 		else
 			Dynamics.Step(input, ApplyTrackSurface(baseTuning, s), s.Drift, dt, boostGain, Boost.IsImpulseActive, Recovery.Factor);
+		MotorAcceleration = dt > 0f && !airborne ? (Dynamics.Speed - speedBefore) / dt : 0f;
 	}
 
 	// Segunda parte, con la nave ya movida: velocity es la que resulta de moverla y collided, si chocó contra algo.
