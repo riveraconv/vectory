@@ -49,6 +49,16 @@ public static class VectorShip
 			Thrusters = new ThrusterShape(new(0.75f, 0.10f, 3.20f), 1f, 0.46f, 1f, new RetroJetShape(0.40f, 0.28f, ThrusterColors.Retro), ThrusterColors.Standard),
 			// Estela: Trail_R (Puntas de las alas)
 			TrailTip = new(2.6f, -0.05f, 2.72f),
+			// Nerviosa: tiembla y no para quieta (spec docs/naves-7-idle.md, 3). Llama #36A4FF, núcleo #D9F4FF
+			Idle = new IdleProfile
+			{
+				Sway = IdleSway.Nervous,
+				LoadGain = 7f,
+				VaporStyle = VaporStyle.Puffs,
+				VaporSize = 1f,
+				Flame = new IdleFlameColors(new(0.212f, 0.643f, 1f), new(0.851f, 0.957f, 1f)),
+				HumHz = 98f
+			},
 			NoseDistance = 4f,
 			PhysicsBoxSize = new Vector3(6.8f, 1.2f, 7.2f),
 			PhysicsBoxCenter = new Vector3(0f, 0.2f, -0.4f)

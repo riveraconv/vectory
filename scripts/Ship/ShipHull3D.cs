@@ -518,14 +518,12 @@ void fragment() {
 			material.Roughness = MilitaryHullPaint.BottomRoughness;
 		}
 		// El collar de las bocas de sustentación, en el color de la panza (su hollín va en el color por vértice, que multiplica)
-		foreach (HullManifestLift mouth in _manifest.Lift)
+		StandardMaterial3D collars = MaterialOf(LiftPieces.Housing);
+		if (collars != null)
 		{
-			StandardMaterial3D material = MaterialOf(LiftPieces.Piece(mouth.Name, "Housing"));
-			if (material == null)
-				continue;
-			material.AlbedoColor = HullDecalPainter.ToColor(look.Bottom);
-			material.RoughnessTexture = null;
-			material.Roughness = MilitaryHullPaint.BottomRoughness;
+			collars.AlbedoColor = HullDecalPainter.ToColor(look.Bottom);
+			collars.RoughnessTexture = null;
+			collars.Roughness = MilitaryHullPaint.BottomRoughness;
 		}
 		foreach (KeyValuePair<string, (StandardMaterial3D Hazard, StandardMaterial3D Paint)> tip in _tips)
 		{
@@ -1228,14 +1226,11 @@ void fragment() {
 
 		// Bocas de sustentación: hollín, desgaste y metal azulado van en el color por vértice (lineal), que Godot importa
 		// pero no aplica
-		foreach (HullManifestLift mouth in manifest.Lift)
+		foreach (string name in LiftPieces.Weathered)
 		{
-			foreach (string part in LiftPieces.Weathered)
-			{
-				StandardMaterial3D material = MaterialOf(LiftPieces.Piece(mouth.Name, part));
-				if (material != null)
-					material.VertexColorUseAsAlbedo = true;
-			}
+			StandardMaterial3D material = MaterialOf(name);
+			if (material != null)
+				material.VertexColorUseAsAlbedo = true;
 		}
 
 		foreach (CockpitManifestPiece piece in manifest.Pieces.Where(p => p.Intensity.HasValue))

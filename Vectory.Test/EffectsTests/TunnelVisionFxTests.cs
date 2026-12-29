@@ -8,6 +8,8 @@ namespace Vectory.Test.EffectsTests;
 
 // Visión túnel (spec docs/efectos-9-vision-tunel.md, 10: pruebas 1–6, 9 sin las líneas, 10 y 11; las líneas, 7 y 8,
 // van en la etapa 2)
+// Misma colección que SettingsTests: las dos cambian ActiveSettings, que es estático
+[Collection("ActiveSettings")]
 public class TunnelVisionFxTests
 {
     private static readonly TunnelVisionSettings S = TunnelVisionSettings.Default;

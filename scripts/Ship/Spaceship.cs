@@ -11,6 +11,7 @@ public partial class Spaceship : Node3D
 	private EdgeFlickerMaterial _flickerMaterial;
 	private ShipHull3D _hull3D;
 	private bool _exteriorVisible = true;
+	private Transform3D _idle = Transform3D.Identity;
 	private Hull3DSettings _hullSettings = new();
 
 	// Perfil visual de la nave. Se asigna al crear el nodo; después de _Ready, con SetVisual.
@@ -67,6 +68,31 @@ public partial class Spaceship : Node3D
 	public int EdgeCount => _hull3D != null ? _hull3D.FlickerLightCount : _wireEdgeCount;
 
 	public bool HasHull3D => _hull3D != null;
+
+	// Idle (spec docs/naves-7-idle.md, 4): mueve el casco y sus llamas dentro de la nave. Las luces en pista, los focos y las
+	// manchas de los faros se quedan quietas: si se mueven a la vez que el casco, Godot rehace en cada frame qué luz toca a cada
+	// pieza y la parrilla cuesta más de 2 ms (historial).
+	public void SetIdle(in IdlePose pose)
+	{
+		_idle = new Transform3D(Basis.FromEuler(new Vector3(pose.Pitch, pose.Yaw, pose.Roll)), new Vector3(pose.Lateral, pose.Rise, 0f));
+		ApplyIdle();
+	}
+
+	private void ApplyIdle()
+	{
+		if (_meshInstance != null)
+			_meshInstance.Transform = _idle;
+		if (_hull3D != null)
+			_hull3D.Transform = _idle;
+		if (_thrusters != null)
+			_thrusters.Transform = _idle;
+	}
+
+	// Lo que flota el casco dentro de la nave
+	public Transform3D IdleTransform => _idle;
+
+	// El casco tal como está dibujado, en el mundo: la nave más su idle
+	public Transform3D DrawnTransform => GlobalTransform * _idle;
 
 	public override void _Ready()
 	{
@@ -218,6 +244,9 @@ public partial class Spaceship : Node3D
 		_hull3D?.SetDamage(level, timeTrial);
 	}
 
+	// Bocas de sustentación del casco 3D actual (spec docs/naves-7-idle.md, 2.3); null sin casco 3D
+	public System.Collections.Generic.IReadOnlyList<HullManifestLift> LiftMouths => _hull3D?.Manifest?.Lift;
+
 	// Silueta para la sombra de contacto (spec docs/circuito-luz-naves.md, 4) y la carpeta de su imagen; sin casco 3D, null
 	public HullManifestShadow ShadowShape => _hull3D?.Manifest?.Shadow;
 	public string ShadowFolder => _hull3D?.Profile.ManifestPath.GetBaseDir();
@@ -279,6 +308,7 @@ public partial class Spaceship : Node3D
 			if (_lightSettings != null)
 				_hull3D.EnableLights(_lightSettings, _thrusters);
 		}
+		ApplyIdle();
 		if (_lightSettings != null)
 			RebuildWorldLights();
 		_hull3D?.SetDamageShape(Visual.SmokeFoci, Visual.CollisionHalfWidth, Visual.CollisionFront, Visual.CollisionBack);

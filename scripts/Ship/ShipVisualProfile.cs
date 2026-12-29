@@ -142,6 +142,9 @@ public sealed record ShipVisualProfile
 	// casco 3D (una prueba lo compara); la izquierda, con x cambiada de signo (Trail_L)
 	public required Vector3 TrailTip { get; init; }
 
+	// Cómo flota parada o casi parada (spec docs/naves-7-idle.md, 3). Sin ficha propia, la de una nave nueva.
+	public IdleProfile Idle { get; init; } = IdleProfile.Default;
+
 	// Distancia del origen de la nave a la punta del morro (colocación en la parrilla)
 	public required float NoseDistance { get; init; }
 

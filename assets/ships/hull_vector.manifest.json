@@ -314,13 +314,13 @@
       ]
     },
     {
-      "name": "Lift_FL_Housing"
+      "name": "Lift_Housing"
     },
     {
-      "name": "Lift_FL_Bell"
+      "name": "Lift_Bell"
     },
     {
-      "name": "Lift_FL_Inner"
+      "name": "Lift_Inner"
     },
     {
       "name": "Lift_FL_Glow",
@@ -333,15 +333,6 @@
       ]
     },
     {
-      "name": "Lift_FR_Housing"
-    },
-    {
-      "name": "Lift_FR_Bell"
-    },
-    {
-      "name": "Lift_FR_Inner"
-    },
-    {
       "name": "Lift_FR_Glow",
       "emission": "#D9F4FF",
       "intensity": 0.01,
@@ -352,15 +343,6 @@
       ]
     },
     {
-      "name": "Lift_RL_Housing"
-    },
-    {
-      "name": "Lift_RL_Bell"
-    },
-    {
-      "name": "Lift_RL_Inner"
-    },
-    {
       "name": "Lift_RL_Glow",
       "emission": "#D9F4FF",
       "intensity": 0.01,
@@ -369,15 +351,6 @@
         -0.0185,
         1.55
       ]
-    },
-    {
-      "name": "Lift_RR_Housing"
-    },
-    {
-      "name": "Lift_RR_Bell"
-    },
-    {
-      "name": "Lift_RR_Inner"
     },
     {
       "name": "Lift_RR_Glow",
@@ -651,6 +624,9 @@
     "Lift_FR_Glow",
     "Lift_RL_Glow",
     "Lift_RR_Glow",
+    "Lift_Housing",
+    "Lift_Bell",
+    "Lift_Inner",
     "Pod_L_M_Dark_NoShadow",
     "Pod_R_M_Dark_NoShadow"
   ],

@@ -77,7 +77,7 @@ public partial class ContactShadows : Node3D
 			slot.Node.SetInstanceShaderParameter(SnOpacity, opacity);
 		}
 
-		Transform3D hull = ship.GlobalTransform;
+		Transform3D hull = ship.DrawnTransform;
 		FramePoint frame = surface.Frame;
 		Vector3 normal = G(frame.Normal);
 		Vector3 forward = -hull.Basis.Z;

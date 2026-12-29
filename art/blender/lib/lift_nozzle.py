@@ -2,8 +2,9 @@
 # hull_<nave>.py y los cascos que vengan: cada casco pasa sus materiales y remates (Style) y su lista de bocas (Mouth),
 # de 2 a 8. Aquí no hay nada propio de ninguna nave.
 #
-# Por boca salen cuatro piezas: Lift_<XX>_Housing (faldón, collar, pared de la ranura y álabes), _Bell (campana, nervios
-# y tornillos), _Inner (fondo de la ranura) y _Glow (garganta). El desgaste, el hollín y el metal azulado van en el color
+# Salen tres piezas con todas las bocas juntas, Lift_Housing (faldones, collares, pared de la ranura y álabes), Lift_Bell
+# (campanas, nervios y tornillos) y Lift_Inner (fondo de las ranuras), y una por boca, Lift_<XX>_Glow (garganta). Juntas
+# porque cada pieza suelta cuesta en Godot, más aún si la nave se mueve (historial, idle etapa 2). El desgaste, el hollín y el metal azulado van en el color
 # por vértice (COLOR_0), que multiplica la textura del casco: así no hacen falta texturas nuevas.
 #
 # La piel del casco es continua: se le abre un hueco debajo del collar (open_hull), que lo tapa.
@@ -23,7 +24,7 @@ from . import lamps
 SEGMENTS = 64
 MIN_MOUTHS, MAX_MOUTHS = 2, 8
 TRIANGLE_LIMIT = 5000
-PARTS = ("Housing", "Bell", "Inner", "Glow")
+SHARED = ("Housing", "Bell", "Inner")
 LIGHT_KIND = "lift"
 GLOW_K = 0.01          # garganta en reposo: apagada
 DIRECTION = (0.0, -1.0, 0.0)
@@ -96,7 +97,7 @@ def pairs(r, rows):
 # ---------- Contrato con Godot ----------
 
 def piece_names(mouths):
-    return [m.name(part) for m in mouths for part in PARTS]
+    return [f"Lift_{part}" for part in SHARED] + [m.name("Glow") for m in mouths]
 
 
 def light_types(mouths):
@@ -725,6 +726,7 @@ def build(builder, style, mouths, skins, overlays, emissive):
     bell = _tinted(style.bell, "M_LiftBell")
     inner = io.material("M_LiftInner", base=io.hex_color(0x070708), metallic=0.1, roughness=0.9)
     report = []
+    shared = {part: ColorSoup() for part in SHARED}
     for m in mouths:
         rows, footprint, tall, aft = _skirt_rows(m, skin, all_tris)
         top = m.y + max(m.skirt + 0.03, 0.45 * m.r)
@@ -748,11 +750,21 @@ def build(builder, style, mouths, skins, overlays, emissive):
             repeat = {"Housing": style.housing_repeat, "Bell": style.bell_repeat}.get(part, 1.0)
             soup.positions = [g._scale(p, m.r) for p in soup.positions]
             soup.uvs = [(u * repeat, v * repeat) for u, v in soup.uvs]
-            builder.add(soup, material, matrix, m.name(part), part == "Glow", "Lift")
+            if part == "Glow":
+                builder.add(soup, material, matrix, m.name(part), True, "Lift")
+            else:
+                joined = shared[part]
+                joined.positions += [(x + m.x, y + m.y, z + m.z) for x, y, z in soup.positions]
+                joined.normals += soup.normals
+                joined.uvs += soup.uvs
+                joined.colors += getattr(soup, "colors", [])
             count += soup.triangles
         if count > TRIANGLE_LIMIT:
             raise RuntimeError(f"Lift_{m.tag}: {count} triángulos, más de {TRIANGLE_LIMIT}")
         report.append((m.tag, count, clearance, tall, aft))
+    # Sin sombra propia: van dentro de la silueta del casco
+    for part, material in (("Housing", housing), ("Bell", bell), ("Inner", inner)):
+        builder.add(shared[part], material, None, f"Lift_{part}", True, "Lift")
     for tag, count, clearance, tall, aft in report:
         print(f"[Hull] Lift_{tag}: {count} triángulos · hueco sobre la garganta {clearance * 100:.1f} cm"
               f" · faldón {tall * 100:.1f} cm, carenado {aft:.1f}")

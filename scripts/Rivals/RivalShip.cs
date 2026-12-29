@@ -30,6 +30,10 @@ public partial class RivalShip : Node3D
 	private readonly ShipAttitude _attitude = new();
 	private readonly System.Random _flickerRandom = new();
 	private Spaceship _ship;
+	// Idle (spec docs/naves-7-idle.md): se calcula en cada frame y mueve el casco dentro de la nave, que coloca la física
+	private IdleMotion _idle;
+	private LiftState _lift;
+	private IdlePose _shownIdle;
 	private RivalSonicCone _cone;
 	private RivalCar _car;
 	private RaceSession _race;
@@ -53,7 +57,7 @@ public partial class RivalShip : Node3D
 	public Player Listener { get; set; }
 
 	// La nave que se ve, con su inclinación (de ahí nacen las chispas del derrape)
-	public Transform3D HullTransform => _ship.GlobalTransform;
+	public Transform3D HullTransform => _ship.DrawnTransform;
 	public Spaceship Hull => _ship;
 
 	// Depuración (spec docs/rivales-3-contacto.md, 9): estado de la trazada clara y pasillo encima de cada rival. Lo
@@ -149,6 +153,9 @@ public partial class RivalShip : Node3D
 		if (definition.Visual.Hull3D != null)
 			_ship.SetHullPaint(definition.Visual.Hull3D.Style, _car.Entry.PaintIndex);
 		AddChild(_ship);
+		int number = _car.Entry.Number;
+		_idle = new IdleMotion(definition.Visual.Idle, number, new System.Random(IdleMotion.SeedFor(number)));
+		_lift = new LiftState(_ship.LiftMouths, new System.Random(IdleMotion.SeedFor(number, 1)));
 		_cone = new RivalSonicCone { Name = "SonicCone" };
 		_cone.Setup(definition.Visual, _look.Cone, -Circuit.Track.ShipHover);
 		_ship.AddChild(_cone);
@@ -179,6 +186,8 @@ public partial class RivalShip : Node3D
 			_ship.ResetThrusters();
 			_ship.ResetTrails();
 			_cone.ResetState();
+			_idle.Reset();
+			_lift.Reset();
 			SettleOnSurface();
 			_sound.ResetDrive();
 		}
@@ -242,6 +251,7 @@ public partial class RivalShip : Node3D
 	{
 		float dt = (float)delta;
 		_time += dt;
+		UpdateIdle(dt);
 		ShipPhysics physics = _car.Physics;
 		if (_ship.HasHull3D && physics.HasSurface)
 		{
@@ -392,6 +402,22 @@ public partial class RivalShip : Node3D
 		Rotation = new Vector3(_attitude.Pitch, _car.Dynamics.Yaw, _attitude.Roll);
 		_ship.Rotation = new Vector3(0f, 0f, _bank.Angle);
 		_ship.Position = new Vector3(0f, KerbShake.Hull(_kerbHit, _kerbTime, _kerbAmplitude), 0f);
+	}
+
+	// Idle en cada frame, con los ajustes de tu nave. Con la pausa no avanza. Mover el casco cuesta: solo se escribe cuando el
+	// cambio llega a verse desde la cámara; en marcha, a 0, nada.
+	private void UpdateIdle(float dt)
+	{
+		IdleSettings settings = Listener != null ? Listener.BuildIdleSettings() : IdleSettings.Default;
+		float kmh = _car.Dynamics.RealSpeed * KmhPerMs;
+		_idle.Update(kmh, _damageLevel, settings, dt);
+		_lift.Update(_idle, kmh, _damageLevel, settings, dt);
+		Camera3D camera = GetViewport().GetCamera3D();
+		float distance = camera != null ? camera.GlobalPosition.DistanceTo(GlobalPosition) : 0f;
+		if (!IdlePose.IsVisibleChange(_shownIdle, _idle.Pose, distance))
+			return;
+		_shownIdle = _idle.Pose;
+		_ship.SetIdle(_shownIdle);
 	}
 
 	// Contacto con el piano de este paso (spec docs/circuito-suelo-pianos-barrera.md, 8.3): su casco vibra; lo pone Main

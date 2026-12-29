@@ -69,6 +69,17 @@ public static class HammerShip
 			Thrusters = new ThrusterShape(new(0.45f, 0.20f, 3.00f), 0.79f, 1f, 1f, new RetroJetShape(0.72f, 0.72f, ThrusterColors.RetroIndustrial), ThrusterColors.Industrial),
 			// Estela: Trail_R (Puntas caídas del canard, por delante)
 			TrailTip = new(2.5f, -0.5f, -2.2f),
+			// Pesada: se hunde despacio y la levantan (spec docs/naves-7-idle.md, 3). Llama #FF7A1E, núcleo #FFE6B8
+			Idle = new IdleProfile
+			{
+				Sway = IdleSway.Heavy,
+				SinkCycle = true,
+				LoadGain = 5f,
+				VaporStyle = VaporStyle.Lift,
+				VaporSize = 1.55f,
+				Flame = new IdleFlameColors(new(1f, 0.478f, 0.118f), new(1f, 0.902f, 0.722f)),
+				HumHz = 55f
+			},
 			NoseDistance = 3.6f,
 			PhysicsBoxSize = new Vector3(5f, 1.4f, 6.6f),
 			PhysicsBoxCenter = new Vector3(0f, 0.2f, -0.3f)

@@ -1899,6 +1899,21 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Trampa**: el hollín y el metal azulado van en el color por vértice (`COLOR_0`). Godot lo importa pero no lo aplica: hay que poner `VertexColorUseAsAlbedo` al cargar (`ShipHull3D.ApplyManifest`). Sin eso la boca sale de metal liso y parece correcta.
 - Trampa: para sacar otra nave en una sonda, F10 (`lastShipDesignId` no vale si se arranca `Main.tscn` directamente).
 
+## Idle de las naves: etapa 2, movimiento (0.49.0)
+
+(spec `docs/naves-7-idle.md` 3 y 4, rama `feature/ship-idle`): hecha y validada por el usuario jugando.
+
+- `IdleProfile` (ficha de cada nave), `IdleMotion` (vaivén, correcciones y tirones, daño, apagado de 40 a 140 km/h) y `LiftState` (estado de cada boca, listo para las etapas 3 y 4; aún no se dibuja). Ajustes en el Inspector de `Player`, grupo «Idle»; los rivales leen los de tu nave.
+- **Se aparta de la spec (4.1)**: el idle no se suma a la pose de la nave, mueve dentro de ella el casco, el wireframe y las llamas (`Spaceship.SetIdle`). Los focos, las luces en pista, las manchas de los faros y las estelas se quedan quietos. Quien necesite el casco dibujado usa `DrawnTransform` / `HullTransform`; lo que cuelgue de `Spaceship` y deba flotar, `IdleTransform` (el petardeo). El fantasma graba la pose sin idle.
+- Los rivales solo escriben la pose cuando el cambio llega a verse desde la cámara (`IdlePose.IsVisibleChange`).
+- Bocas: collares, campanas y fondos van juntos en 3 piezas por nave (`Lift_Housing`, `Lift_Bell`, `Lift_Inner`), sin sombra propia; suelta solo queda la garganta de cada boca (`Lift_XX_Glow`).
+- De la maqueta y no puesto, porque la spec no lo dice: el empujón extra de BLADE al corregirse, el morro que baja con el daño y el tirón que además ladea.
+- Lateral de BLADE, hasta 6,5 cm: es lo que da la fórmula, aunque pase de los ±5 cm.
+- **Coste** (parrilla parada, 8 naves, 1600 × 900, idle encendido frente a apagado, bloques de 0,4 s en ABBA): `n2`, +0,40 ms en persecución y +0,72 en cabina; `d2`, +0,44 y +0,19. Las bocas, menos de 0,1 ms. El límite de +0,8 es de toda la spec: de noche en cabina casi no queda sitio para las etapas 3 y 4.
+- **Trampa**: mover la nave entera costaba de +2,3 a +2,6 ms en persecución. Con las luces y los decals quietos se iba buena parte, y sin mover el casco, casi todo: es CPU, no GPU; la explicación más probable es que Godot rehace qué luz toca a cada pieza. Cada pieza suelta del casco y cada luz que se mueve cuenta.
+- Tests: `SettingsTests` y `TunnelVisionFxTests` van en la misma colección, porque las dos cambian `ActiveSettings`, que es estático, y en paralelo fallaban a ratos. `LightPostLightsTests.Update_DoesNotAllocate` falló en 2 de 4 pasadas completas y suelto pasa; causa sin confirmar, sin tocar.
+- Sin comprobar con sonda: TIME TRIAL.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

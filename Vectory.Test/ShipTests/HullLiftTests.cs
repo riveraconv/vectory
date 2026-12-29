@@ -79,7 +79,7 @@ public class HullLiftTests
         HullManifest m = Of(ship);
         foreach (HullManifestLift mouth in m.Lift)
         {
-            string glow = LiftPieces.Piece(mouth.Name, "Glow");
+            string glow = LiftPieces.GlowOf(mouth.Name);
             HullManifestLight light = Assert.Single(m.Lights, l => l.Name == glow);
             Assert.Equal(ShipLightType.Lift, ShipLightTypes.Parse(light.Type));
             Assert.Null(light.Halo);
@@ -100,7 +100,7 @@ public class HullLiftTests
         string mouths = string.Join(",", Enumerable.Range(0, count).Select(i => $"{{\"name\":\"Lift_{i}\",\"position\":[0,-0.1,{i}],\"r\":0.1,\"slotRadius\":0.124}}"));
         HullManifest m = HullManifest.Parse($"{{\"lift\":[{mouths}]}}")!;
         string[] pieces = LiftPieces.Of(m).ToArray();
-        Assert.Equal(count * 4, pieces.Distinct().Count());
+        Assert.Equal(count == 0 ? 0 : count + 3, pieces.Distinct().Count());
         Assert.Equal(count, LiftPieces.EmptiesOf(m).Count());
         Assert.Empty(m.MissingLift(pieces));
         Assert.Equal(count == 0 ? 0 : 1, m.MissingLift(pieces.Skip(1)).Count());

@@ -292,16 +292,21 @@ public static class HullPieces
 // son y cómo se llaman lo dice la lista "lift" de su manifiesto, así que una nave nueva no necesita código
 public static class LiftPieces
 {
-	public static readonly string[] Parts = { "Housing", "Bell", "Inner", "Glow" };
+	// Las de todas las bocas juntas: collares, campanas y fondos de las ranuras. Sueltas, cada una costaba al moverse la nave
+	public const string Housing = "Lift_Housing";
+	public const string Bell = "Lift_Bell";
+	public const string Inner = "Lift_Inner";
+	public static readonly string[] Shared = { Housing, Bell, Inner };
 	// Las que llevan color por vértice
-	public static readonly string[] Weathered = { "Housing", "Bell" };
+	public static readonly string[] Weathered = { Housing, Bell };
 
-	public static string Piece(string mouth, string part) => $"{mouth}_{part}";
+	// La garganta de una boca
+	public static string GlowOf(string mouth) => $"{mouth}_Glow";
 
 	public static string PointOf(string mouth) => $"{mouth}_Point";
 
 	public static IEnumerable<string> Of(HullManifest manifest) =>
-		manifest.Lift.SelectMany(m => Parts.Select(p => Piece(m.Name, p)));
+		manifest.Lift.Count == 0 ? Enumerable.Empty<string>() : Shared.Concat(manifest.Lift.Select(m => GlowOf(m.Name)));
 
 	public static IEnumerable<string> EmptiesOf(HullManifest manifest) => manifest.Lift.Select(m => PointOf(m.Name));
 }

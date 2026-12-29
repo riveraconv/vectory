@@ -70,6 +70,17 @@ public static class BladeShip
 			Thrusters = new ThrusterShape(new(0.60f, 0.08f, 3.30f), 0.67f, 0.35f, 0.85f, new RetroJetShape(0.42f, 0.15f, ThrusterColors.Retro), ThrusterColors.Standard),
 			// Estela: Trail_R (Puntas traseras en flecha)
 			TrailTip = new(1.6f, 0f, 3.6f),
+			// Casi quieta, con microcorrecciones (spec docs/naves-7-idle.md, 3). Llama #7DFFB0, núcleo #EFFFF4
+			Idle = new IdleProfile
+			{
+				Sway = IdleSway.Still,
+				Corrections = true,
+				LoadGain = 14f,
+				VaporStyle = VaporStyle.Correction,
+				VaporSize = 0.75f,
+				Flame = new IdleFlameColors(new(0.490f, 1f, 0.690f), new(0.937f, 1f, 0.957f)),
+				HumHz = 147f
+			},
 			NoseDistance = 5.2f,
 			PhysicsBoxSize = new Vector3(3.2f, 0.62f, 8.8f),
 			PhysicsBoxCenter = new Vector3(0f, 0.17f, -0.8f)

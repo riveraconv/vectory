@@ -53,6 +53,8 @@ public partial class Cockpit : Node3D
 	private Vector2 _vibration;
 	private float _push;
 	private float _fovExtra;
+	private Vector3 _idleOffset;     // idle de la nave (spec docs/naves-7-idle.md, 4.7): la parte que se nota dentro
+	private Vector3 _idleRotation;
 	private AirLinesView _airLines;
 
 	public override void _Ready()
@@ -120,12 +122,27 @@ public partial class Cockpit : Node3D
 		ApplyCamera();
 	}
 
+	// Idle de la nave: desplazamiento (m) y giro (rad) de la vista, encima de lo demás. Va en cada frame, no en cada paso.
+	public void SetIdle(Vector3 offset, Vector3 rotation)
+	{
+		if (offset == _idleOffset && rotation == _idleRotation)
+			return;
+		_idleOffset = offset;
+		_idleRotation = rotation;
+		PlaceCamera();
+	}
+
 	private void ApplyCamera()
 	{
-		Vector2 offset = _shakeOffset + _vibration;
-		Camera.Position = CameraPosition + new Vector3(offset.X, offset.Y, _push);
-		Camera.Rotation = new Vector3(Pitch, 0f, _shakeRoll + _bank);
+		PlaceCamera();
 		Camera.Fov = BaseFov + _fovExtra;
+	}
+
+	private void PlaceCamera()
+	{
+		Vector2 offset = _shakeOffset + _vibration;
+		Camera.Position = CameraPosition + new Vector3(offset.X, offset.Y, _push) + _idleOffset;
+		Camera.Rotation = new Vector3(Pitch, 0f, _shakeRoll + _bank) + _idleRotation;
 	}
 
 	// Líneas de aire del rebufo (spec docs/rivales-4-personalidades.md, 4.2): solo en la vista de cabina

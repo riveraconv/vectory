@@ -92,8 +92,8 @@ public partial class AfterfireView : Node
 	}
 
 	// Lo de este frame. chase: cámara de persecución (en cabina no se ve nada); floorY: la pista bajo la nave, en los ejes
-	// del cuerpo (también en las crestas)
-	public void Show(AfterfireFx fx, bool chase, float floorY)
+	// del cuerpo (también en las crestas); idle: lo que flota el casco dentro de la nave (spec docs/naves-7-idle.md, 4)
+	public void Show(AfterfireFx fx, bool chase, float floorY, in Transform3D idle)
 	{
 		AfterfireSettings s = fx.Settings;
 		for (int i = 0; i < AfterfireFx.Max; i++)
@@ -116,7 +116,7 @@ public partial class AfterfireView : Node
 				bm.SetShaderParameter(SnDeform, s.BallDeform);
 				bm.SetShaderParameter(SnGlow, new Vector2(s.BallGlow, s.BallGlowBase));
 				float r = AfterfireFx.BallRadius(b, s);
-				_balls[i].Position = new Vector3(x, _nozzle.Y, _nozzle.Z + s.BallBehind);
+				_balls[i].Position = idle * new Vector3(x, _nozzle.Y, _nozzle.Z + s.BallBehind);
 				_balls[i].Scale = new Vector3(r, r, r);
 			}
 
@@ -125,7 +125,7 @@ public partial class AfterfireView : Node
 			if (flash > 0f)
 			{
 				_flashMaterials[i].SetShaderParameter(SnSide, AfterfireFx.FlashSide(b, s));
-				_flashes[i].Position = new Vector3(x, _nozzle.Y, _nozzle.Z + s.FlashBehind);
+				_flashes[i].Position = idle * new Vector3(x, _nozzle.Y, _nozzle.Z + s.FlashBehind);
 			}
 
 			float reflection = on ? AfterfireFx.ReflectionIntensity(b, s) : 0f;

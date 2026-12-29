@@ -16,6 +16,8 @@ using Xunit;
 namespace Vectory.Test.GameTests;
 
 // SETTINGS (spec docs/settings.md, 10, pruebas 1–11; la 10, PARTICLES en LOW con el túnel, en TunnelVisionFxTests)
+// Misma colección que TunnelVisionFxTests: las dos cambian ActiveSettings, que es estático, y en paralelo se pisaban
+[Collection("ActiveSettings")]
 public class SettingsTests
 {
 	// 1

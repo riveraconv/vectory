@@ -293,6 +293,21 @@ public partial class Player : CharacterBody3D, IContactShip
 		};
 	}
 
+	[ExportGroup("Idle")]   // nave parada o casi parada (spec docs/naves-7-idle.md, 4); también la de los rivales
+	[Export] public float IdleFadeStart = IdleSettings.Default.FadeStart;   // km/h: el movimiento, entero hasta aquí...
+	[Export] public float IdleFadeEnd = IdleSettings.Default.FadeEnd;       // ...y apagado desde aquí
+	[Export(PropertyHint.Range, "0,1,0.01")] public float IdleAmount = IdleSettings.Default.Amount;   // 0 = naves quietas; vale en plena carrera
+	[Export(PropertyHint.Range, "0,1,0.01")] public float IdleCockpitShare = 0.35f;   // parte que se nota en cabina (× COCKPIT SHAKE)
+
+	public IdleSettings BuildIdleSettings()
+	{
+		IdleSettings settings = IdleSettings.Default;
+		settings.FadeStart = IdleFadeStart;
+		settings.FadeEnd = IdleFadeEnd;
+		settings.Amount = IdleAmount;
+		return settings;
+	}
+
 	[ExportGroup("Toberas")]   // llama de las toberas (spec docs/efectos-6-toberas.md, 10); también la de los rivales
 	[Export] public float ThrusterBrightness = ThrusterDefaults.Brightness;       // ajuste a ojo con el glow
 	[Export] public float ThrusterPowerRise = ThrusterDefaults.PowerRise;         // s
@@ -911,7 +926,7 @@ public partial class Player : CharacterBody3D, IContactShip
 			if (gi.Nozzles > 1)
 				_afterfire.Spawn(0.9f, 1, low);
 		}
-		_afterfireView?.Show(_afterfire, View == CameraView.Chase, AfterfireFloor());
+		_afterfireView?.Show(_afterfire, View == CameraView.Chase, AfterfireFloor(), _ship.IdleTransform);
 	}
 
 	// La pista bajo la nave en los ejes del cuerpo: a la altura de vuelo, o más abajo en las crestas
@@ -1090,6 +1105,10 @@ public partial class Player : CharacterBody3D, IContactShip
 	private float _kerbAmplitude;
 	private float _kerbTime;
 	private Spaceship _ship;
+	// Idle (spec docs/naves-7-idle.md): se calcula en cada frame y mueve el casco dentro de la nave, que coloca la física
+	private IdleMotion _idle;
+	private LiftState _lift;
+	private IdlePose _shownIdle;
 	private Cockpit _cockpit;
 	private ChaseCamera _chaseCam;
 	private RaceSession _race;
@@ -1202,7 +1221,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Visión túnel en pantalla (capa 1), que lleva también la viñeta y el grano de la atmósfera
 	public TunnelVisionView TunnelView => _tunnelView;
 
-	// Rotación de la nave visible en el mundo (rumbo + inclinación al girar): la graba el fantasma
+	// Rotación de la nave en el mundo (rumbo + inclinación al girar), sin el idle, que va dentro de ella: la graba el fantasma
 	public Quaternion ShipRotation => _ship.GlobalBasis.GetRotationQuaternion();
 
 	// Hacia dónde apunta el morro, en planta (X, Z del mundo): el frente del radar y el minimapa
@@ -1250,7 +1269,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	public DriftContactShape DriftContact => ExteriorVisual.DriftContact;
 
 	// La nave que se ve en el mundo, con su inclinación y su cabeceo (de ahí nacen las chispas del derrape)
-	public Transform3D HullTransform => _ship.GlobalTransform;
+	public Transform3D HullTransform => _ship.DrawnTransform;
 	public Spaceship Hull => _ship;
 
 	// Distancia sobre el eje de la pista desde la meta (m), la de la superficie bajo la nave
@@ -1292,6 +1311,8 @@ public partial class Player : CharacterBody3D, IContactShip
 		// La pintura aún no decide el color de la estela (spec docs/efectos-7-estelas.md, 7)
 		_ship.EnableTrails(BuildTrailSettings(), WingTrailPalette.For(Definition.Id, -1));
 		AddChild(_ship);
+		_idle = new IdleMotion(Definition.Visual.Idle, Id, new System.Random(IdleMotion.SeedFor(Id)));
+		_lift = BuildLift();
 
 		_cockpit = new Cockpit { Name = "Cockpit", Visual = Definition.Visual, Settings3D = BuildCockpit3DSettings() };
 		AddChild(_cockpit);
@@ -1400,6 +1421,8 @@ public partial class Player : CharacterBody3D, IContactShip
 		if (visual == _ship.Visual)
 			return;
 		_ship.SetVisual(visual);
+		_idle.SetProfile(visual.Idle);
+		_lift = BuildLift();
 		_cockpit.SetVisual(visual);
 		_ship.SetNoseCopy(_cockpit.NoseCopy);
 		_sonicConeView.SetShip(visual);
@@ -1442,6 +1465,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	public void Launch(float speed)
 	{
 		Dynamics.Reset(Dynamics.Yaw, speed);
+		_idle.CarryOver();
 	}
 
 	// Coloca la nave en una posición y orientación (yaw en radianes), parada o avanzando ya a initialSpeed m/s.
@@ -1486,10 +1510,15 @@ public partial class Player : CharacterBody3D, IContactShip
 		_chaseCam.Snap(GlobalPosition, Dynamics.Yaw, SpeedFactor(), CameraSettings(), SurfaceUp());
 	}
 
+	// Las bocas del casco actual, con su propio azar
+	private LiftState BuildLift() => new(_ship.LiftMouths, new System.Random(IdleMotion.SeedFor(Id, 1)));
+
 	// Con la nave ya en el suelo (ShipPhysics): sin compresión y con la orientación de la superficie al momento
 	private void SettleOnSurface()
 	{
 		_compression.Reset();
+		_idle.Reset();
+		_lift.Reset();
 		if (_physics.HasSurface)
 		{
 			ShipAttitude.SurfaceAngles(_physics.Surface.Frame.Normal, Dynamics.Yaw, out float pitch, out float roll);
@@ -1566,6 +1595,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
+		UpdateIdle(dt);
 		_cockpit.UpdateHud(BuildCockpitHudInput(), new CockpitLightSettings
 		{
 			BoostTint = CockpitBoostTintIntensity,
@@ -1751,6 +1781,22 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.Rotation = new Vector3(0f, 0f, bank);
 		_ship.Position = new Vector3(0f, kerb - drop, 0f);
 		_cockpit.Position = new Vector3(0f, -drop, 0f);
+	}
+
+	// Idle en cada frame, para que se vea suave a más de 60 Hz. Con la pausa no avanza. En marcha, a 0, no escribe nada.
+	private void UpdateIdle(float dt)
+	{
+		IdleSettings settings = BuildIdleSettings();
+		float kmh = Dynamics.RealSpeed * KmhPerMs;
+		int damage = CockpitDamageEnabled ? _damageLevel : 0;
+		_idle.Update(kmh, damage, settings, dt);
+		_lift.Update(_idle, kmh, damage, settings, dt);
+		if (_idle.Pose == _shownIdle)
+			return;
+		_shownIdle = _idle.Pose;
+		_ship.SetIdle(_shownIdle);
+		IdlePose cockpit = _shownIdle * (IdleCockpitShare * ActiveSettings.CockpitShake);
+		_cockpit.SetIdle(new Vector3(cockpit.Lateral, cockpit.Rise, 0f), new Vector3(cockpit.Pitch, cockpit.Yaw, cockpit.Roll));
 	}
 
 	// Contacto con el piano de este paso (0–1) y la amplitud de su vibración en m (Track.KerbShakeAmplitude)
