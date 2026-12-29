@@ -23,6 +23,8 @@ public partial class RivalSonicCone : MeshInstance3D
 	private float _boost;
 	private float _shownOpacity = float.NaN;
 	private float _shownFlow = float.NaN;
+	private float _floorY;
+	private float _shownFloor = float.NaN;
 	private float _shownMix = float.NaN;
 	private Vector2 _shownNear = new(float.NaN, 0f);
 
@@ -34,7 +36,7 @@ public partial class RivalSonicCone : MeshInstance3D
 		CastShadow = ShadowCastingSetting.Off;
 		Mesh = SonicConeView.BuildChaseMesh(visual);
 		_material = new ShaderMaterial { Shader = SonicConeView.SharedShader };
-		_material.SetShaderParameter(SnFloor, floorY);
+		_floorY = floorY;
 		MaterialOverride = _material;
 	}
 
@@ -66,6 +68,13 @@ public partial class RivalSonicCone : MeshInstance3D
 		{
 			_shownFlow = _state.Flow;
 			_material.SetShaderParameter(SnFlow, _shownFlow);
+		}
+		// El casco sube y baja en marcha: la pista queda más lejos o más cerca
+		float floor = _floorY - GetParentNode3D().Position.Y;
+		if (!(Mathf.Abs(floor - _shownFloor) < SonicConeView.FloorEpsilon))
+		{
+			_shownFloor = floor;
+			_material.SetShaderParameter(SnFloor, floor);
 		}
 		var near = new Vector2(_settings.RivalFadeFrom, _settings.RivalFadeFull);
 		if (near != _shownNear)

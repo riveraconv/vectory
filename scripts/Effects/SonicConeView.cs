@@ -28,6 +28,7 @@ public partial class SonicConeView : Node
 	private const float Flatten = 0.72f;
 	private const float TopRadius = 0.8f;   // arriba del todo, la campana de persecución va más pegada a la nave
 	private const int Segments = 72;
+	public const float FloorEpsilon = 0.02f;   // m: por menos no se reescribe la altura del suelo
 
 	// Un solo shader para el jugador y los rivales
 	private static Shader _sharedShader;
@@ -105,6 +106,8 @@ void fragment() {
 	private float _shownCockpit = float.NaN;
 	private float _shownChase = float.NaN;
 	private float _shownFlow = float.NaN;
+	private float _floorY;
+	private float _shownFloor = float.NaN;
 	private float _shownMix = float.NaN;
 
 	// Monta las dos mallas. floorY: el suelo en los ejes de la nave.
@@ -116,7 +119,7 @@ void fragment() {
 		_cockpitMaterial.SetShaderParameter(SnInside, 1f);
 		_chaseMaterial = new ShaderMaterial { Shader = shader };
 		_chaseMaterial.SetShaderParameter(SnInside, 0f);
-		_chaseMaterial.SetShaderParameter(SnFloor, floorY);
+		_floorY = floorY;
 		_cockpitCone = Build("SonicConeCockpit", BuildMesh(CockpitProfile(), 1f, 1f), _cockpitMaterial);
 		_chaseCone = Build("SonicConeChase", null, _chaseMaterial);
 		cockpitCamera.AddChild(_cockpitCone);
@@ -159,6 +162,13 @@ void fragment() {
 			_chaseMaterial.SetShaderParameter(SnOpacity, frame.ChaseOpacity);
 		if (frame.CockpitOpacity <= 0f && frame.ChaseOpacity <= 0f)
 			return;   // sin verse, el resto da igual: se pone al día cuando vuelva
+		// El casco sube y baja en marcha: la pista queda más lejos o más cerca
+		float floor = _floorY - _chaseCone.GetParentNode3D().Position.Y;
+		if (!(Mathf.Abs(floor - _shownFloor) < FloorEpsilon))
+		{
+			_shownFloor = floor;
+			_chaseMaterial.SetShaderParameter(SnFloor, floor);
+		}
 		if (Changed(frame.Flow, ref _shownFlow))
 		{
 			_cockpitMaterial.SetShaderParameter(SnFlow, frame.Flow);

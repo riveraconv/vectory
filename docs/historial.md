@@ -2002,6 +2002,18 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Trampa de las sondas: al chocar, la nave gira de golpe y la cámara, medida en sus ejes, salta varios metros. Pasa igual con `ChaseLife` a 0: no es la cámara. El piloto tarda unos 19 s en llegar al salto de TEST HILLS.
 - Sin comprobar con sonda: el túnel, y BLADE y HAMMER.
 
+## Movimiento en pista: etapa 4, rivales y cierre (0.50.3)
+
+(spec `docs/naves-8-movimiento.md` 5.1 a 5.3 y 7, rama `feature/ship-ride-motion`): hecha y validada por el usuario jugando. **Spec cerrada.** Los valores definitivos son los de la spec.
+
+- `RivalShip` lleva su `RideMotion`, con la ficha de su nave y los ajustes del `Player`. `RideInput.From` saca los datos de `ShipPhysics` para tu nave y para los rivales. Sus luces en pista y sus faros cuelgan de su `LightMount`, así que no se inclinan ni con `RideAmount` a 0.
+- El casco y el cuerpo se escriben de una vez (`Transform`), no con posición y rotación por separado: cada escritura recorre todo lo que cuelga.
+- El piloto de los rivales corrige a izquierda y derecha más de 100 veces en 75 s, pero no da latigazos falsos: en los tests, 0 en las tres naves.
+- El cono de vapor (tu nave y rivales) descuenta lo que sube o baja el casco al recortarse contra el suelo.
+- **Medido** (carrera, 8 naves, 1600 × 900, sin vsync, `RideAmount` a 1 menos a 0 por bloques alternos, dos tomas): persecución +0,09 y −0,07 ms; cabina −0,09 y +0,10 ms. Es ruido (error de ±0,07 a ±0,13): cumple el objetivo de +0,1 ms. Con `RideAmount` a 0 se siguen haciendo las cuentas y escribiendo los cascos, así que esa parte no sale en la resta. Los frames lentos caen en los mismos momentos con y sin movimiento, salvo un pico suelto de 39 ms en cabina, sin repetir y sin causa conocida. El cono se cambió después de medir.
+- **Trampa de los tests**: un `RivalRaceContext` sin `Respawn` recoloca al rival sin parar y parece que casi no gira.
+- Límite conocido: la punta que usa la inclinación de los rivales no cuenta el rebufo (menos de 1°).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

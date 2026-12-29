@@ -1869,33 +1869,11 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Movimiento del casco en marcha, con lo que ha hecho la nave en este paso
 	private void UpdateRide(in ShipInput input, float topSpeed, float dt)
 	{
-		bool surface = _physics.HasSurface;
-		bool airborne = surface && Vertical.Airborne;
-		FramePoint frame = _physics.Surface.Frame;
-		// Lo que sube o baja la superficie bajo la nave (m/s²); en el aire, la caída libre, así no salta al despegar
-		float along = surface ? NVec2.Dot(Dynamics.Velocity, new NVec2(frame.PlanTangent.X, frame.PlanTangent.Z)) : 0f;
-		_ride.Update(new RideInput
-		{
-			Steer = Dynamics.Steer,
-			Order = (input.SteerLeft ? 1f : 0f) - (input.SteerRight ? 1f : 0f),
-			Speed = Dynamics.RealSpeed,
-			TopSpeed = topSpeed,
-			Drifting = Dynamics.Drifting,
-			WallGap = surface ? WallGap.Gap(_physics.Surface.Lateral, _physics.BarrierOffset, ExteriorVisual.CollisionHalfWidth) : WallGap.Far,
-			Height = surface ? SurfaceHeight() : Track.ShipHover,
-			Acceleration = _physics.MotorAcceleration,
-			Boosting = Boost.IsImpulseActive,
-			BoostStarts = Boost.ImpulseStarts,
-			BoostBraked = Boost.LastImpulseEnd == BoostEnd.Braked,
-			SurfaceAcceleration = airborne ? -Gravity : frame.Curvature * along * along,
-			Airborne = airborne,
-			ClimbSpeed = airborne ? Vertical.VerticalSpeed - ShipVertical.SurfaceVerticalSpeed(frame.Normal, Dynamics.Velocity) : 0f,
-			LandingSpeed = Vertical.Landed ? Vertical.LandingSpeed : 0f
-		}, BuildRideSettings(), dt);
+		_ride.Update(RideInput.From(_physics, RideInput.OrderOf(input), topSpeed, GlobalPosition.Y, ExteriorVisual.CollisionHalfWidth,
+			Track.ShipHover, Gravity), BuildRideSettings(), dt);
 	}
 
-	// Altura de la nave perpendicular a la pista, con la de este paso ya puesta: Surface.Height es de antes de subir o bajar
-	private float SurfaceHeight() => (GlobalPosition.Y - _physics.Surface.SurfaceY) * _physics.Surface.Frame.Normal.Y;
+	private float SurfaceHeight() => RideInput.HeightOver(_physics, GlobalPosition.Y);
 
 	// Movimiento en marcha (solo visual). bank: la inclinación de antes, que con la compresión del aterrizaje es lo que se ve
 	// con RideAmount a 0. La cabina lleva una parte de la altura y el lateral del casco (CockpitRide), con COCKPIT SHAKE. Al pisar el piano, el casco vibra arriba y abajo (la
@@ -1905,9 +1883,10 @@ public partial class Player : CharacterBody3D, IContactShip
 		float drop = _compression.Offset(BuildLandingSettings());
 		float kerb = KerbShake.Hull(_kerbHit, _kerbTime, _kerbAmplitude);
 		RidePose pose = RidePose.Lerp(new RidePose(0f, -drop, 0f, bank, 0f, 0f), _ride.Pose, RideAmount);
-		_ship.Rotation = new Vector3(pose.Pitch, pose.Yaw, pose.Roll);
 		_steadyRotation = new Vector3(pose.Pitch, pose.Yaw, bank + (_ride.SteadyRoll - bank) * RideAmount);
-		_ship.Position = new Vector3(pose.Lateral, kerb + pose.Rise, pose.Back);
+		// De una vez: mover el casco cuesta
+		_ship.Transform = new Transform3D(Basis.FromEuler(new Vector3(pose.Pitch, pose.Yaw, pose.Roll)),
+			new Vector3(pose.Lateral, kerb + pose.Rise, pose.Back));
 		Vector3 cockpit = new Vector3(_ride.Pose.Lateral, _ride.Pose.Rise, 0f) * (CockpitRide.BodyShare * ActiveSettings.CockpitShake);
 		_cockpit.Position = new Vector3(0f, -drop, 0f).Lerp(cockpit, RideAmount);
 		// En cabina, los chorros del retro van con ella y no con el casco

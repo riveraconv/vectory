@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Vectory.Circuit;
 
 namespace Vectory.Ship;
 
@@ -39,6 +40,43 @@ public struct RideInput
 	public bool Airborne;
 	public float ClimbSpeed;            // en el aire, m/s hacia arriba respecto a la superficie
 	public float LandingSpeed;          // si aterriza en este paso, su velocidad de caída (m/s)
+
+	// Lo que ha hecho la física en el paso que acaba de dar: tu nave y los rivales. y: la altura de la nave en el mundo ya puesta;
+	// hover: su altura normal sobre la pista
+	public static RideInput From(ShipPhysics physics, float order, float topSpeed, float y, float halfWidth, float hover, float gravity)
+	{
+		ShipDynamics d = physics.Dynamics;
+		ShipVertical vertical = physics.Vertical;
+		ShipBoost boost = physics.Boost;
+		bool surface = physics.HasSurface;
+		bool airborne = surface && vertical.Airborne;
+		FramePoint frame = physics.Surface.Frame;
+		// Lo que sube o baja la superficie bajo la nave (m/s²); en el aire, la caída libre, así no salta al despegar
+		float along = surface ? Vector2.Dot(d.Velocity, new Vector2(frame.PlanTangent.X, frame.PlanTangent.Z)) : 0f;
+		return new RideInput
+		{
+			Steer = d.Steer,
+			Order = order,
+			Speed = d.RealSpeed,
+			TopSpeed = topSpeed,
+			Drifting = d.Drifting,
+			WallGap = surface ? Audio.WallGap.Gap(physics.Surface.Lateral, physics.BarrierOffset, halfWidth) : Audio.WallGap.Far,
+			Height = surface ? HeightOver(physics, y) : hover,
+			Acceleration = physics.MotorAcceleration,
+			Boosting = boost.IsImpulseActive,
+			BoostStarts = boost.ImpulseStarts,
+			BoostBraked = boost.LastImpulseEnd == BoostEnd.Braked,
+			SurfaceAcceleration = airborne ? -gravity : frame.Curvature * along * along,
+			Airborne = airborne,
+			ClimbSpeed = airborne ? vertical.VerticalSpeed - ShipVertical.SurfaceVerticalSpeed(frame.Normal, d.Velocity) : 0f,
+			LandingSpeed = vertical.Landed ? vertical.LandingSpeed : 0f
+		};
+	}
+
+	// Altura perpendicular a la pista, con la y de este paso ya puesta: Surface.Height es de antes de subir o bajar
+	public static float HeightOver(ShipPhysics physics, float y) => (y - physics.Surface.SurfaceY) * physics.Surface.Frame.Normal.Y;
+
+	public static float OrderOf(in ShipInput input) => (input.SteerLeft ? 1f : 0f) - (input.SteerRight ? 1f : 0f);
 }
 
 // Ajustes del movimiento en marcha, los mismos para todas las naves (grupo «Ride» del Inspector del Player)

@@ -77,7 +77,7 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 
 ## Estado
 
-- Versión **0.50.2**. En curso: `docs/naves-8-movimiento.md` (movimiento del casco en marcha), etapas 1 a 3 hechas. Última cerrada: `docs/naves-7-idle.md` (naves que flotan paradas, con bocas de sustentación, thrusters, vapor y sonido; cómo añadirlo a una nave nueva, en `docs/arquitectura.md`). La anterior, `docs/luces-faros.md` (faros que alumbran el suelo: cortas, largas y apagadas con la tecla L, automáticos según la ambientación y los túneles; un solo foco real por rival). El detalle de todo lo hecho, en `docs/historial.md`.
+- Versión **0.50.3**. Última cerrada: `docs/naves-8-movimiento.md` (movimiento del casco en marcha, en tu nave y en los rivales, y vida de las cámaras; cómo añadirlo a una nave nueva, en `docs/arquitectura.md`). La anterior, `docs/naves-7-idle.md` (naves que flotan paradas, con bocas de sustentación, thrusters, vapor y sonido). El detalle de todo lo hecho, en `docs/historial.md`.
 - Capas de pantalla en carrera: visión túnel 1, cabina 3D 2, HUD 3, pausa 10, depuración 11.
 - El resto de `docs/efectos-velocidad.md` (FOV +14°, partículas de las toberas) sigue **sin implementar**. No se tocan hasta que el usuario lo diga.
 - Pendiente: CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, reajustar la dificultad de los rivales cuando haya circuitos nuevos; las mejoras del sonido, por el orden de `docs/sonido-1c-motor-5b.md`, 7, y el grupo AUDIO de SETTINGS.

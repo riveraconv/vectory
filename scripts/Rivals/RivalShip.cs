@@ -38,6 +38,7 @@ public partial class RivalShip : Node3D
 	// Metros a la cámara, y si está entre los más cercanos, que llevan luz y calor bajo la panza (los elige RivalField)
 	public float CameraDistance { get; private set; } = float.PositiveInfinity;
 	public bool NearCamera { get; set; }
+	private RideMotion _ride;   // movimiento en marcha (spec docs/naves-8-movimiento.md, 5.1), con los ajustes de tu nave
 	private RivalSonicCone _cone;
 	private RivalCar _car;
 	private RaceSession _race;
@@ -151,6 +152,9 @@ public partial class RivalShip : Node3D
 			Hull3DLayer = ShipHull3D.RivalLayer,
 			Hull3DOwnLights = false
 		};
+		// La luz en pista y los faros, en el cuerpo: no se mueven con el casco
+		var lightMount = new Node3D { Name = "LightMount" };
+		_ship.LightMount = lightMount;
 		_ship.SetHull3DSettings(_look.Hull);
 		_ship.EnableThrusters(_look.Thrusters, 1.7f * _car.Entry.Number);
 		_ship.EnableLift(1.7f * _car.Entry.Number);
@@ -158,8 +162,10 @@ public partial class RivalShip : Node3D
 		_ship.EnableTrails(_look.Trails, WingTrailPalette.For(definition.Id, _car.Entry.PaintIndex));
 		if (definition.Visual.Hull3D != null)
 			_ship.SetHullPaint(definition.Visual.Hull3D.Style, _car.Entry.PaintIndex);
+		AddChild(lightMount);
 		AddChild(_ship);
 		int number = _car.Entry.Number;
+		_ride = new RideMotion(definition.Visual.Ride, definition.Visual.RideExtremes, number);
 		_idle = new IdleMotion(definition.Visual.Idle, number, new System.Random(IdleMotion.SeedFor(number)));
 		_lift = new LiftState(_ship.LiftMouths, new System.Random(IdleMotion.SeedFor(number, 1)));
 		_cone = new RivalSonicCone { Name = "SonicCone" };
@@ -194,6 +200,7 @@ public partial class RivalShip : Node3D
 			_cone.ResetState();
 			_idle.Reset();
 			_lift.Reset();
+			_ride.Reset();
 			SettleOnSurface();
 			_sound.ResetDrive();
 		}
@@ -210,8 +217,11 @@ public partial class RivalShip : Node3D
 				_attitude.Update(physics.Vertical.Grounded, physics.Vertical.Landed, physics.Surface.Frame.Normal, d.Yaw,
 					physics.Vertical.VerticalSpeed, d.RealSpeed, _look.Attitude, (float)delta);
 			}
-			ApplyTransform();
 			ShipInput input = _car.LastInput;
+			_ride.Update(RideInput.From(physics, RideInput.OrderOf(input), top, _car.Position.Y, _car.Ship.Visual.CollisionHalfWidth,
+				Circuit.Track.ShipHover, Listener?.Gravity ?? ShipPhysicsDefaults.Gravity),
+				Listener != null ? Listener.BuildRideSettings() : RideSettings.Default, (float)delta);
+			ApplyTransform();
 			_ship.FeedThrusters(new ThrusterInput
 			{
 				Accelerate = input.Accelerate,
@@ -400,14 +410,17 @@ public partial class RivalShip : Node3D
 		ApplyTransform();
 	}
 
-	// Cuerpo con rumbo, cabeceo y ladeo (orden YXZ de Godot, como el del jugador) e inclinación al girar en el casco
+	// Cuerpo con rumbo, cabeceo y ladeo (orden YXZ de Godot, como el del jugador) y, dentro, el casco con su movimiento en
+	// marcha; con RideAmount a 0, solo la inclinación de antes. De una vez cada uno: mover el casco cuesta
 	private void ApplyTransform()
 	{
 		NVec3 p = _car.Position;
-		GlobalPosition = new Vector3(p.X, p.Y, p.Z);
-		Rotation = new Vector3(_attitude.Pitch, _car.Dynamics.Yaw, _attitude.Roll);
-		_ship.Rotation = new Vector3(0f, 0f, _bank.Angle);
-		_ship.Position = new Vector3(0f, KerbShake.Hull(_kerbHit, _kerbTime, _kerbAmplitude), 0f);
+		GlobalTransform = new Transform3D(Basis.FromEuler(new Vector3(_attitude.Pitch, _car.Dynamics.Yaw, _attitude.Roll)),
+			new Vector3(p.X, p.Y, p.Z));
+		RidePose pose = RidePose.Lerp(new RidePose(0f, 0f, 0f, _bank.Angle, 0f, 0f), _ride.Pose, Listener?.RideAmount ?? 1f);
+		float kerb = KerbShake.Hull(_kerbHit, _kerbTime, _kerbAmplitude);
+		_ship.Transform = new Transform3D(Basis.FromEuler(new Vector3(pose.Pitch, pose.Yaw, pose.Roll)),
+			new Vector3(pose.Lateral, kerb + pose.Rise, pose.Back));
 	}
 
 	// Idle en cada frame, con los ajustes de tu nave. Con la pausa no avanza. Mover el casco cuesta: solo se escribe cuando el
