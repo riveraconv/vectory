@@ -1,6 +1,6 @@
 {
   "blender": "5.2.3 LTS",
-  "exported": "2026-11-20",
+  "exported": "2026-12-29",
   "root": "HullHammer",
   "environment": "cockpit_blade_env.png",
   "pieces": [
@@ -412,6 +412,82 @@
         0.1,
         -3.042
       ]
+    },
+    {
+      "name": "Lift_FL_Housing"
+    },
+    {
+      "name": "Lift_FL_Bell"
+    },
+    {
+      "name": "Lift_FL_Inner"
+    },
+    {
+      "name": "Lift_FL_Glow",
+      "emission": "#FFE6B8",
+      "intensity": 0.01,
+      "center": [
+        -1.9,
+        0.0559,
+        -2.1
+      ]
+    },
+    {
+      "name": "Lift_FR_Housing"
+    },
+    {
+      "name": "Lift_FR_Bell"
+    },
+    {
+      "name": "Lift_FR_Inner"
+    },
+    {
+      "name": "Lift_FR_Glow",
+      "emission": "#FFE6B8",
+      "intensity": 0.01,
+      "center": [
+        1.9,
+        0.0559,
+        -2.1
+      ]
+    },
+    {
+      "name": "Lift_RL_Housing"
+    },
+    {
+      "name": "Lift_RL_Bell"
+    },
+    {
+      "name": "Lift_RL_Inner"
+    },
+    {
+      "name": "Lift_RL_Glow",
+      "emission": "#FFE6B8",
+      "intensity": 0.01,
+      "center": [
+        -0.5,
+        -0.2561,
+        1.5
+      ]
+    },
+    {
+      "name": "Lift_RR_Housing"
+    },
+    {
+      "name": "Lift_RR_Bell"
+    },
+    {
+      "name": "Lift_RR_Inner"
+    },
+    {
+      "name": "Lift_RR_Glow",
+      "emission": "#FFE6B8",
+      "intensity": 0.01,
+      "center": [
+        0.5,
+        -0.2561,
+        1.5
+      ]
     }
   ],
   "empties": [
@@ -511,6 +587,58 @@
         0.0,
         0.7071,
         -0.7071
+      ]
+    },
+    {
+      "name": "Lift_FL_Point",
+      "position": [
+        -1.9,
+        -0.0638,
+        -2.1
+      ],
+      "forward": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "name": "Lift_FR_Point",
+      "position": [
+        1.9,
+        -0.0638,
+        -2.1
+      ],
+      "forward": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "name": "Lift_RL_Point",
+      "position": [
+        -0.5,
+        -0.3758,
+        1.5
+      ],
+      "forward": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "name": "Lift_RR_Point",
+      "position": [
+        0.5,
+        -0.3758,
+        1.5
+      ],
+      "forward": [
+        0.0,
+        -1.0,
+        0.0
       ]
     }
   ],
@@ -658,6 +786,10 @@
     "Headlight_R_Glass",
     "Retro_L_Glow",
     "Retro_R_Glow",
+    "Lift_FL_Glow",
+    "Lift_FR_Glow",
+    "Lift_RL_Glow",
+    "Lift_RR_Glow",
     "Fuselage_M_Dark_NoShadow",
     "Cab_M_CabInterior_NoShadow",
     "Beacon_Boost_M_BeaconCage_NoShadow",
@@ -816,8 +948,8 @@
     "M_Hazard"
   ],
   "uv2Scale": 1.1,
-  "triangles": 66708,
-  "trianglesWithLivery": 66818,
+  "triangles": 85186,
+  "trianglesWithLivery": 85296,
   "bounds": {
     "min": [
       -2.502,
@@ -964,6 +1096,22 @@
     "Ladder_R_Rung_1",
     "Ladder_R_Rung_2",
     "Ladder_R_Rung_3",
+    "Lift_FL_Bell",
+    "Lift_FL_Glow",
+    "Lift_FL_Housing",
+    "Lift_FL_Inner",
+    "Lift_FR_Bell",
+    "Lift_FR_Glow",
+    "Lift_FR_Housing",
+    "Lift_FR_Inner",
+    "Lift_RL_Bell",
+    "Lift_RL_Glow",
+    "Lift_RL_Housing",
+    "Lift_RL_Inner",
+    "Lift_RR_Bell",
+    "Lift_RR_Glow",
+    "Lift_RR_Housing",
+    "Lift_RR_Inner",
     "Light_Brake",
     "Light_Canard_L",
     "Light_Canard_R",
@@ -1229,6 +1377,64 @@
     {
       "name": "Retro_R_Glow",
       "type": "retro"
+    },
+    {
+      "name": "Lift_FL_Glow",
+      "type": "lift"
+    },
+    {
+      "name": "Lift_FR_Glow",
+      "type": "lift"
+    },
+    {
+      "name": "Lift_RL_Glow",
+      "type": "lift"
+    },
+    {
+      "name": "Lift_RR_Glow",
+      "type": "lift"
+    }
+  ],
+  "lift": [
+    {
+      "name": "Lift_FL",
+      "position": [
+        -1.9,
+        -0.0638,
+        -2.1
+      ],
+      "r": 0.21,
+      "slotRadius": 0.2604
+    },
+    {
+      "name": "Lift_FR",
+      "position": [
+        1.9,
+        -0.0638,
+        -2.1
+      ],
+      "r": 0.21,
+      "slotRadius": 0.2604
+    },
+    {
+      "name": "Lift_RL",
+      "position": [
+        -0.5,
+        -0.3758,
+        1.5
+      ],
+      "r": 0.21,
+      "slotRadius": 0.2604
+    },
+    {
+      "name": "Lift_RR",
+      "position": [
+        0.5,
+        -0.3758,
+        1.5
+      ],
+      "r": 0.21,
+      "slotRadius": 0.2604
     }
   ]
 }

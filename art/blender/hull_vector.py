@@ -22,6 +22,7 @@ from lib import blender_io as io  # noqa: E402
 from lib import geometry as g  # noqa: E402
 from lib import hull_geometry as hg  # noqa: E402
 from lib import lamps  # noqa: E402
+from lib import lift_nozzle  # noqa: E402
 from lib import textures_hull as tx  # noqa: E402
 from lib.builder import Builder  # noqa: E402
 
@@ -60,8 +61,10 @@ DECAL_MATERIALS = ["M_Decal_Number", "M_Decal_Sponsor", "M_Decal_Checker"]
 # Faros, toberas de retro y su cristal (spec docs/efectos-8-luces.md, 3)
 COAT.update(lamps.COAT)
 TRANSPARENT.update(lamps.TRANSPARENT)
+# Las bocas de sustentación reutilizan el carbono satinado: el mismo barniz
+COAT["M_LiftHousing"] = COAT["M_CarbonSatin"]
 
-ZONES = ["Fuselage", "Canopy", "Wing_L", "Wing_R", "Pod_L", "Pod_R", "Livery"]
+ZONES = ["Fuselage", "Canopy", "Wing_L", "Wing_R", "Pod_L", "Pod_R", "Livery", "Lift"]
 SIDES = (("L", -1), ("R", 1))
 
 PAINTED = ["Fuselage_Upper", "Endplate_L", "Endplate_R", "Pod_L_Cowl", "Pod_R_Cowl"]
@@ -83,9 +86,17 @@ LAMP_EMPTIES = lamps.lamp_empties_vector()
 DECAL_SIZES = {"Decal_Number_Pod": (0.34, 0.204), "Decal_Sponsor_Pod": (0.42, 0.105), "Decal_Checker": (0.56, 0.14)}
 
 
+# Bocas de sustentación (spec docs/naves-7-idle.md, 2.2): x, asiento, z y faldón; la piel que se abre bajo el collar
+LIFT = lift_nozzle.pairs(0.15, [("F", 0.36, -0.233, -1.60, 0.24), ("R", 1.55, -0.077, 1.55, 0.07)])
+LIFT_SKINS = ["Fuselage_Lower", "Wing_L_Skin", "Wing_R_Skin"]
+LIFT_OVERLAYS = ["Livery_WingBand_L", "Livery_WingBand_R"]   # librea pegada a la piel: se corta donde empieza el faldón
+LIFT_GLOW = 0xD9F4FF   # núcleo de la llama de sustentación
+LAMP_EMPTIES.update(lift_nozzle.empties(LIFT))
+
+
 def contract_names():
     return (PAINTED + ACCENTS + ACCENT_LIGHTS + TAIL_LIGHTS + NOZZLE_LIGHTS + ["Canopy_Glass"]
-            + STRIPES + PINS + DECALS + lamps.VECTOR_PIECES)
+            + STRIPES + PINS + DECALS + lamps.VECTOR_PIECES + lift_nozzle.piece_names(LIFT))
 
 
 def parse_out():
@@ -370,7 +381,7 @@ def create_empties(zones, root, collection):
         obj = io.empty(name, parents[name], collection)
         obj.matrix_basis = Matrix([list(r) for r in T(pos)])
     for name, (matrix, _) in LAMP_EMPTIES.items():
-        obj = io.empty(name, zones["Fuselage"], collection)
+        obj = io.empty(name, zones["Lift" if name.startswith("Lift_") else "Fuselage"], collection)
         obj.matrix_basis = Matrix([list(r) for r in matrix])
 
 
@@ -511,7 +522,10 @@ def write_manifest(path, root, zones, materials, no_shadow, env_name, shadow):
         "halfWidthWithLivery": round(max(-low_l[0], high_l[0]), 4),
         "shadow": shadow,
         # tipo de cada luz y hacia dónde sale su halo (spec docs/efectos-8-luces.md, 4.1)
-        "lights": lamps.light_entries("vector", lambda n: (bounds([objs[n]])[0][0] + bounds([objs[n]])[1][0]) / 2),
+        "lights": lamps.light_entries("vector", lambda n: (bounds([objs[n]])[0][0] + bounds([objs[n]])[1][0]) / 2,
+                                      lift_nozzle.light_types(LIFT)),
+        # bocas de sustentación (spec docs/naves-7-idle.md, 2.3)
+        "lift": lift_nozzle.manifest(LIFT),
     }
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -612,6 +626,13 @@ def build_hull(out):
     return materials, builder
 
 
+# Bocas de sustentación: collar de carbono satinado y campana de aluminio. Aparte de build_hull(): la copia del
+# morro de las cabinas no las lleva, ni los huecos de la piel (spec docs/naves-7-idle.md, 2.3)
+def build_lift(b, m):
+    style = lift_nozzle.Style(m.carbon_satin, m.alu, REPEAT["M_CarbonSatin"], REPEAT["M_Alu"], LIFT_GLOW, soot=0.70)
+    lift_nozzle.build(b, style, LIFT, LIFT_SKINS, LIFT_OVERLAYS, m.emissive)
+
+
 def main():
     out = parse_out()
     os.makedirs(out, exist_ok=True)
@@ -627,6 +648,7 @@ def main():
     collection = scene.collection
 
     materials, builder = build_hull(out)
+    build_lift(builder, materials)
 
     # Raíz girada +90° en X: un punto del prototipo (x, y, z) queda en Blender en (x, −z, y) y vuelve a ser (x, y, z) en glTF
     root = io.empty("HullVector", None, collection, rotation=(math.pi / 2, 0.0, 0.0))
@@ -638,13 +660,20 @@ def main():
 
     check_contract(root)
     checks, low, high = check_axes(root, zones)
-    shadow = lamps.write_shadow(os.path.join(ASSETS, "hull_vector_shadow.png"), builder.pieces)
+    shadow = lamps.write_shadow(os.path.join(ASSETS, "hull_vector_shadow.png"), builder.pieces,
+                                lift_nozzle.piece_names(LIFT))
     manifest = write_manifest(manifest_path, root, zones, materials, no_shadow, env_name, shadow)
     io.export_glb(glb_path, root)
 
     preview_collection = bpy.data.collections.new("Preview")
     scene.collection.children.link(preview_collection)
     view = render_previews(scene, preview_collection, root, zones, env_path, out)
+
+    # bocas de sustentación: panza, delantera, trasera y a ras de pista
+    for obj in livery_objects(zones):
+        obj.hide_render = obj.name in DECALS
+    lift_nozzle.render_previews(scene, preview_collection, root, LIFT, "hull_vector", os.path.join(out, "previews"),
+                                (-4.0, 3.31))
 
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "hull_vector.blend"))
 

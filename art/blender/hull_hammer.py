@@ -25,6 +25,7 @@ from lib import geometry as g  # noqa: E402
 from lib import hull_geometry as hg  # noqa: E402
 from lib import hull_hammer_geometry as hh  # noqa: E402
 from lib import lamps  # noqa: E402
+from lib import lift_nozzle  # noqa: E402
 from lib import textures_hull as tx  # noqa: E402
 from lib import textures_hull_hammer as th  # noqa: E402
 from lib import textures_industrial as ti  # noqa: E402
@@ -74,7 +75,7 @@ PAINT_GROUPS = {
 
 SIDES = (("L", -1), ("R", 1))
 ZONES = ["Fuselage", "Canard_L", "Canard_R", "Fin_L", "Fin_R", "Engine_L", "Engine_R", "Cab", "Extras", "EngineBay",
-         "Markings"]
+         "Markings", "Lift"]
 # Grupos dentro de la cabina (balizas y focos)
 SUBZONES = {"Beacon_Boost": "Cab", "Beacon_Damage": "Cab", "Work_0": "Cab", "Work_1": "Cab", "Work_2": "Cab",
             "Work_3": "Cab"}
@@ -102,9 +103,17 @@ LAMP_EMPTIES = lamps.lamp_empties_hammer()
 ROOF_EXTRAS = re.compile(r"^(Beacon_|Work_|Stack|Mast|RollBar_|Light_Mast|Cab_RoofRail)")
 
 
+# Bocas de sustentación (spec docs/naves-7-idle.md, 2.2): x, asiento, z y faldón; la piel que se abre bajo el collar
+LIFT = lift_nozzle.pairs(0.21, [("F", 1.90, -0.026, -2.10, 0.04), ("R", 0.50, -0.338, 1.50, 0.23)])
+LIFT_SKINS = ["Fuselage_Lower", "Canard_L_Bottom", "Canard_R_Bottom", "Skid_L", "Skid_R"]
+LIFT_OVERLAYS = []   # nada pegado a la piel las cruza
+LIFT_GLOW = 0xFFE6B8   # núcleo de la llama de sustentación
+LAMP_EMPTIES.update(lift_nozzle.empties(LIFT))
+
+
 def contract_names():
     return (PAINTED_BODY + PAINTED_CAB + LEADING_EDGES + LIVERY_HAZARDS + AMBER_LIGHTS + TAIL_LIGHTS + WORK_LIGHTS
-            + BEACONS + NOZZLE_LIGHTS + GLASS + DECALS + lamps.HAMMER_PIECES)
+            + BEACONS + NOZZLE_LIGHTS + GLASS + DECALS + lamps.HAMMER_PIECES + lift_nozzle.piece_names(LIFT))
 
 
 def parse_out():
@@ -513,7 +522,7 @@ def create_empties(zones, root, collection):
         obj = io.empty(name, parents[name], collection)
         obj.matrix_basis = Matrix([list(r) for r in T(pos)])
     for name, (matrix, _) in LAMP_EMPTIES.items():
-        obj = io.empty(name, zones["Fuselage"], collection)
+        obj = io.empty(name, zones["Lift" if name.startswith("Lift_") else "Fuselage"], collection)
         obj.matrix_basis = Matrix([list(r) for r in matrix])
 
 
@@ -668,7 +677,10 @@ def write_manifest(path, root, materials, no_shadow, livery, roof_box, env_name,
         "halfWidthWithLivery": round(max(-low_m[0], high_m[0]), 4),
         "shadow": shadow,
         # tipo de cada luz y hacia dónde sale su halo (spec docs/efectos-8-luces.md, 4.1)
-        "lights": lamps.light_entries("hammer", lambda n: (bounds([objs[n]])[0][0] + bounds([objs[n]])[1][0]) / 2),
+        "lights": lamps.light_entries("hammer", lambda n: (bounds([objs[n]])[0][0] + bounds([objs[n]])[1][0]) / 2,
+                                      lift_nozzle.light_types(LIFT)),
+        # bocas de sustentación (spec docs/naves-7-idle.md, 2.3)
+        "lift": lift_nozzle.manifest(LIFT),
     }
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -807,6 +819,14 @@ def build_hull(out):
     return materials, builder
 
 
+# Bocas de sustentación: collar de acero gastado, campana de titanio y tornillos más gordos. Aparte de build_hull(): la copia del
+# morro de las cabinas no las lleva, ni los huecos de la piel (spec docs/naves-7-idle.md, 2.3)
+def build_lift(b, m):
+    style = lift_nozzle.Style(m.steel, m.ti, REPEAT["M_Steel"], REPEAT["M_Titanium"], LIFT_GLOW, bolt_radius=0.075, bolt_out=0.040,
+                             soot=0.80, wear=0.35)
+    lift_nozzle.build(b, style, LIFT, LIFT_SKINS, LIFT_OVERLAYS, m.emissive)
+
+
 def main():
     out = parse_out()
     os.makedirs(out, exist_ok=True)
@@ -822,6 +842,7 @@ def main():
     collection = scene.collection
 
     materials, builder = build_hull(out)
+    build_lift(builder, materials)
     guard = sorted({p.name for p in builder.pieces if p.name and p.name.startswith("Guard_")})
     if guard:
         raise RuntimeError("El casco no puede llevar la rejilla del parabrisas: " + ", ".join(guard))
@@ -840,7 +861,8 @@ def main():
     checks, low, high, roof_low, roof_high = check_axes(root, builder)
     livery = livery_only(builder)
     built = sorted({p.name for p in builder.pieces if p.name})
-    shadow = lamps.write_shadow(os.path.join(ASSETS, "hull_hammer_shadow.png"), builder.pieces)
+    shadow = lamps.write_shadow(os.path.join(ASSETS, "hull_hammer_shadow.png"), builder.pieces,
+                                lift_nozzle.piece_names(LIFT))
     manifest = write_manifest(manifest_path, root, materials, no_shadow, livery, (roof_low, roof_high), env_name, built,
                               shadow)
     io.export_glb(glb_path, root)
@@ -854,6 +876,12 @@ def main():
     preview_collection = bpy.data.collections.new("Preview")
     scene.collection.children.link(preview_collection)
     view = render_previews(scene, preview_collection, root, materials, env_path, out)
+
+    # bocas de sustentación: panza, delantera, trasera y a ras de pista
+    for name in DECALS:
+        bpy.data.objects[name].hide_render = True
+    lift_nozzle.render_previews(scene, preview_collection, root, LIFT, "hull_hammer", os.path.join(out, "previews"),
+                                (-3.83, 3.0))
 
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "hull_hammer.blend"))
 

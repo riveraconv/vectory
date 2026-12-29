@@ -31,9 +31,9 @@ public class Hull3DTests
     {
         Assert.Equal(HullPieces.Root, Manifest.Root);
         Assert.Empty(HullManifest.Missing(Manifest.Pieces.Select(p => p.Name)));
-        Assert.Equal(HullPieces.Contract.Count, Manifest.Pieces.Count);
+        Assert.Equal(HullPieces.Contract.Concat(LiftPieces.Of(Manifest)).OrderBy(n => n), Manifest.Pieces.Select(p => p.Name).OrderBy(n => n));
         Assert.Equal(Manifest.Pieces.Count, Manifest.Pieces.Select(p => p.Name).Distinct().Count());
-        Assert.Equal(HullContract.Racing.AllEmpties.OrderBy(n => n), Manifest.Empties.Select(e => e.Name).OrderBy(n => n));
+        Assert.Equal(HullContract.Racing.AllEmpties.Concat(LiftPieces.EmptiesOf(Manifest)).OrderBy(n => n), Manifest.Empties.Select(e => e.Name).OrderBy(n => n));
     }
 
     [Fact]

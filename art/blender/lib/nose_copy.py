@@ -25,6 +25,10 @@ EPSILON = 1e-9
 # Piezas del casco por delante del corte, en coordenadas de la cabina (origen en el ojo), con su transformación ya
 # aplicada. drop_names / drop_zones: piezas y zonas que no van. Conserva el orden, la zona y el nombre de cada pieza.
 def front_pieces(pieces, eye, cut, drop_names=(), drop_zones=()):
+    # las bocas de sustentación no van en la copia (spec docs/naves-7-idle.md, 2.3): las pone el main() del casco
+    lift = [p.name for p in pieces if (p.name or "").startswith("Lift_")]
+    if lift:
+        raise RuntimeError("La copia del morro no lleva las bocas de sustentación: " + ", ".join(lift))
     cut_z = eye[2] + cut
     out = []
     for piece in pieces:

@@ -33,9 +33,9 @@ public class Hull3DBladeTests
         HullContract contract = HullContract.Military;
         Assert.Equal(MilitaryHullPieces.Root, Manifest.Root);
         Assert.Empty(HullManifest.Missing(Manifest.Pieces.Select(p => p.Name), contract));
-        Assert.Equal(contract.Pieces.Count, Manifest.Pieces.Count);
+        Assert.Equal(contract.Pieces.Concat(LiftPieces.Of(Manifest)).OrderBy(n => n), Manifest.Pieces.Select(p => p.Name).OrderBy(n => n));
         Assert.Equal(Manifest.Pieces.Count, Manifest.Pieces.Select(p => p.Name).Distinct().Count());
-        Assert.Equal(contract.AllEmpties.OrderBy(n => n), Manifest.Empties.Select(e => e.Name).OrderBy(n => n));
+        Assert.Equal(contract.AllEmpties.Concat(LiftPieces.EmptiesOf(Manifest)).OrderBy(n => n), Manifest.Empties.Select(e => e.Name).OrderBy(n => n));
     }
 
     [Fact]

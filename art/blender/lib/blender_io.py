@@ -9,6 +9,10 @@ from . import geometry as g
 from .textures import strip_png_text, write_png
 
 
+# Capa de color por vértice (glTF COLOR_0) de las sopas que traen colors
+COLOR_LAYER = "Color"
+
+
 def srgb_to_linear(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
@@ -45,10 +49,13 @@ def empty(name, parent, collection, rotation=None):
 # Crea un objeto con la sopa de triángulos. Suelda vértices por posición: normales y UV van por esquina,
 # así que el aspecto no cambia y el modelo pesa mucho menos.
 # uv2_scale: si se da, una segunda capa de UV ("UV2") con las mismas UV × ese factor (quemaduras del casco)
+# Si la sopa trae colors (RGB lineal por esquina: bocas de sustentación), van en una capa de color
 def mesh_object(name, soup, material, parent, collection, matrix=None, uv_scale=1.0, uv2_scale=None):
     index = {}
     verts, faces, normals, uvs, uvs2 = [], [], [], [], []
     p = soup.positions
+    soup_colors = getattr(soup, "colors", None)
+    colors = []
     for i in range(0, len(p), 3):
         face = []
         for j in (i, i + 1, i + 2):
@@ -64,6 +71,8 @@ def mesh_object(name, soup, material, parent, collection, matrix=None, uv_scale=
         for j in (i, i + 1, i + 2):
             normals.append(soup.normals[j])
             uvs += [soup.uvs[j][0] * uv_scale, soup.uvs[j][1] * uv_scale]
+            if soup_colors:
+                colors += [*soup_colors[j], 1.0]
             if uv2_scale is not None:
                 uvs2 += [soup.uvs[j][0] * uv2_scale, soup.uvs[j][1] * uv2_scale]
     mesh = bpy.data.meshes.new(name)
@@ -72,6 +81,8 @@ def mesh_object(name, soup, material, parent, collection, matrix=None, uv_scale=
     layer.data.foreach_set("uv", uvs)
     if uv2_scale is not None:
         mesh.uv_layers.new(name="UV2").data.foreach_set("uv", uvs2)
+    if colors:
+        mesh.color_attributes.new(name=COLOR_LAYER, type="FLOAT_COLOR", domain="CORNER").data.foreach_set("color", colors)
     mesh.update()
     mesh.normals_split_custom_set(normals)
     mesh.materials.append(material)

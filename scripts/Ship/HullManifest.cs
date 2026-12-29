@@ -40,6 +40,18 @@ public sealed class HullManifestShadow
 	[JsonPropertyName("rows")] public string Rows { get; set; } = "";
 }
 
+// Una boca de sustentación de la panza (spec docs/naves-7-idle.md, 2.3): su nombre (Lift_FL...), su centro a la altura del
+// labio, su escala r y el radio de la ranura del vapor, en metros y en los ejes de la nave
+public sealed class HullManifestLift
+{
+	[JsonPropertyName("name")] public string Name { get; set; } = "";
+	[JsonPropertyName("position")] public float[] Position { get; set; } = System.Array.Empty<float>();
+	[JsonPropertyName("r")] public float R { get; set; }
+	[JsonPropertyName("slotRadius")] public float SlotRadius { get; set; }
+
+	public Vector3 Point => Position.Length == 3 ? new Vector3(Position[0], Position[1], Position[2]) : Vector3.Zero;
+}
+
 // Barniz de un material: glTF lo lleva, pero Godot no lo lee al importar
 public sealed class HullManifestCoat
 {
@@ -79,6 +91,8 @@ public sealed class HullManifest
 	[JsonPropertyName("iridescence")] public List<HullManifestIridescence> Iridescence { get; set; } = new();
 	[JsonPropertyName("shadow")] public HullManifestShadow Shadow { get; set; }
 	[JsonPropertyName("lights")] public List<HullManifestLight> Lights { get; set; } = new();
+	// Bocas de sustentación, de 2 a 8; vacía en una nave que no las lleve
+	[JsonPropertyName("lift")] public List<HullManifestLift> Lift { get; set; } = new();
 
 	// Solo BLADE: grupos de pintura, luces, sonda, máscaras del camuflaje y caja sin la sonda
 	[JsonPropertyName("tips")] public List<string> Tips { get; set; } = new();
@@ -135,6 +149,9 @@ public sealed class HullManifest
 
 	// Piezas del contrato de VECTOR que no aparecen entre estos nombres
 	public static IEnumerable<string> Missing(IEnumerable<string> present) => CockpitManifest.Missing(present, HullPieces.Contract);
+
+	// Piezas de las bocas de sustentación de este manifiesto que no aparecen entre estos nombres
+	public IEnumerable<string> MissingLift(IEnumerable<string> present) => CockpitManifest.Missing(present, LiftPieces.Of(this).ToList());
 
 	// Piezas de un contrato que no aparecen entre estos nombres
 	public static IEnumerable<string> Missing(IEnumerable<string> present, HullContract contract) =>
@@ -269,6 +286,24 @@ public static class HullPieces
 	public static readonly IReadOnlyList<string> Contract = Painted.Concat(AccentEdges).Concat(AccentLights)
 		.Concat(TailLights).Concat(NozzleLights).Append(Canopy).Concat(Stripes).Concat(Pins).Concat(Decals)
 		.Concat(Headlights).Concat(HeadlightFrames).Concat(Retro).ToList();
+}
+
+// Piezas y vacíos de las bocas de sustentación (spec docs/naves-7-idle.md, 2.3). No van en el contrato de cada casco: cuántas
+// son y cómo se llaman lo dice la lista "lift" de su manifiesto, así que una nave nueva no necesita código
+public static class LiftPieces
+{
+	public static readonly string[] Parts = { "Housing", "Bell", "Inner", "Glow" };
+	// Las que llevan color por vértice
+	public static readonly string[] Weathered = { "Housing", "Bell" };
+
+	public static string Piece(string mouth, string part) => $"{mouth}_{part}";
+
+	public static string PointOf(string mouth) => $"{mouth}_Point";
+
+	public static IEnumerable<string> Of(HullManifest manifest) =>
+		manifest.Lift.SelectMany(m => Parts.Select(p => Piece(m.Name, p)));
+
+	public static IEnumerable<string> EmptiesOf(HullManifest manifest) => manifest.Lift.Select(m => PointOf(m.Name));
 }
 
 // Lo común de los faros y el retro de los tres cascos (spec docs/efectos-8-luces.md, 3.2 y 3.4): vacíos de los focos y

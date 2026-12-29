@@ -1,6 +1,6 @@
 {
   "blender": "5.2.3 LTS",
-  "exported": "2026-11-20",
+  "exported": "2026-12-29",
   "root": "HullBlade",
   "environment": "cockpit_blade_env.png",
   "pieces": [
@@ -310,6 +310,82 @@
     },
     {
       "name": "Retro_R_Flap"
+    },
+    {
+      "name": "Lift_FL_Housing"
+    },
+    {
+      "name": "Lift_FL_Bell"
+    },
+    {
+      "name": "Lift_FL_Inner"
+    },
+    {
+      "name": "Lift_FL_Glow",
+      "emission": "#EFFFF4",
+      "intensity": 0.01,
+      "center": [
+        -0.3,
+        -0.0302,
+        -2.2
+      ]
+    },
+    {
+      "name": "Lift_FR_Housing"
+    },
+    {
+      "name": "Lift_FR_Bell"
+    },
+    {
+      "name": "Lift_FR_Inner"
+    },
+    {
+      "name": "Lift_FR_Glow",
+      "emission": "#EFFFF4",
+      "intensity": 0.01,
+      "center": [
+        0.3,
+        -0.0302,
+        -2.2
+      ]
+    },
+    {
+      "name": "Lift_RL_Housing"
+    },
+    {
+      "name": "Lift_RL_Bell"
+    },
+    {
+      "name": "Lift_RL_Inner"
+    },
+    {
+      "name": "Lift_RL_Glow",
+      "emission": "#EFFFF4",
+      "intensity": 0.01,
+      "center": [
+        -0.6,
+        -0.0532,
+        1.4
+      ]
+    },
+    {
+      "name": "Lift_RR_Housing"
+    },
+    {
+      "name": "Lift_RR_Bell"
+    },
+    {
+      "name": "Lift_RR_Inner"
+    },
+    {
+      "name": "Lift_RR_Glow",
+      "emission": "#EFFFF4",
+      "intensity": 0.01,
+      "center": [
+        0.6,
+        -0.0532,
+        1.4
+      ]
     }
   ],
   "empties": [
@@ -426,6 +502,58 @@
         0.7071,
         -0.7071
       ]
+    },
+    {
+      "name": "Lift_FL_Point",
+      "position": [
+        -0.3,
+        -0.0986,
+        -2.2
+      ],
+      "forward": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "name": "Lift_FR_Point",
+      "position": [
+        0.3,
+        -0.0986,
+        -2.2
+      ],
+      "forward": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "name": "Lift_RL_Point",
+      "position": [
+        -0.6,
+        -0.1216,
+        1.4
+      ],
+      "forward": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    {
+      "name": "Lift_RR_Point",
+      "position": [
+        0.6,
+        -0.1216,
+        1.4
+      ],
+      "forward": [
+        0.0,
+        -1.0,
+        0.0
+      ]
     }
   ],
   "painted": [
@@ -534,6 +662,10 @@
     "Light_Head_R_Top",
     "Light_Head_R_Bottom",
     "Retro_R_Glow",
+    "Lift_FL_Glow",
+    "Lift_FR_Glow",
+    "Lift_RL_Glow",
+    "Lift_RR_Glow",
     "Fuselage_M_Dark_NoShadow",
     "Pod_L_M_Dark_NoShadow",
     "Pod_R_M_Dark_NoShadow",
@@ -602,6 +734,10 @@
     {
       "material": "M_PaintBottom",
       "factor": 2.6
+    },
+    {
+      "material": "M_LiftHousing",
+      "factor": 2.6
     }
   ],
   "iridescence": [
@@ -645,8 +781,8 @@
     "M_Titanium"
   ],
   "uv2Scale": 1.1,
-  "triangles": 37532,
-  "trianglesWithLivery": 38076,
+  "triangles": 56412,
+  "trianglesWithLivery": 56956,
   "bounds": {
     "min": [
       -1.612,
@@ -817,6 +953,64 @@
     {
       "name": "Retro_R_Glow",
       "type": "retro"
+    },
+    {
+      "name": "Lift_FL_Glow",
+      "type": "lift"
+    },
+    {
+      "name": "Lift_FR_Glow",
+      "type": "lift"
+    },
+    {
+      "name": "Lift_RL_Glow",
+      "type": "lift"
+    },
+    {
+      "name": "Lift_RR_Glow",
+      "type": "lift"
+    }
+  ],
+  "lift": [
+    {
+      "name": "Lift_FL",
+      "position": [
+        -0.3,
+        -0.0986,
+        -2.2
+      ],
+      "r": 0.12,
+      "slotRadius": 0.1488
+    },
+    {
+      "name": "Lift_FR",
+      "position": [
+        0.3,
+        -0.0986,
+        -2.2
+      ],
+      "r": 0.12,
+      "slotRadius": 0.1488
+    },
+    {
+      "name": "Lift_RL",
+      "position": [
+        -0.6,
+        -0.1216,
+        1.4
+      ],
+      "r": 0.12,
+      "slotRadius": 0.1488
+    },
+    {
+      "name": "Lift_RR",
+      "position": [
+        0.6,
+        -0.1216,
+        1.4
+      ],
+      "r": 0.12,
+      "slotRadius": 0.1488
     }
   ]
 }

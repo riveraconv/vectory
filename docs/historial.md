@@ -1880,6 +1880,25 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Límite: si un circuito cruza dos tramos a distinta altura, los faros pueden alumbrar el de arriba o el de abajo (hasta 40 m en largas). Hoy no hay ninguno.
 - Trampa: la L, como la C, solo responde a un `InputEventKey`; con un `InputEventAction` no hace nada y la prueba parece buena.
 
+## Idle de las naves: etapas 0 y 1, inventario y bocas de sustentación
+
+(spec `docs/naves-7-idle.md` 1 y 2, rama `feature/ship-idle`, sin subir versión hasta la etapa 2): hechas, validadas por el usuario con el informe y las capturas. Las bocas van apagadas: ni llama, ni luz, ni movimiento.
+
+- Inventario, acordado para las etapas siguientes:
+  - El fantasma graba la rotación de la nave dibujada (`Player.ShipRotation`): hay que darle la de sin idle.
+  - La física coloca el casco a 60 Hz: el idle se suma en `_Process`, sobre la pose que deja el paso.
+  - El 35 % de cabina, en `Cockpit.ApplyCamera`: la cámara de cabina no cuelga de `_ship`. La persecución sigue a la física, así que el vaivén se ve entero.
+  - La sombra de contacto sigue el vaivén solo en horizontal; se queda así.
+  - Vapor, sistema propio (el shader del humo de daños no se funde con el suelo). Con las cifras de la spec, la parrilla pide unas 1.480 bocanadas (estimado) y el tope es 1.200: los rivales, la mitad.
+  - Calor, un plano por nave y solo en las cercanas: lee la pantalla y puede borrar el vapor de detrás.
+  - En parado suenan también el rugido y la firma de cada nave; la firma no sale en la spec: se decide de oído en la etapa 5.
+- **Bocas**: `lift_nozzle.py`, a radio 1, la llama cada casco con `build_lift()` solo desde su `main()`, así que la copia del morro no las lleva. Unos 4.700 triángulos por boca, unos 18.700 más por nave; sin medir el coste (etapa 2).
+- **Concreta o aparta de la spec**: se abre hueco en la piel bajo el collar (si no, taparía la boca); el faldón de la tabla 2.2 no incluía los 2 cm metidos en la piel; las piezas `Lift_*` no van en el contrato de cada casco, salen de la lista `lift` del manifiesto; `ShipLightCatalog` se salta el tipo `lift` (ni realce ni titileo); garganta en reposo a 0,01. El collar de BLADE toma el color de panza de cada pintura.
+- **Aceptado por el usuario**: en HAMMER las traseras cortan el final de los patines; en VECTOR la franja de las alas se corta alrededor de la boca; las bocas no se queman con el daño.
+- Parrilla parada antes del idle (1600 × 900, orientativo): `n2`, 6,3 ms en persecución y 6,8 en cabina; `d2`, de 5,6 a 9 y de 6 a 7,5, con mucha diferencia entre tomas. El coste se medirá encendiendo y apagando el idle en la misma carrera.
+- **Trampa**: el hollín y el metal azulado van en el color por vértice (`COLOR_0`). Godot lo importa pero no lo aplica: hay que poner `VertexColorUseAsAlbedo` al cargar (`ShipHull3D.ApplyManifest`). Sin eso la boca sale de metal liso y parece correcta.
+- Trampa: para sacar otra nave en una sonda, F10 (`lastShipDesignId` no vale si se arranca `Main.tscn` directamente).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

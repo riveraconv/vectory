@@ -22,7 +22,8 @@ public enum ShipLightType
 	Head,      // faros
 	Retro,     // bocas del retro
 	Strobe,    // anticolisión de BLADE
-	Beacon     // balizas del techo de HAMMER
+	Beacon,    // balizas del techo de HAMMER
+	Lift       // gargantas de las bocas de sustentación (spec docs/naves-7-idle.md, 2.3)
 }
 
 public static class ShipLightTypes
@@ -43,15 +44,18 @@ public static class ShipLightTypes
 		"retro" => ShipLightType.Retro,
 		"strobe" => ShipLightType.Strobe,
 		"beacon" => ShipLightType.Beacon,
+		"lift" => ShipLightType.Lift,
 		_ => null
 	};
 
 	// Las que llevan su propia intensidad (su lógica de siempre): solo ganan el halo
 	public static bool IsExternal(ShipLightType type) => type is ShipLightType.Strobe or ShipLightType.Beacon;
 
-	// Las que titilan con el daño (tabla 4.1): ni la anticolisión, ni las balizas, ni los faros, ni las bocas del retro
+	// Las que titilan con el daño (tabla 4.1): ni la anticolisión, ni las balizas, ni los faros, ni las bocas del retro,
+	// ni las de sustentación
 	public static bool Flickers(ShipLightType type) =>
-		type is not (ShipLightType.Strobe or ShipLightType.Beacon or ShipLightType.Head or ShipLightType.Retro);
+		type is not (ShipLightType.Strobe or ShipLightType.Beacon or ShipLightType.Head or ShipLightType.Retro
+			or ShipLightType.Lift);
 }
 
 // Una luz de la nave: pieza, tipo, lado (−1 izquierda, 1 derecha, 0 centro), centro y hacia dónde sale su halo (cero si
@@ -748,7 +752,8 @@ public static class ShipTrackLights
 }
 
 // Las luces de un casco, desde su manifiesto (entrada "lights": tipo y hacia dónde sale el halo; la pieza da el centro,
-// la intensidad y el color de partida). Las que no se pueden leer se saltan.
+// la intensidad y el color de partida). Las que no se pueden leer se saltan, y las gargantas de sustentación también: ni
+// realce, ni titileo; las lleva el idle (spec docs/naves-7-idle.md, 5.2).
 public static class ShipLightCatalog
 {
 	public const string NewBrakeName = "Light_Brake";
@@ -760,7 +765,7 @@ public static class ShipLightCatalog
 		{
 			ShipLightType? type = ShipLightTypes.Parse(light.Type);
 			CockpitManifestPiece piece = manifest.Piece(light.Name);
-			if (type == null || piece?.Center is not { Length: 3 } c)
+			if (type is null or ShipLightType.Lift || piece?.Center is not { Length: 3 } c)
 				continue;
 			var center = new Vector3(c[0], c[1], c[2]);
 			Vector3 halo = light.Halo is { Length: 3 } h ? new Vector3(h[0], h[1], h[2]) : Vector3.Zero;

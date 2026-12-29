@@ -410,9 +410,10 @@ LIGHT_TYPES = {
 
 
 # Entradas del manifiesto: tipo y, si lleva halo, hacia dónde. center_x: la x del centro de una pieza (para "side")
-def light_entries(ship, center_x):
+# extra: luces que no son de esta tabla (las gargantas de las bocas de sustentación, tipo "lift", de lift_nozzle)
+def light_entries(ship, center_x, extra=None):
     out = []
-    for name, spec in LIGHT_TYPES[ship].items():
+    for name, spec in {**LIGHT_TYPES[ship], **(extra or {})}.items():
         kind, outward = spec[0], spec[1]
         entry = {"name": name, "type": kind}
         if len(spec) > 2:

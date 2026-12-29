@@ -24,6 +24,7 @@ from lib import geometry as g  # noqa: E402
 from lib import hull_blade_geometry as bg  # noqa: E402
 from lib import hull_geometry as hg  # noqa: E402
 from lib import lamps  # noqa: E402
+from lib import lift_nozzle  # noqa: E402
 from lib import nose_copy as nc  # noqa: E402
 from lib import textures_hull as tx  # noqa: E402
 from lib import textures_hull_blade as tb  # noqa: E402
@@ -78,10 +79,12 @@ DECAL_MATERIALS = ["M_Decal_Number", "M_Decal_Insignia"]
 # Faros, toberas de retro y su cristal (spec docs/efectos-8-luces.md, 3)
 COAT.update(lamps.COAT)
 TRANSPARENT.update(lamps.TRANSPARENT)
+# Las bocas de sustentación reutilizan la pintura de la panza: el mismo factor de rugosidad
+ROUGHNESS_FACTOR["M_LiftHousing"] = ROUGHNESS_FACTOR["M_PaintBottom"]
 # Máscaras del camuflaje: R tono, G desconchón, B grano (sección 3.5). Godot pone los colores de la pintura.
 CAMO_MASKS = {"M_Paint": ("hull_blade_camo_mask.png", 55), "M_PaintArmor": ("hull_blade_armor_mask.png", 57)}
 
-ZONES = ["Fuselage", "Canopy", "Prong_L", "Prong_R", "Pod_L", "Pod_R", "Armor", "Markings"]
+ZONES = ["Fuselage", "Canopy", "Prong_L", "Prong_R", "Pod_L", "Pod_R", "Armor", "Markings", "Lift"]
 SIDES = (("L", -1), ("R", 1))
 
 PAINTED = ["Fuselage_Upper", "Prong_L_Base", "Prong_R_Base", "Pod_L_Hump", "Pod_R_Hump", "Fairing"]
@@ -106,9 +109,18 @@ PROBE = "Nose_Pitot"
 LAMP_EMPTIES = lamps.lamp_empties_blade(bg)
 
 
+# Bocas de sustentación (spec docs/naves-7-idle.md, 2.2): x, asiento, z y faldón; la piel que se abre bajo el collar
+LIFT = lift_nozzle.pairs(0.12, [("F", 0.30, -0.077, -2.20, 0.10), ("R", 0.60, -0.100, 1.40, 0.04)])
+# la parte de abajo de la joroba del motor, dentro del fuselaje, cruza la garganta de las traseras
+LIFT_SKINS = ["Fuselage_Lower", "Pod_L_Hump", "Pod_R_Hump"]
+LIFT_OVERLAYS = []   # nada pegado a la piel las cruza
+LIFT_GLOW = 0xEFFFF4   # núcleo de la llama de sustentación
+LAMP_EMPTIES.update(lift_nozzle.empties(LIFT))
+
+
 def contract_names():
     return (PAINTED + TIPS + ARMOR + BOTTOM + ACCENTS + NAV_LIGHTS + TAIL_LIGHTS + STROBES + NOZZLE_LIGHTS + GLASS + FLOOR
-            + DECALS + [PROBE] + lamps.BLADE_PIECES)
+            + DECALS + [PROBE] + lamps.BLADE_PIECES + lift_nozzle.piece_names(LIFT))
 
 
 def parse_out():
@@ -415,7 +427,7 @@ def create_empties(zones, root, collection):
         obj = io.empty(name, parents[name], collection)
         obj.matrix_basis = Matrix([list(r) for r in T(pos)])
     for name, (matrix, _) in LAMP_EMPTIES.items():
-        obj = io.empty(name, zones["Fuselage"], collection)
+        obj = io.empty(name, zones["Lift" if name.startswith("Lift_") else "Fuselage"], collection)
         obj.matrix_basis = Matrix([list(r) for r in matrix])
 
 
@@ -559,7 +571,10 @@ def write_manifest(path, root, zones, materials, no_shadow, env_name, shadow):
         "halfWidthWithLivery": round(max(-low_m[0], high_m[0]), 4),
         "shadow": shadow,
         # tipo de cada luz y hacia dónde sale su halo (spec docs/efectos-8-luces.md, 4.1)
-        "lights": lamps.light_entries("blade", lambda n: (bounds([objs[n]])[0][0] + bounds([objs[n]])[1][0]) / 2),
+        "lights": lamps.light_entries("blade", lambda n: (bounds([objs[n]])[0][0] + bounds([objs[n]])[1][0]) / 2,
+                                      lift_nozzle.light_types(LIFT)),
+        # bocas de sustentación (spec docs/naves-7-idle.md, 2.3)
+        "lift": lift_nozzle.manifest(LIFT),
     }
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -691,6 +706,13 @@ def build_hull(out):
     return materials, builder
 
 
+# Bocas de sustentación: collar en el verde de la panza y campana de gunmetal. Aparte de build_hull(): la copia del
+# morro de las cabinas no las lleva, ni los huecos de la piel (spec docs/naves-7-idle.md, 2.3)
+def build_lift(b, m):
+    style = lift_nozzle.Style(m.bottom, m.gun, REPEAT["M_PaintBottom"], REPEAT["M_Gunmetal"], LIFT_GLOW, soot=0.80)
+    lift_nozzle.build(b, style, LIFT, LIFT_SKINS, LIFT_OVERLAYS, m.emissive)
+
+
 def main():
     out = parse_out()
     os.makedirs(out, exist_ok=True)
@@ -706,6 +728,7 @@ def main():
     collection = scene.collection
 
     materials, builder = build_hull(out)
+    build_lift(builder, materials)
 
     # Raíz girada +90° en X: un punto del prototipo (x, y, z) queda en Blender en (x, −z, y) y vuelve a ser (x, y, z) en glTF
     root = io.empty("HullBlade", None, collection, rotation=(math.pi / 2, 0.0, 0.0))
@@ -718,7 +741,8 @@ def main():
     check_contract(root)
     checks, low, high = check_axes(root)
     # la silueta, sin la sonda (spec docs/efectos-8-luces.md, 3.3)
-    shadow = lamps.write_shadow(os.path.join(ASSETS, "hull_blade_shadow.png"), builder.pieces, (PROBE,))
+    shadow = lamps.write_shadow(os.path.join(ASSETS, "hull_blade_shadow.png"), builder.pieces,
+                                [PROBE] + lift_nozzle.piece_names(LIFT))
     manifest = write_manifest(manifest_path, root, zones, materials, no_shadow, env_name, shadow)
     io.export_glb(glb_path, root)
 
@@ -729,6 +753,12 @@ def main():
     preview_collection = bpy.data.collections.new("Preview")
     scene.collection.children.link(preview_collection)
     view = render_previews(scene, preview_collection, root, zones, materials, env_path, out)
+
+    # bocas de sustentación: panza, delantera, trasera y a ras de pista
+    for obj in marking_objects(zones):
+        obj.hide_render = True
+    lift_nozzle.render_previews(scene, preview_collection, root, LIFT, "hull_blade", os.path.join(out, "previews"),
+                                (-5.75, 3.61))
 
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "hull_blade.blend"))
 
