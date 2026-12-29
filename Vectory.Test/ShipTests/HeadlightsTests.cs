@@ -179,4 +179,11 @@ public class HeadlightsTests
         Assert.True(one.Direction.Y < 0f);
         Assert.InRange(one.HalfAngle, spots.Min(s => s.HalfAngle) - 0.001f, spots.Max(s => s.HalfAngle) + 0.001f);
     }
+
+    [Fact]
+    public void The_pool_boxes_hold_the_steepest_slope_along_all_their_length()
+    {
+        foreach (HeadlightPool pool in new[] { new HeadlightPool(), HeadlightPool.HighBeam })
+            Assert.True(pool.BoxHeight * 0.5f >= pool.Length * System.MathF.Tan(15f * System.MathF.PI / 180f) - 0.1f);
+    }
 }

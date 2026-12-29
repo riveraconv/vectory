@@ -1870,6 +1870,16 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Cómo medir**: con bloques de 1,5 s el ruido era de ±0,5 ms. Vale con bloques de 0,4 s en orden ABBA, sin los 4 primeros frames de cada uno, y dos tomas con la fase contraria, para comparar los mismos tramos.
 - Sin comprobar bien con capturas: un HAMMER y un VECTOR rivales juntos y de cerca.
 
+## Faros: arreglo del corte en las cuestas (0.48.3)
+
+(spec `docs/luces-faros.md` 2 y 3, rama `feature/ship-headlights`): hecho y validado por el usuario.
+
+- En una cuesta, la luz de las largas se cortaba en seco: la caja del `Decal` medía 16 m de alto y la pista se salía por arriba. En TEST HILLS se separa hasta 20 m del plano de la nave en largas y 12 en cortas.
+- Ahora el alto sale del largo de la mancha y de la pendiente máxima de 15° (`HeadlightPool.BoxHeight`: 40 m en cortas, 80 en largas), con un fundido hacia arriba y abajo (`PoolSlopeFade` 0,3). En llano se ve igual; en los saltos, algo más tenue.
+- Coste frente a la caja de antes: −0,07 ms en `circuit_01` y +0,08 en TEST HILLS (±0,08).
+- Límite: si un circuito cruza dos tramos a distinta altura, los faros pueden alumbrar el de arriba o el de abajo (hasta 40 m en largas). Hoy no hay ninguno.
+- Trampa: la L, como la C, solo responde a un `InputEventKey`; con un `InputEventAction` no hace nada y la prueba parece buena.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

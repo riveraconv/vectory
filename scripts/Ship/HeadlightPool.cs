@@ -23,6 +23,12 @@ public readonly record struct HeadlightPool
 		Width = 26f, Length = 150f, Rise = 25f, Falloff = 1.2f, LobeWidth = 3f, LobeSpread = 0.05f, LobeOffset = 1f, LobeAngle = 0.015f
 	};
 
+	// Lo que puede subir o bajar la pista por metro: tan 15°, la pendiente máxima (spec docs/pista-3d.md)
+	private const float MaxSlope = 0.268f;
+
+	// Alto de la caja en la que se pinta, centrada en la pista: caben la mayor subida y la mayor bajada en todo su largo
+	public float BoxHeight => 2f * MaxSlope * Length;
+
 	// 0–1, sin normalizar al máximo: x, m hacia un lado del centro; z, m por delante del principio de la mancha
 	public float At(float x, float z)
 	{

@@ -1,6 +1,6 @@
 # VECTORY — Spec: Faros (cortas, largas y apagadas)
 
-Versión 1.0 · 2026-12-24 · Estado: **cerrada** (3 etapas hechas y validadas, 0.48.2)
+Versión 1.0 · 2026-12-24 · Estado: **cerrada** (3 etapas hechas y validadas, 0.48.2; arreglo de las cuestas, 0.48.3)
 
 Los faros de las naves alumbran de verdad la pista, con un aspecto parecido al de la luz de los postes, y se pueden cambiar con un botón.
 
@@ -38,6 +38,7 @@ Los faros de las naves alumbran de verdad la pista, con un aspecto parecido al d
 - Los cambios van con un fundido de 0,15 s. En los túneles, con la rampa que ya usan el sonido y la luz de ambiente.
 - De día, la mancha × `PoolDayGain` 2, para que se vea en el túnel.
 - La elección se pierde al empezar otra carrera; no se guarda. La tecla sí: fila LIGHTS en CONTROLS. Si un archivo de ajustes anterior ya usa la L en otra acción, LIGHTS toma una letra libre.
+- La caja de cada mancha es tan alta como pide la pendiente máxima de la pista (15°) en todo su largo, y se difumina hacia arriba y abajo: sin cortes en las cuestas.
 - Las manchas y el haz están siempre puestos, a 0 si van apagados: encenderlas en carrera no compila nada nuevo.
 
 ## 4. Rendimiento y cierre (etapa 3)

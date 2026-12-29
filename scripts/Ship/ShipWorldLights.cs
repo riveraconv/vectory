@@ -34,7 +34,7 @@ void fragment() {
 	private static readonly StringName SnBeam = "beam";
 	private const float Epsilon = 0.01f;
 	private const int PoolPixelsX = 128, PoolPixelsZ = 256;
-	private const float PoolBoxHeight = 16f;   // m: la caja del Decal, centrada en la pista, para que quepan las cuestas
+	private const float PoolSlopeFade = 0.3f;   // cómo se va la mancha hacia arriba y abajo de su caja: suave, sin corte en las cuestas
 
 	// Las mismas para todas las naves (cortas y largas): se crean al montar la primera
 	private static ImageTexture _poolTexture, _highTexture;
@@ -153,15 +153,15 @@ void fragment() {
 			Name = name,
 			// La fila 0 de la textura es la más lejana, hacia −Z
 			Position = new Vector3(0f, trackY, _spots[0].Lens.Z - _settings.PoolAhead - shape.Length * 0.5f),
-			Size = new Vector3(shape.Width, PoolBoxHeight, shape.Length),
+			Size = new Vector3(shape.Width, shape.BoxHeight, shape.Length),
 			TextureEmission = texture,
 			Modulate = new Color(_settings.SpotColor.X, _settings.SpotColor.Y, _settings.SpotColor.Z),
 			EmissionEnergy = 0f,
 			AlbedoMix = 0f,
 			// Solo lo que mira hacia arriba: en la cara de la barrera saldría estirada
 			NormalFade = 0.5f,
-			UpperFade = 0.01f,
-			LowerFade = 0.01f,
+			UpperFade = PoolSlopeFade,
+			LowerFade = PoolSlopeFade,
 			CullMask = TrackLightLayer
 		};
 		AddChild(pool);
