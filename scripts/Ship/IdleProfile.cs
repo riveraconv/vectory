@@ -82,6 +82,10 @@ public sealed record IdleProfile
 	public float LoadGain { get; init; } = 8f;
 	public VaporStyle VaporStyle { get; init; } = VaporStyle.Puffs;
 	public float VaporSize { get; init; } = 1f;
+	// Bocanadas por segundo de cada boca, de fondo y en un soplo, y velocidad del soplo (m/s) (spec 5.4)
+	public float VaporRate { get; init; } = 6f;
+	public float PuffRate { get; init; } = 170f;
+	public float PuffSpeed { get; init; } = 9f;
 
 	// null: los de sus toberas
 	public IdleFlameColors? Flame { get; init; }

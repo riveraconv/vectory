@@ -33,6 +33,7 @@ public static class Palette
 	public static readonly Color SlipstreamOn = Cyan;                         // chevron del rebufo encendido
 	public static readonly Color SlipstreamGlow = new Color(Cyan, 0.25f);     // su halo
 	public static readonly Color SlipstreamAirLine = Cyan;                    // líneas de aire del rebufo en la cabina
+	public static readonly Color IdleVapor = new Color(0.90f, 0.95f, 1f);        // vapor de las bocas de sustentación: blanco frío, × la luz de la ambientación
 	public static readonly Color SonicVapor = new Color(0.75f, 0.95f, 1f);      // cono de vapor: blanco-cian (maqueta)
 	public static readonly Color SonicVaporBoost = new Color(1f, 0.8f, 0.5f);   // …y ámbar claro con boost
 	// Bola de fuego del petardeo (spec docs/sonido-2b-petardeo-bola-fuego.md, 4): valores lineales, como en la maqueta

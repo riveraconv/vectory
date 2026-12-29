@@ -38,6 +38,7 @@ public struct IdleSettings
 	public float Flame;         // intensidad de los thrusters, su luz y su calor: 1 = entera, 0 = apagados del todo
 	public float Light;
 	public float Heat;
+	public float Vapor;         // opacidad del vapor; con 0 no sale
 
 	public static readonly IdleSettings Default = new()
 	{
@@ -48,7 +49,8 @@ public struct IdleSettings
 		Amount = 1f,
 		Flame = 1f,
 		Light = 1f,
-		Heat = 1f
+		Heat = 1f,
+		Vapor = 1f
 	};
 }
 

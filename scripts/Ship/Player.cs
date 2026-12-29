@@ -303,6 +303,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,2,0.01")] public float IdleFlame = IdleSettings.Default.Flame;   // thrusters: llama y garganta (1 = 100 %, 0 = apagado)
 	[Export(PropertyHint.Range, "0,2,0.01")] public float IdleLight = IdleSettings.Default.Light;   // su luz en la pista y la panza
 	[Export(PropertyHint.Range, "0,2,0.01")] public float IdleHeat = IdleSettings.Default.Heat;     // su calor
+	[Export(PropertyHint.Range, "0,2,0.01")] public float IdleVapor = IdleSettings.Default.Vapor;   // opacidad del vapor; con 0 no sale
 
 	public IdleSettings BuildIdleSettings()
 	{
@@ -315,6 +316,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		settings.Flame = IdleFlame;
 		settings.Light = IdleLight;
 		settings.Heat = IdleHeat;
+		settings.Vapor = IdleVapor;
 		return settings;
 	}
 
@@ -1281,6 +1283,9 @@ public partial class Player : CharacterBody3D, IContactShip
 	// La nave que se ve en el mundo, con su inclinación y su cabeceo (de ahí nacen las chispas del derrape)
 	public Transform3D HullTransform => _ship.DrawnTransform;
 	public Spaceship Hull => _ship;
+	// Sus bocas de sustentación (con F10, otras) y las veces que se ha recolocado, para su vapor
+	public LiftState Lift => _lift;
+	public int Respawns { get; private set; }
 
 	// Distancia sobre el eje de la pista desde la meta (m), la de la superficie bajo la nave
 	public float TrackDistance => _physics.HasSurface ? _physics.Surface.Frame.Distance : 0f;
@@ -1508,6 +1513,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_physics.Respawn(ToNumerics(GlobalPosition), yaw);
 		PreviousPosition = ToNumerics(GlobalPosition);
 		Passable.Respawned();
+		Respawns++;
 		Slipstream.Reset();
 		_bank.Reset();
 		_ship.ResetThrusters();

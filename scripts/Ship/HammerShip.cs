@@ -77,6 +77,9 @@ public static class HammerShip
 				LoadGain = 5f,
 				VaporStyle = VaporStyle.Lift,
 				VaporSize = 1.55f,
+				VaporRate = 5f,
+				PuffRate = 95f,
+				PuffSpeed = 7f,
 				Flame = new IdleFlameColors(new(1f, 0.478f, 0.118f), new(1f, 0.902f, 0.722f)),
 				HumHz = 55f
 			},

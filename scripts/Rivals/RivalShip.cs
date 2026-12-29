@@ -63,6 +63,7 @@ public partial class RivalShip : Node3D
 	// La nave que se ve, con su inclinación (de ahí nacen las chispas del derrape)
 	public Transform3D HullTransform => _ship.DrawnTransform;
 	public Spaceship Hull => _ship;
+	public LiftState Lift => _lift;
 
 	// Depuración (spec docs/rivales-3-contacto.md, 9): estado de la trazada clara y pasillo encima de cada rival. Lo
 	// enciende el panel de pruebas; dura hasta cerrar el juego.

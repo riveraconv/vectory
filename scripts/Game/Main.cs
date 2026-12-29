@@ -446,6 +446,11 @@ public partial class Main : Node3D
 		}
 		_collisionFx.Setup(_track);
 
+		// Vapor de las bocas de sustentación de todas las naves (spec docs/naves-7-idle.md, 5.4)
+		var vapor = new VaporView { Name = "Vapor" };
+		vapor.Setup(_track, _player, _rivals, _collisionFx.Clouds);
+		AddChild(vapor);
+
 		// Panel de ajuste para pruebas: no existe en una exportación de release
 		if (OS.IsDebugBuild())
 		{

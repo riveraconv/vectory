@@ -175,6 +175,8 @@ public partial class CollisionEffects : Node3D
 	private readonly Dictionary<int, (Vector3[] V, Color[] C, Vector2[] U)> _quadArrays = new();
 
 	public CollisionFx Fx => _fx;
+	// Las 4 nubes del humo de daños, también para el vapor (VaporView)
+	public Texture2D Clouds { get; private set; }
 
 	public void Setup(Track track)
 	{
@@ -649,7 +651,8 @@ void fragment() {
 	{
 		int max = Math.Max(1, _settings.DamageSmoke.MaxPuffs);
 		var material = new ShaderMaterial { Shader = new Shader { Code = DamageSmokeShader } };
-		material.SetShaderParameter(SnAtlas, CloudAtlas());
+		Clouds = CloudAtlas();
+		material.SetShaderParameter(SnAtlas, Clouds);
 		_damageSmokeMulti = new MultiMesh
 		{
 			TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,

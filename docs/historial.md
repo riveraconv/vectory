@@ -1927,6 +1927,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Sin confirmar: parón de 1,4 s en la parrilla, antes del GO, en las dos sondas que arrancaban sin caché de shaders; con caché, 140 ms como mucho.
 - Sin comprobar con sonda: saltos, cuestas, peraltes, túnel, TIME TRIAL, la boca que falla con daño y PARTICLES en LOW.
 
+## Idle de las naves: etapa 4, vapor (0.49.2)
+
+(spec `docs/naves-7-idle.md`, el vapor, rama `feature/ship-idle`): hecha y validada por el usuario jugando.
+
+- `VaporField` (reglas puras: 1.200 bocanadas en arrays fijos, emisión, caída, golpe contra la pista, tinte y tope) y `VaporView` (nodo «Vapor», hijo de `Main`: un solo `MultiMesh` para todas las naves, siempre puesto). Las cantidades de cada nave van en su `IdleProfile` (`VaporRate`, `PuffRate`, `PuffSpeed`); la opacidad, en `IdleVapor` del Inspector de `Player`, grupo «Idle» (0 lo apaga).
+- **Concreta la spec**: los rivales sueltan siempre la mitad (acuerdo de la etapa 0), a más de 60 m la mitad de eso y a más de 150 m nada. Con el tope lleno, la bocanada nueva sustituye a la más gastada de la nave más lejana que la suya; la tuya siempre emite. Cerca de la cámara se borra: nada hasta 2 m, entera a 3 m.
+- Cada bocanada guarda su plano de pista y lo refresca al avanzar 1 m (error máximo en tests, 7,4 cm en TEST HILLS a 18 m/s; 0 en circuit_01). Se funde con el suelo por la altura sobre ese plano, sin leer la profundidad.
+- La luz se calcula de la ambientación. HAMMER de día parecía una mancha blanca plana: se bajó la luz de día (`DayLight` 0,48, `DayLightSun` 0,38) y se dio volumen en el shader.
+- **Coste** (parrilla parada, 1600 × 900, ABBA): el vapor, de 0,15 a 0,31 ms. Todo el idle en `d2`, de 0,63 a 0,68 en persecución y de 0,69 a 0,74 con toda la parrilla delante, bajo el límite de 0,8. En `n2`, medido solo antes de la última mejora: de 0,44 a 0,70, de 0,67 a 0,81 y, en cabina, de 0,12 a 0,14. Ningún frame de más de 16,7 ms. La parrilla mezclada gasta 865 bocanadas de media.
+- **Trampa**: en Debug cada operación de `Vector3` es una llamada; pasar el bucle a escalares bajó el cálculo de 0,18 a 0,09 ms.
+- Límites conocidos: se dibuja encima de las llamas, el calor y el humo de daños; las sondas de reflejo no lo ven; el de los rivales cambia de luz de túnel con tu nave, no con la suya.
+- Sin comprobar con sonda: cuestas y peraltes (solo tests), túnel, TIME TRIAL, vapor con daño, PARTICLES en LOW y las demás ambientaciones.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
