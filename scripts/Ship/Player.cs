@@ -320,6 +320,19 @@ public partial class Player : CharacterBody3D, IContactShip
 		return settings;
 	}
 
+	[ExportGroup("Ride")]   // movimiento del casco en marcha (spec docs/naves-8-movimiento.md, 3)
+	[Export(PropertyHint.Range, "0,1,0.01")] public float RideAmount = 1f;   // 0 = el casco como antes; vale en plena carrera
+	[Export] public float RideBankNormal = RideSettings.Default.BankNormal;  // grados al girar a fondo
+	[Export] public float RideBankDrift = RideSettings.Default.BankDrift;    // grados en derrape
+	[Export(PropertyHint.Range, "0,2,0.01")] public float RideRebound = RideSettings.Default.Rebound;   // rebote (el del morro no) y latigazo
+
+	public RideSettings BuildRideSettings() => new()
+	{
+		BankNormal = RideBankNormal,
+		BankDrift = RideBankDrift,
+		Rebound = RideRebound
+	};
+
 	[ExportGroup("Toberas")]   // llama de las toberas (spec docs/efectos-6-toberas.md, 10); también la de los rivales
 	[Export] public float ThrusterBrightness = ThrusterDefaults.Brightness;       // ajuste a ojo con el glow
 	[Export] public float ThrusterPowerRise = ThrusterDefaults.PowerRise;         // s
@@ -1132,6 +1145,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Idle (spec docs/naves-7-idle.md): se calcula en cada frame y mueve el casco dentro de la nave, que coloca la física
 	private IdleMotion _idle;
 	private LiftState _lift;
+	// Movimiento en marcha (spec docs/naves-8-movimiento.md): va en el paso de física, que ya mueve la nave
+	private RideMotion _ride;
 	private IdlePose _shownIdle;
 	private Cockpit _cockpit;
 	private ChaseCamera _chaseCam;
@@ -1338,9 +1353,14 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.EnableLights(BuildLightSettings(), highBeams: true);
 		// La pintura aún no decide el color de la estela (spec docs/efectos-7-estelas.md, 7)
 		_ship.EnableTrails(BuildTrailSettings(), WingTrailPalette.For(Definition.Id, -1));
+		// Los faros alumbran como si el casco no se moviera
+		var lightMount = new Node3D { Name = "LightMount" };
+		_ship.LightMount = lightMount;
 		AddChild(_ship);
+		AddChild(lightMount);
 		_idle = new IdleMotion(Definition.Visual.Idle, Id, new System.Random(IdleMotion.SeedFor(Id)));
 		_lift = BuildLift();
+		_ride = new RideMotion(Definition.Visual.Ride, Definition.Visual.RideExtremes, Id);
 
 		_cockpit = new Cockpit { Name = "Cockpit", Visual = Definition.Visual, Settings3D = BuildCockpit3DSettings() };
 		AddChild(_cockpit);
@@ -1452,6 +1472,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.SetVisual(visual);
 		_idle.SetProfile(visual.Idle);
 		_lift = BuildLift();
+		_ride.SetShip(visual.Ride, visual.RideExtremes);
 		_cockpit.SetVisual(visual);
 		_ship.SetNoseCopy(_cockpit.NoseCopy);
 		_sonicConeView.SetShip(visual);
@@ -1550,6 +1571,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_compression.Reset();
 		_idle.Reset();
 		_lift.Reset();
+		_ride.Reset();
 		if (_physics.HasSurface)
 		{
 			ShipAttitude.SurfaceAngles(_physics.Surface.Frame.Normal, Dynamics.Yaw, out float pitch, out float roll);
@@ -1756,6 +1778,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_bank.Update(Dynamics.Steer, speedRatio, Dynamics.Drifting, bankSettings, dt);
 		UpdateAttitude(dt);
 		_compression.Update(dt);
+		UpdateRide(input, baseTuning.MaxSpeed, dt);
 		ApplyShipVisual(_bank.Angle);
 
 		// 6. Efectos de cámara, sacudida (más suave en cabina) y cámara de tercera persona
@@ -1803,14 +1826,34 @@ public partial class Player : CharacterBody3D, IContactShip
 		Rotation = new Vector3(_attitude.Pitch, Dynamics.Yaw, _attitude.Roll);
 	}
 
-	// Inclinación visual por giro y compresión del aterrizaje (solo visual; la cabina también baja). Al pisar el piano, el
+	// Movimiento del casco en marcha, con lo que ha hecho la nave en este paso
+	private void UpdateRide(in ShipInput input, float topSpeed, float dt)
+	{
+		bool surface = _physics.HasSurface;
+		_ride.Update(new RideInput
+		{
+			Steer = Dynamics.Steer,
+			Order = (input.SteerLeft ? 1f : 0f) - (input.SteerRight ? 1f : 0f),
+			Speed = Dynamics.RealSpeed,
+			TopSpeed = topSpeed,
+			Drifting = Dynamics.Drifting,
+			WallGap = surface ? WallGap.Gap(_physics.Surface.Lateral, _physics.BarrierOffset, ExteriorVisual.CollisionHalfWidth) : WallGap.Far,
+			// Perpendicular a la pista y con la altura ya puesta: Surface.Height es de antes de subir o bajar en este paso
+			Height = surface ? (GlobalPosition.Y - _physics.Surface.SurfaceY) * _physics.Surface.Frame.Normal.Y : Track.ShipHover,
+			Rise = -_compression.Offset(BuildLandingSettings())
+		}, BuildRideSettings(), dt);
+	}
+
+	// Movimiento en marcha y compresión del aterrizaje (solo visual; la cabina también baja). bank: la inclinación de antes,
+	// la que se ve con RideAmount a 0. Al pisar el piano, el
 	// casco vibra arriba y abajo (la cabina no: en ella vibra la cámara)
 	private void ApplyShipVisual(float bank)
 	{
 		float drop = _compression.Offset(BuildLandingSettings());
 		float kerb = KerbShake.Hull(_kerbHit, _kerbTime, _kerbAmplitude);
-		_ship.Rotation = new Vector3(0f, 0f, bank);
-		_ship.Position = new Vector3(0f, kerb - drop, 0f);
+		RidePose pose = RidePose.Lerp(new RidePose(0f, 0f, 0f, bank, 0f, 0f), _ride.Pose, RideAmount);
+		_ship.Rotation = new Vector3(pose.Pitch, pose.Yaw, pose.Roll);
+		_ship.Position = new Vector3(pose.Lateral, kerb - drop + pose.Rise, pose.Back);
 		_cockpit.Position = new Vector3(0f, -drop, 0f);
 	}
 

@@ -89,6 +89,15 @@ public static class BladeShip
 					PuffTime = 0.2f
 				}
 			},
+			// Seca y precisa en marcha: se clava en el ángulo (spec docs/naves-8-movimiento.md, 3.1)
+			Ride = new RideProfile
+			{
+				BankScale = 0.92f, BankOmega = 15f, BankDamping = 0.74f,
+				PitchOmega = 13f, PitchDamping = 0.75f, ThrottlePitch = 3.2f, BrakePitch = 5.2f,
+				YawIn = 5f, SlideOut = 0.16f,
+				Life = 0.5f, Suspension = 0.7f, BoostKick = 0.85f, Whip = 0.6f
+			},
+			Extremes = HullExtremes.Blade,
 			NoseDistance = 5.2f,
 			PhysicsBoxSize = new Vector3(3.2f, 0.62f, 8.8f),
 			PhysicsBoxCenter = new Vector3(0f, 0.17f, -0.8f)

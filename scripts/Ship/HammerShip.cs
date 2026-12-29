@@ -101,6 +101,15 @@ public static class HammerShip
 					TugRelease = 0.22f
 				}
 			},
+			// Mucha inercia en marcha: tarda en tumbarse y se pasa (spec docs/naves-8-movimiento.md, 3.1)
+			Ride = new RideProfile
+			{
+				BankScale = 1f, BankOmega = 6.2f, BankDamping = 0.46f,
+				PitchOmega = 5.8f, PitchDamping = 0.48f, ThrottlePitch = 5.6f, BrakePitch = 9f,
+				YawIn = 3f, SlideOut = 0.55f,
+				Life = 0.8f, Suspension = 1.4f, BoostKick = 1.25f, Whip = 1.35f
+			},
+			Extremes = HullExtremes.Hammer,
 			NoseDistance = 3.6f,
 			PhysicsBoxSize = new Vector3(5f, 1.4f, 6.6f),
 			PhysicsBoxCenter = new Vector3(0f, 0.2f, -0.3f)

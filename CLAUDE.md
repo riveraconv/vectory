@@ -60,6 +60,7 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 - Paquetes: instálalos con `pip install --user <paquete>` y apunta aquí cuáles se han instalado y para qué. No metas un `venv` en el repo sin avisar.
 - Instalados: Pillow (recortar, juntar y comparar capturas de las pruebas; también lo usa `tools/make_atmosphere_luts.py`).
 - `tools/make_atmosphere_luts.py`: genera las LUT de la atmósfera desde el JSON de la maqueta (`docs/circuito-atmosfera-lut/atmosfera-valores.json`) en `circuits/ambience/lut/`, con `--neutral` también la neutra. Muestreo centrado para Godot. Uso en su docstring.
+- `tools/make_hull_extremes.py`: saca de los `.glb` los puntos extremos de los cascos (`scripts/Ship/HullExtremes.cs`). Hay que repetirlo si cambia un casco.
 - Ningún script de Python forma parte del juego: el juego sigue siendo Godot + C#.
 
 ## Reglas que no se pueden romper
@@ -76,7 +77,7 @@ Carpetas de `scripts/` (detalle en `docs/arquitectura.md`): `Circuit/` (pista, b
 
 ## Estado
 
-- Versión **0.49.3**. Última cerrada: `docs/naves-7-idle.md` (naves que flotan paradas, con bocas de sustentación, thrusters, vapor y sonido; cómo añadirlo a una nave nueva, en `docs/arquitectura.md`). La anterior, `docs/luces-faros.md` (faros que alumbran el suelo: cortas, largas y apagadas con la tecla L, automáticos según la ambientación y los túneles; un solo foco real por rival). El detalle de todo lo hecho, en `docs/historial.md`.
+- Versión **0.50.0**. En curso: `docs/naves-8-movimiento.md` (movimiento del casco en marcha), etapa 1 hecha. Última cerrada: `docs/naves-7-idle.md` (naves que flotan paradas, con bocas de sustentación, thrusters, vapor y sonido; cómo añadirlo a una nave nueva, en `docs/arquitectura.md`). La anterior, `docs/luces-faros.md` (faros que alumbran el suelo: cortas, largas y apagadas con la tecla L, automáticos según la ambientación y los túneles; un solo foco real por rival). El detalle de todo lo hecho, en `docs/historial.md`.
 - Capas de pantalla en carrera: visión túnel 1, cabina 3D 2, HUD 3, pausa 10, depuración 11.
 - El resto de `docs/efectos-velocidad.md` (FOV +14°, partículas de las toberas) sigue **sin implementar**. No se tocan hasta que el usuario lo diga.
 - Pendiente: CHAMPIONSHIP y HANGAR del menú, `docs/naves-disenos.md` sin las cabinas elegidas, reajustar la dificultad de los rivales cuando haya circuitos nuevos; las mejoras del sonido, por el orden de `docs/sonido-1c-motor-5b.md`, 7, y el grupo AUDIO de SETTINGS.

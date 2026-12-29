@@ -57,6 +57,9 @@ public partial class Spaceship : Node3D
 	private ShipLightSettings _lightSettings;
 	private int _lightSeed;
 	private ShipWorldLights _worldLights;
+	// De dónde cuelgan la luz en pista, los focos y las manchas de los faros: un nodo del cuerpo de la nave, para que no se
+	// muevan con el casco (spec docs/naves-8-movimiento.md, 5.3). null: de la propia Spaceship. Antes de _Ready
+	public Node3D LightMount { get; set; }
 	private bool _highBeams;
 	private HullLights _worldLightsSource;
 
@@ -181,13 +184,15 @@ public partial class Spaceship : Node3D
 		HullLights source = _hull3D?.Lights;
 		if (source == _worldLightsSource)
 			return;
+		_worldLights?.Beams.QueueFree();
 		_worldLights?.QueueFree();
 		_worldLights = null;
 		_worldLightsSource = source;
 		if (source == null || _hull3D.Manifest == null)
 			return;
 		_worldLights = new ShipWorldLights { Name = "WorldLights", CockpitView = !_exteriorVisible };
-		AddChild(_worldLights);
+		AddChild(_worldLights.Beams);
+		(LightMount ?? this).AddChild(_worldLights);
 		_worldLights.Setup(source, _lightSettings, _hull3D.Manifest, _hull3D.Profile.Style, TrackY, _highBeams);
 	}
 

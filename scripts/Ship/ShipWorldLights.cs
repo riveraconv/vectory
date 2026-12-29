@@ -7,8 +7,9 @@ using NVector3 = System.Numerics.Vector3;
 namespace Vectory.Ship;
 
 // Luces de la nave que no van en el casco (spec docs/efectos-8-luces.md, 7.3 y 7.4): las cuatro luces en pista, los
-// focos de los faros y su haz visible. Hijo de su Spaceship (no del casco, que en cabina va oculto: desde la cabina tus
-// faros y tu luz en pista se ven). Sin reglas: lo que pone sale del ShipLightState de HullLights.
+// focos de los faros y su haz visible. Hijo de su Spaceship, o del cuerpo de la nave
+// si alumbran como si el casco no se moviera (LightMount; no del casco, que en cabina va oculto: desde la cabina tus faros
+// y tu luz en pista se ven). Los haces, aparte (Beams), van siempre con la nave: nacen en la lente. Sin reglas: lo que pone sale del ShipLightState de HullLights.
 //
 // La luz en pista y los focos solo iluminan la capa TrackLightLayer, la de las piezas del kit. Al suelo los focos le llegan
 // casi de lado, así que su mancha de luz va pintada: un Decal que solo suma emisión (spec docs/luces-faros.md, 2).
@@ -54,6 +55,9 @@ void fragment() {
 	private float _poolWritten, _highPoolWritten;
 	private readonly List<Transform3D> _spotLow = new(), _spotHigh = new();
 	private float _highWritten;
+
+	// Los haces visibles: los cuelga Spaceship de la nave
+	public Node3D Beams { get; } = new() { Name = "HeadlightBeams" };
 
 	// Vista de cabina de tu nave: el haz, a la mitad
 	public bool CockpitView { get; set; }
@@ -115,7 +119,7 @@ void fragment() {
 				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
 			};
 			beam.Transform = new Transform3D(BasisAlong(ToGodot(axis)), ToGodot(spot.Lens));
-			AddChild(beam);
+			Beams.AddChild(beam);
 			_beams.Add(beam);
 			_beamAxes.Add(axis);
 		}
@@ -217,7 +221,7 @@ void fragment() {
 		float beamGain = 1f + (_settings.HighBeamGain - 1f) * high;
 
 		Camera3D camera = GetViewport().GetCamera3D();
-		NVector3 eye = camera != null ? ToNumerics(ToLocal(camera.GlobalPosition)) : new NVector3(0f, 0f, 1e4f);
+		NVector3 eye = camera != null ? ToNumerics(Beams.ToLocal(camera.GlobalPosition)) : new NVector3(0f, 0f, 1e4f);
 		float without = _settings.BeamWithoutBloom;
 		float bloom = without + (1f - without) * Mathf.Clamp(ActiveSettings.Bloom, 0f, 1f);
 		float view = (CockpitView ? _settings.BeamCockpit : 1f) * bloom;

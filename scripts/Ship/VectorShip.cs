@@ -59,6 +59,15 @@ public static class VectorShip
 				Flame = new IdleFlameColors(new(0.212f, 0.643f, 1f), new(0.851f, 0.957f, 1f)),
 				HumHz = 98f
 			},
+			// Nerviosa en marcha: entra rápido y rebota (spec docs/naves-8-movimiento.md, 3.1)
+			Ride = new RideProfile
+			{
+				BankScale = 1f, BankOmega = 10f, BankDamping = 0.50f,
+				PitchOmega = 9f, PitchDamping = 0.50f, ThrottlePitch = 4.6f, BrakePitch = 7.5f,
+				YawIn = 4f, SlideOut = 0.32f,
+				Life = 1f, Suspension = 1f, BoostKick = 1f, Whip = 1f
+			},
+			Extremes = HullExtremes.Vector,
 			NoseDistance = 4f,
 			PhysicsBoxSize = new Vector3(6.8f, 1.2f, 7.2f),
 			PhysicsBoxCenter = new Vector3(0f, 0.2f, -0.4f)

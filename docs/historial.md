@@ -1953,6 +1953,23 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Los avisos «Engine buffer underrun» al cargar, en la pausa y con F10 ya salían en la etapa 4.
 - Sin comprobar con sonda: túnel, TIME TRIAL y el sonido con daño.
 
+## Movimiento en pista: etapas 0 y 1, inventario e inclinación (0.50.0)
+
+(spec `docs/naves-8-movimiento.md` 1, 2, 3.1 a 3.4, 3.6, 3.9 y 5.3, rama `feature/ship-ride-motion`): hechas y validadas por el usuario jugando. Solo en tu nave; los rivales, en la etapa 4.
+
+- `RideProfile` (ficha), `RideMotion` (inclinación, morro, deriva, latigazo y derrape; `RidePose`, `RideInput`, `RideSettings`), `Spring`, `HullClearance` (altura mínima) y `HullExtremes` (puntos extremos: los escribe `tools/make_hull_extremes.py`, y una prueba los compara con los `.glb`). Ajustes en el Inspector de `Player`, grupo «Ride».
+- **Se aparta de la spec (acordado en la etapa 0)**:
+  - Se calcula en el paso de física y se escribe en `_ship`, que ya se mueve ahí. En cada frame no cabía en los +0,1 ms; a más de 60 Hz se ve igual que la nave y las cámaras, que también van a 60.
+  - El muelle de altura de 3.8 se adelanta a esta etapa, solo para el saltito del latigazo.
+  - Los focos, las manchas y la luz en pista cuelgan del cuerpo (`Spaceship.LightMount`) y el haz visible, de la nave. Con `RideAmount` a 0 los faros no quedan como antes: ya no se inclinan.
+- **Concreta la spec**: pasos del muelle de 1/240 s (con 1/120, hasta 0,67° entre 60 y 240 fps); un latigazo por cambio de orden; `RideRebound` no toca el muelle del morro, como en la maqueta; una nave sin puntos extremos usa las esquinas de su caja.
+- **Acordado para la etapa 2**: en el aire, `as` = −14, la gravedad del juego (la spec dice −6, la de la maqueta); el cabeceo directo de 3.8, suavizado unos 0,07 s (en TEST HILLS a tope saltaba hasta 1,1° por paso); la aceleración, de la velocidad del motor antes de los choques. Vigilar los chorros del retro en cabina.
+- **Medido** (carrera, 8 naves, 1600 × 900, una toma por vista, antes de escribir el código): mover los 8 cascos en cada frame, +1,8 ms en persecución y +1,1 en cabina; en cada paso de física, de +0,25 a +0,46 y +1,0, esta con mucho ruido. El coste real de esta etapa está sin medir (etapa 4).
+- **Trampa**: `ShipPhysics.Surface.Height` es vertical y lleva la Y de antes del paso: en cuesta engaña hasta unos 18 cm. Para la altura sobre la pista, `(GlobalPosition.Y − Surface.SurfaceY) × Normal.Y`.
+- Trampas de las sondas: la tecla C solo llega con `InputEventKey`; tras F10, Godot renombra `WorldLights` (`@Node3D@…`), así que no hay que buscarlo por nombre.
+- Límite conocido: con F10 en plena curva la nave se endereza un instante (solo depuración).
+- Sin comprobar con sonda: BLADE y HAMMER en marcha, cuestas y peraltes, túnel y TIME TRIAL. `WallAirTests.Mix_DoesNotAllocate` falló en una pasada completa y suelto pasa, como el de los postes.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

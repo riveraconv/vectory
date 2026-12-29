@@ -153,6 +153,9 @@ public sealed class ShipPhysics
 	// Contacto con la barrera en el último paso
 	public BarrierTouch LastBarrierTouch { get; private set; }
 
+	// Del eje de la pista a cada barrera (m)
+	public float BarrierOffset => _barrierOffset;
+
 	// Circuito sobre el que conduce (null = ninguno: sin barreras ni superficie)
 	public void SetTrack(TrackFrame frame, float barrierOffset)
 	{

@@ -145,6 +145,13 @@ public sealed record ShipVisualProfile
 	// Cómo flota parada o casi parada (spec docs/naves-7-idle.md, 3). Sin ficha propia, la de una nave nueva.
 	public IdleProfile Idle { get; init; } = IdleProfile.Default;
 
+	// Cómo se mueve en marcha (spec docs/naves-8-movimiento.md, 3.1). Sin ficha propia, la de una nave nueva.
+	public RideProfile Ride { get; init; } = RideProfile.Default;
+
+	// Puntos extremos de su casco 3D (HullExtremes), para que ninguno roce la pista al inclinarse; null: las esquinas de su caja
+	public Vector3[] Extremes { get; init; }
+	public Vector3[] RideExtremes => Extremes ?? HullClearance.Box(CollisionHalfWidth, CollisionFront, CollisionBack, BellyY);
+
 	// Distancia del origen de la nave a la punta del morro (colocación en la parrilla)
 	public required float NoseDistance { get; init; }
 
