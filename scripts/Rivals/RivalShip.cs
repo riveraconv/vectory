@@ -34,6 +34,10 @@ public partial class RivalShip : Node3D
 	private IdleMotion _idle;
 	private LiftState _lift;
 	private IdlePose _shownIdle;
+
+	// Metros a la cámara, y si está entre los más cercanos, que llevan luz y calor bajo la panza (los elige RivalField)
+	public float CameraDistance { get; private set; } = float.PositiveInfinity;
+	public bool NearCamera { get; set; }
 	private RivalSonicCone _cone;
 	private RivalCar _car;
 	private RaceSession _race;
@@ -148,6 +152,7 @@ public partial class RivalShip : Node3D
 		};
 		_ship.SetHull3DSettings(_look.Hull);
 		_ship.EnableThrusters(_look.Thrusters, 1.7f * _car.Entry.Number);
+		_ship.EnableLift(1.7f * _car.Entry.Number);
 		_ship.EnableLights(_look.Lights, _car.Entry.Number + 1);
 		_ship.EnableTrails(_look.Trails, WingTrailPalette.For(definition.Id, _car.Entry.PaintIndex));
 		if (definition.Visual.Hull3D != null)
@@ -411,9 +416,12 @@ public partial class RivalShip : Node3D
 		IdleSettings settings = Listener != null ? Listener.BuildIdleSettings() : IdleSettings.Default;
 		float kmh = _car.Dynamics.RealSpeed * KmhPerMs;
 		_idle.Update(kmh, _damageLevel, settings, dt);
-		_lift.Update(_idle, kmh, _damageLevel, settings, dt);
+		ShipPhysics physics = _car.Physics;
+		_lift.Update(_idle, kmh, _damageLevel, settings, dt, physics.HasSurface && physics.Vertical.Airborne);
 		Camera3D camera = GetViewport().GetCamera3D();
 		float distance = camera != null ? camera.GlobalPosition.DistanceTo(GlobalPosition) : 0f;
+		CameraDistance = distance;
+		_ship.ShowLift(_lift, new LiftView(settings, distance, NearCamera, Headlights.Night), dt);
 		if (!IdlePose.IsVisibleChange(_shownIdle, _idle.Pose, distance))
 			return;
 		_shownIdle = _idle.Pose;

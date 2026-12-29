@@ -691,6 +691,32 @@ void fragment() {
 		}
 	}
 
+	// Gargantas de las bocas de sustentación (spec docs/naves-7-idle.md, 5.2), en el orden de la lista lift del manifiesto
+	private StandardMaterial3D[] _liftGlows = System.Array.Empty<StandardMaterial3D>();
+	private float[] _liftRest = System.Array.Empty<float>();
+
+	public void SetLiftColor(Color color)
+	{
+		int count = _manifest?.Lift.Count ?? 0;
+		_liftGlows = new StandardMaterial3D[count];
+		_liftRest = new float[count];
+		for (int i = 0; i < count; i++)
+		{
+			string piece = LiftPieces.GlowOf(_manifest.Lift[i].Name);
+			_liftGlows[i] = MaterialOf(piece);
+			_lightBase.TryGetValue(piece, out _liftRest[i]);
+			if (_liftGlows[i] != null)
+				_liftGlows[i].Emission = color;
+		}
+	}
+
+	// Nunca por debajo de su emisión en reposo
+	public void SetLiftGlow(int mouth, float energy)
+	{
+		if (mouth < _liftGlows.Length && _liftGlows[mouth] != null)
+			_liftGlows[mouth].EmissionEnergyMultiplier = Mathf.Max(energy, _liftRest[mouth]);
+	}
+
 	// Balizas del techo (HAMMER, spec 6.4): intensidad de cada lente según su papel; sin balizas no hace nada. No
 	// titilan con el daño.
 	public void SetBeacons(float boost, float damage)

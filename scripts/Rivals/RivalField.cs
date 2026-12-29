@@ -21,6 +21,8 @@ public partial class RivalField : Node3D
 	private readonly List<IContactShip> _contactShips = new();
 	private readonly List<TrafficShip> _traffic = new();
 	private readonly List<bool> _airborne = new();
+	private NearestShips _nearest;
+	private float[] _cameraDistances;
 	private float _lapLength;
 	private HullLightRig _lights;   // el juego de luces que comparten sus cascos
 	private RaceShipList _raceShips;
@@ -90,6 +92,9 @@ public partial class RivalField : Node3D
 			+ $"difficulty {DifficultyRules.ScreenName(context.Difficulty)}");
 		Difficulty = context.Difficulty;
 
+		_nearest = new NearestShips(_ships.Count);
+		_cameraDistances = new float[_ships.Count];
+
 		_contactShips.Add(player);
 		foreach (RivalShip ship in _ships)
 			_contactShips.Add(ship.Car);
@@ -98,6 +103,18 @@ public partial class RivalField : Node3D
 			ship.Slipstream.Settings = slipstream;
 		WarnGridOverlaps();
 
+	}
+
+	// Los rivales más cercanos a la cámara llevan luz y calor bajo la panza (spec docs/naves-7-idle.md, 5.3)
+	public override void _Process(double delta)
+	{
+		if (_nearest == null)
+			return;
+		for (int i = 0; i < _ships.Count; i++)
+			_cameraDistances[i] = _ships[i].CameraDistance;
+		_nearest.Update(_cameraDistances);
+		for (int i = 0; i < _ships.Count; i++)
+			_ships[i].NearCamera = _nearest[i];
 	}
 
 	// Un paso de física de la carrera, después del del jugador: mueve los rivales, resuelve los contactos entre todas las

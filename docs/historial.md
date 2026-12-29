@@ -1914,6 +1914,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Tests: `SettingsTests` y `TunnelVisionFxTests` van en la misma colección, porque las dos cambian `ActiveSettings`, que es estático, y en paralelo fallaban a ratos. `LightPostLightsTests.Update_DoesNotAllocate` falló en 2 de 4 pasadas completas y suelto pasa; causa sin confirmar, sin tocar.
 - Sin comprobar con sonda: TIME TRIAL.
 
+## Idle de las naves: etapa 3, thrusters (0.49.1)
+
+(spec `docs/naves-7-idle.md` 5.1 a 5.3, rama `feature/ship-idle`): hecha y validada por el usuario jugando; después pidió acortar las llamas.
+
+- `LiftFlame` (reglas puras: potencia, largo, brillo y luz), `NearestShips` (los 3 rivales con luz y calor) y `LiftThrusters` (un `MultiMesh` por nave con todas sus llamas, más una luz y un plano de calor por nave, que no se mueven con el idle). En el Inspector de `Player`, grupo «Idle»: `IdleFlame`, `IdleLight` e `IdleHeat`. `IdleFlame` a 0 apaga llama y garganta, no la luz ni el calor.
+- **Se aparta de la spec (decisión del usuario)**: la llama mide la mitad (`LiftFlame.LengthScale`), también el tope: como mucho 0,8 m y la mitad de lo que queda hasta la pista. Brillo, garganta, luz y calor no cambian.
+- **Concreta la spec**: el tope de largo incluye el titileo; el núcleo es una segunda capa; el color medio sale de mezclar los dos de la ficha; brillo del shader ajustado a ojo con capturas; de día la luz va a × 0,45, según `Headlights.Night`; en el aire se apagan con τ 0,1 s; el calor, al 25 % del de las toberas.
+- Rivales a más de 25 m, la llama a 30 Hz; a más de 60 m, a 15 Hz. La luz y el calor entran y salen en 0,4 s, así que durante el cambio puede haber 4 rivales con luz.
+- **Coste** (parrilla parada, 1600 × 900, ABBA, medido con las llamas largas): los thrusters, de 0,09 a 0,17 ms. Etapas 2 y 3 juntas: `n2`, +0,31 ms en persecución y +0,25 en cabina; `d2`, +0,41 en persecución; con toda la parrilla delante, +0,38 y +0,42. Ningún frame de más de 16,7 ms. Queda sitio para el vapor dentro de los +0,8.
+- **Trampas**: la altura hasta la pista tiene que contar lo que baja la nave al aterrizar y en los pianos (`WriteFlames`). En las sondas, `paused` es un nombre reservado de `SceneTree`; la sintaxis se comprueba con `--headless --check-only --script`.
+- Sin confirmar: parón de 1,4 s en la parrilla, antes del GO, en las dos sondas que arrancaban sin caché de shaders; con caché, 140 ms como mucho.
+- Sin comprobar con sonda: saltos, cuestas, peraltes, túnel, TIME TRIAL, la boca que falla con daño y PARTICLES en LOW.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -27,6 +27,10 @@ public sealed class LiftNozzle
 	public float Load { get; internal set; } = RestLoad;
 	// 1, o FailedOutput mientras falla con el daño
 	public float Output { get; internal set; } = 1f;
+	// T: potencia de su llama
+	public float Power { get; internal set; }
+	// Lo que sube (m) con el idle, respecto a la nave quieta
+	public float Height { get; internal set; }
 
 	// Soplo en curso (s que le quedan) y si ha empezado en el último Update
 	public float PuffLeft { get; internal set; }
@@ -43,6 +47,8 @@ public sealed class LiftState
 	public const float MinLoad = 0.12f;
 	public const float MaxLoad = 1.25f;
 	private const float LoadRate = 18f;   // 1/s
+	public const float AirTime = 0.1f;    // s: al despegar; al volver al suelo, IdleFade.ReturnTime
+	private const float GroundEnd = 0.002f;
 
 	// Soplos sueltos: cada cuánto (÷ (PuffLoadBase + L)) y cuánto duran; los de los sucesos (s)
 	private const float PuffMinInterval = 0.55f;
@@ -63,6 +69,8 @@ public sealed class LiftState
 	private readonly int _failing;
 	private readonly Random _random;
 	private readonly IdleFade _fade = new();
+	// En el aire se apagan: 1 en el suelo, 0 volando; negativo, sin empezar
+	private float _ground = -1f;
 
 	public LiftState(IReadOnlyList<HullManifestLift> mouths, Random random)
 	{
@@ -77,8 +85,11 @@ public sealed class LiftState
 	public int Count => _nozzles.Length;
 	public LiftNozzle this[int i] => _nozzles[i];
 
-	// fx: cuánto sale de las bocas según la velocidad (0–1)
-	public float Fx => _fade.Value;
+	// fx: cuánto sale de las bocas según la velocidad y si la nave va por el aire (0–1)
+	public float Fx => _fade.Value * MathF.Max(0f, _ground);
+
+	// La suma de las T de sus bocas
+	public float TotalPower { get; private set; }
 
 	// Recolocación: sin soplos en curso. La carga sigue desde donde está, sin salto.
 	public void Reset()
@@ -94,7 +105,7 @@ public sealed class LiftState
 	}
 
 	// Después de motion.Update, con los mismos datos
-	public void Update(IdleMotion motion, float kmh, int damageLevel, in IdleSettings settings, float dt)
+	public void Update(IdleMotion motion, float kmh, int damageLevel, in IdleSettings settings, float dt, bool airborne = false)
 	{
 		for (int i = 0; i < _nozzles.Length; i++)
 			_nozzles[i].PuffStarted = false;
@@ -102,22 +113,38 @@ public sealed class LiftState
 			return;
 
 		_fade.Update(kmh, settings.FxFadeStart, settings.FxFadeEnd, dt);
+		UpdateGround(airborne, dt);
+		float fx = Fx;
 		IdlePose pose = motion.Pose;
 		IdleProfile profile = motion.Profile;
 		float follow = 1f - MathF.Exp(-LoadRate * dt);
-		bool blowing = _fade.Value > 0f;
+		bool blowing = fx > 0f;
+		TotalPower = 0f;
 		for (int i = 0; i < _nozzles.Length; i++)
 		{
 			LiftNozzle n = _nozzles[i];
 			// La boca que baja, empuja más
 			float height = pose.Rise + n.Position.X * pose.Roll - n.Position.Z * pose.Pitch;
+			n.Height = height;
 			n.Load += (Math.Clamp(LiftNozzle.RestLoad - height * profile.LoadGain, MinLoad, MaxLoad) - n.Load) * follow;
 			n.Output = i == _failing && Fails(damageLevel, motion.Time) ? FailedOutput : 1f;
 
 			n.PuffLeft = MathF.Max(0f, n.PuffLeft - dt);
 			if (blowing)
 				Blow(n, motion, profile.VaporStyle, dt);
+			n.Power = LiftFlame.Power(fx, n.Output, n.Load, n.Puffing);
+			TotalPower += n.Power;
 		}
+	}
+
+	private void UpdateGround(bool airborne, float dt)
+	{
+		float target = airborne ? 0f : 1f;
+		if (_ground < 0f)
+			_ground = target;
+		_ground += (target - _ground) * (1f - MathF.Exp(-dt / (airborne ? AirTime : IdleFade.ReturnTime)));
+		if (MathF.Abs(target - _ground) < GroundEnd)
+			_ground = target;
 	}
 
 	private void Blow(LiftNozzle n, IdleMotion motion, VaporStyle style, float dt)

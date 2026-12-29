@@ -298,6 +298,11 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export] public float IdleFadeEnd = IdleSettings.Default.FadeEnd;       // ...y apagado desde aquí
 	[Export(PropertyHint.Range, "0,1,0.01")] public float IdleAmount = IdleSettings.Default.Amount;   // 0 = naves quietas; vale en plena carrera
 	[Export(PropertyHint.Range, "0,1,0.01")] public float IdleCockpitShare = 0.35f;   // parte que se nota en cabina (× COCKPIT SHAKE)
+	[Export] public float FxFadeStart = IdleSettings.Default.FxFadeStart;   // km/h: lo que sale de las bocas, entero hasta aquí...
+	[Export] public float FxFadeEnd = IdleSettings.Default.FxFadeEnd;       // ...y apagado desde aquí
+	[Export(PropertyHint.Range, "0,2,0.01")] public float IdleFlame = IdleSettings.Default.Flame;   // thrusters: llama y garganta (1 = 100 %, 0 = apagado)
+	[Export(PropertyHint.Range, "0,2,0.01")] public float IdleLight = IdleSettings.Default.Light;   // su luz en la pista y la panza
+	[Export(PropertyHint.Range, "0,2,0.01")] public float IdleHeat = IdleSettings.Default.Heat;     // su calor
 
 	public IdleSettings BuildIdleSettings()
 	{
@@ -305,6 +310,11 @@ public partial class Player : CharacterBody3D, IContactShip
 		settings.FadeStart = IdleFadeStart;
 		settings.FadeEnd = IdleFadeEnd;
 		settings.Amount = IdleAmount;
+		settings.FxFadeStart = FxFadeStart;
+		settings.FxFadeEnd = FxFadeEnd;
+		settings.Flame = IdleFlame;
+		settings.Light = IdleLight;
+		settings.Heat = IdleHeat;
 		return settings;
 	}
 
@@ -1307,6 +1317,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship = new Spaceship { Name = "Spaceship", Visual = Definition.Visual, Use3DHull = true };
 		_ship.SetHull3DSettings(BuildHull3DSettings());
 		_ship.EnableThrusters(BuildThrusterSettings(), 0f);
+		_ship.EnableLift(0f);
 		_ship.EnableLights(BuildLightSettings(), highBeams: true);
 		// La pintura aún no decide el color de la estela (spec docs/efectos-7-estelas.md, 7)
 		_ship.EnableTrails(BuildTrailSettings(), WingTrailPalette.For(Definition.Id, -1));
@@ -1790,7 +1801,10 @@ public partial class Player : CharacterBody3D, IContactShip
 		float kmh = Dynamics.RealSpeed * KmhPerMs;
 		int damage = CockpitDamageEnabled ? _damageLevel : 0;
 		_idle.Update(kmh, damage, settings, dt);
-		_lift.Update(_idle, kmh, damage, settings, dt);
+		_lift.Update(_idle, kmh, damage, settings, dt, _physics.HasSurface && Vertical.Airborne);
+		Camera3D camera = GetViewport().GetCamera3D();
+		float distance = camera != null ? camera.GlobalPosition.DistanceTo(GlobalPosition) : 0f;
+		_ship.ShowLift(_lift, new LiftView(settings, distance, true, Headlights.Night), dt);
 		if (_idle.Pose == _shownIdle)
 			return;
 		_shownIdle = _idle.Pose;

@@ -35,6 +35,9 @@ public struct IdleSettings
 	public float FxFadeStart;   // lo mismo para lo que sale de las bocas
 	public float FxFadeEnd;
 	public float Amount;        // 1 = entero, 0 = nave quieta
+	public float Flame;         // intensidad de los thrusters, su luz y su calor: 1 = entera, 0 = apagados del todo
+	public float Light;
+	public float Heat;
 
 	public static readonly IdleSettings Default = new()
 	{
@@ -42,7 +45,10 @@ public struct IdleSettings
 		FadeEnd = 140f,
 		FxFadeStart = 20f,
 		FxFadeEnd = 110f,
-		Amount = 1f
+		Amount = 1f,
+		Flame = 1f,
+		Light = 1f,
+		Heat = 1f
 	};
 }
 

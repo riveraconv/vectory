@@ -60,6 +60,11 @@ public partial class Spaceship : Node3D
 	private bool _highBeams;
 	private HullLights _worldLightsSource;
 
+	// Thrusters de sustentación (spec docs/naves-7-idle.md, 5): solo en carrera, tú y los rivales, con casco 3D y bocas
+	private LiftThrusters _liftThrusters;
+	private bool _liftEnabled;
+	private float _liftPhase;
+
 	// La y de la pista en los ejes de la nave: la altura de vuelo, hacia abajo (spec docs/efectos-8-luces.md, 7.4)
 	public float TrackY { get; set; } = -2f;
 
@@ -86,6 +91,8 @@ public partial class Spaceship : Node3D
 			_hull3D.Transform = _idle;
 		if (_thrusters != null)
 			_thrusters.Transform = _idle;
+		if (_liftThrusters != null)
+			_liftThrusters.Transform = _idle;
 	}
 
 	// Lo que flota el casco dentro de la nave
@@ -128,6 +135,31 @@ public partial class Spaceship : Node3D
 		if (_lightSettings != null)
 			_hull3D?.EnableLights(_lightSettings, _thrusters);
 	}
+
+	// Enciende los thrusters de sustentación, con un desfase de tiempo propio. Antes de _Ready.
+	public void EnableLift(float phase)
+	{
+		_liftEnabled = true;
+		_liftPhase = phase;
+	}
+
+	// Las bocas del casco actual. La luz y el calor cuelgan de la nave, no del idle: quietos no cuestan
+	private void RebuildLift()
+	{
+		if (!_liftEnabled || (_liftThrusters == null && !(LiftMouths?.Count > 0)))
+			return;
+		if (_liftThrusters == null)
+		{
+			_liftThrusters = new LiftThrusters(Hull3DLayer, TrackY, _liftPhase, _thrusterSettings);
+			AddChild(_liftThrusters);
+			AddChild(_liftThrusters.Light);
+			AddChild(_liftThrusters.Heat);
+		}
+		_liftThrusters.SetHull(_hull3D, LiftMouths, Visual.Idle.FlameWith(Visual.Thrusters.Colors));
+	}
+
+	// Cada frame, con las bocas ya movidas (LiftState.Update)
+	public void ShowLift(LiftState state, in LiftView view, float dt) => _liftThrusters?.Show(state, view, HullOpacity, dt);
 
 	// Enciende las luces de la nave en su casco 3D (realce, halos, freno, giro, faros y daño). seed: elige sus
 	// luces muertas con daño 3, siempre las mismas. Antes o después de _Ready.
@@ -308,6 +340,7 @@ public partial class Spaceship : Node3D
 			if (_lightSettings != null)
 				_hull3D.EnableLights(_lightSettings, _thrusters);
 		}
+		RebuildLift();
 		ApplyIdle();
 		if (_lightSettings != null)
 			RebuildWorldLights();
@@ -328,6 +361,8 @@ public partial class Spaceship : Node3D
 			_thrusters.CockpitView = !_exteriorVisible;
 			_thrusters.Visible = _exteriorVisible || _thrusterFull;
 		}
+		if (_liftThrusters != null)
+			_liftThrusters.Exterior = _exteriorVisible;
 		if (_trails != null)
 			_trails.Visible = _exteriorVisible;
 		if (_worldLights != null)

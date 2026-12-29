@@ -32,6 +32,10 @@ public partial class ThrusterFlames : Node3D
 	private static Shader _heatShader;
 	private static Shader _popShader;
 
+	// El calor y su plano, también para los thrusters de sustentación (LiftThrusters)
+	internal static Shader HeatShared => _heatShader ??= new Shader { Code = HeatShader };
+	internal static QuadMesh QuadShared => _quad ??= new QuadMesh { Size = Vector2.One };
+
 	private sealed class Nozzle
 	{
 		public Node3D Pivot;
@@ -391,27 +395,27 @@ public partial class ThrusterFlames : Node3D
 
 	private static Vector3 ToVector(NVector3 v) => new(v.X, v.Y, v.Z);
 
-	// Cono de ConeSegments × ConeRings con (v, θ) en la UV: v de 0 en la boca a 1 en la punta, θ de 0 a 2π. Las posiciones
+	// Cono de segments × rings con (v, θ) en la UV: v de 0 en la boca a 1 en la punta, θ de 0 a 2π. Las posiciones
 	// las pone el shader; la caja cubre la llama más larga, doblada, con boost y encendido.
-	private static ArrayMesh BuildCone()
+	internal static ArrayMesh BuildCone(int segments = ConeSegments, int rings = ConeRings)
 	{
-		int columns = ConeSegments + 1;
-		var vertices = new Vector3[(ConeRings + 1) * columns];
+		int columns = segments + 1;
+		var vertices = new Vector3[(rings + 1) * columns];
 		var uvs = new Vector2[vertices.Length];
-		var indices = new int[ConeRings * ConeSegments * 6];
-		for (int j = 0; j <= ConeRings; j++)
+		var indices = new int[rings * segments * 6];
+		for (int j = 0; j <= rings; j++)
 		{
-			for (int i = 0; i <= ConeSegments; i++)
+			for (int i = 0; i <= segments; i++)
 			{
 				int index = j * columns + i;
-				vertices[index] = new Vector3(0f, 0f, (float)j / ConeRings);
-				uvs[index] = new Vector2((float)j / ConeRings, (float)i / ConeSegments * Mathf.Tau);
+				vertices[index] = new Vector3(0f, 0f, (float)j / rings);
+				uvs[index] = new Vector2((float)j / rings, (float)i / segments * Mathf.Tau);
 			}
 		}
 		int w = 0;
-		for (int j = 0; j < ConeRings; j++)
+		for (int j = 0; j < rings; j++)
 		{
-			for (int i = 0; i < ConeSegments; i++)
+			for (int i = 0; i < segments; i++)
 			{
 				int a = j * columns + i;
 				int b = a + columns;
