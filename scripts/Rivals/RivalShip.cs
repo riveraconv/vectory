@@ -168,7 +168,7 @@ public partial class RivalShip : Node3D
 
 		// Sonido del motor: el núcleo de su nave, desafinado al azar por rival (spec docs/sonido-3-motores-naves.md, 9)
 		var soundRandom = new System.Random(System.Random.Shared.Next() ^ (_car.Entry.Number * 7919));
-		_sound = new RivalSynthView { Name = "EngineSound", KerbSeed = Vectory.Audio.KerbRumbleVoice.SeedFor(definition.Id, 2 + SoundIndex) };
+		_sound = new RivalSynthView { Name = "EngineSound", KerbSeed = Vectory.Audio.KerbRumbleVoice.SeedFor(definition.Id, 2 + SoundIndex), IdleProfile = definition.Visual.Idle };
 		_sound.Setup(Listener?.SoundMix, Listener?.SoundRecipe, Listener?.SoundGasBrake, Listener?.RivalVoices, CoreCatalog.For(definition.Id),
 			soundRandom.Next(), RivalEngineSynth.RandomDetune(soundRandom), Listener?.RivalLandings, Listener?.RivalHits, Listener?.TunnelBus,
 			Listener?.RivalMouths);
@@ -419,6 +419,7 @@ public partial class RivalShip : Node3D
 		_idle.Update(kmh, _damageLevel, settings, dt);
 		ShipPhysics physics = _car.Physics;
 		_lift.Update(_idle, kmh, _damageLevel, settings, dt, physics.HasSurface && physics.Vertical.Airborne);
+		_sound.SetIdle(IdleSoundFrame.From(_idle, _lift), NearCamera);
 		Camera3D camera = GetViewport().GetCamera3D();
 		float distance = camera != null ? camera.GlobalPosition.DistanceTo(GlobalPosition) : 0f;
 		CameraDistance = distance;

@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using Vectory.Ship;
 
 namespace Vectory.Audio;
 
@@ -62,6 +63,8 @@ public sealed class RivalEngineSynth
 	private readonly LowShelf _tunnelShelf, _tunnelLandShelf;
 	private readonly LandingVoice _mouth;
 	private double _tunnelU;
+	private IdleVoices _hover;   // idle; null hasta SetIdleProfile
+	private readonly float[] _hoverBlock = new float[EngineSynth.BlockSize];
 
 	// Entradas, cada frame
 	public float SpeedRatio;      // velocidad / punta base, sin limitar por arriba
@@ -114,6 +117,8 @@ public sealed class RivalEngineSynth
 	// cámara). Mono; el lado lo pone su reproductor 3D
 	public float KerbHit;
 	public float KerbLayer = 1f;
+	// Idle (naves-7-idle 6.3): × sobre el de tu nave; a 0 no se calcula. El lado lo pone su reproductor 3D
+	public float HoverLayer = SynthMix.Default.RivalHover;
 
 	// Suavizados, para las pruebas
 	public ShipCore Core => _core.Core;
@@ -130,6 +135,7 @@ public sealed class RivalEngineSynth
 	public LandingVoice Mouth => _mouth;
 	public WallAirVoice Wall => _wall;
 	public KerbRumbleVoice Kerb => _kerb;
+	public IdleVoices Hover => _hover;
 	public double TunnelU => _tunnelU;
 	public double TunnelBassDb => _tunnelShelf.GainDb;
 	public double TunnelSendGain { get; private set; }   // lo que multiplica el envío en el último bloque
@@ -184,6 +190,16 @@ public sealed class RivalEngineSynth
 		_antiGrav.Settle(Rate * detune, Recipe);
 		CoreCutoff = CoreMath.Cutoff(_core.Core, 0, 0, false, Recipe);
 		Idle = IdleLevel;
+	}
+
+	// Ficha del idle de su nave: crea sus voces
+	public void SetIdleProfile(IdleProfile profile, int seed) => _hover = new IdleVoices(_sr, seed, profile);
+
+	// Lo del idle de este frame; vapor: si suenan sus soplos (los rivales más cercanos). Lejos, nada
+	public void SetIdle(in IdleSoundFrame frame, bool vapor)
+	{
+		if (Distance <= SilenceDistance)
+			_hover?.Set(frame, vapor);
 	}
 
 	// Volumen por ralentí: IdleLevel parado, 1 desde IdleSpeed (fracción de la punta), smoothstep entre medias
@@ -276,6 +292,7 @@ public sealed class RivalEngineSynth
 		_hitShips.Stop();
 		_scrape.Silence();
 		_mouth.Stop();
+		_hover?.Reset();
 		_tailPending = false;
 		Gas = 0;
 		Boost = 0;
@@ -412,6 +429,8 @@ public sealed class RivalEngineSynth
 				_wall.Reset();   // ni soplido de muros (sonido-10, 6)
 			if (_kerb.Active || _kerb.L > 0)
 				_kerb.Reset();   // ni pianos (15.2.4)
+			if (_hover != null && _hover.Active)
+				_hover.Reset();   // ni idle
 			if (!_scrape.Active)
 			{
 				_landingWas = false;
@@ -467,6 +486,13 @@ public sealed class RivalEngineSynth
 		}
 		else if (_kerb.Active || _kerb.L > 0)
 			_kerb.Reset();
+
+		// Idle (naves-7-idle 6.3): con su Doppler; mono, por el mismo camino. En marcha no calcula nada
+		bool hovering = false;
+		if (HoverLayer > 0 && _hover != null)
+			hovering = _hover.Mix(_hoverBlock, 0, n, r.Idle, fac, HoverLayer);
+		else if (_hover != null && _hover.Active)
+			_hover.Reset();
 
 		_core.SetRate(Rate * Detune * fac, 0);
 		// Golpe (4.4): su tono, × el desafinado y el Doppler de cada bloque; va antes que el núcleo 2 por su espera (4.5)
@@ -562,6 +588,8 @@ public sealed class RivalEngineSynth
 				x += _wallBlock[i];
 			if (kerbing)
 				x += _kerbBlock[i];
+			if (hovering)
+				x += _hoverBlock[i];
 			x = _tunnelShelf.Process(x);
 			double m = _distLP.Process(x);
 			if (whoosh > 0.0005)

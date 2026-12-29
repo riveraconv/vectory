@@ -164,6 +164,12 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 			_synth.KerbHit = hit;
 	}
 
+	// Ficha del idle de su nave, antes de entrar en el árbol
+	public Vectory.Ship.IdleProfile IdleProfile;
+
+	// Lo del idle de este frame (naves-7-idle 6.3); vapor: si suenan sus soplos
+	public void SetIdle(in IdleSoundFrame frame, bool vapor) => _synth?.SetIdle(frame, vapor);
+
 	// Metros hasta la barrera más cercana de este paso (sonido-10, 6); WallGap.Far sin suelo debajo
 	public void SetWall(float gap)
 	{
@@ -198,6 +204,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		float rate = AudioServer.GetMixRate();
 		_rate = rate;
 		_synth = new RivalEngineSynth(rate, _seed, _detune, _core, KerbSeed);
+		_synth.SetIdleProfile(IdleProfile, _seed ^ 0x1D1E);
 		_mix ??= SynthMix.Default;
 		if (_recipe != null)
 			_synth.Recipe = _recipe;
@@ -259,6 +266,7 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.CollisionFactor = _mix.RivalCollision;
 		_synth.WallLayer = _mix.RivalWall;
 		_synth.KerbLayer = _mix.RivalKerb;
+		_synth.HoverLayer = _mix.RivalHover;
 		_synth.Reach = _mix.RivalReach;
 		_synth.DopplerAmount = _mix.RivalDoppler;
 		_synth.GasHold = _mix.RivalGasHold;

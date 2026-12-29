@@ -104,6 +104,11 @@ public sealed class EngineRecipe
 
 	// Pianos (spec docs/circuito-suelo-pianos-barrera.md, 15.2; subgrupo «Pianos» del Inspector)
 	public readonly KerbRumbleSettings Kerb = new();
+
+	// Idle (spec docs/naves-7-idle.md, 6; subgrupo «Idle» del Inspector): volúmenes de sus voces y del núcleo de tu nave
+	// parada sin gas, como en la maqueta
+	public readonly IdleSoundSettings Idle = new();
+	public float IdleCore = 0.75f;
 }
 
 // Las cuentas del núcleo (4.1, 4.4 y 4.5), por bloque. v y top en km/h; k = top / 396 escala los umbrales. Lógica pura.

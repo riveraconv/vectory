@@ -1,4 +1,5 @@
 using Godot;
+using Vectory.Ship;
 
 namespace Vectory.Audio;
 
@@ -62,6 +63,10 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	private LowShelf _kerbShelfL, _kerbShelfR;
 	private float _kerbHit;
 	private int _kerbSide = 1;
+	// Idle (naves-7-idle 6.1): zumbido, thrusters y vapor, mono, sumados al soplido, con lo de fuera
+	private IdleVoices _idle;
+	private IdleProfile _idleProfile;
+	private readonly float[] _idleMono = new float[Chunk];
 	// Meta, semáforo, parrilla y checkpoints (circuito-meta-salida 2.4): sus trozos ya calculados, sumados con lo de fuera
 	// (por la cabina y el envío del túnel)
 	private TrackSfxPlayer _trackSfx;
@@ -131,6 +136,24 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	}
 
 	public KerbRumbleVoice Kerb => _kerb;
+
+	// Ficha del idle de la nave: antes de entrar en el árbol y con F10
+	public void SetIdleProfile(IdleProfile profile)
+	{
+		_idleProfile = profile;
+		_idle?.SetProfile(profile);
+	}
+
+	// Lo del idle de este frame (naves-7-idle 6)
+	public void SetIdle(in IdleSoundFrame frame)
+	{
+		_idle?.Set(frame);
+		for (int c = 0; c < 2; c++)
+			if (_synths[c] != null)
+				_synths[c].IdleAmount = frame.K;
+	}
+
+	public IdleVoices Idle => _idle;
 
 	// Lo que suena de la meta, el semáforo, la parrilla y los checkpoints (null, nada)
 	public void SetTrackSfx(TrackSfxPlayer player) => _trackSfx = player;
@@ -286,6 +309,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_mouths?.Cancel();
 		_landing?.Cancel();
 		_hits?.CancelAll();
+		_idle?.Reset();
 		for (int c = 0; c < 2; c++)
 			_synths[c]?.ResetDrive();
 	}
@@ -312,6 +336,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_mouthSeeds = new SynthRandom(_seed ^ 0x7B23);
 		_wall = new WallAirVoice(rate, _seed ^ 0x2E51);
 		_kerb = new KerbRumbleVoice(rate, _kerbSeed);
+		_idle = new IdleVoices(rate, _seed ^ 0x1D1E, _idleProfile);
 		_kerbShelfL = new LowShelf(rate);
 		_kerbShelfR = new LowShelf(rate);
 		for (int c = 0; c < 2; c++)
@@ -403,6 +428,16 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 			{
 				_kerbShelfL.Clear();
 				_kerbShelfR.Clear();
+			}
+			// Idle: centrado
+			if (_idle.Mix(_idleMono, 0, Chunk, s0.Recipe.Idle))
+			{
+				for (int i = 0; i < Chunk; i++)
+				{
+					_wallL[i] += _idleMono[i];
+					_wallR[i] += _idleMono[i];
+				}
+				wall = true;
 			}
 			// Meta, semáforo, parrilla y checkpoints: con lo de fuera
 			if (_trackSfx != null && _trackSfx.Mix(_wallL, _wallR, Chunk))

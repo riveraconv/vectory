@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Vectory.Audio;
 
@@ -63,6 +64,20 @@ public sealed class Biquad
 		double y = _b0 * x + _b1 * _x1 + _b2 * _x2 - _a1 * _y1 - _a2 * _y2;
 		_x2 = _x1; _x1 = x; _y2 = _y1; _y1 = y;
 		return y;
+	}
+
+	// Lo mismo, n muestras de una vez y en el mismo búfer: en Debug, llamar muestra a muestra cuesta varias veces más
+	[MethodImpl(MethodImplOptions.AggressiveOptimization)]
+	public void Process(double[] x, int n)
+	{
+		double b0 = _b0, b1 = _b1, b2 = _b2, a1 = _a1, a2 = _a2, x1 = _x1, x2 = _x2, y1 = _y1, y2 = _y2;
+		for (int i = 0; i < n; i++)
+		{
+			double v = x[i], y = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+			x2 = x1; x1 = v; y2 = y1; y1 = y;
+			x[i] = y;
+		}
+		_x1 = x1; _x2 = x2; _y1 = y1; _y2 = y2;
 	}
 
 	public void Clear()

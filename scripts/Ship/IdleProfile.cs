@@ -65,6 +65,32 @@ public enum VaporStyle
 // Colores de la llama de sustentación, como los da la maqueta: fuera y núcleo
 public readonly record struct IdleFlameColors(Vector3 Out, Vector3 Core);
 
+// Cómo suenan el zumbido, los thrusters y el vapor de una nave (spec docs/naves-7-idle.md, 6.1). Tiempos en segundos. Los
+// valores por defecto son los de VECTOR
+public sealed record IdleSound
+{
+	public float[] HumHarmonics { get; init; } = { 1f, 0.55f, 0.3f, 0.12f, 0.06f };
+	public float HumLevel { get; init; } = 1f;
+	public float JetWeight { get; init; } = 1f;       // más pesada: thrusters más graves y más fuertes
+	// Soplo de vapor: banda, brillo, volumen, duración, ataque y cola, y su cuerpo grave
+	public float PuffHz { get; init; } = 2100f;
+	public float PuffCut { get; init; } = 6500f;
+	public float PuffLevel { get; init; } = 1.7f;
+	public float PuffTime { get; init; } = 0.17f;
+	public float PuffAttack { get; init; } = 0.008f;
+	public float PuffRelease { get; init; } = 0.06f;
+	public float PuffBodyHz { get; init; } = 420f;
+	public float PuffBody { get; init; } = 0.14f;
+	public float PuffInterval { get; init; }          // como mucho uno cada tanto
+	// Tirón de los thrusters con cada soplo: de qué banda a qué banda, ataque y cola
+	public float TugFrom { get; init; } = 900f;
+	public float TugTo { get; init; } = 380f;
+	public float TugAttack { get; init; } = 0.012f;
+	public float TugRelease { get; init; } = 0.07f;
+
+	public static readonly IdleSound Default = new() { PuffInterval = 0.25f };
+}
+
 // Ficha del idle de una nave (spec docs/naves-7-idle.md, 3): lo único que hay que escribir para una nave nueva. Los
 // valores por defecto son los de una nave sin ficha. Las bocas no van aquí: salen de la lista lift de su manifiesto.
 public sealed record IdleProfile
@@ -91,6 +117,7 @@ public sealed record IdleProfile
 	public IdleFlameColors? Flame { get; init; }
 	// Nota del zumbido de flotar
 	public float HumHz { get; init; } = 98f;
+	public IdleSound Sound { get; init; } = IdleSound.Default;
 
 	public IdleFlameColors FlameWith(in ThrusterColors nozzles) => Flame ?? new IdleFlameColors(nozzles.Out, nozzles.Core);
 

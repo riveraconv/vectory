@@ -42,6 +42,7 @@ public sealed class SynthMix
 	public float RivalCollision = 1f;      // golpes de choque y roce (sonido-8, 6): × sobre los de tu nave, como el aterrizaje (sin tanh, con la ley de lejos)
 	public float RivalWall = 1f;           // rwall: soplido de muros (sonido-10, 6), × el volumen de tu cámara
 	public float RivalKerb = 1f;           // rkerb: pianos (circuito-suelo-pianos-barrera 15.2.4), × el volumen de tu cámara
+	public float RivalHover = 0.5f;        // idle: zumbido, thrusters y vapor, × sobre los de tu nave (naves-7-idle 6.3)
 	// Doppler (receta.rDop): 1 = el real; fac = clamp(1 + (real − 1)·esto; 0,6; 1,6)
 	public float RivalDoppler = 1f;
 	// Gas y freno retenidos para el sonido (RivalDriveHold), s

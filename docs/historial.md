@@ -1940,6 +1940,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Límites conocidos: se dibuja encima de las llamas, el calor y el humo de daños; las sondas de reflejo no lo ven; el de los rivales cambia de luz de túnel con tu nave, no con la suya.
 - Sin comprobar con sonda: cuestas y peraltes (solo tests), túnel, TIME TRIAL, vapor con daño, PARTICLES en LOW y las demás ambientaciones.
 
+## Idle de las naves: etapa 5, sonido (cierre, 0.49.3)
+
+(spec `docs/naves-7-idle.md` 6, rama `feature/ship-idle`): hecha y validada por el usuario de oído. Cierra la spec.
+
+- `HoverHum`, `LiftJet` y `VaporPuff` (puras), juntas por nave en `IdleVoices`; `IdleSoundFrame` les pasa lo del idle en cada frame. Los datos de cada nave, en `IdleProfile.Sound`. En la tuya entran con lo de fuera (cabina y túnel); en los rivales, antes de su filtro de distancia.
+- El motor parado: `EngineSynth.IdleAmount`. Con el idle a 0, tu motor y el de los rivales salen iguales muestra a muestra que antes (comparado por hash con el commit anterior).
+- **Concreta o aparta de la spec**: los volúmenes se llaman `SynthIdleHum`, `SynthIdleJet`, `SynthIdleVapor`, `SynthIdleCore` y `SynthRivalHover` (Inspector, «Sintetizador» > «Idle» y «Rivales»), porque `IdleVapor` ya era la opacidad del vapor; los soplos sueltos de VECTOR también dan tirón, flojo; el siseo de fondo de los rivales, solo en los 3 cercanos. La firma sigue sonando en parado (validado por el usuario).
+- **Coste** (parrilla parada, 1600 × 900): el sonido, de 0,2 a 0,5 ms por frame. **Todo el idle, de 1,0 a 1,5 ms, por encima del límite de 0,8**; se le dijo al usuario y se deja así. Casi todo es mover los cascos (de 0,85 a 0,97 ms); llamas, luz y calor apenas se notan. Ningún frame de más de 16,7 ms en estas medidas. Si hay que bajarlo: mover los cascos rivales a la mitad de frecuencia.
+- **Corrige las etapas 3 y 4**: sus totales eran optimistas. El mismo script y el mismo código de la etapa 4 dieron 0,13 ms un rato y 0,64 después (`n2`, cabina). El total cambia mucho de una partida a otra: no fiarse de una sola.
+- **Trampas**: en Debug, filtrar y sortear ruido muestra a muestra cuesta mucho; `Biquad.Process` y `SynthRandom.Fill` por bloques, con lo demás, lo bajaron de 14,6 a 8,6 ms por segundo de audio y nave (con soplos seguidos). Para medir el sonido, bloques de 1 s: el zumbido tarda en apagarse. `AudioEffectRecord` puesto en marcha no graba tu motor: mirar los picos de los buses.
+- Los avisos «Engine buffer underrun» al cargar, en la pausa y con F10 ya salían en la etapa 4.
+- Sin comprobar con sonda: túnel, TIME TRIAL y el sonido con daño.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

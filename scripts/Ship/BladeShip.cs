@@ -79,7 +79,15 @@ public static class BladeShip
 				VaporStyle = VaporStyle.Correction,
 				VaporSize = 0.75f,
 				Flame = new IdleFlameColors(new(0.490f, 1f, 0.690f), new(0.937f, 1f, 0.957f)),
-				HumHz = 147f
+				HumHz = 147f,
+				Sound = new IdleSound
+				{
+					HumHarmonics = new[] { 1f, 0.2f, 0.35f, 0.05f, 0.12f },
+					JetWeight = 0.85f,
+					PuffHz = 3000f,
+					PuffLevel = 1.5f,
+					PuffTime = 0.2f
+				}
 			},
 			NoseDistance = 5.2f,
 			PhysicsBoxSize = new Vector3(3.2f, 0.62f, 8.8f),

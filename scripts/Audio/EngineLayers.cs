@@ -78,6 +78,8 @@ public sealed class EngineLayers
 	public double BoostGain { get; private set; }
 	public double TurbineGain { get; private set; }
 	public double JetGain { get; private set; }
+	// Cuánto suena el rugido: 1 en marcha; menos con la nave parada sin gas (docs/naves-7-idle.md, 6.2)
+	public double RumbleScale { get; set; } = 1;
 	public bool WhooshActive => _whooshT >= 0;
 
 	// Valores del bloque
@@ -130,7 +132,7 @@ public sealed class EngineLayers
 		// Rugido grave (5.1)
 		double cR = on[EngineLayer.Rumble] ? vol[EngineLayer.Rumble] : 0;
 		_r0 = RumbleGain;
-		RumbleGain = cR > 0 ? Follow(RumbleGain, cR * (0.25 + 0.75 * g) * 0.9 * fade, 0.05, dt) : 0;
+		RumbleGain = cR > 0 ? Follow(RumbleGain, cR * (0.25 + 0.75 * g) * 0.9 * fade * RumbleScale, 0.05, dt) : 0;
 		_r1 = RumbleGain;
 		if (cR > 0)
 		{

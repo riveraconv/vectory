@@ -91,6 +91,10 @@ public sealed class LiftState
 	// La suma de las T de sus bocas
 	public float TotalPower { get; private set; }
 
+	// Para el sonido: la carga media de sus bocas, con la que falla, y si alguna ha empezado a soplar en el último Update
+	public float MeanLoad { get; private set; } = LiftNozzle.RestLoad;
+	public bool AnyPuffStarted { get; private set; }
+
 	// Recolocación: sin soplos en curso. La carga sigue desde donde está, sin salto.
 	public void Reset()
 	{
@@ -109,6 +113,7 @@ public sealed class LiftState
 	{
 		for (int i = 0; i < _nozzles.Length; i++)
 			_nozzles[i].PuffStarted = false;
+		AnyPuffStarted = false;
 		if (!(dt > 0f))
 			return;
 
@@ -120,6 +125,7 @@ public sealed class LiftState
 		float follow = 1f - MathF.Exp(-LoadRate * dt);
 		bool blowing = fx > 0f;
 		TotalPower = 0f;
+		float load = 0f;
 		for (int i = 0; i < _nozzles.Length; i++)
 		{
 			LiftNozzle n = _nozzles[i];
@@ -134,7 +140,11 @@ public sealed class LiftState
 				Blow(n, motion, profile.VaporStyle, dt);
 			n.Power = LiftFlame.Power(fx, n.Output, n.Load, n.Puffing);
 			TotalPower += n.Power;
+			load += n.Load * n.Output;
+			AnyPuffStarted |= n.PuffStarted;
 		}
+		if (_nozzles.Length > 0)
+			MeanLoad = load / _nozzles.Length;
 	}
 
 	private void UpdateGround(bool airborne, float dt)

@@ -81,7 +81,25 @@ public static class HammerShip
 				PuffRate = 95f,
 				PuffSpeed = 7f,
 				Flame = new IdleFlameColors(new(1f, 0.478f, 0.118f), new(1f, 0.902f, 0.722f)),
-				HumHz = 55f
+				HumHz = 55f,
+				Sound = new IdleSound
+				{
+					HumHarmonics = new[] { 1f, 0.8f, 0.6f, 0.42f, 0.25f, 0.15f },
+					HumLevel = 1.5f,
+					JetWeight = 1.25f,
+					PuffHz = 950f,
+					PuffCut = 2600f,
+					PuffLevel = 1.35f,
+					PuffTime = 0.95f,
+					PuffAttack = 0.05f,
+					PuffRelease = 0.17f,
+					PuffBodyHz = 190f,
+					PuffBody = 0.55f,
+					TugFrom = 240f,
+					TugTo = 420f,
+					TugAttack = 0.09f,
+					TugRelease = 0.22f
+				}
 			},
 			NoseDistance = 3.6f,
 			PhysicsBoxSize = new Vector3(5f, 1.4f, 6.6f),

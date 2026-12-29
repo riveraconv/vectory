@@ -74,6 +74,9 @@ public sealed class EngineSynth
 	// salida) y si suena en este trozo; con WallActive a false no se toca nada (igual al bit que sin soplido)
 	public float[] WallIn;
 	public bool WallActive;
+	// Cuánto idle hay (k de IdleMotion, 0–1; docs/naves-7-idle.md, 6.2): parado sin gas suena el núcleo, más fuerte, y no el
+	// rugido. A 0 no cambia nada (igual al bit)
+	public float IdleAmount;
 
 	// Receta (capas y núcleo) y soltar gas y frenar (los del Inspector; el Player pasa siempre los mismos objetos)
 	public EngineRecipe Recipe = new();
@@ -363,6 +366,10 @@ public sealed class EngineSynth
 
 		// Cadena del núcleo (4.4): filtro, bamboleo de volumen y ganancia, rampa lineal dentro del bloque
 		double coreVolume = r.Layers[EngineLayer.Core] ? r.Volumes[EngineLayer.Core] : 0;
+		double idle = IdleAmount * (1 - g);
+		if (idle > 0 && coreVolume > 0)
+			coreVolume += (r.IdleCore - coreVolume) * idle;
+		_layers.RumbleScale = 1 - idle;
 		HighFade = CoreMath.HighFade(v, top, r.CoreFadeFrom, r.CoreFadeLevel);   // difuminado en punta del núcleo, como la maqueta
 		double g0 = CoreGain;
 		if (coreVolume > 0)

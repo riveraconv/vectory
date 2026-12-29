@@ -728,6 +728,12 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,500,1")] public float SynthKerbFullSpeed = RecipeDefaults.Kerb.FullKmh;      // km/h de VECTOR
 	// Rivales (spec docs/sonido-5-rivales-completos.md, 11; bloque «Rivales» de la maqueta): volumen de cada capa (1 = 100 %;
 	// a 0 no se calcula), Doppler (1 = el real) y gas y freno retenidos para su sonido (la IA los pisa a pulsos)
+	[ExportSubgroup("Idle")]   // nave parada (spec docs/naves-7-idle.md, 6): × los volúmenes de la maqueta
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthIdleHum = RecipeDefaults.Idle.Hum;       // zumbido de flotar
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthIdleJet = RecipeDefaults.Idle.Jet;       // thrusters
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthIdleVapor = RecipeDefaults.Idle.Vapor;   // vapor
+	[Export(PropertyHint.Range, "0,1.5,0.01")] public float SynthIdleCore = RecipeDefaults.IdleCore;    // núcleo parado y sin gas
+
 	[ExportSubgroup("Rivales")]
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalCoreLayer = MixDefaults.RivalCoreLayer;         // núcleo (soplo)
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalThrustLayer = MixDefaults.RivalThrustLayer;     // empuje
@@ -742,6 +748,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,10,0.01")] public float SynthRivalCollision = MixDefaults.RivalCollision;         // golpes de choque y roce: × sobre los de tu nave
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalWall = MixDefaults.RivalWall;                   // soplido de muros (rwall)
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalKerb = MixDefaults.RivalKerb;                   // pianos (rkerb)
+	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalHover = MixDefaults.RivalHover;                 // idle: × sobre el de tu nave
 	[Export(PropertyHint.Range, "0,2,0.01")] public float SynthRivalDoppler = MixDefaults.RivalDoppler;             // Doppler
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalGasHold = MixDefaults.RivalGasHold;             // s sin pisar para contar como suelto
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SynthRivalBrakeHold = MixDefaults.RivalBrakeHold;         // s que sigue frenando tras un pulso
@@ -852,6 +859,10 @@ public partial class Player : CharacterBody3D, IContactShip
 		k.CabinBodyDb = SynthKerbCabinBody;
 		k.MinKmh = SynthKerbMinSpeed;
 		k.FullKmh = SynthKerbFullSpeed;
+		r.Idle.Hum = SynthIdleHum;
+		r.Idle.Jet = SynthIdleJet;
+		r.Idle.Vapor = SynthIdleVapor;
+		r.IdleCore = SynthIdleCore;
 	}
 
 	private static readonly SynthMix MixDefaults = new();
@@ -1040,6 +1051,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		m.RivalCollision = SynthRivalCollision;
 		m.RivalWall = SynthRivalWall;
 		m.RivalKerb = SynthRivalKerb;
+		m.RivalHover = SynthRivalHover;
 		m.RivalDoppler = SynthRivalDoppler;
 		m.RivalGasHold = SynthRivalGasHold;
 		m.RivalBrakeHold = SynthRivalBrakeHold;
@@ -1360,6 +1372,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_engineSound.Setup(_engineRecipe, CoreCatalog.For(Definition.Id), System.Random.Shared.Next(), KerbRumbleVoice.SeedFor(Definition.Id, 1));
 		BuildGasBrakeSettings();
 		_engineSound.SetGasBrake(_gasBrakeSettings);
+		_engineSound.SetIdleProfile(Definition.Visual.Idle);
 		_engineSound.SetTrackSfx(_trackSfx);
 		_gasBrakeRng = new SynthRandom(System.Random.Shared.Next());
 		AddChild(_engineSound);
@@ -1444,6 +1457,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_sonicConeView.SetShip(visual);
 		_afterfireView.SetShip(visual);
 		_engineSound?.SetCore(CoreCatalog.For(LabShipId(visual)), KerbRumbleVoice.SeedFor(LabShipId(visual), 1));
+		_engineSound?.SetIdleProfile(visual.Idle);
 		RebuildFlicker();
 		ApplyView();
 		ViewChanged?.Invoke(View);
@@ -1808,6 +1822,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		int damage = CockpitDamageEnabled ? _damageLevel : 0;
 		_idle.Update(kmh, damage, settings, dt);
 		_lift.Update(_idle, kmh, damage, settings, dt, _physics.HasSurface && Vertical.Airborne);
+		_engineSound?.SetIdle(IdleSoundFrame.From(_idle, _lift));
 		Camera3D camera = GetViewport().GetCamera3D();
 		float distance = camera != null ? camera.GlobalPosition.DistanceTo(GlobalPosition) : 0f;
 		_ship.ShowLift(_lift, new LiftView(settings, distance, true, Headlights.Night), dt);
