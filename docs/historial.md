@@ -2014,6 +2014,22 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Trampa de los tests**: un `RivalRaceContext` sin `Respawn` recoloca al rival sin parar y parece que casi no gira.
 - Límite conocido: la punta que usa la inclinación de los rivales no cuenta el rebufo (menos de 1°).
 
+## Colisión al casco: etapas 0 y 1, inventario y muro (0.51.0)
+
+(spec `docs/naves-9-colision.md` v1.0, rama `feature/hull-collision`): hecha y validada por el usuario jugando. Contra el muro choca el contorno del casco con el rumbo de cada momento. Quedan el choque de frente y la recolocación (etapa 2), entre naves (3) y el cierre (4).
+
+- **Se aparta de la spec**: el roce con el muro también tiene la tolerancia de 0,1 s que 6.4 da entre naves (`BarrierContactTolerance`). Al girar cambia lo que sobresale el casco y el contacto parpadea: sin ella cobraba el 4 % de entrada hasta 25 veces en 1,5 s y BLADE bajaba a 149 km/h donde antes iba a 286. Solo con contorno: con `HULL` apagado, todo como antes.
+- `BarrierTouch.IsStart` marca el primer paso de un contacto. Para contar roces se usa ese, no el paso de `Contact` de falso a verdadero, que parpadea (`HIT` de F9 y `StintRunner`).
+- Si el contacto empieza de cola y, sin soltar el muro, se gira el morro hacia él, no se cobra el 4 %, solo la fricción.
+- `AxisDistance` es ahora la del punto del casco que toca (chispas y destello). `BarrierContactAhead` solo cuenta con `HULL` apagado. El sonido del golpe no usa el punto: nunca ha llevado posición.
+- Una nave hecha con `with` a partir de otra no hereda su contorno si cambia de tamaño: usa su rectángulo.
+- Contornos: los de la tabla de la spec, a 1,6 cm como mucho del casco (BLADE). `tools/make_hull_shapes.py` saca casi los mismos.
+- **Inventario**: la barrera devuelve la nave dentro en el mismo paso (probado hasta 3 m fuera; a tope con boost se avanzan ~2,4 m por paso). Entre naves, 14 de 36 cobros del 4 % llegaban a menos de 0,1 s del contacto anterior. A la lista de 5.2 le faltan el vapor, las luces de la nave atravesable, estelas y toberas, el piloto de los rivales y el simulador.
+- **Medidas de partida para las etapas siguientes** (8 carreras de `circuit_01` simuladas con las clases reales, sin Godot; la octava nave, con un piloto rival): entre naves, 7 golpes medios y 1 fuerte; contra el muro, 21 y 3; nadie atascado. Tras la etapa 1: 8 y 0; 19 y 3; nadie atascado. `BalanceRunner`, idéntico. En él, VECTOR gana S4 por 0,050 s a HAMMER, no por los 0,033 de antes.
+- **Coste** (8 naves, por paso): +0,002 ms en pista y +0,03 ms con las 8 contra el muro, sin basura.
+- Límite conocido: la inclinación del casco no cuenta, así que muy inclinado el dibujo se separa un poco del contorno.
+- **Trampa de las pruebas**: con `APPDATA` en una carpeta vacía el juego compila otra vez los shaders y va a tirones; para medir, copiar antes `shader_cache` y `vulkan`.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
