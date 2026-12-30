@@ -41,6 +41,8 @@ public struct RideInput
 	public float ClimbSpeed;            // en el aire, m/s hacia arriba respecto a la superficie
 	public float LandingSpeed;          // si aterriza en este paso, su velocidad de caída (m/s)
 	public float Slide;                 // m/s de lado, positivo a la derecha, mientras resbala en el suelo tras un golpe; si no, 0
+	public float WreckTurn;             // vuelta de campana del siniestro, de 0 a 1 (WreckState.Turn)…
+	public float WreckSide;             // …y hacia dónde: +1 a la izquierda
 
 	// Lo que ha hecho la física en el paso que acaba de dar: tu nave y los rivales. y: la altura de la nave en el mundo ya puesta;
 	// halfWidth: su semiancho, si choca sin contorno; hover: su altura normal sobre la pista
@@ -51,6 +53,7 @@ public struct RideInput
 		ShipBoost boost = physics.Boost;
 		bool surface = physics.HasSurface;
 		bool airborne = surface && vertical.Airborne;
+		WreckState wreck = physics.Spin.Wreck;
 		FramePoint frame = physics.Surface.Frame;
 		// Lo que sube o baja la superficie bajo la nave (m/s²); en el aire, la caída libre, así no salta al despegar
 		float along = surface ? Vector2.Dot(d.Velocity, new Vector2(frame.PlanTangent.X, frame.PlanTangent.Z)) : 0f;
@@ -68,10 +71,13 @@ public struct RideInput
 			BoostStarts = boost.ImpulseStarts,
 			BoostBraked = boost.LastImpulseEnd == BoostEnd.Braked,
 			SurfaceAcceleration = airborne ? -gravity : frame.Curvature * along * along,
-			Airborne = airborne,
+			// En un siniestro el morro no sigue el vuelo: gira sin parar y la vuelta ya lleva su cabeceo
+			Airborne = airborne && !wreck.Active,
 			ClimbSpeed = airborne ? vertical.VerticalSpeed - ShipVertical.SurfaceVerticalSpeed(frame.Normal, d.Velocity) : 0f,
 			LandingSpeed = vertical.Landed ? vertical.LandingSpeed : 0f,
-			Slide = physics.Spin.Grip < 1f && !airborne ? Vector2.Dot(d.Velocity, d.Right) : 0f
+			Slide = physics.Spin.Grip < 1f && !airborne ? Vector2.Dot(d.Velocity, d.Right) : 0f,
+			WreckTurn = wreck.Turn,
+			WreckSide = wreck.Side
 		};
 	}
 
@@ -110,8 +116,8 @@ public struct RideSettings
 
 // Movimiento en marcha del casco dibujado (spec docs/naves-8-movimiento.md, 3), una instancia por nave: inclinación con golpe y
 // rebote, morro hacia dentro, deriva hacia fuera, latigazo al cambiar de lado, cola suelta en el derrape, cabeceo con gas y
-// freno, tirón del boost, vida a tope, suspensión y altura mínima. Y el peso en los choques (spec docs/naves-12-choques.md, 8),
-// con sus muelles aparte, que se suman al final: los topes de lo demás no los recortan.
+// freno, tirón del boost, vida a tope, suspensión y altura mínima. Y el peso en los choques y la vuelta de campana del siniestro
+// (spec docs/naves-12-choques.md, 6 y 8), aparte, que se suman al final: los topes de lo demás no los recortan.
 // Qué hace cada nave sale de su ficha (RideProfile). No toca la física. Lógica pura.
 public sealed class RideMotion
 {
@@ -194,6 +200,7 @@ public sealed class RideMotion
 	private const float SlideRoll = 13f * DegToRad;
 	private const float SlideFullSpeed = 55f;     // m/s
 	private const float SlideTime = 0.12f;        // s
+	private const float WreckPitch = 0.16f;       // rad: cabeceo durante la vuelta de campana
 
 	// Cambio de nave (F10): lo que quedaba se va con esta constante de tiempo
 	private const float CarryTime = 0.1f;
@@ -204,7 +211,6 @@ public sealed class RideMotion
 	private readonly HullClearance _clearance;
 	private readonly HullClearance _cabinClearance;   // sin los choques
 	private RideProfile _profile;
-	private Vector3[] _points;
 	private double _time;
 	private float _drift;
 	private Spring _roll, _yaw, _slide, _height, _pitch, _advance;
@@ -221,14 +227,14 @@ public sealed class RideMotion
 	private RidePose _carry;
 	private Spring _crashRoll, _crashPitch, _crashRise;
 	private float _slideRoll;
+	private float _wreckTurn, _wreckSide = 1f;   // la vuelta de campana: RideInput.WreckTurn, repartida entre los pasos
 	private float _heightOver;   // RideInput.Height del último paso
 
-	// points: los extremos del casco (HullExtremes)
-	public RideMotion(RideProfile profile, Vector3[] points, int participant)
+	// points: los extremos del casco (HullExtremes); rolled: los de costado y boca abajo
+	public RideMotion(RideProfile profile, Vector3[] points, int participant, Vector3[] rolled = null)
 	{
 		_profile = profile ?? RideProfile.Default;
-		_points = points;
-		_clearance = new HullClearance(points);
+		_clearance = new HullClearance(points, rolled);
 		_cabinClearance = new HullClearance(points);
 		_phase = IdleMotion.PhaseOf(participant) * PhaseSeconds;
 	}
@@ -239,7 +245,11 @@ public sealed class RideMotion
 	public RidePose CabinPose { get; private set; }
 
 	// Lo que ponen los choques, ya dentro de Pose
-	private RidePose Crash => new(0f, _crashRise.X, 0f, _crashRoll.X + _slideRoll, _crashPitch.X, 0f);
+	private RidePose Crash => new(0f, _crashRise.X, 0f, _crashRoll.X + _slideRoll + _wreckSide * WreckRoll(_wreckTurn),
+		_crashPitch.X + WreckPitch * MathF.Sin(2f * MathF.PI * _wreckTurn), 0f);
+
+	// Lo girado de la vuelta de campana (rad). Entera es como no girar nada
+	private static float WreckRoll(float turn) => turn >= 1f ? 0f : 2f * MathF.PI * SmoothStep(0f, 1f, turn);
 
 	// La inclinación sin lo que vibra a más de 10 Hz (el temblor del boost y parte de la vida a tope): la graba el fantasma
 	public float SteadyRoll { get; private set; }
@@ -272,18 +282,18 @@ public sealed class RideMotion
 		_carry = default;
 		_crashRoll = _crashPitch = _crashRise = default;
 		_slideRoll = 0f;
+		_wreckTurn = 0f;
 		_clearance.Reset();
 		_cabinClearance.Reset();
 		Pose = CabinPose = default;
 	}
 
 	// Otra nave (F10): empieza de cero, sin salto
-	public void SetShip(RideProfile profile, Vector3[] points)
+	public void SetShip(RideProfile profile, Vector3[] points, Vector3[] rolled = null)
 	{
-		RidePose before = Pose, cabin = CabinPose;
+		RidePose before = Pose with { Roll = Pose.Roll - _wreckSide * WreckRoll(_wreckTurn) }, cabin = CabinPose;   // en plena vuelta, derecha
 		_profile = profile ?? RideProfile.Default;
-		_points = points;
-		_clearance.SetPoints(points);
+		_clearance.SetPoints(points, rolled);
 		_cabinClearance.SetPoints(points);
 		Reset();
 		_carry = before;
@@ -314,8 +324,8 @@ public sealed class RideMotion
 		if (amount >= 1f)
 			return pose;
 		RidePose crashed = pose + Crash * (1f - amount);
-		float before = _heightOver + pose.Rise + HullClearance.LowestPoint(_points, pose.Roll, pose.Pitch);
-		float after = _heightOver + crashed.Rise + HullClearance.LowestPoint(_points, crashed.Roll, crashed.Pitch);
+		float before = _heightOver + pose.Rise + _clearance.Lowest(pose.Roll, pose.Pitch);
+		float after = _heightOver + crashed.Rise + _clearance.Lowest(crashed.Roll, crashed.Pitch);
 		float lift = MathF.Min(HullClearance.MinHeight, before) - after;
 		return crashed with { Rise = crashed.Rise + MathF.Max(0f, lift) };
 	}
@@ -351,8 +361,14 @@ public sealed class RideMotion
 		Land(input.LandingSpeed, settings.Suspension * _profile.Suspension);
 		int steps = (int)MathF.Ceiling(dt / MaxStep);
 		float h = dt / steps;
+		// La vuelta de este paso empieza donde se quedó; si es de otro siniestro o ya se acabó, de cero
+		float from = _wreckTurn >= 1f || input.WreckTurn < _wreckTurn ? 0f : _wreckTurn;
+		_wreckSide = input.WreckSide < 0f ? -1f : 1f;
 		for (int i = 0; i < steps; i++)
+		{
+			_wreckTurn = i == steps - 1 ? input.WreckTurn : from + (input.WreckTurn - from) * (i + 1) / steps;
 			Step(input, settings, h);
+		}
 	}
 
 	private void Step(in RideInput input, in RideSettings settings, float dt)

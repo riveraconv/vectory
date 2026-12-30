@@ -9,7 +9,7 @@ namespace Vectory.Effects;
 // más floja. Lógica pura: quien dibuja es CrashLightPool.
 public sealed class CrashLights
 {
-	public const float Medium = 1.3f, Strong = 2.5f;
+	public const float Medium = 1.3f, Strong = 2.5f, Wreck = 3.6f;
 	public const float WallShare = 0.45f;   // contra el muro: con más, la barrera se quema
 	public const float Distance = 1.7f;     // m del punto de contacto
 	public const float FadeTime = 0.12f;    // s
@@ -38,7 +38,7 @@ public sealed class CrashLights
 		for (int i = 1; i < _strength.Length; i++)
 			if (_strength[i] < _strength[slot])
 				slot = i;
-		_strength[slot] = (e.Level == ImpactLevel.Strong ? Strong : Medium) * (wall ? WallShare : 1f) * amount;
+		_strength[slot] = (e.Wreck ? Wreck : e.Level == ImpactLevel.Strong ? Strong : Medium) * (wall ? WallShare : 1f) * amount;
 		// Contra el muro, hacia dentro de la pista; entre naves, hacia arriba: de lado quedaría dentro de un casco
 		_position[slot] = e.Point + (wall ? e.Normal : e.Up) * Distance;
 	}

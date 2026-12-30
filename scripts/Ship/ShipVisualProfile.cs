@@ -167,6 +167,9 @@ public sealed record ShipVisualProfile
 	public Vector3[] Extremes { get; init; }
 	public Vector3[] RideExtremes => Extremes ?? HullClearance.Box(CollisionHalfWidth, CollisionFront, CollisionBack, BellyY);
 
+	// Los que faltan de costado y boca abajo, en la vuelta de campana de un siniestro; null: los de siempre
+	public Vector3[] RolledExtremes { get; init; }
+
 	// Distancia del origen de la nave a la punta del morro (colocación en la parrilla)
 	public required float NoseDistance { get; init; }
 

@@ -23,13 +23,14 @@ public struct Spark
 // nuevas no salen. Lógica pura.
 public sealed class SparkField
 {
-	private readonly List<Spark> _sparks = new();
+	private readonly List<Spark> _sparks;
 	private readonly CollisionFxSettings _s;
 
 	public SparkField(CollisionFxSettings settings)
 	{
 		_s = settings ?? throw new ArgumentNullException(nameof(settings));
 		Capacity = settings.MaxSparks;
+		_sparks = new List<Spark>(Math.Max(0, Capacity));   // sin crecer en plena carrera
 	}
 
 	public int Count => _sparks.Count;
@@ -172,7 +173,7 @@ public sealed class SparkEmitter
 		// El roce por detrás entre naves no saca chispas: no hay fricción (ni cuando ya se separan)
 		if (e.Kind == CrashKind.Ships && !e.IsStart && e.Graze != GrazeKind.Side)
 			return 0;
-		SparkLevel level = LevelOf(e.Kind, e.IsStart ? e.Level : ImpactLevel.Graze);
+		SparkLevel level = e.IsStart && e.Wreck ? _s.Wreck : LevelOf(e.Kind, e.IsStart ? e.Level : ImpactLevel.Graze);
 		SparkDirection direction = DirectionOf(e);
 		int added = 0;
 		if (e.IsStart)

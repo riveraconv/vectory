@@ -12,14 +12,21 @@ public sealed class HullClearance
 	private const float ReturnTime = 0.16f;
 	private const float MaxLag = 0.08f;         // m que puede ir por detrás al subir: con un golpe fuerte, el suavizado no llega
 
-	private Vector3[] _points;
+	private const float RolledCos = 0.5f;       // coseno de la inclinación por debajo del que cuentan los puntos de costado y boca abajo
 
-	public HullClearance(Vector3[] points) => _points = points;
+	private Vector3[] _points, _rolled;
+
+	// rolled: los que faltan en points con el casco de costado o boca abajo (vuelta de campana); null: ninguno
+	public HullClearance(Vector3[] points, Vector3[] rolled = null) => SetPoints(points, rolled);
 
 	// Lo que sube la nave, en m
 	public float Lift { get; private set; }
 
-	public void SetPoints(Vector3[] points) => _points = points;
+	public void SetPoints(Vector3[] points, Vector3[] rolled = null)
+	{
+		_points = points;
+		_rolled = rolled;
+	}
 
 	public void Reset() => Lift = 0f;
 
@@ -45,10 +52,17 @@ public sealed class HullClearance
 		return lowest;
 	}
 
+	// La de este casco, en cualquier postura
+	public float Lowest(float roll, float pitch)
+	{
+		float lowest = LowestPoint(_points, roll, pitch);
+		return _rolled != null && MathF.Cos(roll) < RolledCos ? MathF.Min(lowest, LowestPoint(_rolled, roll, pitch)) : lowest;
+	}
+
 	// height: la del origen del casco sobre la pista, sin Lift
 	public void Update(float height, float roll, float pitch, float dt)
 	{
-		float need = MathF.Max(0f, MinHeight - (height + LowestPoint(_points, roll, pitch)));
+		float need = MathF.Max(0f, MinHeight - (height + Lowest(roll, pitch)));
 		Lift += (need - Lift) * (1f - MathF.Exp(-dt / (need > Lift ? RiseTime : ReturnTime)));
 		Lift = MathF.Max(Lift, need - MaxLag);
 	}

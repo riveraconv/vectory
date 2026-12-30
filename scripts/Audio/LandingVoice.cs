@@ -41,8 +41,9 @@ public sealed class LandingVoice
 
 	private readonly int _fadeLength;
 	private float[] _buffer, _old;
-	private int _length, _position, _oldLength, _oldPosition, _oldFade, _cutFade;
-	private double _gain, _oldGain;
+	private int _length, _oldLength, _oldFade, _cutFade;
+	private double _position, _oldPosition;   // enteras a velocidad 1
+	private double _gain, _oldGain, _rate = 1, _oldRate = 1;
 
 	public LandingVoice(double sampleRate)
 	{
@@ -50,11 +51,12 @@ public sealed class LandingVoice
 	}
 
 	public bool Active => _buffer != null || _old != null;
-	public int Position => _position;   // muestras ya sonadas del aterrizaje de ahora
+	public int Position => (int)_position;   // muestras ya sonadas del aterrizaje de ahora
 	public int Length => _length;
 
-	// Empieza el aterrizaje de las primeras length muestras de buffer; si suena otro, se funde en 5 ms
-	public void Play(float[] buffer, int length, double gain)
+	// Empieza el aterrizaje de las primeras length muestras de buffer; si suena otro, se funde en 5 ms. rate: velocidad a la
+	// que se reproduce (menos de 1, más grave y más largo)
+	public void Play(float[] buffer, int length, double gain, double rate = 1)
 	{
 		if (buffer == null || length <= 0)
 			return;
@@ -64,12 +66,14 @@ public sealed class LandingVoice
 			_oldLength = _length;
 			_oldPosition = _position;
 			_oldGain = _gain;
+			_oldRate = _rate;
 			_oldFade = _cutFade > 0 ? Math.Min(_cutFade, _fadeLength) : _fadeLength;
 		}
 		_buffer = buffer;
 		_length = Math.Min(length, buffer.Length);
 		_position = 0;
 		_gain = gain;
+		_rate = rate > 0 ? rate : 1;
 		_cutFade = 0;
 	}
 
@@ -95,16 +99,26 @@ public sealed class LandingVoice
 			double g = _gain;
 			if (_cutFade > 0)
 				g *= (double)_cutFade-- / _fadeLength;
-			y = _buffer[_position++] * g;
+			y = Read(_buffer, _length, _position) * g;
+			_position += _rate;
 			if (_position >= _length || (_cutFade == 0 && g < _gain))
 				_buffer = null;
 		}
 		if (_old != null)
 		{
-			y += _old[_oldPosition++] * _oldGain * ((double)_oldFade-- / _fadeLength);
+			y += Read(_old, _oldLength, _oldPosition) * _oldGain * ((double)_oldFade-- / _fadeLength);
+			_oldPosition += _oldRate;
 			if (_oldFade <= 0 || _oldPosition >= _oldLength)
 				_old = null;
 		}
 		return y;
+	}
+
+	// Entre dos muestras, en línea recta
+	private static double Read(float[] buffer, int length, double position)
+	{
+		int i = (int)position;
+		double part = position - i;
+		return part == 0 ? buffer[i] : buffer[i] + ((i + 1 < length ? buffer[i + 1] : 0f) - buffer[i]) * part;
 	}
 }

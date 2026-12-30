@@ -69,6 +69,7 @@ public static class VectorShip
 				Life = 1f, Suspension = 1f, BoostKick = 1f, Whip = 1f
 			},
 			Extremes = HullExtremes.Vector,
+			RolledExtremes = HullExtremes.VectorRolled,
 			NoseDistance = 4f,
 			PhysicsBoxSize = new Vector3(6.8f, 1.2f, 7.2f),
 			PhysicsBoxCenter = new Vector3(0f, 0.2f, -0.4f)

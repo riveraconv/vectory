@@ -56,6 +56,8 @@ public sealed class RivalEngineSynth
 	private readonly float[] _wallBlock = new float[EngineSynth.BlockSize];
 	private readonly KerbRumbleVoice _kerb;                // pianos (circuito-suelo-pianos-barrera 15.2.4), mono
 	private readonly float[] _kerbBlock = new float[EngineSynth.BlockSize];
+	private readonly SpinAirVoice _spinAir;                // aire del trompo (naves-12-choques, 10.2), mono
+	private readonly float[] _spinAirBlock = new float[EngineSynth.BlockSize];
 	private bool _previousGas, _previousBrake;
 	private readonly Biquad _coreLP = new(), _thrBP = new(), _distLP = new(), _cabLP = new(), _whooshBP = new();
 	private double _coreGain;
@@ -117,6 +119,9 @@ public sealed class RivalEngineSynth
 	// cámara). Mono; el lado lo pone su reproductor 3D
 	public float KerbHit;
 	public float KerbLayer = 1f;
+	// Aire del trompo (naves-12-choques, 10.2): m/s de la nave, los que van de lado y cuánto sopla (SpinAirVoice.Amount; 0 si no
+	// es de los más cercanos)
+	public float SpinAirSpeed, SpinAirSide, SpinAirAmount;
 	// Idle (naves-7-idle 6.3): × sobre el de tu nave; a 0 no se calcula. El lado lo pone su reproductor 3D
 	public float HoverLayer = SynthMix.Default.RivalHover;
 
@@ -135,6 +140,7 @@ public sealed class RivalEngineSynth
 	public LandingVoice Mouth => _mouth;
 	public WallAirVoice Wall => _wall;
 	public KerbRumbleVoice Kerb => _kerb;
+	public SpinAirVoice SpinAir => _spinAir;
 	public IdleVoices Hover => _hover;
 	public double TunnelU => _tunnelU;
 	public double TunnelBassDb => _tunnelShelf.GainDb;
@@ -184,6 +190,7 @@ public sealed class RivalEngineSynth
 		_tunnelLandShelf = new LowShelf(sampleRate);
 		_mouth = new LandingVoice(sampleRate);
 		_wall = new WallAirVoice(sampleRate, seed ^ 0x2E51);
+		_spinAir = new SpinAirVoice(sampleRate, seed ^ 0x4F1D);
 		_kerb = new KerbRumbleVoice(sampleRate, kerbSeed >= 0 ? kerbSeed : KerbRumbleVoice.SeedFor(KerbRumbleVoice.VectorId, 2));
 		Rate =CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
 		RateTarget = Rate;
@@ -230,21 +237,23 @@ public sealed class RivalEngineSynth
 	// Aterrizaje del rival (sonido-7 v2.0, 5): las primeras length muestras de buffer (calculado con su semilla por el
 	// LandingRenderer de los rivales), × LandingFactor y LandingVolume, sin Doppler; pasa por la distancia y la cabina como
 	// lo demás. Lejos (a más de 400 m) o con el factor a 0, no empieza; si suena otro, se funde en 5 ms
-	public void PlayLanding(float[] buffer, int length)
+	public void PlayLanding(float[] buffer, int length, double volume = 1)
 	{
 		if (Distance > SilenceDistance || LandingFactor <= 0)
 			return;
-		_landing.Play(buffer, length, LandingFactor * Recipe.LandingVolume);
+		_landing.Play(buffer, length, volume * LandingFactor * Recipe.LandingVolume);
 	}
 
 	// Golpe de choque del rival (sonido-8, 6): las primeras length muestras de buffer (CollisionRenderer de los rivales),
 	// × CollisionFactor y CollisionVolume, por el camino del aterrizaje (sin tanh, distancia, cabina y ley de lejos), sin
 	// Doppler. Lejos (a más de 400 m) o con el factor a 0, no empieza; si suena otro del mismo tipo, se funde en 5 ms
-	public void PlayHit(HitSoundKind kind, float[] buffer, int length)
+	// wreck: acaba en siniestro (naves-12-choques, 10.2), más lento y más alto
+	public void PlayHit(HitSoundKind kind, float[] buffer, int length, bool wreck = false)
 	{
 		if (Distance > SilenceDistance || CollisionFactor <= 0)
 			return;
-		(kind == HitSoundKind.Barrier ? _hitBarrier : _hitShips).Play(buffer, length, CollisionFactor * Recipe.CollisionVolume);
+		(kind == HitSoundKind.Barrier ? _hitBarrier : _hitShips).Play(buffer, length,
+			(wreck ? WreckSound.HitVolume : 1) * CollisionFactor * Recipe.CollisionVolume, wreck ? WreckSound.HitRate : 1);
 	}
 
 	// Golpe de aire en la boca del túnel (sonido-9, 5): las primeras length muestras de buffer (MouthRenderer de los
@@ -292,6 +301,7 @@ public sealed class RivalEngineSynth
 		_hitShips.Stop();
 		_scrape.Silence();
 		_mouth.Stop();
+		_spinAir.Reset();
 		_hover?.Reset();
 		_tailPending = false;
 		Gas = 0;
@@ -427,6 +437,8 @@ public sealed class RivalEngineSynth
 			_hitShips.Stop();
 			if (_wall.Active || _wall.Gain > 0)
 				_wall.Reset();   // ni soplido de muros (sonido-10, 6)
+			if (_spinAir.Active)
+				_spinAir.Reset();   // ni aire del trompo
 			if (_kerb.Active || _kerb.L > 0)
 				_kerb.Reset();   // ni pianos (15.2.4)
 			if (_hover != null && _hover.Active)
@@ -476,6 +488,9 @@ public sealed class RivalEngineSynth
 		// graves, la distancia, la cabina y el tanh, y con su envío al eco
 		_wall.Update(v, top, WallDistance, 1, Cabin, fac, WallLayer, r.Wall);
 		bool walling = _wall.Mix(_wallBlock, 0, n);
+		// Aire del trompo (naves-12-choques, 10.2): con su Doppler, por el mismo camino
+		_spinAir.Update(SpinAirSpeed, SpinAirSide, SpinAirAmount, fac, r.SpinAirVolume);
+		bool spinning = _spinAir.Mix(_spinAirBlock, 0, n);
 		// Pianos (15.2.4): su hit, su punta, su Doppler y el volumen de tu cámara × rkerb; mono, por el mismo camino
 		bool kerbing = false;
 		if (KerbLayer > 0)
@@ -586,6 +601,8 @@ public sealed class RivalEngineSynth
 				x += _tail.Sample();
 			if (walling)
 				x += _wallBlock[i];
+			if (spinning)
+				x += _spinAirBlock[i];
 			if (kerbing)
 				x += _kerbBlock[i];
 			if (hovering)

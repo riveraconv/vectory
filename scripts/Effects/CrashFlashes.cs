@@ -49,7 +49,7 @@ public sealed class CrashFlashes
 	{
 		if (e.IsStart)
 		{
-			Add(e, e.Level, 1f);
+			Add(e, e.Level, 1f, e.Wreck);
 			return;
 		}
 		if (e.Kind == CrashKind.Ships && e.Graze != Contact.GrazeKind.Side)
@@ -58,9 +58,9 @@ public sealed class CrashFlashes
 			Add(e, ImpactLevel.Graze, _s.GrazeFlashMin + (_s.GrazeFlashMax - _s.GrazeFlashMin) * _random.NextSingle());
 	}
 
-	public CrashFlash Add(in CrashEvent e, ImpactLevel level, float flicker)
+	public CrashFlash Add(in CrashEvent e, ImpactLevel level, float flicker, bool wreck = false)
 	{
-		FlashLevel l = LevelOf(level);
+		FlashLevel l = wreck ? _s.FlashWreck : LevelOf(level);
 		var rays = new float[_s.RayCount];
 		for (int i = 0; i < rays.Length; i++)
 			rays[i] = _random.NextSingle() * MathF.Tau;

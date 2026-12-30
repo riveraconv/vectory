@@ -119,6 +119,8 @@ Hoy, un golpe de frente gira el morro 45° hacia dentro de golpe y devuelve la m
 
 ### 4.1 El golpe
 
+> **Lo cambia `docs/naves-12-choques.md`**, 4 (0.52.0): el «de frente» mira también el ángulo de la velocidad, no solo el del morro, y los golpes de lado cambian. El golpe de frente y su salida son los de aquí.
+
 `F` = smoothstep de `a` entre **35° y 70°**. Con `F` = 0 (golpes de lado), todo como hoy. En medios y fuertes:
 
 | | Hoy | De frente del todo (`F` = 1) |

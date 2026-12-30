@@ -263,18 +263,30 @@ public sealed class ShipPhysics
 		_cameraKick = default;
 	}
 
-	// Golpe medio o fuerte que cuenta, contra el muro o contra otra nave: el giro empieza en el paso siguiente
-	public void Hit(in CrashImpulse impulse)
+	// Golpe medio o fuerte que cuenta, contra el muro o contra otra nave: el giro empieza en el paso siguiente. Devuelve si
+	// empieza un siniestro
+	public bool Hit(in CrashImpulse impulse)
 	{
 		if (!UseCrash)
-			return;
-		Spin.Hit(impulse, _settings.Crash);
-		_hullKick = _hullKick.With(HullKick.From(impulse));
-		_cameraKick = _cameraKick.With(CameraKick.From(impulse, Dynamics.Right, Dynamics.Forward));
+			return false;
+		bool wreck = Spin.Hit(impulse, _settings.Crash, HasSurface);
+		_hullKick = _hullKick.With(HullKick.From(impulse, wreck));
+		_cameraKick = _cameraKick.With(CameraKick.From(impulse, Dynamics.Right, Dynamics.Forward, wreck));
+		return wreck;
 	}
 
 	// Aplica ya los golpes del paso anterior, sin esperar a BeginStep: así quien decide las órdenes sabe si está en trompo
-	public void TakeHits() => Spin.Begin(_settings.Crash);
+	public void TakeHits() => TakeHits(_settings.Crash);
+
+	private void TakeHits(in CrashSettings s)
+	{
+		if (Spin.Begin(s))
+			Launch(s.WreckJump);
+	}
+
+	// Salto del siniestro, respecto a la pista: en una cuesta sube y tarda en caer lo mismo que en llano
+	private void Launch(float speed) =>
+		Vertical.Launch(speed, HasSurface ? ShipVertical.SurfaceVerticalSpeed(Surface.Frame.Normal, Dynamics.Velocity) : 0f);
 
 	// Lo que tiene que notar el casco dibujado desde la última vez. Una sola vez
 	public HullKick TakeHullKick()
@@ -317,7 +329,7 @@ public sealed class ShipPhysics
 
 		// Los golpes del paso anterior. En trompo no hay gas, freno, derrape ni boost, y se corta el que hubiera en marcha
 		if (dt > 0f)
-			Spin.Begin(s.Crash);
+			TakeHits(s.Crash);
 		bool spinning = Spin.Spinning;
 		if (spinning)
 		{
@@ -509,7 +521,8 @@ public sealed class ShipPhysics
 	}
 
 	// Altura de la nave: en el suelo, a la altura de vuelo sobre la superficie; en el aire, con la gravedad.
-	// Al aterrizar: velocidad contra la superficie fuera y la pérdida, si la hay. Sin daño ni impacto contra la barrera.
+	// Al aterrizar: velocidad contra la superficie fuera y la pérdida, si la hay. Sin daño ni impacto contra la barrera. En un
+	// siniestro, cada caída tiene su pérdida, un golpe en la cámara y, la primera, un bote.
 	private void UpdateVertical(ref Vector3 position, in ShipPhysicsSettings s, float dt)
 	{
 		if (!HasSurface)
@@ -517,14 +530,31 @@ public sealed class ShipPhysics
 
 		FramePoint f = Surface.Frame;
 		var sample = new SurfaceSample(Surface.SurfaceY, f.Normal, new Vector2(f.PlanTangent.X, f.PlanTangent.Z), f.Curvature);
-		Vector2 velocity = Vertical.Update(dt, sample, Dynamics.Velocity, s.Vertical);
+		WreckState wreck = Spin.Wreck;
+		Vector2 velocity = Vertical.Update(dt, sample, Dynamics.Velocity, s.Vertical, wreck.Active);
 
-		if (Vertical.Landed)
+		if (Vertical.Landed || Vertical.Crashed)
 		{
-			float keep = 1f - Math.Clamp(s.LandingSpeedLoss, 0f, 1f);
+			float keep = 1f - Math.Clamp(Vertical.Crashed ? s.Crash.WreckLandingLoss : s.LandingSpeedLoss, 0f, 1f);
 			Dynamics.SetVelocity(velocity * keep);
 			if (keep < 1f)
 				Dynamics.ReduceSpeed(Dynamics.Speed * (1f - keep));
+		}
+
+		if (Vertical.Crashed)
+		{
+			_cameraKick = _cameraKick.With(CameraKick.Fall);
+			if (wreck.Land())
+				Launch(s.Crash.WreckBounce);
+		}
+		else if (Vertical.Airborne)
+		{
+			float climb = Vertical.VerticalSpeed - ShipVertical.SurfaceVerticalSpeed(f.Normal, Dynamics.Velocity);
+			wreck.Fly(Vertical.Height - (Surface.SurfaceY + s.Vertical.Hover), climb, s.Vertical.Gravity, dt);
+		}
+		else
+		{
+			wreck.Slide();
 		}
 
 		position.Y = Vertical.Height;
@@ -580,6 +610,7 @@ public sealed class ShipPhysics
 			contactDistance = _frame.SurfaceUnder(position.X + p.X, position.Z + p.Y, position.Y).Distance;
 		}
 		LastBarrierTouch = new BarrierTouch(true, r.Side, r.Level, r.IsNewImpact, contactDistance, surface.Lateral, onHull, r.HullPoint, r.IsStart);
+		bool wreck = false;
 
 		// En planta, el lateral sobre la superficie avanza a lo largo de la parte horizontal de su lado (en llano, Right)
 		float correction = r.Lateral - surface.Lateral;
@@ -599,9 +630,11 @@ public sealed class ShipPhysics
 		if (UseCrash && onHull && r.IsNewImpact)
 		{
 			Vector2 impulse = tangent * r.ImpulseAlong + right * r.ImpulseLateral;
-			Hit(new CrashImpulse(r.HullPoint, new Vector2(Vector2.Dot(impulse, Dynamics.Right), Vector2.Dot(impulse, forward)),
+			wreck = Hit(new CrashImpulse(r.HullPoint, new Vector2(Vector2.Dot(impulse, Dynamics.Right), Vector2.Dot(impulse, forward)),
 				r.PerpendicularSpeed, r.Level, r.Front));
 		}
+		if (wreck)
+			LastBarrierTouch = LastBarrierTouch with { IsWreck = true };
 
 		// Un impacto medio o fuerte corta el derrape (el roce no)
 		if (r.IsNewImpact && r.Level != ImpactLevel.Graze)
@@ -620,6 +653,7 @@ public sealed class ShipPhysics
 // que cuenta, punto del eje (m desde la meta) y desplazamiento lateral antes de corregirlo.
 // OnHull: el contacto sale del contorno del casco; entonces AxisDistance es la del punto que toca y HullPoint, ese punto en
 // los ejes de la nave (x a la derecha; f hacia el morro). IsStart: el contacto empieza en este paso. Sin contorno, AxisDistance es la del centro de la nave.
+// IsWreck: el impacto ha empezado un siniestro.
 public readonly record struct BarrierTouch(
 	bool Contact, BarrierSide Side, ImpactLevel Level, bool IsNewImpact, float AxisDistance, float Lateral,
-	bool OnHull = false, Vector2 HullPoint = default, bool IsStart = false);
+	bool OnHull = false, Vector2 HullPoint = default, bool IsStart = false, bool IsWreck = false);

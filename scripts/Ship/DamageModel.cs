@@ -9,6 +9,7 @@ public struct DamageSettings
 	// Valores por defecto: de aquí salen los [Export] de Main y Default
 	public const int DefaultMediumPoints = 1;
 	public const int DefaultStrongPoints = 3;
+	public const int DefaultWreckPoints = 6;
 	public const int DefaultLevel1Points = 3;
 	public const int DefaultLevel2Points = 6;
 	public const int DefaultLevel3Points = 9;
@@ -17,7 +18,8 @@ public struct DamageSettings
 	public const float DefaultLevel3TurnFactor = 0.85f;
 
 	public int MediumPoints;          // puntos por impacto medio
-	public int StrongPoints;          // puntos por impacto fuerte
+	public int StrongPoints;          // puntos por impacto fuerte…
+	public int WreckPoints;           // …y por el que acaba en siniestro, en lugar de esos
 	public int Level1Points;          // puntos desde los que se llega a cada nivel
 	public int Level2Points;
 	public int Level3Points;
@@ -30,6 +32,7 @@ public struct DamageSettings
 	{
 		MediumPoints = DefaultMediumPoints,
 		StrongPoints = DefaultStrongPoints,
+		WreckPoints = DefaultWreckPoints,
 		Level1Points = DefaultLevel1Points,
 		Level2Points = DefaultLevel2Points,
 		Level3Points = DefaultLevel3Points,
@@ -74,8 +77,8 @@ public class DamageModel
 	// Se lanza una vez por subida de nivel, con el nivel nuevo (si un impacto salta dos niveles, un solo aviso)
 	public event Action<int> LevelChanged;
 
-	// Suma los puntos de un impacto que cuenta (el roce no suma)
-	public void AddImpact(ImpactLevel impact)
+	// Suma los puntos de un impacto que cuenta (el roce no suma). wreck: ha empezado un siniestro
+	public void AddImpact(ImpactLevel impact, bool wreck = false)
 	{
 		if (Stopped)
 			return;
@@ -83,7 +86,7 @@ public class DamageModel
 		int points = impact switch
 		{
 			ImpactLevel.Medium => _settings.MediumPoints,
-			ImpactLevel.Strong => _settings.StrongPoints,
+			ImpactLevel.Strong => wreck ? _settings.WreckPoints : _settings.StrongPoints,
 			_ => 0
 		};
 		AddPoints(points);

@@ -55,6 +55,10 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	private readonly float[] _wallL = new float[Chunk], _wallR = new float[Chunk];
 	private float _wallGap = WallGap.Far;
 	private int _wallSide = 1;
+	// Aire del trompo (naves-12-choques, 10.2): mono, sumado al soplido, con lo de fuera; lo de este paso
+	private SpinAirVoice _spinAir;
+	private readonly float[] _spinAirMono = new float[Chunk];
+	private float _spinSpeed, _spinSide, _spinAmount;
 	// Pianos (circuito-suelo-pianos-barrera 15.2.3): su voz, ya repartida en L y R, con el cuerpo de cabina (lowshelf por
 	// canal) y sumada al soplido, con lo de fuera; su hit y el lado del último piano pisado
 	private KerbRumbleVoice _kerb;
@@ -110,6 +114,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_hits?.CancelAll();
 		ResetTunnel();
 		_wall?.Reset();
+		_spinAir?.Reset();
 		_kerbSeed = kerbSeed;
 		if (_kerb != null)
 			_kerb = new KerbRumbleVoice(_rate, kerbSeed);   // en reposo, con su semilla
@@ -123,6 +128,14 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	{
 		_wallGap = gap;
 		_wallSide = side;
+	}
+
+	// Aire del trompo de este paso: m/s de la nave, los que van de lado y cuánto sopla (SpinAirVoice.Amount)
+	public void SetSpinAir(float speed, float side, float amount)
+	{
+		_spinSpeed = speed;
+		_spinSide = side;
+		_spinAmount = amount;
 	}
 
 	// La voz del soplido, para las pruebas (null hasta _Ready)
@@ -212,17 +225,24 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_landing.Request(level, _synths[0].Recipe, (int)(_landingSeeds.Next() * int.MaxValue) + 1);
 	}
 
+	// Caída de un siniestro (naves-12-choques, 10.2): el aterrizaje fuerte, a su volumen
+	public void TriggerWreckLanding()
+	{
+		_landing?.Request(0, LandingSoundLevel.Strong, _synths[0].Recipe, (int)(_landingSeeds.Next() * int.MaxValue) + 1,
+			WreckSound.LandingVolume);
+	}
+
 	// Golpe de choque (sonido-8): pide el de ese tipo y nivel, con semilla nueva y tu vista (el fuerte entre naves, F2 en
 	// cabina y F3 fuera; 1.2); suena en los dos sintetizadores (el mismo
 	// búfer, mono como la maqueta) en cuanto está calculado (Fill)
-	public void TriggerHit(HitSoundKind kind, HitSoundLevel level)
+	public void TriggerHit(HitSoundKind kind, HitSoundLevel level, bool wreck = false)
 	{
 		if (_hits == null)
 			return;
 		EngineRecipe r = _synths[0].Recipe;
 		int li = (int)level;
 		_hits.Request((int)kind, kind, level, r.HitG[li], r.HitK[li], (int)(_hitSeeds.Next() * int.MaxValue) + 1,
-			_synths[0].Cockpit);
+			_synths[0].Cockpit, wreck);
 	}
 
 	// Golpe sustituido o cortado (sonido-8, 5): lo pedido no llega y lo que suena se funde en 5 ms
@@ -310,6 +330,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_landing?.Cancel();
 		_hits?.CancelAll();
 		_idle?.Reset();
+		_spinAir?.Reset();
 		for (int c = 0; c < 2; c++)
 			_synths[c]?.ResetDrive();
 	}
@@ -335,6 +356,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_hitSeeds = new SynthRandom(_seed ^ 0x3C41);
 		_mouthSeeds = new SynthRandom(_seed ^ 0x7B23);
 		_wall = new WallAirVoice(rate, _seed ^ 0x2E51);
+		_spinAir = new SpinAirVoice(rate, _seed ^ 0x4F1D);
 		_kerb = new KerbRumbleVoice(rate, _kerbSeed);
 		_idle = new IdleVoices(rate, _seed ^ 0x1D1E, _idleProfile);
 		_kerbShelfL = new LowShelf(rate);
@@ -388,14 +410,14 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 				GD.Print("[Audio] Engine buffer underrun (", skips, "): raise SynthAudioLead");
 			}
 		}
-		if (_landing != null && _landing.TryTake(out float[] landing, out int length))
+		if (_landing != null && _landing.TryTake(0, out float[] landing, out int length, out double landingVolume))
 			for (int c = 0; c < 2; c++)
-				_synths[c].PlayLanding(landing, length);
+				_synths[c].PlayLanding(landing, length, landingVolume);
 		if (_hits != null)
 			for (int slot = 0; slot < 2; slot++)
-				if (_hits.TryTake(slot, out float[] hit, out int hitLength))
+				if (_hits.TryTake(slot, out float[] hit, out int hitLength, out bool wreck))
 					for (int c = 0; c < 2; c++)
-						_synths[c].PlayHit((HitSoundKind)slot, hit, hitLength);
+						_synths[c].PlayHit((HitSoundKind)slot, hit, hitLength, wreck);
 		if (_mouths != null && _mouths.TryTake(0, out float[] mouth, out int mouthLength))
 			for (int c = 0; c < 2; c++)
 				_synths[c].PlayMouth(mouth, mouthLength);
@@ -408,6 +430,17 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 			EngineSynth s0 = _synths[0];
 			_wall.Update(s0.SpeedRatio * s0.TopKmh, s0.TopKmh, _wallGap, _wallSide, s0.Cabin.Amount, 1, 1, s0.Recipe.Wall);
 			bool wall = _wall.MixStereo(_wallL, _wallR, 0, Chunk);
+			// Aire del trompo: centrado
+			_spinAir.Update(_spinSpeed, _spinSide, _spinAmount, 1, s0.Recipe.SpinAirVolume);
+			if (_spinAir.Mix(_spinAirMono, 0, Chunk))
+			{
+				for (int i = 0; i < Chunk; i++)
+				{
+					_wallL[i] += _spinAirMono[i];
+					_wallR[i] += _spinAirMono[i];
+				}
+				wall = true;
+			}
 			// Pianos (15.2.3): como el soplido, con +4 dB · cabS de cuerpo (lowshelf a 90 Hz) por el casco
 			KerbRumbleSettings ks = s0.Recipe.Kerb;
 			double cabS = s0.Cabin.Amount;

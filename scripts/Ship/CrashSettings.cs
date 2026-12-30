@@ -2,13 +2,15 @@ using System;
 
 namespace Vectory.Ship;
 
-// Valores de los choques (spec docs/naves-12-choques.md, 3, 4, 5 y 8), los mismos para todas las naves. Velocidades en m/s,
-// ángulos en radianes y fracciones de 0 a 1. SpinAmount, Weight y WallBounce salen del Inspector del Player (grupo «Choques»)
+// Valores de los choques (spec docs/naves-12-choques.md, 3 a 6 y 8), los mismos para todas las naves. Velocidades en m/s,
+// ángulos en radianes y fracciones de 0 a 1. SpinAmount, Weight, WallBounce y WreckSpeed salen del Inspector del Player (grupo
+// «Choques»)
 public struct CrashSettings
 {
 	public const float DefaultSpinAmount = 1f;
 	public const float DefaultWeight = 1f;
 	public const float DefaultWallBounce = 0.35f;
+	public const float DefaultWreckSpeed = 220f;   // km/h: con 180, el de la spec, salía uno cada 5 carreras
 
 	public float SpinAmount;        // giro que deja un golpe: 1 = entero, 0 = sin él
 	public float WallBounce;        // parte de los rebotes de MediumRestitution y StrongRestitution que queda contra el muro
@@ -58,6 +60,15 @@ public struct CrashSettings
 	public float SpinSteerTime;     // s: constante de tiempo del timón al soltarse
 	public float SpinExitGrip;      // agarre al terminar
 
+	// Siniestro (3.1 y 6)
+	public float WreckSpeed;        // un fuerte con esta velocidad de choque o más lo empieza…
+	public float WreckFront;        // …si es menos de frente que esto
+	public float WreckCap;          // rad/s: tope del giro…
+	public float WreckMin;          // …que nunca es menor que esto
+	public float WreckJump;         // m/s hacia arriba al golpear…
+	public float WreckBounce;       // …y al caer la primera vez
+	public float WreckLandingLoss;  // fracción de velocidad que pierde en cada caída
+
 	public static CrashSettings Default => new()
 	{
 		SpinAmount = DefaultSpinAmount,
@@ -96,6 +107,13 @@ public struct CrashSettings
 		SpinAirShare = 0.3f,
 		SpinAirLoss = 1.5f,
 		SpinSteerTime = 0.1f,
-		SpinExitGrip = 0.05f
+		SpinExitGrip = 0.05f,
+		WreckSpeed = DefaultWreckSpeed / 3.6f,
+		WreckFront = 0.3f,
+		WreckCap = 10f,
+		WreckMin = 8f,
+		WreckJump = 9.3f,
+		WreckBounce = 3.7f,
+		WreckLandingLoss = 0.14f
 	};
 }

@@ -775,6 +775,26 @@ public class HullExtremesTests
         }
     }
 
+    // En cualquier postura, con las dos listas, también entre los ángulos guardados: hay 0,2 m de margen (0,45 frente a 0,25)
+    [Theory]
+    [InlineData("vector")]
+    [InlineData("blade")]
+    [InlineData("hammer")]
+    public void MatchTheRolledHull(string ship)
+    {
+        ShipVisualProfile visual = ship switch
+        {
+            "vector" => VectorShip.Definition.Visual,
+            "blade" => BladeShip.Definition.Visual,
+            _ => HammerShip.Definition.Visual
+        };
+        var clearance = new HullClearance(visual.RideExtremes, visual.RolledExtremes);
+        Vector3[] hull = GlbVertices.Read(Path.Combine(Root(), "assets", "ships", $"hull_{ship}.glb"));
+        for (int roll = 0; roll < 360; roll += 3)
+            foreach (int pitch in new[] { -10, -7, -4, 0, 4, 7, 10 })
+                Assert.Equal(HullClearance.LowestPoint(hull, roll * DegToRad, pitch * DegToRad), clearance.Lowest(roll * DegToRad, pitch * DegToRad), 0.06f);
+    }
+
     private static string Root([CallerFilePath] string here = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 }

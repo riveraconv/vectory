@@ -20,6 +20,7 @@ public sealed class CollisionFx
 		Flashes = new CrashFlashes(settings, random);
 		Smoke = new CrashSmoke(settings, random);
 		Landing = new LandingEmitter(settings.Landing, random);
+		Wrecks = new WreckFx(settings.WreckFx, random);
 		_random = random;
 	}
 
@@ -47,6 +48,7 @@ public sealed class CollisionFx
 	public CrashFlashes Flashes { get; }
 	public CrashSmoke Smoke { get; }
 	public LandingEmitter Landing { get; }
+	public WreckFx Wrecks { get; }
 	public float Quality { get; private set; } = 1f;
 
 	public void SetQuality(float quality)
@@ -69,6 +71,10 @@ public sealed class CollisionFx
 		float halfWidth, float back, float bellyY, TrackVisualSurface visual = null) =>
 		Landing.Emit(level, frame, pose, velocity, halfWidth, back, bellyY, Quality, Sparks, Smoke, visual);
 
+	// Una nave en este paso de física: el humo y las chispas de su siniestro, si está en uno
+	public void Wreck(int id, ShipPhysics physics, Vector3 position, float halfWidth, float dt) =>
+		Wrecks.Step(id, physics, position, halfWidth, Quality, dt, Sparks, Smoke);
+
 	public void Update(float dt, ICrashGround ground)
 	{
 		Sparks.Update(dt, ground);
@@ -82,5 +88,6 @@ public sealed class CollisionFx
 		Emitter.Clear();
 		Flashes.Clear();
 		Smoke.Clear();
+		Wrecks.Clear();
 	}
 }

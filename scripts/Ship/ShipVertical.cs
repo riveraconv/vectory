@@ -38,6 +38,8 @@ public struct VerticalSettings
 // incluida la vertical. En hondonadas y subidas la superficie la empuja y nunca despega. En el aire cae
 // con la gravedad (parábola exacta) y aterriza al llegar a la altura de vuelo: se quita la velocidad
 // contra la superficie (a lo largo de N) y se conserva la paralela. Nunca queda por debajo de la superficie.
+// En un siniestro (spec docs/naves-12-choques.md, 6) salta con Launch, y ni despega ni sigue una cresta por su cuenta: cada
+// vuelo acaba en una caída, que se avisa aparte (Crashed) para que no cuente como un aterrizaje normal.
 public sealed class ShipVertical
 {
 	// En el aire, tocando una cresta, no se aterriza mientras la curvatura pida más de esta fracción de la gravedad
@@ -55,6 +57,7 @@ public sealed class ShipVertical
 	// En el último Update: si despegó, si aterrizó y con qué velocidad de caída contra la superficie (m/s)
 	public bool TookOff { get; private set; }
 	public bool Landed { get; private set; }
+	public bool Crashed { get; private set; }   // la caída de un siniestro, en lugar de Landed
 	public float LandingSpeed { get; private set; }
 
 	// En el suelo a esta altura, sin velocidad vertical (colocación, recolocación)
@@ -65,15 +68,24 @@ public sealed class ShipVertical
 		VerticalSpeed = 0f;
 		TookOff = false;
 		Landed = false;
+		Crashed = false;
 		LandingSpeed = 0f;
+	}
+
+	// Salta a speed m/s respecto a la superficie, que bajo la nave sube a surfaceSpeed (m/s)
+	public void Launch(float speed, float surfaceSpeed)
+	{
+		Grounded = false;
+		VerticalSpeed = surfaceSpeed + speed;
 	}
 
 	// Avanza un paso con la superficie bajo la nave (ya movida en planta) y su velocidad horizontal.
 	// Devuelve la velocidad horizontal: la misma, salvo al aterrizar (se quita la parte contra la superficie).
-	public Vector2 Update(float dt, in SurfaceSample surface, Vector2 horizontalVelocity, in VerticalSettings s)
+	public Vector2 Update(float dt, in SurfaceSample surface, Vector2 horizontalVelocity, in VerticalSettings s, bool wreck = false)
 	{
 		TookOff = false;
 		Landed = false;
+		Crashed = false;
 		LandingSpeed = 0f;
 
 		float target = surface.Height + s.Hover;
@@ -85,13 +97,16 @@ public sealed class ShipVertical
 			Height = target;
 
 			float along = Vector2.Dot(horizontalVelocity, surface.Tangent);
-			if (TakesOff(surface.Curvature, along, gravity))
+			if (!wreck && TakesOff(surface.Curvature, along, gravity))
 			{
 				Grounded = false;
 				TookOff = true;
 			}
 			return horizontalVelocity;
 		}
+
+		if (wreck && !(dt > 0f))
+			return horizontalVelocity;   // recién botada está justo a la altura de caer: parada en el tiempo, no cae otra vez
 
 		// En el aire: parábola exacta con la gravedad
 		Height += VerticalSpeed * dt - 0.5f * gravity * dt * dt;
@@ -104,7 +119,7 @@ public sealed class ShipVertical
 		// perfil da pequeños saltos entre claves), la superficie cae casi igual que la nave: se queda en la
 		// superficie sin aterrizar (sin un despegue y un aterrizaje en cada paso)
 		float speedAlong = Vector2.Dot(horizontalVelocity, surface.Tangent);
-		if (TakesOff(surface.Curvature, speedAlong, gravity * StayAirborneMargin))
+		if (!wreck && TakesOff(surface.Curvature, speedAlong, gravity * StayAirborneMargin))
 		{
 			Height = target;
 			VerticalSpeed = SurfaceVerticalSpeed(surface.Normal, horizontalVelocity);
@@ -121,7 +136,8 @@ public sealed class ShipVertical
 		}
 
 		Grounded = true;
-		Landed = true;
+		Landed = !wreck;
+		Crashed = wreck;
 		Height = target;
 		VerticalSpeed = velocity.Y;
 		return new Vector2(velocity.X, velocity.Z);

@@ -82,6 +82,8 @@ El agente mira y apunta en un **informe corto**, sin cambiar nada:
 
 ### 3.3 Respuesta
 
+> **Lo cambia `docs/naves-12-choques.md`** (0.52.0 a 0.52.3): los golpes medios y fuertes **sí** giran el morro, según dónde dan, y el trompo corta el boost. El empujón y las pérdidas entre naves no cambian.
+
 Con las dos naves y la normal del contacto:
 
 - **Separación**: cada una se mueve **la mitad de la profundidad** por la normal, hacia fuera. Si una está contra la barrera, la otra se lleva la separación entera.
@@ -179,6 +181,8 @@ Una nave atravesable **no choca con otras naves**, pero **sí con la barrera**.
 - En la previa las naves están quietas y no se comprueba nada. Si con los anchos dos marcas de parrilla se **solapan**, se avisa (ya lo pedía la spec 1) y no se cuenta como golpe.
 
 ## 6. Sacudida de cámara
+
+> **Lo cambia `docs/naves-12-choques.md`**, 9.2 (0.52.2): en los golpes, un empujón con dirección en lugar de la sacudida.
 
 - Si el golpe es **contigo** (embistas, recibas o sea mutuo), sacudida de cámara **como con la barrera**: solo medio y fuerte, con la misma tabla y al 50 % en cabina.
 - Un golpe entre dos rivales no sacude tu cámara.
@@ -375,7 +379,7 @@ No se empieza una etapa sin validar la anterior.
 - **Defender la posición, cerrar la puerta, agresividad, errores, rebufo** y uso del boost con cabeza: spec 4, con las personalidades.
 - Penalizaciones o avisos por embestir, y mostrar los golpes en resultados.
 - Ventana atravesable en la salida. Decidido: salida normal.
-- Que el choque gire el morro directamente.
+- Que el choque gire el morro directamente. (**Lo cambia `docs/naves-12-choques.md`**, 3: desde 0.52.0 sí lo gira.)
 - Contacto con el fantasma o con las naves de prueba (F6).
 - Sonido y vibración del mando.
 

@@ -188,16 +188,18 @@ public sealed class EngineSynth
 
 	// Aterrizaje (sonido-7 v2.0, 3.5 y 4): las primeras length muestras de buffer (LandingRenderer), × LandingVolume; si
 	// suena otro, se funde en 5 ms y empieza este
-	public void PlayLanding(float[] buffer, int length)
+	public void PlayLanding(float[] buffer, int length, double volume = 1)
 	{
-		_landing.Play(buffer, length, Recipe.LandingVolume);
+		_landing.Play(buffer, length, volume * Recipe.LandingVolume);
 	}
 
 	// Golpe de choque (sonido-8, 3 y 6): las primeras length muestras de buffer (CollisionRenderer), × CollisionVolume, en
 	// la voz de su tipo, en la misma mezcla que el aterrizaje; si en esa voz suena otro, se funde en 5 ms y empieza este
-	public void PlayHit(HitSoundKind kind, float[] buffer, int length)
+	// wreck: acaba en siniestro (naves-12-choques, 10.2), más lento y más alto
+	public void PlayHit(HitSoundKind kind, float[] buffer, int length, bool wreck = false)
 	{
-		(kind == HitSoundKind.Barrier ? _hitBarrier : _hitShips).Play(buffer, length, Recipe.CollisionVolume);
+		(kind == HitSoundKind.Barrier ? _hitBarrier : _hitShips).Play(buffer, length,
+			(wreck ? WreckSound.HitVolume : 1) * Recipe.CollisionVolume, wreck ? WreckSound.HitRate : 1);
 	}
 
 	// Golpe de aire en la boca de un túnel (sonido-9, 5): las primeras length muestras de buffer (MouthRenderer), ×

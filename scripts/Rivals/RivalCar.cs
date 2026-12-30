@@ -242,7 +242,7 @@ public sealed class RivalCar : IContactShip
 			{
 				Flash.Impact(touch.Side, touch.AxisDistance, touch.Level);
 				if (Tracker.State == RaceState.Running)
-					Damage.AddImpact(touch.Level);
+					Damage.AddImpact(touch.Level, touch.IsWreck);
 			}
 			else
 			{

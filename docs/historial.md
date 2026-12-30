@@ -2126,6 +2126,26 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Sin probar por el agente**: las marcas en el piano y en peralte, los golpes dentro del túnel y el raspado en trompo visto en el juego.
 - **Trampa de las medidas**: el tiempo por frame cambia mucho entre dos ejecuciones iguales (mediana de 4 a 10 ms). Para saber si algo cuesta, alternarlo encendido y apagado en la misma tanda.
 
+## Choques espectaculares: etapa 4 y cierre, el siniestro (0.52.3)
+
+(spec `docs/naves-12-choques.md` v1.0, rama `feature/crash-reactions`): hecha y validada por el usuario jugando. Un golpe muy fuerte lanza la nave: salto, vuelta de campana, dos caídas de panza, 6 puntos de daño, y su cámara, efectos y sonido. Con esto queda **cerrada la spec**. Valores finales: los de la spec, salvo el umbral.
+
+- **Umbral del siniestro: 220 km/h, decisión del usuario** (la spec dice 180). En 64 carreras: con 180, 12 siniestros (1 cada 5); con 200 o 210, 7; con 220, 5 (1 cada 13); con 240, 4. El objetivo es 1 cada 10 como mucho. Entre 180 y 220 hay trompo, con el tope de giro de 180. `WreckSpeed`, en el grupo «Choques».
+- **Se aparta de la spec o la concreta**:
+  - La vuelta de campana se reparte según lo que quede de vuelo, así acaba derecha aunque la pista suba, baje o se incline. Durante el siniestro la nave no despega ni aterriza por su cuenta: cada caída se avisa con `ShipVertical.Crashed`, no con `Landed`.
+  - Boca abajo y de costado, la altura mínima del casco usa una segunda lista de puntos por nave (`RolledExtremes`, de `tools/make_hull_extremes.py`). Con la de siempre, HAMMER bajaba a 0,18 m.
+  - El golpe × 0,86 es el fuerte de siempre reproducido más lento (`LandingVoice` admite velocidad); no se genera otro sonido.
+  - Varios golpes en un mismo paso: solo uno empieza el siniestro. Durante uno, otro golpe gira la nave pero no lanza otro. Entre el muro y una nave en el mismo paso, el daño es el de los dos.
+  - Alargándolo con A o D, un siniestro puede pasar de 4 s. Sin tocar nada, menos.
+  - Máximo de bocanadas de humo: de 120 a 260, reservado al montar la carrera, como las chispas.
+  - Mayúsculas + F3 fuerza el siniestro sin las chispas, el destello, el sonido ni el daño del golpe: no hay choque.
+- **Se deja así**: al rozar el muro en pleno vuelo, las chispas salen a la altura de la pista. Un siniestro a menos de 0,6 s de otro fuerte puede quedarse sin su golpe (límite de `sonido-8`). Tras F10 justo después de una caída, las chispas de la panza siguen hasta 0,45 s.
+- **Medido con 220** (64 carreras de `circuit_01`): 5 siniestros con 10 naves, 123 trompos (unos 2 por carrera), entre naves 98 medios y 57 fuertes, contra el muro 242 y 42. Acaban todos; atasco más largo, 0,68 s. Último, de media, 134,4 s (130,8 antes de la spec). `BalanceRunner`, idéntico al de antes de la spec: VECTOR sigue ganando S4 por lo mismo.
+- **En el juego** (con 180): sube 3,1 m, 360° justos, dos caídas, 6 puntos contra el muro; cabina → fuera → cabina a los 0,7 s; F4 no pierde la cámara; la pausa lo congela; F10 y `PlaceAt` dejan la nave limpia; en el túnel y con 25° de peralte la cámara no atraviesa nada. Una carrera con 8 siniestros, sin vsync: peor frame 12 ms.
+- **Fantasma**: cabe sin cambiar el formato ni la firma; a 20 Hz la vuelta se interpola por el lado bueno (comprobado con una prueba, no en el juego).
+- **Para `naves-10`**: `RideMotion.AddImpulse(altura, cabeceo, inclinación)` ya existe; esa spec aún no está en el repo.
+- **Trampa de las pruebas**: con la sonda abierta, una tecla pulsada fuera de ella llega a su ventana. Anotar las teclas recibidas antes de dar un fallo por bueno.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

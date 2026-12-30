@@ -24,10 +24,11 @@ public interface IContactShip
 
 // Un contacto entre dos naves en un paso (A tiene el id menor). Graze: en un roce, de lado o por detrás; GrazeLossA / B: m/s que le ha quitado el roce a cada una.
 // Para los efectos (spec docs/efectos-1-choques.md, 3): Point, el centro del solape en planta (x, z) al detectarlo; Normal,
-// de A hacia B; Facing, de lado o por detrás con la misma regla del roce, también en los golpes.
+// de A hacia B; Facing, de lado o por detrás con la misma regla del roce, también en los golpes. WreckA / B: el golpe ha empezado
+// un siniestro en esa nave.
 public readonly record struct ShipContactEvent(int A, int B, ImpactLevel Level, bool IsNewImpact, ContactRole RoleA, ContactRole RoleB,
 	float ClosingSpeed, GrazeKind Graze = GrazeKind.None, float GrazeLossA = 0f, float GrazeLossB = 0f,
-	Vector2 Point = default, Vector2 Normal = default, GrazeKind Facing = GrazeKind.None);
+	Vector2 Point = default, Vector2 Normal = default, GrazeKind Facing = GrazeKind.None, bool WreckA = false, bool WreckB = false);
 
 // Paso de contactos entre naves (spec docs/rivales-3-contacto.md, 3.2): después de mover todas (barrera incluida), recorre
 // las parejas por orden de id, descarta las lejanas, detecta, separa, aplica el golpe y vuelve a pasar la barrera de las
@@ -216,14 +217,15 @@ public sealed class ShipContactSolver
 			state.CooldownUntil = _time + s.PairCooldown;
 
 		// El giro de cada una, con las posiciones y las velocidades de antes del golpe
+		bool wreckA = false, wreckB = false;
 		if (r.IsNewImpact)
 		{
 			CrashImpulse hitA = ContactResponse.Impulse(da, Plan(a), db.Velocity, point, hit.Normal, r.A.VelocityChange, r.ClosingSpeed,
 				r.Level, a.Physics.Crash);
 			CrashImpulse hitB = ContactResponse.Impulse(db, Plan(b), da.Velocity, point, hit.Normal, r.B.VelocityChange, r.ClosingSpeed,
 				r.Level, b.Physics.Crash);
-			a.Physics.Hit(hitA);
-			b.Physics.Hit(hitB);
+			wreckA = a.Physics.Hit(hitA);
+			wreckB = b.Physics.Hit(hitB);
 		}
 
 		Apply(a, r.A, s);
@@ -231,7 +233,7 @@ public sealed class ShipContactSolver
 		_touching.Add(a.Id);
 		_touching.Add(b.Id);
 		_events.Add(new ShipContactEvent(a.Id, b.Id, r.Level, r.IsNewImpact, r.A.Role, r.B.Role, r.ClosingSpeed, r.Graze, lossA, lossB,
-			point, hit.Normal, facing));
+			point, hit.Normal, facing, wreckA, wreckB));
 	}
 
 	private static Vector2 Plan(IContactShip ship) => new(ship.Position.X, ship.Position.Z);

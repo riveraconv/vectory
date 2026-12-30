@@ -14,13 +14,14 @@ public struct CrashCameraInput
 	public float HullRoll;
 	public float CockpitShake;  // COCKPIT SHAKE de SETTINGS
 	public bool ShowOutside;    // el trompo se ve desde fuera (CockpitSpinOutside)
+	public bool Wreck;          // WreckState.Active
 	public CameraKick Kick;     // lo que ha recibido desde la última vez, ya con CrashCameraKick
 }
 
 // Las cámaras tras un golpe (spec docs/naves-12-choques.md, 9.1 y 9.2). La de persecución, en trompo, mira hacia donde va la nave y
 // después vuelve poco a poco detrás del morro, sin salirse por la barrera ni meterse en la pista. En cabina, la cabeza se
 // adelanta al giro y llega una parte del peso del casco. Cada golpe, además, las empuja hacia donde iba la nave y vuelven con un
-// muelle. Sin golpes no toca nada. Lógica pura.
+// muelle. En un siniestro, la de persecución se aleja y sube, y en cabina se ve desde fuera. Sin golpes no toca nada. Lógica pura.
 public sealed class CrashCamera
 {
 	private const float SpinTime = 0.3f;        // s: retraso al seguir la velocidad…
@@ -32,7 +33,12 @@ public sealed class CrashCamera
 
 	private const float HeadPerRate = 0.05f, MaxHead = 0.5f, HeadTime = 0.1f;
 	private const float PitchShare = 0.45f, MaxPitch = 0.06f, RollShare = 0.3f, MaxRoll = 0.07f;   // rad
-	private const float OutsideHold = 0.5f;     // s que se sigue viendo desde fuera al acabar
+	private const float OutsideHold = 0.5f;     // s que se sigue viendo desde fuera al acabar…
+	private const float WreckOutsideHold = 0.7f;   // …un siniestro
+	private const float WreckInTime = 0.3f, WreckOutTime = 0.7f;   // s: constante de tiempo al alejarse y al volver
+	private const float WreckDistance = 0.5f;   // parte de la distancia de siempre que se aleja…
+	private const float WreckPitch = 0.12f;     // …y rad que sube
+	private const float WreckRest = 1e-3f;
 
 	private const float KickOmega = 24f, KickRollOmega = 20f, KickDamping = 0.3f;
 	private const float CockpitShare = 0.1f, CockpitRollShare = 0.5f;   // lo que llega a la cabina, por COCKPIT SHAKE
@@ -44,7 +50,8 @@ public sealed class CrashCamera
 	private Vector2 _velocity;
 	private float _return, _returnBefore;       // 1 al acabar un trompo, 0 ya detrás del morro
 	private float _target = float.NaN;          // hacia dónde miraba el paso anterior
-	private float _outside;
+	private float _outside, _wreckOutside;
+	private float _wreck;                       // 0, la distancia de siempre; 1, la del siniestro
 	private readonly CameraLimit _barrier = new(), _ground = new();
 	private Spring _kickX, _kickY, _kickZ, _kickRoll;
 
@@ -68,12 +75,22 @@ public sealed class CrashCamera
 	public float CockpitShiftRoll { get; private set; }
 
 	// Forzar la vista exterior
-	public bool Outside => _outside > 0f;
+	public bool Outside => _outside > 0f || _wreckOutside > 0f;
+
+	// Dónde va la cámara de persecución respecto a la nave, en sus ejes (arriba y hacia atrás), con lo del siniestro
+	public (float Up, float Back) Place(float up, float back)
+	{
+		if (_wreck <= 0f)
+			return (up, back);
+		back *= 1f + WreckDistance * _wreck;
+		(float sin, float cos) = MathF.SinCos(WreckPitch * _wreck);
+		return (up * cos + back * sin, back * cos - up * sin);
+	}
 
 	public void Reset()
 	{
 		_spinning = false;
-		_return = _returnBefore = _outside = 0f;
+		_return = _returnBefore = _outside = _wreckOutside = _wreck = 0f;
 		_target = float.NaN;
 		HeadTurn = HeadPitch = HeadRoll = 0f;
 		_barrier.Reset();
@@ -109,6 +126,10 @@ public sealed class CrashCamera
 		HeadRoll = Math.Clamp(input.HullRoll * RollShare, -MaxRoll, MaxRoll) * input.CockpitShake;
 
 		_outside = !input.ShowOutside ? 0f : _spinning ? OutsideHold : MathF.Max(0f, _outside - dt);
+		_wreckOutside = input.Wreck ? WreckOutsideHold : MathF.Max(0f, _wreckOutside - dt);
+		_wreck = input.Wreck ? 1f + (_wreck - 1f) * MathF.Exp(-dt / WreckInTime) : _wreck * MathF.Exp(-dt / WreckOutTime);
+		if (!input.Wreck && _wreck < WreckRest)
+			_wreck = 0f;
 
 		Swing(ref _kickX, input.Kick.Velocity.X, KickOmega, dt);
 		Swing(ref _kickY, input.Kick.Velocity.Y, KickOmega, dt);
@@ -160,7 +181,7 @@ public sealed class CrashCamera
 	public Vector3 Limit(TrackFrame track, float barrierOffset, Vector3 camera, float dt)
 	{
 		Vector3 shift = Shift;
-		bool active = Active || shift != Vector3.Zero;
+		bool active = Active || _wreck > 0f || shift != Vector3.Zero;
 		if (track == null || (!active && _barrier.Released && _ground.Released))
 			return shift;
 		Vector3 kicked = camera + shift;

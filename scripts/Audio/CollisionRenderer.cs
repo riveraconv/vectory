@@ -25,6 +25,7 @@ public sealed class CollisionRenderer : IDisposable
 		public double G, K;
 		public int Seed;
 		public bool Cockpit;                          // tu vista al pedirlo (el fuerte entre naves, F2 o F3; 1.2)
+		public bool Wreck, ReadyWreck;                // el golpe de un siniestro: se calcula igual y lo nota quien lo reproduce
 		public int Ready = -1, ReadyLength;           // calculado y sin recoger; −1 sin nada
 		public int Playing = -1, Fading = -1;          // los que no se pueden reescribir
 		public bool Rendering;
@@ -83,7 +84,8 @@ public sealed class CollisionRenderer : IDisposable
 	}
 
 	// Pide para la plaza un golpe de ese tipo y nivel, con G y k, su semilla y tu vista (cabina o no) al pedirlo
-	public void Request(int slot, HitSoundKind kind, HitSoundLevel level, double g, double k, int seed, bool cockpit = false)
+	public void Request(int slot, HitSoundKind kind, HitSoundLevel level, double g, double k, int seed, bool cockpit = false,
+		bool wreck = false)
 	{
 		if (_disposed)
 			return;
@@ -96,6 +98,7 @@ public sealed class CollisionRenderer : IDisposable
 			s.K = k;
 			s.Seed = seed;
 			s.Cockpit = cockpit;
+			s.Wreck = wreck;
 			s.Pending = true;
 		}
 		if (_thread == null)
@@ -105,11 +108,15 @@ public sealed class CollisionRenderer : IDisposable
 	}
 
 	// Si la plaza tiene un golpe calculado, lo entrega (pasa a ser el que suena; el que sonaba, el que se funde)
-	public bool TryTake(int slot, out float[] buffer, out int length)
+	public bool TryTake(int slot, out float[] buffer, out int length) => TryTake(slot, out buffer, out length, out _);
+
+	// wreck: si se pidió como el de un siniestro
+	public bool TryTake(int slot, out float[] buffer, out int length, out bool wreck)
 	{
 		lock (_lock)
 		{
 			Slot s = _slots[slot];
+			wreck = s.ReadyWreck;
 			if (s.Ready < 0)
 			{
 				buffer = null;
@@ -181,7 +188,7 @@ public sealed class CollisionRenderer : IDisposable
 		HitSoundLevel level;
 		double g, k;
 		int seed, index = -1, cancel;
-		bool cockpit;
+		bool cockpit, wreck;
 		lock (_lock)
 		{
 			for (int i = 0; i < _slots.Count && s == null; i++)
@@ -196,6 +203,7 @@ public sealed class CollisionRenderer : IDisposable
 			k = s.K;
 			seed = s.Seed;
 			cockpit = s.Cockpit;
+			wreck = s.Wreck;
 			cancel = s.Cancel;
 			for (int i = 0; i < Buffers; i++)
 				if (i != s.Playing && i != s.Fading)
@@ -212,6 +220,7 @@ public sealed class CollisionRenderer : IDisposable
 			{
 				s.Ready = index;
 				s.ReadyLength = length;
+				s.ReadyWreck = wreck;
 			}
 		}
 		return true;

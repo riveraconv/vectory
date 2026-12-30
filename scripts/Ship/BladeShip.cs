@@ -99,6 +99,7 @@ public static class BladeShip
 				Life = 0.5f, Suspension = 0.7f, BoostKick = 0.85f, Whip = 0.6f
 			},
 			Extremes = HullExtremes.Blade,
+			RolledExtremes = HullExtremes.BladeRolled,
 			NoseDistance = 5.2f,
 			PhysicsBoxSize = new Vector3(3.2f, 0.62f, 8.8f),
 			PhysicsBoxCenter = new Vector3(0f, 0.17f, -0.8f)

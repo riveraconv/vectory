@@ -101,6 +101,7 @@ public sealed class EngineRecipe
 
 	// Soplido de muros (spec docs/sonido-10-muros.md, 9; subgrupo «Muros» del Inspector)
 	public readonly WallAirSettings Wall = new();
+	public float SpinAirVolume = 1f;     // aire de ir de lado tras un golpe (naves-12-choques, 10.2)
 
 	// Pianos (spec docs/circuito-suelo-pianos-barrera.md, 15.2; subgrupo «Pianos» del Inspector)
 	public readonly KerbRumbleSettings Kerb = new();

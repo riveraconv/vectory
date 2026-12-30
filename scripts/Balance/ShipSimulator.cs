@@ -116,7 +116,7 @@ public sealed class ShipSimulator
 
 		BarrierTouch touch = _physics.LastBarrierTouch;
 		if (touch.IsNewImpact && Tracker.State == RaceState.Running)
-			_damage.AddImpact(touch.Level);
+			_damage.AddImpact(touch.Level, touch.IsWreck);
 
 		if (Tracker.State == RaceState.Running)
 			_stuck.Update(StepTime, touch.Contact, _physics.Dynamics.RealSpeed, _physics.Vertical.Airborne);

@@ -180,6 +180,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,2,0.01")] public float CrashCameraKick = 1f;   // golpe de cámara en los tuyos (0 = ninguno)
 	[Export(PropertyHint.Range, "0,2,0.01")] public float CrashLight = 1f;        // luz de los golpes medios y fuertes, de todas las naves (0 = ninguna)
 	[Export] public bool CockpitSpinOutside = false;   // en cabina, el trompo se ve desde fuera, y 0,5 s más
+	[Export(PropertyHint.Range, "100,500,5")] public float WreckSpeed = CrashSettings.DefaultWreckSpeed;   // km/h de choque desde los que un fuerte acaba en siniestro, en todas las naves
 
 	// Rebufo de todas las naves (spec docs/rivales-4-personalidades.md, 4.1): los rivales usan estos mismos valores
 	[ExportGroup("Rebufo")]
@@ -790,6 +791,9 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,5,0.05")] public float SynthWallFull = RecipeDefaults.Wall.Full;           // m: a tope
 	[Export(PropertyHint.Range, "0,400,1")] public float SynthWallMinSpeed = RecipeDefaults.Wall.MinKmh;      // km/h de VECTOR
 	[Export(PropertyHint.Range, "0,500,1")] public float SynthWallFullSpeed = RecipeDefaults.Wall.FullKmh;    // km/h de VECTOR
+	// Aire al ir de lado en un trompo, un siniestro o cruzada tras un golpe (spec docs/naves-12-choques.md, 10.2), en todas las naves
+	[ExportSubgroup("Trompo")]
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SpinAirVolume = RecipeDefaults.SpinAirVolume;
 	// Pianos (spec docs/circuito-suelo-pianos-barrera.md, 15.2): el «brrrr» al pisarlos. Si queda fuerte o flojo, los dos
 	// volúmenes
 	[ExportSubgroup("Pianos")]
@@ -918,6 +922,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.TunnelBassFreq = SynthTunnelBassFreq;
 		r.TunnelCabin = SynthTunnelCabin;
 		r.MouthVolume = SynthMouthVolume;
+		r.SpinAirVolume = SpinAirVolume;
 		WallAirSettings w = r.Wall;
 		w.VolumeChase = SynthWallVolumeChase;
 		w.VolumeCabin = SynthWallVolumeCabin;
@@ -1424,7 +1429,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		AddChild(lightMount);
 		_idle = new IdleMotion(Definition.Visual.Idle, Id, new System.Random(IdleMotion.SeedFor(Id)));
 		_lift = BuildLift();
-		_ride = new RideMotion(Definition.Visual.Ride, Definition.Visual.RideExtremes, Id);
+		_ride = new RideMotion(Definition.Visual.Ride, Definition.Visual.RideExtremes, Id, Definition.Visual.RolledExtremes);
 
 		_cockpit = new Cockpit { Name = "Cockpit", Visual = Definition.Visual, Settings3D = BuildCockpit3DSettings() };
 		AddChild(_cockpit);
@@ -1543,7 +1548,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_crashCamera.ResetKick();
 		_idle.SetProfile(visual.Idle);
 		_lift = BuildLift();
-		_ride.SetShip(visual.Ride, visual.RideExtremes);
+		_ride.SetShip(visual.Ride, visual.RideExtremes, visual.RolledExtremes);
 		_cockpit.SetVisual(visual);
 		_ship.SetNoseCopy(_cockpit.NoseCopy);
 		_sonicConeView.SetShip(visual);
@@ -1711,7 +1716,7 @@ public partial class Player : CharacterBody3D, IContactShip
 			_cockpit.Camera.MakeCurrent();
 	}
 
-	// Trompo visto desde fuera (CockpitSpinOutside): no cambia la vista elegida ni le quita la cámara a la orbital
+	// Siniestro, o trompo con CockpitSpinOutside, visto desde fuera: no cambia la vista elegida ni le quita la cámara a la orbital
 	private void UpdateForcedOutside()
 	{
 		if (_forcedOutside == _crashCamera.Outside)
@@ -1723,12 +1728,12 @@ public partial class Player : CharacterBody3D, IContactShip
 		ViewChanged?.Invoke(View);
 	}
 
-	// Depuración (F3): un trompo hacia side (+1 izquierda, −1 derecha), por el camino de un golpe de verdad
-	public bool ForceSpin(float side)
+	// Depuración (F3; con Mayúsculas, un siniestro): un trompo hacia side (+1 izquierda, −1 derecha), por el camino de un golpe de verdad
+	public bool ForceSpin(float side, bool wreck)
 	{
 		if (!_physics.UseCrash || (_race != null && !_race.CanDrive))
 			return false;
-		_physics.Hit(CrashSpin.Forced(side));
+		_physics.Hit(wreck ? CrashSpin.ForcedWreck(side, _physics.Crash) : CrashSpin.Forced(side));
 		return true;
 	}
 
@@ -1843,6 +1848,9 @@ public partial class Player : CharacterBody3D, IContactShip
 			// …y su sonido (spec docs/sonido-7-aterrizaje.md, 4), con los mismos umbrales y el mínimo de su subgrupo
 			_engineSound?.TriggerLanding(LandingSound.Level(Vertical.LandingSpeed, SynthLandingMinSpeed, landing));
 		}
+		// La caída de un siniestro solo suena: su golpe en la cámara lo da ShipPhysics
+		if (Vertical.Crashed)
+			_engineSound?.TriggerWreckLanding();
 
 		// 5. Orientación con la pista e inclinación visual de la nave al girar (solo la geometría exterior)
 		float speedRatio = baseTuning.MaxSpeed > 0f ? Dynamics.RealSpeed / baseTuning.MaxSpeed : 0f;
@@ -1875,7 +1883,8 @@ public partial class Player : CharacterBody3D, IContactShip
 		if (!_physics.HasSurface)
 			return;
 
-		_attitude.Update(Vertical.Grounded, Vertical.Landed, _physics.Surface.Frame.Normal, Dynamics.Yaw,
+		// En un siniestro sigue la pista también en el aire: el casco gira respecto a ella
+		_attitude.Update(Vertical.Grounded || _physics.Spin.Wreck.Active, Vertical.Landed, _physics.Surface.Frame.Normal, Dynamics.Yaw,
 			Vertical.VerticalSpeed, Dynamics.RealSpeed, BuildAttitudeSettings(), dt);
 		ApplyBodyRotation();
 	}
@@ -2249,6 +2258,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		CrashSettings settings = CrashSettings.Default;
 		settings.SpinAmount = CrashSpinAmount;
 		settings.WallBounce = WallBounce;
+		settings.WreckSpeed = WreckSpeed / KmhPerMs;
 		return settings;
 	}
 
@@ -2374,7 +2384,8 @@ public partial class Player : CharacterBody3D, IContactShip
 			HullPitch = _ride.CrashPitch,
 			HullRoll = _ride.CrashRoll,
 			CockpitShake = ActiveSettings.CockpitShake,
-			ShowOutside = CockpitSpinOutside
+			ShowOutside = CockpitSpinOutside,
+			Wreck = _physics.Spin.Wreck.Active
 		}, dt);
 		ApplyCameraEffects(s);
 		UpdateForcedOutside();
@@ -2489,7 +2500,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	public void SetCockpitTrackLights(CockpitMirrorLight[] lights) => _cockpit.SetTrackLights(lights);
 
 	// Golpe de choque que suena en tu nave (spec docs/sonido-8-choques.md): lo decide Main con CollisionSoundGate
-	public void PlayHitSound(HitSoundKind kind, HitSoundLevel level) => _engineSound?.TriggerHit(kind, level);
+	public void PlayHitSound(HitSoundKind kind, HitSoundLevel level, bool wreck) => _engineSound?.TriggerHit(kind, level, wreck);
 
 	// Golpe de tu nave sustituido por otro (sonido-8, 5): fundido de 5 ms
 	public void CutHitSound(HitSoundKind kind) => _engineSound?.CutHit(kind);
@@ -2511,6 +2522,10 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Lo de este frame de la escucha (TunnelHearing): u de dentro y, al cruzar una boca, su golpe de aire con la velocidad de ahora
 	// Soplido de muros (sonido-10, 3): metros hasta la barrera más cercana y su lado, de este paso (lo calcula Main)
 	public void WallSound(float gap, int side) => _engineSound?.SetWall(gap, side);
+
+	// Aire del trompo de este paso (spec docs/naves-12-choques.md, 10.2)
+	public void SpinAirSound() => _engineSound?.SetSpinAir(Dynamics.RealSpeed, NVec2.Dot(Dynamics.Velocity, Dynamics.Right),
+		(float)SpinAirVoice.Amount(_physics.Spin.Spinning, _physics.Spin.Grip));
 
 	// Desplazamiento lateral respecto al eje (positivo, derecha); 0 sin suelo debajo (HasTrackDistance)
 	public float TrackLateral => _physics.HasSurface ? _physics.Surface.Lateral : 0f;

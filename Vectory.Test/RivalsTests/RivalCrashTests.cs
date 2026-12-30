@@ -182,7 +182,7 @@ public class RivalCrashTests
     [InlineData(ShipCatalog.Ship03)]
     public void A_rival_drives_forward_again_after_a_spin(string shipId)
     {
-        foreach (float kmh in new[] { 90f, 120f, 150f, 180f })
+        foreach (float kmh in new[] { 90f, 120f, 150f, 180f, CrashSettings.DefaultWreckSpeed - 1f })
             foreach (float side in new[] { 1f, -1f })
             {
                 RivalCar car = Car(shipId);
@@ -211,6 +211,65 @@ public class RivalCrashTests
                     Assert.True((steps - good) * Dt < 8f, $"{shipId}: {kmh} km/h, side {side}, spin {spin}: {(steps - good) * Dt:0.0} s");
                 }
             }
+    }
+
+    // Ídem tras un siniestro, por todo el circuito: lo suelta todo hasta que acaba, no se recoloca y vuelve en menos de 8 s
+    [Theory]
+    [InlineData(ShipCatalog.Ship01)]
+    [InlineData(ShipCatalog.Ship02)]
+    [InlineData(ShipCatalog.Ship03)]
+    public void A_rival_drives_forward_again_after_a_wreck(string shipId)
+    {
+        foreach (float side in new[] { 1f, -1f })
+        {
+            RivalCar car = Car(shipId);
+            for (int wreck = 0; wreck < 12; wreck++)
+            {
+                for (int i = 0; i < 430; i++)
+                    Step(car);
+                WreckState state = car.Physics.Spin.Wreck;
+                int before = state.Count, falls = 0, steps = 0, good = 0;
+                car.Physics.Hit(Tail(side, 250f));
+                for (; steps < 60 * 12 && good < 30; steps++)
+                {
+                    Vector3 from = car.Position;
+                    Step(car);
+                    falls += car.Physics.Vertical.Crashed ? 1 : 0;
+                    Assert.True(Vector3.Distance(from, car.Position) < 3f);
+                    if (state.Active)
+                    {
+                        Assert.Equal(default, car.LastInput);
+                        Assert.False(car.Driver.Pilot.TurningAround || car.Driver.ClearLine.IsAttacking || car.Driver.ErrorActive);
+                    }
+                    Vector2 along = Tangent(car.Physics.Surface.Frame);
+                    good = !car.Physics.Spin.Spinning && Vector2.Dot(car.Dynamics.Forward, along) > 0.7f && Vector2.Dot(car.Dynamics.Velocity, along) > 10f ? good + 1 : 0;
+                }
+                Assert.Equal((before + 1, 2), (state.Count, falls));
+                Assert.True((steps - good) * Dt < 8f, $"{shipId}: side {side}, wreck {wreck}: {(steps - good) * Dt:0.0} s");
+            }
+        }
+    }
+
+    // 17. El rival se lleva por su siniestro contra el muro 6 puntos, y no los 6 más los del fuerte
+    [Fact]
+    public void A_wreck_against_the_wall_costs_a_rival_6_points()
+    {
+        foreach (float kmh in new[] { CrashSettings.DefaultWreckSpeed - 30f, CrashSettings.DefaultWreckSpeed + 30f })
+        {
+            RivalCar car = Car(ShipCatalog.Ship01);
+            for (int i = 0; i < 90; i++)
+                Step(car);
+            FramePoint f = car.Physics.Surface.Frame;
+            car.MoveBy(Right(f) * (Circuit.Value.Context.BarrierOffset - 6f - car.Physics.Surface.Lateral));
+            int before = car.Damage.Points;
+            for (int i = 0; i < 30 && !(car.LastTouch.IsNewImpact && car.LastTouch.Level == ImpactLevel.Strong); i++)
+            {
+                car.Dynamics.SetVelocity(Right(f) * (kmh / 3.6f));
+                Step(car);
+            }
+            Assert.Equal((ImpactLevel.Strong, kmh >= CrashSettings.DefaultWreckSpeed), (car.LastTouch.Level, car.LastTouch.IsWreck));
+            Assert.Equal(kmh >= CrashSettings.DefaultWreckSpeed ? 6 : 3, car.Damage.Points - before);
+        }
     }
 
     // Una nave en trompo, aunque aún vaya más rápida que él: la esquiva, sin seguirla, atacarla, ni defenderse de ella

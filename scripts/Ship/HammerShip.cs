@@ -111,6 +111,7 @@ public static class HammerShip
 				Life = 0.8f, Suspension = 1.4f, BoostKick = 1.25f, Whip = 1.35f
 			},
 			Extremes = HullExtremes.Hammer,
+			RolledExtremes = HullExtremes.HammerRolled,
 			NoseDistance = 3.6f,
 			PhysicsBoxSize = new Vector3(5f, 1.4f, 6.6f),
 			PhysicsBoxCenter = new Vector3(0f, 0.2f, -0.3f)

@@ -118,6 +118,7 @@ public sealed class CollisionFxSettings
 	public SparkLevel ShipGraze = new(0, 100f, 2f, 7f, 0.2f, 0.45f, 0);
 	public SparkLevel ShipMedium = new(45, 0f, 4f, 12f, 0.3f, 0.65f, 6);
 	public SparkLevel ShipStrong = new(110, 0f, 6f, 18f, 0.35f, 0.85f, 24);
+	public SparkLevel Wreck = new(390, 0f, 6f, 20f, 0.35f, 0.9f, 30);   // el golpe que acaba en siniestro, dé contra lo que dé
 
 	public SparkDirection BarrierDirection = new(0.2f, 1f, false, 0.1f, 0.8f, 0f, 0.9f, 0.45f, 0.45f, 0.45f);
 	public SparkDirection ShipSideDirection = new(0.1f, 0.6f, true, 0.2f, 1f, 0.3f, 1f, 0.4f, 0.4f, 0.4f);
@@ -163,6 +164,7 @@ public sealed class CollisionFxSettings
 	public FlashLevel FlashGraze = new(0.9f, 0.06f);
 	public FlashLevel FlashMedium = new(2.4f, 0.16f);
 	public FlashLevel FlashStrong = new(3.8f, 0.26f);
+	public FlashLevel FlashWreck = new(6f, 0.34f);
 	public float GrazeFlashRate = 30f;          // veces por segundo mientras dura el roce
 	public float GrazeFlashMin = 0.5f;          // intensidad aleatoria
 	public float GrazeFlashMax = 1f;
@@ -183,6 +185,7 @@ public sealed class CollisionFxSettings
 	// --- Humo (6)
 	public SmokeLevel SmokeMedium = new(2, 1, 0.08f, 1f, 1.4f, 0.4f, 1.6f, 1f, 1f);
 	public SmokeLevel SmokeStrong = new(10, 2, 0.3f, 1.3f, 2.1f, 0.6f, 3f, 0.8f, 1.2f);
+	public SmokeLevel SmokeWreck = new(22, 4, 0.3f, 1.3f, 2.1f, 0.6f, 3f, 0.8f, 1.2f);
 	public float SmokeBarrierInherit = 0.3f;
 	public float SmokeShipInherit = 0.85f;
 	public float SmokeInward = 1.2f;        // m/s hacia dentro de la pista, contra la barrera
@@ -198,7 +201,10 @@ public sealed class CollisionFxSettings
 	public float SmokeOpacity = 0.42f;
 	public float SmokeFadePower = 1.3f;
 	public float SmokeFadeIn = 0.1f;
-	public int MaxPuffs = 120;
+	public int MaxPuffs = 260;   // dos naves en siniestro a la vez sacan unas 170, y quedan para los demás golpes
+
+	// --- Siniestro (spec docs/naves-12-choques.md, 10.1)
+	public WreckFxSettings WreckFx = new();
 
 	// --- Derrape (spec docs/efectos-2-derrape.md)
 	public DriftFxSettings Drift = new();

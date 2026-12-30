@@ -80,6 +80,7 @@ public partial class Main : Node3D
 	[ExportGroup("Daños")]
 	[Export] public int DamageMediumPoints = DamageSettings.DefaultMediumPoints;      // puntos por impacto medio
 	[Export] public int DamageStrongPoints = DamageSettings.DefaultStrongPoints;      // puntos por impacto fuerte
+	[Export] public int DamageWreckPoints = DamageSettings.DefaultWreckPoints;        // ídem si acaba en siniestro, en lugar de los del fuerte
 	[Export] public int DamageLevel1Points = DamageSettings.DefaultLevel1Points;      // puntos para cada nivel
 	[Export] public int DamageLevel2Points = DamageSettings.DefaultLevel2Points;
 	[Export] public int DamageLevel3Points = DamageSettings.DefaultLevel3Points;
@@ -98,6 +99,9 @@ public partial class Main : Node3D
 	[Export] public int ContactStrongRammer = ContactDamageSettings.DefaultStrongRammer;
 	[Export] public int ContactStrongReceiver = ContactDamageSettings.DefaultStrongReceiver;
 	[Export] public int ContactStrongMutual = ContactDamageSettings.DefaultStrongMutual;
+	[Export] public int ContactWreckRammer = ContactDamageSettings.DefaultWreckRammer;         // siniestro, en lugar de los del fuerte
+	[Export] public int ContactWreckReceiver = ContactDamageSettings.DefaultWreckReceiver;
+	[Export] public int ContactWreckMutual = ContactDamageSettings.DefaultWreckMutual;
 
 	[ExportGroup("Radar")]
 	[Export] public float RadarRange = RadarSettings.DefaultRange;                                 // alcance (m)
@@ -593,6 +597,7 @@ public partial class Main : Node3D
 		UpdateCollisionSounds(delta);
 		UpdateTunnelSounds();
 		UpdateWallSounds();
+		UpdateSpinSounds();
 
 		if (_recorder != null && _recorder.IsRecording && _race.State == RaceState.Running)
 			SampleGhost();
@@ -614,7 +619,7 @@ public partial class Main : Node3D
 		_collisionFx.BarrierContact(_player.Id, _player.LastBarrierTouch, _player.PlanForward, _player.PlanVelocity,
 			_player.Physics.Spin.Spinning, delta);
 		Vector3 p = _player.GlobalPosition;
-		_collisionFx.SpinShip(_player.Id, _player.Physics, new System.Numerics.Vector3(p.X, p.Y, p.Z), _player.CollisionHalfWidth);
+		_collisionFx.SpinShip(_player.Id, _player.Physics, new System.Numerics.Vector3(p.X, p.Y, p.Z), _player.CollisionHalfWidth, delta);
 		_collisionFx.DriftShip(_player.Id, _player.Drifting, _player.IsAirborne, _player.SlipAngle,
 			new System.Numerics.Vector3(p.X, p.Y, p.Z), _player.PlanForward, _player.PlanVelocity, _player.HullTransform,
 			_player.CollisionHalfWidth, _player.DriftContact, delta);
@@ -634,7 +639,7 @@ public partial class Main : Node3D
 				RivalCar car = ship.Car;
 				_collisionFx.BarrierContact(car.Id, car.LastTouch, car.Dynamics.Forward, car.Dynamics.Velocity,
 					car.Physics.Spin.Spinning, delta);
-				_collisionFx.SpinShip(car.Id, car.Physics, car.Position, car.Ship.Visual.CollisionHalfWidth);
+				_collisionFx.SpinShip(car.Id, car.Physics, car.Position, car.Ship.Visual.CollisionHalfWidth, delta);
 				if (wear)
 					ship.WearBarrier(car.LastTouch, delta);
 				// Los rivales no derrapan nunca (su piloto no pulsa la tecla); si un día lo hacen, ya dejan marcas
@@ -705,6 +710,32 @@ public partial class Main : Node3D
 		}
 	}
 
+	private const int SpinAirRivals = 3;
+
+	// Aire del trompo de este paso (spec docs/naves-12-choques.md, 10.2): el tuyo y el de los rivales más cercanos
+	private void UpdateSpinSounds()
+	{
+		_player.SpinAirSound();
+		if (_rivals == null)
+			return;
+		Vector3 g = _player.GlobalPosition;
+		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
+		{
+			float mine = PlanDistanceSquared(_rivals.Ships[ri].Car.Position, g);
+			int nearer = 0;
+			for (int o = 0; o < _rivals.Ships.Count; o++)
+			{
+				float other = PlanDistanceSquared(_rivals.Ships[o].Car.Position, g);
+				if (other < mine || (other == mine && o < ri))
+					nearer++;
+			}
+			_rivals.Ships[ri].SpinAirSound(nearer < SpinAirRivals);
+		}
+	}
+
+	private static float PlanDistanceSquared(System.Numerics.Vector3 p, Vector3 to) =>
+		(p.X - to.X) * (p.X - to.X) + (p.Z - to.Z) * (p.Z - to.Z);
+
 	// Golpes de choque y roce de este paso (spec docs/sonido-8-choques.md): los golpes de todas las naves pasan por la puerta
 	// sin metralleta (contra la barrera, y entre naves solo en RACE) y suenan en la nave que diga, la tuya o un rival (etapa
 	// 3). Solo los golpes que cuentan (la espera de 0,3 s); sin contacto entre naves (F9 CONTACT, atravesables) no hay
@@ -721,7 +752,7 @@ public partial class Main : Node3D
 
 		BarrierTouch touch = _player.LastBarrierTouch;
 		if (touch.Contact && Vectory.Audio.CollisionSoundGate.TryLevel(touch.IsNewImpact, touch.Level, out var level))
-			ApplyHit(gate.Barrier(_player.Id, level, t, 0));
+			ApplyHit(gate.Barrier(_player.Id, level, t, 0), touch.IsWreck);
 		if (_rivals != null)
 		{
 			for (int ri = 0; ri < _rivals.Ships.Count; ri++)
@@ -732,7 +763,7 @@ public partial class Main : Node3D
 				{
 					double d = DistanceToPlayer(car.Id);
 					if (d <= Vectory.Audio.RivalEngineSynth.SilenceDistance)
-						ApplyHit(gate.Barrier(car.Id, rl, t, d));
+						ApplyHit(gate.Barrier(car.Id, rl, t, d), rt.IsWreck);
 				}
 			}
 			for (int ci = 0; ci < _rivals.Contacts.Events.Count; ci++)
@@ -744,7 +775,7 @@ public partial class Main : Node3D
 				if (dA > Vectory.Audio.RivalEngineSynth.SilenceDistance && dB > Vectory.Audio.RivalEngineSynth.SilenceDistance)
 					continue;
 				int rammer = e.RoleA == ContactRole.Rammer ? e.A : e.RoleB == ContactRole.Rammer ? e.B : -1;
-				ApplyHit(gate.Ships(e.A, e.B, rammer, el, t, dA, dB));
+				ApplyHit(gate.Ships(e.A, e.B, rammer, el, t, dA, dB), e.WreckA || e.WreckB);
 			}
 		}
 		UpdateScrapes(gate, touch, t);
@@ -818,7 +849,7 @@ public partial class Main : Node3D
 	}
 
 	// Lo que decide la puerta: cortes (fundido de 5 ms) y el golpe, en tu nave o en el rival que toque
-	private void ApplyHit(in Vectory.Audio.HitSoundDecision d)
+	private void ApplyHit(in Vectory.Audio.HitSoundDecision d, bool wreck)
 	{
 		if (d.CutShip >= 0)
 			CutHit(d.CutShip, d.CutKind);
@@ -827,9 +858,9 @@ public partial class Main : Node3D
 		if (!d.Play)
 			return;
 		if (d.Ship == _player.Id)
-			_player.PlayHitSound(d.Kind, d.Level);
+			_player.PlayHitSound(d.Kind, d.Level, wreck);
 		else
-			RivalById(d.Ship)?.PlayHitSound(d.Kind, d.Level);
+			RivalById(d.Ship)?.PlayHitSound(d.Kind, d.Level, wreck);
 	}
 
 	private void CutHit(int ship, Vectory.Audio.HitSoundKind kind)
@@ -914,7 +945,7 @@ public partial class Main : Node3D
 				_player.ShakeFromHit(touch.Level, touch.OnHull);
 				// Daños: solo cuentan los impactos en carrera (ni en la previa ni con la carrera terminada)
 				if (_race.State == RaceState.Running)
-					_damage?.AddImpact(touch.Level);
+					_damage?.AddImpact(touch.Level, touch.IsWreck);
 			}
 			else
 			{
@@ -934,10 +965,11 @@ public partial class Main : Node3D
 			ShipContactEvent e = _rivals.Contacts.Events[ci];
 			if (!e.IsNewImpact || (e.A != _player.Id && e.B != _player.Id))
 				continue;
-			ContactRole role = e.A == _player.Id ? e.RoleA : e.RoleB;
+			bool first = e.A == _player.Id;
+			ContactRole role = first ? e.RoleA : e.RoleB;
 			_player.ShakeFromHit(e.Level, true);
 			if (_race.State == RaceState.Running)
-				_damage?.AddPoints(_rivals.ContactPoints(role, e.Level));
+				_damage?.AddPoints(_rivals.ContactPoints(role, e.Level, first ? e.WreckA : e.WreckB));
 		}
 	}
 
@@ -1419,6 +1451,7 @@ public partial class Main : Node3D
 		{
 			MediumPoints = DamageMediumPoints,
 			StrongPoints = DamageStrongPoints,
+			WreckPoints = DamageWreckPoints,
 			Level1Points = DamageLevel1Points,
 			Level2Points = DamageLevel2Points,
 			Level3Points = DamageLevel3Points,
@@ -1438,7 +1471,10 @@ public partial class Main : Node3D
 			MediumMutual = ContactMediumMutual,
 			StrongRammer = ContactStrongRammer,
 			StrongReceiver = ContactStrongReceiver,
-			StrongMutual = ContactStrongMutual
+			StrongMutual = ContactStrongMutual,
+			WreckRammer = ContactWreckRammer,
+			WreckReceiver = ContactWreckReceiver,
+			WreckMutual = ContactWreckMutual
 		};
 	}
 

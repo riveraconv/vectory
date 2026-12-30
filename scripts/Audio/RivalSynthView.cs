@@ -103,17 +103,36 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_landings.Request(_landingSlot, level, _synth.Recipe, (int)(_landingSeeds.Next() * int.MaxValue) + 1);
 	}
 
+	// Caída de un siniestro del rival (naves-12-choques, 10.2): el aterrizaje fuerte, a su volumen
+	public void TriggerWreckLanding()
+	{
+		if (_synth == null || _landingSlot < 0 || _synth.LandingFactor <= 0 || _synth.Distance > RivalEngineSynth.SilenceDistance)
+			return;
+		_landings.Request(_landingSlot, LandingSoundLevel.Strong, _synth.Recipe, (int)(_landingSeeds.Next() * int.MaxValue) + 1,
+			WreckSound.RivalLandingVolume);
+	}
+
+	// Aire del trompo de este paso (SpinAirVoice): m/s de la nave, los que van de lado y cuánto sopla
+	public void SetSpinAir(float speed, float side, float amount)
+	{
+		if (_synth == null)
+			return;
+		_synth.SpinAirSpeed = speed;
+		_synth.SpinAirSide = side;
+		_synth.SpinAirAmount = amount;
+	}
+
 	// Golpe de choque del rival (sonido-8, 6): lo pide con semilla nueva, los G y k de tu nave y tu vista (el fuerte entre
 	// naves, F2 en cabina y F3 fuera; 1.2); suena en cuanto está
 	// calculado (Fill). Lejos (a más de 400 m), ni se pide
-	public void TriggerHit(HitSoundKind kind, HitSoundLevel level)
+	public void TriggerHit(HitSoundKind kind, HitSoundLevel level, bool wreck = false)
 	{
 		if (_synth == null || _hitSlot < 0 || _synth.CollisionFactor <= 0 || _synth.Distance > RivalEngineSynth.SilenceDistance)
 			return;
 		EngineRecipe r = _synth.Recipe;
 		int li = (int)level;
 		_hits.Request(_hitSlot + (int)kind, kind, level, r.HitG[li], r.HitK[li], (int)(_hitSeeds.Next() * int.MaxValue) + 1,
-			_synth.Cockpit);
+			_synth.Cockpit, wreck);
 	}
 
 	// Golpe sustituido o cortado (sonido-8, 5): lo pedido no llega y lo que suena se funde en 5 ms
@@ -330,12 +349,12 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		if (_playback == null)
 			return;
 		// Solo hasta el adelanto (GeneratorLead), no el búfer entero: si no, todo sonaba unos 190 ms tarde
-		if (_landingSlot >= 0 && _landings.TryTake(_landingSlot, out float[] landing, out int length))
-			_synth.PlayLanding(landing, length);
+		if (_landingSlot >= 0 && _landings.TryTake(_landingSlot, out float[] landing, out int length, out double landingVolume))
+			_synth.PlayLanding(landing, length, landingVolume);
 		if (_hitSlot >= 0)
 			for (int k = 0; k < 2; k++)
-				if (_hits.TryTake(_hitSlot + k, out float[] hit, out int hitLength))
-					_synth.PlayHit((HitSoundKind)k, hit, hitLength);
+				if (_hits.TryTake(_hitSlot + k, out float[] hit, out int hitLength, out bool wreck))
+					_synth.PlayHit((HitSoundKind)k, hit, hitLength, wreck);
 		if (_mouthSlot >= 0 && _mouths.TryTake(_mouthSlot, out float[] mouth, out int mouthLength))
 			_synth.PlayMouth(mouth, mouthLength);
 		int available = _playback.GetFramesAvailable();

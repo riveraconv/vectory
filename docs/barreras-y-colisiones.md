@@ -81,6 +81,8 @@ Todo lo demás del documento maestro (principios, flujo por etapa, SOLID, prueba
 
 ## 4. Respuesta al impacto
 
+> **Lo cambia `docs/naves-12-choques.md`**, 3 a 6 (0.52.0 a 0.52.3): en medios y fuertes de lado, el morro ya no salta a −`a`/2 (lo gira el golpe) y cambian el rebote y la pérdida; el roce endereza poco a poco. Los umbrales de nivel no cambian.
+
 ### 4.1 Nivel de impacto
 
 Se calcula con la **velocidad perpendicular a la barrera** en el momento del contacto: la parte de la velocidad que va "contra" la barrera (velocidad × seno del ángulo entre la dirección de la nave y la barrera).
@@ -147,6 +149,8 @@ Ejemplos orientativos: a 300 km/h, unos 6° contra la barrera es roce, unos 12°
 - La pausa lo congela.
 
 ## 6. Sacudida de cámara
+
+> **Lo cambia `docs/naves-12-choques.md`**, 9.2 (0.52.2): en los golpes, un empujón con dirección en lugar de la sacudida. Esta se queda en los aterrizajes, y en los golpes con `CRASH` o `HULL` apagados en F9.
 
 - Solo en impactos **medio** y **fuerte** (el roce no sacude).
 - Desplazamiento corto de la cámara (no de la nave) que **se amortigua** hasta cero, más un pequeño giro (roll).

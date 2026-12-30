@@ -139,8 +139,8 @@ public partial class RivalField : Node3D
 		{
 			if (!e.IsNewImpact)
 				continue;
-			OnImpact(e.A, e.RoleA, e.Level);
-			OnImpact(e.B, e.RoleB, e.Level);
+			OnImpact(e.A, e.RoleA, e.Level, e.WreckA);
+			OnImpact(e.B, e.RoleB, e.Level, e.WreckB);
 			if (e.A != _player.Id && e.B != _player.Id)
 				RivalHits++;
 			GD.Print($"[Race] Contact {e.Level.ToString().ToLowerInvariant()}: {Describe(e)} ({e.ClosingSpeed * 3.6f:0} km/h)");
@@ -204,13 +204,13 @@ public partial class RivalField : Node3D
 		PlayerGraze.Add(dt, loss, kind);
 	}
 
-	// Puntos de un golpe para una nave, según su papel (los del jugador los suma Main)
-	public int ContactPoints(ContactRole role, ImpactLevel level) => ContactDamage.Points(level, role, _contactDamage);
+	// Puntos de un golpe para una nave, según su papel y si ha empezado un siniestro en ella (los del jugador los suma Main)
+	public int ContactPoints(ContactRole role, ImpactLevel level, bool wreck) => ContactDamage.Points(level, role, _contactDamage, wreck);
 
-	private void OnImpact(int id, ContactRole role, ImpactLevel level)
+	private void OnImpact(int id, ContactRole role, ImpactLevel level, bool wreck)
 	{
 		RivalCar car = CarOf(id);
-		car?.OnShipImpact(role, ContactPoints(role, level));
+		car?.OnShipImpact(role, ContactPoints(role, level, wreck));
 	}
 
 	private RivalCar CarOf(int id)

@@ -140,7 +140,7 @@ public class SpinTests
     {
         int walls = 0;
         foreach (float side in new[] { 1f, -1f })
-            foreach (float kmh in new[] { 90f, 114f, 150f, 180f })
+            foreach (float kmh in new[] { 90f, 114f, 150f, 180f, 200f, CrashSettings.DefaultWreckSpeed - 1f })   // desde el umbral es un siniestro (WreckTests)
                 foreach (int steer in new[] { -1, 0, 1 })
                 {
                     ShipInput input = Everything with { SteerLeft = steer > 0, SteerRight = steer < 0 };

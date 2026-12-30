@@ -39,6 +39,8 @@ public partial class CollisionEffects : Node3D
 	[Export] public int BarrierMediumEmbers { get; set; } = D.BarrierMedium.Embers;
 	[Export] public int BarrierStrongSparks { get; set; } = D.BarrierStrong.Count;
 	[Export] public int BarrierStrongEmbers { get; set; } = D.BarrierStrong.Embers;
+	[Export] public int WreckSparks { get; set; } = D.Wreck.Count;   // el golpe que acaba en siniestro
+	[Export] public int WreckEmbers { get; set; } = D.Wreck.Embers;
 	[Export] public float BarrierInherit { get; set; } = D.BarrierInherit;
 	[Export] public float SparkGravity { get; set; } = D.Gravity;
 	[Export] public float SparkAirDamping { get; set; } = D.AirDamping;
@@ -56,6 +58,8 @@ public partial class CollisionEffects : Node3D
 	[Export] public float FlashMediumDuration { get; set; } = D.FlashMedium.Duration;
 	[Export] public float FlashStrongSize { get; set; } = D.FlashStrong.Size;
 	[Export] public float FlashStrongDuration { get; set; } = D.FlashStrong.Duration;
+	[Export] public float FlashWreckSize { get; set; } = D.FlashWreck.Size;
+	[Export] public float FlashWreckDuration { get; set; } = D.FlashWreck.Duration;
 	[Export] public float GrazeFlashRate { get; set; } = D.GrazeFlashRate;
 	[Export] public float RingEndRadius { get; set; } = D.RingEndRadius;
 	[Export] public float RingDuration { get; set; } = D.RingDuration;
@@ -64,6 +68,9 @@ public partial class CollisionEffects : Node3D
 	[ExportGroup("Humo")]
 	[Export] public int SmokeMediumPuffs { get; set; } = D.SmokeMedium.Count;
 	[Export] public int SmokeStrongPuffs { get; set; } = D.SmokeStrong.Count;
+	[Export] public int SmokeWreckPuffs { get; set; } = D.SmokeWreck.Count;
+	[Export] public float WreckTrailRate { get; set; } = D.WreckFx.TrailRate;   // bocanadas por segundo en el aire
+	[Export] public float WreckFallSparkRate { get; set; } = D.WreckFx.FallRate;   // chispas por segundo al caer
 	[Export] public float SmokeBarrierInherit { get; set; } = D.SmokeBarrierInherit;
 	[Export] public float SmokeOpacity { get; set; } = D.SmokeOpacity;
 	[Export] public int MaxPuffs { get; set; } = D.MaxPuffs;
@@ -194,6 +201,7 @@ public partial class CollisionEffects : Node3D
 		_damageSmoke = new DamageSmoke(_settings.DamageSmoke, new Random());
 		_damageEmbers = new DamageEmbers(_settings.DamageSmoke, new Random());
 		ApplyQuality();
+		ReserveArrays();
 		BuildViews();
 		_crashLights = new CrashLightPool { Name = "CrashLights" };
 		AddChild(_crashLights);
@@ -211,7 +219,7 @@ public partial class CollisionEffects : Node3D
 		if (_fx == null || !touch.Contact)
 			return;
 		CrashEvent? e = CrashEvent.Barrier(_frame, _barrierOffset, shipId, touch.Side, touch.Level, touch.IsNewImpact,
-			touch.AxisDistance, forward, velocity, _settings, touch.OnHull, spinning);
+			touch.AxisDistance, forward, velocity, _settings, touch.OnHull, spinning, touch.IsWreck);
 		if (e.HasValue)
 			Crash(e.Value, dt);
 	}
@@ -222,17 +230,22 @@ public partial class CollisionEffects : Node3D
 		_crashLights.Hit(e, CrashLight);
 	}
 
-	// Las marcas de una nave en trompo o muy cruzada tras un golpe, en este paso de física (spec docs/naves-12-choques.md, 10.1)
-	public void SpinShip(int shipId, ShipPhysics physics, NVector3 position, float halfWidth) =>
+	// Una nave en este paso de física (spec docs/naves-12-choques.md, 10.1): las marcas del trompo o de ir muy cruzada tras un
+	// golpe, y el humo y las chispas del siniestro
+	public void SpinShip(int shipId, ShipPhysics physics, NVector3 position, float halfWidth, float dt)
+	{
 		_spinMarks?.Step(shipId, physics.Spin.Spinning, physics.Spin.Grip, physics.Vertical.Airborne, position, physics.Dynamics.Forward,
 			physics.Dynamics.Velocity, halfWidth);
+		_fx?.Wreck(shipId, physics, position, halfWidth, dt);
+	}
 
 	// Un contacto entre dos naves en este paso de física. velocity: la que heredan (ver CrashEvent.Ships)
 	public void ShipContact(in Contact.ShipContactEvent e, NVector2 velocity, float dt)
 	{
 		if (_fx == null)
 			return;
-		CrashEvent? crash = CrashEvent.Ships(_frame, e.A, e.B, e.Level, e.IsNewImpact, e.Graze, e.Facing, e.Point, velocity, _settings);
+		CrashEvent? crash = CrashEvent.Ships(_frame, e.A, e.B, e.Level, e.IsNewImpact, e.Graze, e.Facing, e.Point, velocity, _settings,
+			e.WreckA || e.WreckB);
 		if (crash.HasValue)
 			Crash(crash.Value, dt);
 	}
@@ -364,6 +377,8 @@ public partial class CollisionEffects : Node3D
 		s.BarrierMedium.Embers = BarrierMediumEmbers;
 		s.BarrierStrong.Count = BarrierStrongSparks;
 		s.BarrierStrong.Embers = BarrierStrongEmbers;
+		s.Wreck.Count = WreckSparks;
+		s.Wreck.Embers = WreckEmbers;
 		s.BarrierInherit = BarrierInherit;
 		s.Gravity = SparkGravity;
 		s.AirDamping = SparkAirDamping;
@@ -376,12 +391,16 @@ public partial class CollisionEffects : Node3D
 		s.FlashGraze = new FlashLevel(FlashGrazeSize, FlashGrazeDuration);
 		s.FlashMedium = new FlashLevel(FlashMediumSize, FlashMediumDuration);
 		s.FlashStrong = new FlashLevel(FlashStrongSize, FlashStrongDuration);
+		s.FlashWreck = new FlashLevel(FlashWreckSize, FlashWreckDuration);
 		s.GrazeFlashRate = GrazeFlashRate;
 		s.RingEndRadius = RingEndRadius;
 		s.RingDuration = RingDuration;
 		s.MaxFlashes = MaxFlashes;
 		s.SmokeMedium.Count = SmokeMediumPuffs;
 		s.SmokeStrong.Count = SmokeStrongPuffs;
+		s.SmokeWreck.Count = SmokeWreckPuffs;
+		s.WreckFx.TrailRate = WreckTrailRate;
+		s.WreckFx.FallRate = WreckFallSparkRate;
 		s.SmokeBarrierInherit = SmokeBarrierInherit;
 		s.SmokeOpacity = SmokeOpacity;
 		s.MaxPuffs = MaxPuffs;
@@ -1071,6 +1090,15 @@ void fragment() {
 			view.Visible = false;
 		}
 		return false;
+	}
+
+	// Los tamaños que piden las chispas y el humo hasta su máximo, creados al montar la carrera: un siniestro llega a los grandes
+	private void ReserveArrays()
+	{
+		for (int size = Bucket; size < _settings.MaxSparks * 2 + Bucket; size += Bucket)
+			Lines(size);
+		for (int quads = QuadBucket; quads < _settings.MaxPuffs + QuadBucket; quads += QuadBucket)
+			Quads(quads);
 	}
 
 	private (Vector3[] V, Color[] C) Lines(int vertices)

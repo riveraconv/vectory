@@ -1,6 +1,6 @@
 # VECTORY — Spec: Naves 12 · Choques espectaculares
 
-Versión 1.0 · 2026-12-30 · Estado: **definido, listo para implementar paso a paso**
+Versión 1.0 · 2026-12-30 · Estado: **cerrada (0.52.3)**. El umbral del siniestro quedó en **220 km/h**, no en 180 (decisión del usuario); lo demás que se aparta, en `docs/historial.md`
 
 Bloque E de la **mejora de la nave**. Hoy un golpe aparta la nave y le quita velocidad, pero entre naves no la gira, y contra el muro el morro **salta en un solo paso**. Desde esta spec, cada golpe **gira la nave según dónde le den**, el casco **acusa el peso**, los golpes fuertes acaban en **trompo** y, muy de vez en cuando, hay un **siniestro**: salto, vuelta de campana y caída de panza.
 

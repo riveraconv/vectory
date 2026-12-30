@@ -39,13 +39,14 @@ public sealed class CrashSmoke
 {
 	private readonly CollisionFxSettings _s;
 	private readonly Random _random;
-	private readonly List<SmokePuff> _puffs = new();
+	private readonly List<SmokePuff> _puffs;
 
 	public CrashSmoke(CollisionFxSettings settings, Random random)
 	{
 		_s = settings ?? throw new ArgumentNullException(nameof(settings));
 		_random = random ?? throw new ArgumentNullException(nameof(random));
 		Capacity = settings.MaxPuffs;
+		_puffs = new List<SmokePuff>(Math.Max(0, Capacity));   // sin crecer en plena carrera
 	}
 
 	public int Count => _puffs.Count;
@@ -67,19 +68,20 @@ public sealed class CrashSmoke
 	};
 
 	// Cuántas bocanadas saca un nivel con PARTICLES (con sus mínimos; el roce, ninguna)
-	public int CountFor(ImpactLevel level, float quality)
+	public int CountFor(ImpactLevel level, float quality) => CountFor(LevelOf(level), quality);
+
+	private static int CountFor(SmokeLevel l, float quality)
 	{
-		SmokeLevel l = LevelOf(level);
 		return l == null ? 0 : Math.Max(l.Minimum, SparkEmitter.Scaled(l.Count, quality));
 	}
 
 	// Las bocanadas de un golpe (solo el inicio de un medio o un fuerte). Devuelve cuántas han entrado.
 	public int Emit(in CrashEvent e, float quality)
 	{
-		SmokeLevel l = e.IsStart ? LevelOf(e.Level) : null;
+		SmokeLevel l = !e.IsStart ? null : e.Wreck ? _s.SmokeWreck : LevelOf(e.Level);
 		if (l == null)
 			return 0;
-		int count = CountFor(e.Level, quality);
+		int count = CountFor(l, quality);
 		bool barrier = e.Kind == CrashKind.Barrier;
 		float inherit = barrier ? _s.SmokeBarrierInherit : _s.SmokeShipInherit;
 		Vector3 side = e.Normal;

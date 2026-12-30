@@ -22,6 +22,7 @@ public sealed class LandingRenderer : IDisposable
 		public bool Pending;
 		public LandingSoundLevel Level;
 		public double G, K;
+		public double Volume = 1, ReadyVolume = 1;    // no entra en el cálculo: lo aplica quien lo reproduce
 		public int Seed;
 		public int Ready = -1, ReadyLength;           // calculado y sin recoger; −1 sin nada
 		public int Playing = -1, Fading = -1;          // los que no se pueden reescribir
@@ -82,8 +83,9 @@ public sealed class LandingRenderer : IDisposable
 		}
 	}
 
-	// Pide para la plaza un aterrizaje de ese nivel con volumen g y brillo k y su semilla (el suave, sin roce ni siseo)
-	public void Request(int slot, LandingSoundLevel level, double g, double k, int seed)
+	// Pide para la plaza un aterrizaje de ese nivel con volumen g y brillo k y su semilla (el suave, sin roce ni siseo). volume: lo
+	// que se le aplica después (las caídas de un siniestro)
+	public void Request(int slot, LandingSoundLevel level, double g, double k, int seed, double volume = 1)
 	{
 		if (_disposed || level == LandingSoundLevel.None)
 			return;
@@ -94,6 +96,7 @@ public sealed class LandingRenderer : IDisposable
 			s.G = g;
 			s.K = k;
 			s.Seed = seed;
+			s.Volume = volume;
 			s.Pending = true;
 		}
 		if (_thread == null)
@@ -103,22 +106,25 @@ public sealed class LandingRenderer : IDisposable
 	}
 
 	// Lo mismo con el nivel y los ajustes de la receta; None no pide nada
-	public void Request(int slot, LandingSoundLevel level, EngineRecipe r, int seed)
+	public void Request(int slot, LandingSoundLevel level, EngineRecipe r, int seed, double volume = 1)
 	{
 		if (level == LandingSoundLevel.None)
 			return;
 		int li = (int)level - 1;
-		Request(slot, level, r.LandingG[li], r.LandingK[li], seed);
+		Request(slot, level, r.LandingG[li], r.LandingK[li], seed, volume);
 	}
 
 	public void Request(LandingSoundLevel level, EngineRecipe r, int seed) => Request(0, level, r, seed);
 
 	// Si la plaza tiene un aterrizaje calculado, lo entrega (pasa a ser el que suena; el que sonaba, el que se funde)
-	public bool TryTake(int slot, out float[] buffer, out int length)
+	public bool TryTake(int slot, out float[] buffer, out int length) => TryTake(slot, out buffer, out length, out _);
+
+	public bool TryTake(int slot, out float[] buffer, out int length, out double volume)
 	{
 		lock (_lock)
 		{
 			Slot s = _slots[slot];
+			volume = s.ReadyVolume;
 			if (s.Ready < 0)
 			{
 				buffer = null;
@@ -177,7 +183,7 @@ public sealed class LandingRenderer : IDisposable
 	{
 		Slot s = null;
 		LandingSoundLevel level;
-		double g, k;
+		double g, k, volume;
 		int seed, index = -1, cancel;
 		lock (_lock)
 		{
@@ -191,6 +197,7 @@ public sealed class LandingRenderer : IDisposable
 			g = s.G;
 			k = s.K;
 			seed = s.Seed;
+			volume = s.Volume;
 			cancel = s.Cancel;
 			for (int i = 0; i < Buffers; i++)
 				if (i != s.Playing && i != s.Fading)
@@ -207,6 +214,7 @@ public sealed class LandingRenderer : IDisposable
 			{
 				s.Ready = index;
 				s.ReadyLength = length;
+				s.ReadyVolume = volume;
 			}
 		}
 		return true;

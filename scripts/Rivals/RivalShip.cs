@@ -76,11 +76,18 @@ public partial class RivalShip : Node3D
 	public Headlights Headlights { get; } = new();
 
 	// Golpes de choque y roce (spec docs/sonido-8-choques.md, 6): los decide Main con CollisionSoundGate
-	public void PlayHitSound(HitSoundKind kind, HitSoundLevel level) => _sound?.TriggerHit(kind, level);
+	public void PlayHitSound(HitSoundKind kind, HitSoundLevel level, bool wreck) => _sound?.TriggerHit(kind, level, wreck);
 	public void CutHitSound(HitSoundKind kind) => _sound?.CutHit(kind);
 	public void ScrapeSound(ScrapeAction action, ScrapeSoundKind kind) => _sound?.Scraping(action, kind);
 	// Soplido de muros (sonido-10, 6): metros hasta la barrera más cercana (lo calcula Main)
 	public void WallSound(float gap) => _sound?.SetWall(gap);
+	// Aire del trompo (spec docs/naves-12-choques.md, 10.2). near: es de los más cercanos a tu nave (lo calcula Main)
+	public void SpinAirSound(bool near)
+	{
+		ShipPhysics physics = _car.Physics;
+		_sound?.SetSpinAir(physics.Dynamics.RealSpeed, System.Numerics.Vector2.Dot(physics.Dynamics.Velocity, physics.Dynamics.Right),
+			near ? (float)SpinAirVoice.Amount(physics.Spin.Spinning, physics.Spin.Grip) : 0f);
+	}
 	// Túnel (sonido-9): u de este rival y, si cruzó una boca, su golpe de aire, con su velocidad
 	public void TunnelSound(float inside, TunnelCrossing crossing)
 	{
@@ -160,7 +167,7 @@ public partial class RivalShip : Node3D
 		AddChild(lightMount);
 		AddChild(_ship);
 		int number = _car.Entry.Number;
-		_ride = new RideMotion(definition.Visual.Ride, definition.Visual.RideExtremes, number);
+		_ride = new RideMotion(definition.Visual.Ride, definition.Visual.RideExtremes, number, definition.Visual.RolledExtremes);
 		_idle = new IdleMotion(definition.Visual.Idle, number, new System.Random(IdleMotion.SeedFor(number)));
 		_lift = new LiftState(_ship.LiftMouths, new System.Random(IdleMotion.SeedFor(number, 1)));
 		_cone = new RivalSonicCone { Name = "SonicCone" };
@@ -194,7 +201,7 @@ public partial class RivalShip : Node3D
 		ShipPhysics physics = _car.Physics;
 		if (physics.HasSurface)
 		{
-			_attitude.Update(physics.Vertical.Grounded, physics.Vertical.Landed, physics.Surface.Frame.Normal, d.Yaw,
+			_attitude.Update(physics.Vertical.Grounded || physics.Spin.Wreck.Active, physics.Vertical.Landed, physics.Surface.Frame.Normal, d.Yaw,
 				physics.Vertical.VerticalSpeed, d.RealSpeed, _look.Attitude, (float)delta);
 		}
 		ShipInput input = _car.LastInput;
@@ -239,6 +246,8 @@ public partial class RivalShip : Node3D
 		if (physics.Vertical.Landed && Listener != null)
 			_sound.TriggerLanding(LandingSound.Level(physics.Vertical.LandingSpeed, Listener.SoundRecipe.LandingMinSpeed,
 				Listener.LandingThresholds));
+		if (physics.Vertical.Crashed)
+			_sound.TriggerWreckLanding();
 		Publish();
 	}
 

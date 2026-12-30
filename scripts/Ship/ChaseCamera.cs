@@ -107,6 +107,7 @@ public partial class ChaseCamera : Camera3D
 			camBasis = new Basis(new Quaternion(Vector3.Up, _up)) * camBasis;
 		var offset = new Vector3(_life.Side, s.Height - _life.FlightDrop,
 			s.Distance + speedFactor * s.ExtraDistance + _push + _life.Push + _life.Distance);
+		(offset.Y, offset.Z) = _crash.Place(offset.Y, offset.Z);
 		var look = new Vector3(s.LookTarget.X + _life.Look, s.LookTarget.Y - _life.FlightDrop, s.LookTarget.Z);
 
 		Vector3 position = targetPosition + camBasis * offset;
