@@ -14,11 +14,13 @@ public struct CrashCameraInput
 	public float HullRoll;
 	public float CockpitShake;  // COCKPIT SHAKE de SETTINGS
 	public bool ShowOutside;    // el trompo se ve desde fuera (CockpitSpinOutside)
+	public CameraKick Kick;     // lo que ha recibido desde la última vez, ya con CrashCameraKick
 }
 
-// Las cámaras tras un golpe (spec docs/naves-12-choques.md, 9.1). La de persecución, en trompo, mira hacia donde va la nave y
+// Las cámaras tras un golpe (spec docs/naves-12-choques.md, 9.1 y 9.2). La de persecución, en trompo, mira hacia donde va la nave y
 // después vuelve poco a poco detrás del morro, sin salirse por la barrera ni meterse en la pista. En cabina, la cabeza se
-// adelanta al giro y llega una parte del peso del casco. Sin golpes no toca nada. Lógica pura.
+// adelanta al giro y llega una parte del peso del casco. Cada golpe, además, las empuja hacia donde iba la nave y vuelven con un
+// muelle. Sin golpes no toca nada. Lógica pura.
 public sealed class CrashCamera
 {
 	private const float SpinTime = 0.3f;        // s: retraso al seguir la velocidad…
@@ -32,6 +34,11 @@ public sealed class CrashCamera
 	private const float PitchShare = 0.45f, MaxPitch = 0.06f, RollShare = 0.3f, MaxRoll = 0.07f;   // rad
 	private const float OutsideHold = 0.5f;     // s que se sigue viendo desde fuera al acabar
 
+	private const float KickOmega = 24f, KickRollOmega = 20f, KickDamping = 0.3f;
+	private const float CockpitShare = 0.1f, CockpitRollShare = 0.5f;   // lo que llega a la cabina, por COCKPIT SHAKE
+	public const float CabinShare = 0.35f;      // y de eso, a la cabina 3D
+	private const float KickRest = 1e-4f, KickRestSpeed = 1e-3f;        // ya parado
+
 	private int _hits;
 	private bool _spinning;
 	private Vector2 _velocity;
@@ -39,6 +46,7 @@ public sealed class CrashCamera
 	private float _target = float.NaN;          // hacia dónde miraba el paso anterior
 	private float _outside;
 	private readonly CameraLimit _barrier = new(), _ground = new();
+	private Spring _kickX, _kickY, _kickZ, _kickRoll;
 
 	// La cámara de persecución la lleva Follow; si no, es la de siempre
 	public bool Active => _spinning || _return > 0f || _returnBefore > 0f;
@@ -51,6 +59,14 @@ public sealed class CrashCamera
 	public float HeadPitch { get; private set; }
 	public float HeadRoll { get; private set; }
 
+	// El golpe: lo que se desplaza la cámara de persecución (m, en el mundo) y lo que gira sobre la vista (rad)
+	public Vector3 Shift => new(_kickX.X, _kickY.X, _kickZ.X);
+	public float ShiftRoll => _kickRoll.X;
+
+	// Ídem en cabina
+	public Vector3 CockpitShift { get; private set; }
+	public float CockpitShiftRoll { get; private set; }
+
 	// Forzar la vista exterior
 	public bool Outside => _outside > 0f;
 
@@ -62,6 +78,14 @@ public sealed class CrashCamera
 		HeadTurn = HeadPitch = HeadRoll = 0f;
 		_barrier.Reset();
 		_ground.Reset();
+		ResetKick();
+	}
+
+	public void ResetKick()
+	{
+		_kickX = _kickY = _kickZ = _kickRoll = default;
+		CockpitShift = Vector3.Zero;
+		CockpitShiftRoll = 0f;
 	}
 
 	public void Update(in CrashCameraInput input, float dt)
@@ -85,6 +109,21 @@ public sealed class CrashCamera
 		HeadRoll = Math.Clamp(input.HullRoll * RollShare, -MaxRoll, MaxRoll) * input.CockpitShake;
 
 		_outside = !input.ShowOutside ? 0f : _spinning ? OutsideHold : MathF.Max(0f, _outside - dt);
+
+		Swing(ref _kickX, input.Kick.Velocity.X, KickOmega, dt);
+		Swing(ref _kickY, input.Kick.Velocity.Y, KickOmega, dt);
+		Swing(ref _kickZ, input.Kick.Velocity.Z, KickOmega, dt);
+		Swing(ref _kickRoll, input.Kick.Roll, KickRollOmega, dt);
+		CockpitShift = Shift * (CockpitShare * input.CockpitShake);
+		CockpitShiftRoll = ShiftRoll * (CockpitRollShare * input.CockpitShake);
+	}
+
+	private static void Swing(ref Spring spring, float kick, float omega, float dt)
+	{
+		spring.Velocity += kick;
+		spring.Swing(omega, KickDamping, dt);
+		if (MathF.Abs(spring.X) < KickRest && MathF.Abs(spring.Velocity) < KickRestSpeed)
+			spring = default;
 	}
 
 	// Rumbo de la cámara de persecución (rad) en lugar del de siempre. yaw: el de la nave; followRate: el suavizado normal
@@ -115,20 +154,25 @@ public sealed class CrashCamera
 		return followed;
 	}
 
-	// Lo que hay que mover la cámara (en el mundo) para que no atraviese la barrera ni la pista. Entra y sale poco a poco: donde
-	// la cámara de siempre ya estaba al llegar el golpe, desde ahí
+	// Lo que hay que mover la cámara (en el mundo): el golpe, y lo que haga falta para que no atraviese la barrera ni la pista. El
+	// tope entra y sale poco a poco: donde la cámara de siempre ya estaba al llegar el golpe, desde ahí; lo que se pasa por el
+	// golpe se quita del todo
 	public Vector3 Limit(TrackFrame track, float barrierOffset, Vector3 camera, float dt)
 	{
-		if (track == null || (!Active && _barrier.Released && _ground.Released))
-			return Vector3.Zero;
-		FramePoint frame = track.SurfaceUnder(camera.X, camera.Z, camera.Y).Frame;
-		float lateral = Vector3.Dot(camera - frame.Position, frame.Right);
+		Vector3 shift = Shift;
+		bool active = Active || shift != Vector3.Zero;
+		if (track == null || (!active && _barrier.Released && _ground.Released))
+			return shift;
+		Vector3 kicked = camera + shift;
+		FramePoint frame = track.SurfaceUnder(kicked.X, kicked.Z, kicked.Y).Frame;
+		float lateral = Vector3.Dot(kicked - frame.Position, frame.Right);
+		int side = MathF.Sign(lateral);
 		float over = MathF.Abs(lateral) - (barrierOffset - ChaseCameraLife.BarrierMargin);
-		Vector3 inside = camera - frame.Right * (MathF.Sign(lateral) * _barrier.Apply(over, Active, dt));
+		Vector3 inside = kicked - frame.Right * (side * _barrier.Apply(over, active, dt, side * Vector3.Dot(shift, frame.Right)));
 
 		SurfacePoint surface = track.SurfaceUnder(inside.X, inside.Z, inside.Y);
 		Vector3 normal = surface.Frame.Normal;
-		inside += normal * _ground.Apply(ChaseCameraLife.MinHeight - surface.Height * normal.Y, Active, dt);
+		inside += normal * _ground.Apply(ChaseCameraLife.MinHeight - surface.Height * normal.Y, active, dt, -Vector3.Dot(shift, normal));
 		return inside - camera;
 	}
 
@@ -148,11 +192,11 @@ public sealed class CameraLimit
 
 	public void Reset() => _slack = float.PositiveInfinity;
 
-	// over: m que se pasa. Devuelve los que hay que quitar
-	public float Apply(float over, bool active, float dt)
+	// over: m que se pasa; kick: cuántos de ellos son del golpe, que no se dejan pasar. Devuelve los que hay que quitar
+	public float Apply(float over, bool active, float dt, float kick = 0f)
 	{
 		if (active)
-			_slack = MathF.Min(_slack, MathF.Max(0f, over)) * MathF.Exp(-dt / EnterTime);
+			_slack = MathF.Min(_slack, MathF.Max(0f, over - kick)) * MathF.Exp(-dt / EnterTime);
 		else if (!Released)
 		{
 			_slack += ReleaseSpeed * dt;

@@ -54,6 +54,9 @@ public static class Palette
 	public static readonly Color BarrierFill = new Color(Blue, 0.5f);   // línea media del relleno de la barrera
 	public static readonly Color BarrierPost = new Color(Blue, 0.4f);   // verticales del relleno de la barrera
 	public static readonly Color BarrierFlash = Orange;             // destello de impacto en la barrera
+	public static readonly Color CrashLight = new Color("FF9A3C");  // luz de los golpes medios y fuertes
+	public static readonly Color SpinMarkHot = new Color(1.5f, 0.7f, 0.2f);      // marcas del trompo: al rojo vivo al nacer…
+	public static readonly Color SpinMarkCold = new Color(0.8f, 0.22f, 0.03f);   // …y ya frías (lineales, como en la maqueta)
 	public static readonly Color RivalStateClear = Cyan;            // depuración: estado y pasillo de un rival con la trazada clara
 	public static readonly Color RivalStatePass = Magenta;          // ídem apartándose para pasar
 	public static readonly Color RivalStateFollow = Orange;         // ídem siguiendo a la de delante

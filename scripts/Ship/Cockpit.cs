@@ -55,7 +55,8 @@ public partial class Cockpit : Node3D
 	private float _fovExtra;
 	private float _ridePitch;        // movimiento en marcha (CockpitRide): rad y m
 	private float _rideBack;
-	private Vector3 _crash;          // golpes (CrashCamera): cabeceo, giro de la cabeza e inclinación (rad)
+	private Vector3 _crash;          // golpes (CrashCamera): cabeceo, giro de la cabeza e inclinación (rad)…
+	private Vector3 _crashShift;     // …y desplazamiento (m, en los ejes de la nave)
 	private Vector3 _idleOffset;     // idle de la nave (spec docs/naves-7-idle.md, 4.7): la parte que se nota dentro
 	private Vector3 _idleRotation;
 	private AirLinesView _airLines;
@@ -132,9 +133,10 @@ public partial class Cockpit : Node3D
 		_rideBack = back;
 	}
 
-	// Golpes (spec docs/naves-12-choques.md, 9.1), en rad. Se aplica con SetEffects.
-	public void SetCrash(float pitch, float turn, float roll)
+	// Golpes (spec docs/naves-12-choques.md, 9.1 y 9.2): en rad, y shift, en m y en los ejes de la nave. Se aplica con SetEffects.
+	public void SetCrash(float pitch, float turn, float roll, Vector3 shift)
 	{
+		_crashShift = shift;
 		_crash = new Vector3(pitch, turn, roll);
 	}
 
@@ -157,7 +159,7 @@ public partial class Cockpit : Node3D
 	private void PlaceCamera()
 	{
 		Vector2 offset = _shakeOffset + _vibration;
-		Camera.Position = CameraPosition + new Vector3(offset.X, offset.Y, _push + _rideBack) + _idleOffset;
+		Camera.Position = CameraPosition + new Vector3(offset.X, offset.Y, _push + _rideBack) + _idleOffset + _crashShift;
 		Camera.Rotation = new Vector3(Pitch + _ridePitch, 0f, _shakeRoll + _bank) + _idleRotation + _crash;
 	}
 

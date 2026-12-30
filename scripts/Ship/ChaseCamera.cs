@@ -49,7 +49,7 @@ public partial class ChaseCamera : Camera3D
 	// Vida en marcha (spec docs/naves-8-movimiento.md, 4.1): la actualiza el Player. La pista, para no salirse por la barrera
 	public void SetLife(ChaseCameraLife life) => _life = life;
 
-	// Trompos y golpes (spec docs/naves-12-choques.md, 9.1): también la actualiza el Player
+	// Trompos y golpes (spec docs/naves-12-choques.md, 9.1 y 9.2): también la actualiza el Player
 	public void SetCrash(CrashCamera crash) => _crash = crash;
 
 	public void SetTrack(TrackFrame track, float barrierOffset)
@@ -113,15 +113,16 @@ public partial class ChaseCamera : Camera3D
 		System.Numerics.Vector3 trim = _life.Trim(_track, _barrierOffset, ToNumerics(position), ToNumerics(camBasis.X), ToNumerics(camBasis.Y),
 			ToNumerics(camBasis.Z));
 		position += new Vector3(trim.X, trim.Y, trim.Z);
-		System.Numerics.Vector3 limit = _crash.Limit(_track, _barrierOffset, ToNumerics(position), dt);
-		GlobalPosition = position + new Vector3(limit.X, limit.Y, limit.Z);
+		System.Numerics.Vector3 moved = _crash.Limit(_track, _barrierOffset, ToNumerics(position), dt);
+		GlobalPosition = position + new Vector3(moved.X, moved.Y, moved.Z);
 		LookAt(targetPosition + camBasis * look, camBasis * Vector3.Up);
 
 		Vector2 planeOffset = _shakeOffset + _vibration;
-		if (planeOffset != Vector2.Zero || _shakeRoll != 0f)
+		float roll = _shakeRoll + _crash.ShiftRoll;
+		if (planeOffset != Vector2.Zero || roll != 0f)
 		{
 			GlobalPosition += GlobalBasis * new Vector3(planeOffset.X, planeOffset.Y, 0f);
-			RotateObjectLocal(Vector3.Back, _shakeRoll);
+			RotateObjectLocal(Vector3.Back, roll);
 		}
 	}
 }

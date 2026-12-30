@@ -610,8 +610,11 @@ public partial class Main : Node3D
 		if (wear)
 			_player.WearBarrier(_player.LastBarrierTouch, delta);
 		_collisionFx.SetReference(_player.PlanVelocity);
-		_collisionFx.BarrierContact(_player.Id, _player.LastBarrierTouch, _player.PlanForward, _player.PlanVelocity, delta);
+		_collisionFx.CrashLight = _player.Physics.UseCrash ? _player.CrashLight : 0f;
+		_collisionFx.BarrierContact(_player.Id, _player.LastBarrierTouch, _player.PlanForward, _player.PlanVelocity,
+			_player.Physics.Spin.Spinning, delta);
 		Vector3 p = _player.GlobalPosition;
+		_collisionFx.SpinShip(_player.Id, _player.Physics, new System.Numerics.Vector3(p.X, p.Y, p.Z), _player.CollisionHalfWidth);
 		_collisionFx.DriftShip(_player.Id, _player.Drifting, _player.IsAirborne, _player.SlipAngle,
 			new System.Numerics.Vector3(p.X, p.Y, p.Z), _player.PlanForward, _player.PlanVelocity, _player.HullTransform,
 			_player.CollisionHalfWidth, _player.DriftContact, delta);
@@ -629,7 +632,9 @@ public partial class Main : Node3D
 			{
 				RivalShip ship = _rivals.Ships[ri];
 				RivalCar car = ship.Car;
-				_collisionFx.BarrierContact(car.Id, car.LastTouch, car.Dynamics.Forward, car.Dynamics.Velocity, delta);
+				_collisionFx.BarrierContact(car.Id, car.LastTouch, car.Dynamics.Forward, car.Dynamics.Velocity,
+					car.Physics.Spin.Spinning, delta);
+				_collisionFx.SpinShip(car.Id, car.Physics, car.Position, car.Ship.Visual.CollisionHalfWidth);
 				if (wear)
 					ship.WearBarrier(car.LastTouch, delta);
 				// Los rivales no derrapan nunca (su piloto no pulsa la tecla); si un día lo hacen, ya dejan marcas
@@ -906,7 +911,7 @@ public partial class Main : Node3D
 			if (touch.IsNewImpact)
 			{
 				_barrierFlash.Impact(touch.Side, touch.AxisDistance, touch.Level);
-				_player.ShakeCamera(touch.Level);
+				_player.ShakeFromHit(touch.Level, touch.OnHull);
 				// Daños: solo cuentan los impactos en carrera (ni en la previa ni con la carrera terminada)
 				if (_race.State == RaceState.Running)
 					_damage?.AddImpact(touch.Level);
@@ -917,7 +922,7 @@ public partial class Main : Node3D
 			}
 		}
 		// El del jugador y los de los rivales
-		_track.SetBarrierFlashes(_allFlashes, _allFlashes.Length);
+		_track.SetBarrierFlashes(_allFlashes, _allFlashes.Length, _player.Physics.UseCrash);
 	}
 
 	// Golpes del jugador con otras naves en este paso: sacudida como con la barrera (medio y fuerte) y daño según su papel
@@ -930,7 +935,7 @@ public partial class Main : Node3D
 			if (!e.IsNewImpact || (e.A != _player.Id && e.B != _player.Id))
 				continue;
 			ContactRole role = e.A == _player.Id ? e.RoleA : e.RoleB;
-			_player.ShakeCamera(e.Level);
+			_player.ShakeFromHit(e.Level, true);
 			if (_race.State == RaceState.Running)
 				_damage?.AddPoints(_rivals.ContactPoints(role, e.Level));
 		}

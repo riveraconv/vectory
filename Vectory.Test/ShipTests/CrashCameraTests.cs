@@ -256,4 +256,168 @@ public class CrashCameraTests
         Assert.Equal(0f, last);
         Assert.True(limit.Released);
     }
+
+    // ---------- 9.2 Golpe de cámara ----------
+
+    private static CrashImpulse Blow(float right, float forward, ImpactLevel level = ImpactLevel.Strong) =>
+        new(Vector2.Zero, new Vector2(right, forward), 30f, level, 0f);
+
+    // La nave mira a −Z
+    private static CameraKick Kick(float right, float forward, ImpactLevel level = ImpactLevel.Strong) =>
+        CameraKick.From(Blow(right, forward, level), Vector2.UnitX, -Vector2.UnitY);
+
+    // Contra el golpe, con la fuerza de la tabla sea cual sea la del golpe, y un 25 % hacia arriba. Izquierda y derecha, en espejo
+    [Theory]
+    [InlineData(ImpactLevel.Medium, 10.8f, 0.7f)]
+    [InlineData(ImpactLevel.Strong, 27f, 1.5f)]
+    public void The_kick_goes_against_the_hit(ImpactLevel level, float push, float roll)
+    {
+        // El muro de la derecha empuja a la izquierda: la cámara sigue hacia la derecha
+        CameraKick right = Kick(-8f, 0f, level), left = Kick(20f, 0f, level);
+        Assert.Equal(new Vector3(push, push * 0.25f, 0f), right.Velocity);
+        Assert.Equal(new Vector3(-push, push * 0.25f, 0f), left.Velocity);
+        Assert.Equal((roll, -roll), (right.Roll, left.Roll));
+
+        // De frente: hacia delante, sin giro
+        CameraKick front = Kick(0f, -30f, level);
+        Assert.Equal(new Vector3(0f, push * 0.25f, -push), front.Velocity);
+        Assert.Equal(0f, front.Roll);
+
+        // Con la nave mirando a +X, su derecha es +Z
+        CameraKick turned = CameraKick.From(Blow(-8f, 0f, level), Vector2.UnitY, Vector2.UnitX);
+        Assert.Equal(new Vector3(0f, push * 0.25f, push), turned.Velocity);
+    }
+
+    [Fact]
+    public void Several_hits_add_up_to_one_strong_hit()
+    {
+        Assert.Equal(new Vector3(0f, 6.75f, 0f), Kick(-8f, 0f).With(Kick(8f, 0f)).Velocity);
+        CameraKick both = Kick(-8f, 0f).With(Kick(-8f, 0f));
+        Assert.Equal(new Vector3(27f, 6.75f, 0f), both.Velocity);
+        Assert.Equal(1.5f, both.Roll);
+    }
+
+    [Fact]
+    public void The_ship_gives_the_kick_once_and_only_with_crash_on()
+    {
+        var physics = new ShipPhysics();
+        physics.Hit(Blow(-8f, 0f));
+        Vector3 taken = physics.TakeCameraKick().Velocity;
+        Assert.Equal(27f, new Vector2(taken.X, taken.Z).Length(), 3);
+        Assert.Equal(default, physics.TakeCameraKick());
+        physics.Hit(Blow(-8f, 0f));
+        physics.ClearCrash();
+        Assert.Equal(default, physics.TakeCameraKick());
+        physics.UseCrash = false;
+        physics.Hit(Blow(-8f, 0f));
+        Assert.Equal(default, physics.TakeCameraKick());
+    }
+
+    // Sale hacia donde iba la nave, vuelve con rebote y acaba quieta del todo
+    [Fact]
+    public void The_kick_comes_back_and_stops()
+    {
+        var crash = new CrashCamera();
+        crash.Update(new CrashCameraInput { Kick = Kick(-8f, 0f), CockpitShake = 1f }, Dt);
+        float most = crash.Shift.X, least = 0f, roll = crash.ShiftRoll;
+        Assert.True(most > 0f && crash.Shift.Y > 0f && roll > 0f);
+        int moving = 1;
+        for (; moving < 300 && (crash.Shift != Vector3.Zero || crash.ShiftRoll != 0f); moving++)
+        {
+            crash.Update(new CrashCameraInput { CockpitShake = 1f }, Dt);
+            most = MathF.Max(most, crash.Shift.X);
+            least = MathF.Min(least, crash.Shift.X);
+        }
+        Assert.InRange(most, 0.65f, 0.85f);
+        Assert.InRange(least, -most * 0.45f, -most * 0.25f);
+        Assert.InRange(moving, 30, 150);
+        Assert.Equal((Vector3.Zero, 0f), (crash.CockpitShift, crash.CockpitShiftRoll));
+    }
+
+    // 19. Igual a 60, 144 y 240 fps
+    [Fact]
+    public void The_kick_is_the_same_at_any_frame_rate()
+    {
+        float[] fps = { 60f, 144f, 240f };
+        var crash = fps.Select(_ => new CrashCamera()).ToArray();
+        for (int twelfth = 0; twelfth < 24; twelfth++)
+        {
+            for (int k = 0; k < 3; k++)
+                for (int i = 0; i < (int)fps[k] / 12; i++)
+                    crash[k].Update(new CrashCameraInput { Kick = i == 0 && twelfth is (0 or 3) ? Kick(-8f, 5f) : default, CockpitShake = 1f }, 1f / fps[k]);
+            for (int k = 1; k < 3; k++)
+            {
+                Assert.True(Vector3.Distance(crash[k].Shift, crash[0].Shift) < 0.001f, $"{fps[k]} fps, {twelfth}/12 s");
+                Assert.True(Vector3.Distance(crash[k].CockpitShift, crash[0].CockpitShift) < 0.001f);
+                Assert.Equal(crash[0].ShiftRoll, crash[k].ShiftRoll, 0.0005f);
+            }
+        }
+    }
+
+    // 24. En cabina, el 10 % y la mitad del giro, por COCKPIT SHAKE; a 0, nada. La de persecución no cambia con él
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(0.5f)]
+    [InlineData(0f)]
+    public void The_cockpit_gets_a_part_of_the_kick(float shake)
+    {
+        var crash = new CrashCamera();
+        for (int i = 0; i < 20; i++)
+        {
+            crash.Update(new CrashCameraInput { Kick = i == 0 ? Kick(-8f, 3f) : default, CockpitShake = shake }, Dt);
+            Assert.NotEqual(Vector3.Zero, crash.Shift);
+            Assert.Equal(crash.Shift * (0.1f * shake), crash.CockpitShift);
+            Assert.Equal(crash.ShiftRoll * 0.5f * shake, crash.CockpitShiftRoll, 6);
+        }
+    }
+
+    [Fact]
+    public void No_time_keeps_the_kick_and_reset_removes_it()
+    {
+        var crash = new CrashCamera();
+        crash.Update(new CrashCameraInput { Kick = Kick(-8f, 0f), CockpitShake = 1f }, Dt);
+        Vector3 before = crash.Shift;
+        crash.Update(new CrashCameraInput { CockpitShake = 1f }, 0f);
+        Assert.Equal(before, crash.Shift);
+        crash.Reset();
+        crash.Update(new CrashCameraInput { CockpitShake = 1f }, Dt);
+        Assert.Equal((Vector3.Zero, 0f, Vector3.Zero, 0f), (crash.Shift, crash.ShiftRoll, crash.CockpitShift, crash.CockpitShiftRoll));
+    }
+
+    // El golpe queda dentro del tope aunque no haya trompo: ni pasa de la barrera más que la cámara de siempre, ni baja de la pista
+    [Theory]
+    [InlineData("test_hills")]
+    [InlineData("circuit_01")]
+    public void The_kick_never_crosses_the_barrier_or_the_track(string circuit)
+    {
+        TrackFile file = TrackFile.Load(circuit);
+        TrackFrame track = file.Frame();
+        float barrier = BarrierGeometry.Offset(file.TrackWidth, BarrierGeometry.DefaultGap);
+        float limit = barrier - ChaseCameraLife.BarrierMargin;
+        int cut = 0;
+        for (float at = 0f; at < track.LapLength; at += track.LapLength / 60f)
+            foreach (float side in new[] { 1f, -1f })
+                foreach (float height in new[] { 1.8f, -1f })
+                {
+                    var crash = new CrashCamera();
+                    for (int i = 0; i < 60; i++)
+                    {
+                        FramePoint f = track.At(at + i * 0.5f);
+                        var right = new Vector2(f.PlanRight.X, f.PlanRight.Z);
+                        var forward = new Vector2(f.PlanTangent.X, f.PlanTangent.Z);
+                        CameraKick kick = i == 1 ? CameraKick.From(Blow(-side * 20f, -5f), right, forward) : default;
+                        crash.Update(new CrashCameraInput { Kick = kick, Velocity = forward * 30f }, Dt);
+                        Vector3 camera = f.PointAt(side * (limit - 0.1f), Track.ShipHover + height);
+                        Vector3 placed = camera + crash.Limit(track, barrier, camera, Dt);
+                        if (Vector3.Distance(placed, camera + crash.Shift) > 0.2f)
+                            cut++;
+                        SurfacePoint surface = track.SurfaceUnder(placed.X, placed.Z, placed.Y);
+                        float over = MathF.Abs(Vector3.Dot(placed - surface.Frame.Position, surface.Frame.Right)) - limit;
+                        string what = $"{circuit}: {at:0} m, side {side}, step {i}";
+                        Assert.True(over < 0.1f, $"{what}: {over:0.00} m over");
+                        Assert.True(surface.Height * surface.Frame.Normal.Y > ChaseCameraLife.MinHeight - 0.05f, $"{what}: height {surface.Height:0.00}");
+                    }
+                }
+        Assert.True(cut > 100);
+    }
 }

@@ -142,9 +142,9 @@ public sealed class BarrierFlash
 	}
 
 	// De varias naves, el destello más fuerte de un lado ahora mismo (la barrera del kit pinta uno por lado; spec
-	// circuito-suelo-pianos-barrera, 8.1). false si ninguno está encendido.
+	// circuito-suelo-pianos-barrera, 8.1). false si ninguno está encendido. grazesOnly: solo cuentan los de los roces.
 	public static bool Strongest(BarrierFlash[] flashes, int count, BarrierSide side, out float center, out float radius,
-		out float peak)
+		out float peak, bool grazesOnly = false)
 	{
 		center = radius = peak = 0f;
 		if (flashes == null)
@@ -153,7 +153,7 @@ public sealed class BarrierFlash
 		for (int i = 0; i < count; i++)
 		{
 			BarrierFlash f = flashes[i];
-			if (f == null || !f.IsActive(side))
+			if (f == null || !f.IsActive(side) || (grazesOnly && f._sides[(int)side].Kind != Kind.Graze))
 				continue;
 			float p = f.Peak(side);
 			if (p > peak)

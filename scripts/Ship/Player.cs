@@ -177,6 +177,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,2,0.01")] public float CrashSpinAmount = CrashSettings.DefaultSpinAmount;   // giro que deja un golpe
 	[Export(PropertyHint.Range, "0,2,0.01")] public float CrashWeight = CrashSettings.DefaultWeight;           // lo que se levanta, clava y salta el casco; no depende de RideAmount
 	[Export(PropertyHint.Range, "0,1,0.01")] public float WallBounce = CrashSettings.DefaultWallBounce;        // contra el muro, parte de MediumRestitution y StrongRestitution
+	[Export(PropertyHint.Range, "0,2,0.01")] public float CrashCameraKick = 1f;   // golpe de cámara en los tuyos (0 = ninguno)
+	[Export(PropertyHint.Range, "0,2,0.01")] public float CrashLight = 1f;        // luz de los golpes medios y fuertes, de todas las naves (0 = ninguna)
 	[Export] public bool CockpitSpinOutside = false;   // en cabina, el trompo se ve desde fuera, y 0,5 s más
 
 	// Rebufo de todas las naves (spec docs/rivales-4-personalidades.md, 4.1): los rivales usan estos mismos valores
@@ -1538,6 +1540,7 @@ public partial class Player : CharacterBody3D, IContactShip
 			return;
 		_ship.SetVisual(visual);
 		_physics.ClearCrash();
+		_crashCamera.ResetKick();
 		_idle.SetProfile(visual.Idle);
 		_lift = BuildLift();
 		_ride.SetShip(visual.Ride, visual.RideExtremes);
@@ -1635,6 +1638,14 @@ public partial class Player : CharacterBody3D, IContactShip
 	{
 		_shake.Settings = BuildShakeSettings();
 		_shake.Trigger(level);
+	}
+
+	// Un golpe de los tuyos. Con el giro de los golpes, la cámara ya recibe el suyo (UpdateCameraEffects). onHull: se sabe en qué
+	// punto del casco ha sido; sin él, o con CRASH de F9 apagado, la sacudida de siempre
+	public void ShakeFromHit(ImpactLevel level, bool onHull)
+	{
+		if (!_physics.UseCrash || !onHull)
+			ShakeCamera(level);
 	}
 
 	// Nivel de daño visible (0–3): algunas aristas de la nave y de la cabina parpadean. Solo sube.
@@ -2352,8 +2363,10 @@ public partial class Player : CharacterBody3D, IContactShip
 			FlightHeight = _physics.HasSurface && Vertical.Airborne ? SurfaceHeight() - Track.ShipHover : 0f
 		}, BuildChaseLifeSettings(), dt);
 		_cockpitRide.Update(_ride.CabinPose, ActiveSettings.CockpitShake * RideAmount, dt);
+		CameraKick kick = _physics.TakeCameraKick();
 		_crashCamera.Update(new CrashCameraInput
 		{
+			Kick = new CameraKick(kick.Velocity * CrashCameraKick, kick.Roll * CrashCameraKick),
 			Spinning = _physics.Spin.Spinning,
 			Hits = _physics.Spin.Hits,
 			Rate = _physics.Spin.Rate,
@@ -2408,7 +2421,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		// La cabina hereda el ladeo de la pista del cuerpo; con un factor menor que 1 se quita esa parte
 		float trackBank = (1f - s.CockpitTrackBankFactor) * _attitude.Roll;
 		_cockpit.SetRide(_cockpitRide.Pitch, _cockpitRide.Back);
-		_cockpit.SetCrash(_crashCamera.HeadPitch, _crashCamera.HeadTurn, _crashCamera.HeadRoll);
+		System.Numerics.Vector3 world = _crashCamera.CockpitShift;
+		Vector3 shift = GlobalBasis.Inverse() * new Vector3(world.X, world.Y, world.Z);
+		_cockpit.SetCrash(_crashCamera.HeadPitch, _crashCamera.HeadTurn, _crashCamera.HeadRoll + _crashCamera.CockpitShiftRoll, shift);
 		_cockpit.SetEffects(_cockpitBank.Angle - trackBank, new Vector2(cockpit.X, cockpit.Y), _boostCamera.Push(CameraView.Cockpit, s), fovExtra);
 
 		// La cabina 3D se mueve por su cuenta a partir de los mismos datos, sin sus metros
@@ -2421,8 +2436,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		// El temblor del roce también mueve la cabina por dentro, a la mitad (el mundo ya se mueve con SetShake)
 		System.Numerics.Vector2 rumble = CrashFeel.RumbleOffset(ActiveSettings.CockpitShake * 0.5f);
 		pose = _cockpitRide.Apply(pose with { Position = pose.Position + new System.Numerics.Vector3(rumble.X, rumble.Y, 0f) });
-		// La cabeza gira también dentro de la cabina
-		pose = pose with { Rotation = pose.Rotation with { Y = pose.Rotation.Y + _crashCamera.HeadTurn } };
+		// La cabeza gira también dentro de la cabina, y del golpe llega una parte
+		pose = new CockpitCameraPose(pose.Position + ToNumerics(shift) * CrashCamera.CabinShare,
+			pose.Rotation + new System.Numerics.Vector3(0f, _crashCamera.HeadTurn, _crashCamera.CockpitShiftRoll * CrashCamera.CabinShare));
 		_cockpit.Update3D(pose, BuildCockpit3DSettings());
 	}
 

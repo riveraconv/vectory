@@ -1226,8 +1226,9 @@ void fragment() {
 	private readonly Vector3[] _rightFlashes = new Vector3[MaxBarrierFlashes];
 
 	// count: cuántas del array valen (sin listas nuevas cada paso). La barrera de líneas pinta las de todas; la del kit, la
-	// más fuerte de cada lado, con su luz real (spec circuito-suelo-pianos-barrera, 8.1)
-	public void SetBarrierFlashes(BarrierFlash[] flashes, int count)
+	// más fuerte de cada lado, con su luz real (spec circuito-suelo-pianos-barrera, 8.1). crashLights: los golpes medios y
+	// fuertes llevan la suya (CrashLightPool) y esta queda solo para los roces
+	public void SetBarrierFlashes(BarrierFlash[] flashes, int count, bool crashLights = false)
 	{
 		if (_kitUniforms != null || _flashLights != null)
 		{
@@ -1236,6 +1237,8 @@ void fragment() {
 				var bs = (BarrierSide)side;
 				BarrierFlash.Strongest(flashes, count, bs, out float center, out float radius, out float peak);
 				_kitUniforms?.SetFlash(bs, center, radius, peak);
+				if (crashLights)
+					BarrierFlash.Strongest(flashes, count, bs, out center, out _, out peak, true);
 				_flashLights?.Set(bs, center, peak);
 			}
 		}

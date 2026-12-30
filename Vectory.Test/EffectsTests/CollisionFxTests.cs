@@ -330,4 +330,24 @@ public class CollisionFxTests
             new Vector2(t.X, t.Z), Vector2.Zero, s);
         Assert.Equal(106f, e!.Value.AxisDistance, 2);
     }
+
+    // Raspando contra el muro en trompo (spec docs/naves-12-choques.md, 10.1): 420 por segundo, × PARTICLES. El golpe, igual
+    [Theory]
+    [InlineData(60, 1f, 420)]
+    [InlineData(144, 1f, 420)]
+    [InlineData(60, 0.25f, 105)]
+    public void Scraping_in_a_spin_gives_three_times_the_sparks(int fps, float quality, int expected)
+    {
+        var settings = CollisionFxSettings.Default;
+        settings.MaxSparks = 10000;
+        var fx = new CollisionFx(settings, new Random(1));
+        fx.SetQuality(quality);
+        for (int i = 0; i < fps; i++)
+            fx.Crash(BarrierHit(ImpactLevel.Graze, false) with { Spinning = true }, 1f / fps);
+        Assert.InRange(fx.Sparks.Count, expected - 1, expected + 1);
+
+        var hit = Create();
+        hit.Crash(BarrierHit(ImpactLevel.Medium, true) with { Spinning = true }, 1f / 60f);
+        Assert.Equal(55 + 8, hit.Sparks.Count);
+    }
 }

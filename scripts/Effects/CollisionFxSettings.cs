@@ -112,6 +112,7 @@ public sealed class CollisionFxSettings
 
 	// --- Chispas (4)
 	public SparkLevel BarrierGraze = new(0, 140f, 3f, 9f, 0.2f, 0.5f, 0);
+	public float BarrierSpinRate = 420f;     // por segundo, raspando en trompo
 	public SparkLevel BarrierMedium = new(55, 0f, 5f, 15f, 0.3f, 0.7f, 8);
 	public SparkLevel BarrierStrong = new(130, 0f, 7f, 22f, 0.35f, 0.9f, 30);
 	public SparkLevel ShipGraze = new(0, 100f, 2f, 7f, 0.2f, 0.45f, 0);

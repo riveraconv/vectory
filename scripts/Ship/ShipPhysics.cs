@@ -204,6 +204,7 @@ public sealed class ShipPhysics
 
 	// Lo que los golpes le han hecho al casco dibujado y aún no ha recogido nadie
 	private HullKick _hullKick;
+	private CameraKick _cameraKick;
 
 	// Los ajustes de los choques del último paso
 	public CrashSettings Crash => _settings.Crash;
@@ -253,12 +254,13 @@ public sealed class ShipPhysics
 		Settle(position);
 	}
 
-	// Sin nada de los golpes: ni giro, ni agarre perdido, ni impulso del casco
+	// Sin nada de los golpes: ni giro, ni agarre perdido, ni impulso del casco o de la cámara
 	public void ClearCrash()
 	{
 		Spin.Reset();
 		_collision.ClearHeadOn();
 		_hullKick = default;
+		_cameraKick = default;
 	}
 
 	// Golpe medio o fuerte que cuenta, contra el muro o contra otra nave: el giro empieza en el paso siguiente
@@ -268,6 +270,7 @@ public sealed class ShipPhysics
 			return;
 		Spin.Hit(impulse, _settings.Crash);
 		_hullKick = _hullKick.With(HullKick.From(impulse));
+		_cameraKick = _cameraKick.With(CameraKick.From(impulse, Dynamics.Right, Dynamics.Forward));
 	}
 
 	// Aplica ya los golpes del paso anterior, sin esperar a BeginStep: así quien decide las órdenes sabe si está en trompo
@@ -278,6 +281,14 @@ public sealed class ShipPhysics
 	{
 		HullKick kick = _hullKick;
 		_hullKick = default;
+		return kick;
+	}
+
+	// Ídem la cámara (solo la mira tu nave)
+	public CameraKick TakeCameraKick()
+	{
+		CameraKick kick = _cameraKick;
+		_cameraKick = default;
 		return kick;
 	}
 

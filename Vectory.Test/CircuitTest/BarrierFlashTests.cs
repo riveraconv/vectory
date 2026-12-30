@@ -117,4 +117,25 @@ public class BarrierFlashTests
         graze.Graze(BarrierSide.Right, 100f);
         Assert.Equal(settings.Graze.Intensity, graze.IntensityAt(BarrierSide.Right, 106f), 4);
     }
+
+    // Con la luz de los golpes (spec docs/naves-12-choques.md, 10.1), la del destello queda solo para los roces
+    [Fact]
+    public void Grazes_only_ignores_the_hits_until_they_end()
+    {
+        BarrierFlash hit = Create(), graze = Create();
+        BarrierFlash[] all = { hit, graze };
+        hit.Impact(BarrierSide.Right, 100f, ImpactLevel.Strong);
+        Assert.True(BarrierFlash.Strongest(all, 2, BarrierSide.Right, out _, out _, out _));
+        Assert.False(BarrierFlash.Strongest(all, 2, BarrierSide.Right, out _, out _, out float peak, true));
+        Assert.Equal(0f, peak);
+
+        graze.Graze(BarrierSide.Right, 300f);
+        Assert.True(BarrierFlash.Strongest(all, 2, BarrierSide.Right, out float center, out _, out peak, true));
+        Assert.Equal((300f, 0.4f), (center, peak));
+
+        // Al dejar de rozar se apaga
+        for (int i = 0; i < 30; i++)
+            graze.Update(1f / 60f);
+        Assert.False(BarrierFlash.Strongest(all, 2, BarrierSide.Right, out _, out _, out _, true));
+    }
 }

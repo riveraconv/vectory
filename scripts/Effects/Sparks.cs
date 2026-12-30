@@ -187,7 +187,8 @@ public sealed class SparkEmitter
 		}
 
 		_accumulators.TryGetValue(e.Source, out float acc);
-		acc += level.Rate * quality * dt;
+		// En trompo se raspa con todo el casco (spec docs/naves-12-choques.md, 10.1)
+		acc += (e.Spinning && e.Kind == CrashKind.Barrier ? _s.BarrierSpinRate : level.Rate) * quality * dt;
 		while (acc >= 1f)
 		{
 			acc -= 1f;

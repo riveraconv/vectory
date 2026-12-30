@@ -2109,6 +2109,23 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **En el juego**: F3 a 288 km/h, 1,2 s y 256°; un fuerte contra el muro, 0,93 s y 172°. Los siete rivales puestos en trompo van hacia delante en 3,5 s como mucho. 27 s de carrera con 8 naves, sin vsync: peor frame 26 ms, ninguno lento junto a un golpe.
 - **Sin probar por el agente**: la cámara de trompo en el túnel y en peralte, el fantasma con un trompo y el sonido.
 
+## Choques espectaculares: etapa 3, el espectáculo (0.52.2)
+
+(spec `docs/naves-12-choques.md` v1.0, rama `feature/crash-reactions`): hecha y validada por el usuario jugando, con los valores de la spec (`CrashCameraKick` y `CrashLight` a 1). Golpe de cámara con dirección, luz del golpe, marcas del trompo y 420 chispas por segundo al raspar en trompo. Queda la etapa 4: el siniestro, su daño, el sonido y el cierre.
+
+- **Se aparta de la spec o la concreta**:
+  - Los muelles del golpe de cámara usan la solución exacta (`Spring.Swing`) en vez de subpasos: da lo mismo a cualquier fps. Varios golpes en un paso se suman, sin pasar de uno fuerte. El tope de la barrera y de la pista cuenta también el golpe.
+  - Luz: 4 en total, porque en 64 carreras nunca hay más encendidas a la vez. Energía 13 (`CrashLightPool`); la maqueta equivale a 15,3. Se queda en el punto del golpe. Entre naves se separa 1,7 m hacia arriba: de lado quedaría dentro de un casco.
+  - Contra el muro la luz suma poco: la barrera ya tiene su destello, y la spec la baja al 45 %.
+  - Tras un fuerte contra el muro, la luz del roce tarda unos 0,35 s en entrar: es la regla que ya tenía `BarrierFlash`.
+  - Marcas con clase propia: `DriftMarkTrail` mide lo que avanza el centro, y un trompo sobre sí mismo no dejaría marca. Al medio segundo queda un tercio del rojo vivo, como en la maqueta.
+  - Con `HULL` apagado, un golpe contra el muro usa la sacudida de antes: no se sabe hacia dónde empuja. Con `CRASH` apagado, vuelven la sacudida, la luz de la barrera y las chispas de `naves-9`.
+  - F3 da el golpe de cámara y las marcas, pero no la luz.
+- **Medido**: 64 carreras y `BalanceRunner`, idénticos a la etapa 2. En el juego, la cámara se mueve 0,77 m en un fuerte y 0,31 en un medio (en cabina, la décima parte) y no pasa de 1,2 m de la barrera. Unos 29 s de carrera con 8 naves, 20 golpes y 17 trompos, sin vsync: peor frame 27 ms y ninguno lento junto a un golpe. Quitar las marcas no baja el tiempo por frame.
+- La luz, mirada en las 5 ambientaciones contra el muro y entre naves: no quema la barrera.
+- **Sin probar por el agente**: las marcas en el piano y en peralte, los golpes dentro del túnel y el raspado en trompo visto en el juego.
+- **Trampa de las medidas**: el tiempo por frame cambia mucho entre dos ejecuciones iguales (mediana de 4 a 10 ms). Para saber si algo cuesta, alternarlo encendido y apagado en la misma tanda.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

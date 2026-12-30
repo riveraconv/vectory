@@ -34,6 +34,7 @@ public partial class CollisionEffects : Node3D
 
 	[ExportGroup("Chispas")]
 	[Export] public int BarrierGrazeRate { get; set; } = (int)D.BarrierGraze.Rate;
+	[Export] public int BarrierSpinGrazeRate { get; set; } = (int)D.BarrierSpinRate;   // en trompo
 	[Export] public int BarrierMediumSparks { get; set; } = D.BarrierMedium.Count;
 	[Export] public int BarrierMediumEmbers { get; set; } = D.BarrierMedium.Embers;
 	[Export] public int BarrierStrongSparks { get; set; } = D.BarrierStrong.Count;
@@ -149,6 +150,8 @@ public partial class CollisionEffects : Node3D
 	private ICrashGround _ground;
 	private TrackVisualSurface _visual;   // pianos: lo pegado al suelo va encima (spec circuito-suelo-pianos-barrera, 8.4)
 	private TrackFrame _frame;
+	private CrashLightPool _crashLights;
+	private SpinMarks _spinMarks;
 	private float _barrierOffset;
 	private float _quality = -1f;
 	private NVector3 _reference;
@@ -173,6 +176,8 @@ public partial class CollisionEffects : Node3D
 	private readonly Dictionary<int, (Vector3[] V, Color[] C, Vector2[] U)> _quadArrays = new();
 
 	public CollisionFx Fx => _fx;
+	// Luz de los golpes medios y fuertes (spec docs/naves-12-choques.md, 10.1): 1, entera; 0, ninguna
+	public float CrashLight { get; set; }
 	// Las 4 nubes del humo de daños, también para el vapor (VaporView)
 	public Texture2D Clouds { get; private set; }
 
@@ -190,21 +195,37 @@ public partial class CollisionEffects : Node3D
 		_damageEmbers = new DamageEmbers(_settings.DamageSmoke, new Random());
 		ApplyQuality();
 		BuildViews();
+		_crashLights = new CrashLightPool { Name = "CrashLights" };
+		AddChild(_crashLights);
+		_spinMarks = new SpinMarks { Name = "SpinMarks" };
+		_spinMarks.Setup(_frame, _visual, _barrierOffset);
+		AddChild(_spinMarks);
 	}
 
 	// Velocidad de la nave del jugador (planta): los trazos se alargan con la velocidad relativa a ella
 	public void SetReference(NVector2 velocity) => _reference = new NVector3(velocity.X, 0f, velocity.Y);
 
-	// El contacto con la barrera de una nave en este paso de física
-	public void BarrierContact(int shipId, in BarrierTouch touch, NVector2 forward, NVector2 velocity, float dt)
+	// El contacto con la barrera de una nave en este paso de física. spinning: en trompo
+	public void BarrierContact(int shipId, in BarrierTouch touch, NVector2 forward, NVector2 velocity, bool spinning, float dt)
 	{
 		if (_fx == null || !touch.Contact)
 			return;
 		CrashEvent? e = CrashEvent.Barrier(_frame, _barrierOffset, shipId, touch.Side, touch.Level, touch.IsNewImpact,
-			touch.AxisDistance, forward, velocity, _settings, touch.OnHull);
+			touch.AxisDistance, forward, velocity, _settings, touch.OnHull, spinning);
 		if (e.HasValue)
-			_fx.Crash(e.Value, dt);
+			Crash(e.Value, dt);
 	}
+
+	private void Crash(in CrashEvent e, float dt)
+	{
+		_fx.Crash(e, dt);
+		_crashLights.Hit(e, CrashLight);
+	}
+
+	// Las marcas de una nave en trompo o muy cruzada tras un golpe, en este paso de física (spec docs/naves-12-choques.md, 10.1)
+	public void SpinShip(int shipId, ShipPhysics physics, NVector3 position, float halfWidth) =>
+		_spinMarks?.Step(shipId, physics.Spin.Spinning, physics.Spin.Grip, physics.Vertical.Airborne, position, physics.Dynamics.Forward,
+			physics.Dynamics.Velocity, halfWidth);
 
 	// Un contacto entre dos naves en este paso de física. velocity: la que heredan (ver CrashEvent.Ships)
 	public void ShipContact(in Contact.ShipContactEvent e, NVector2 velocity, float dt)
@@ -213,7 +234,7 @@ public partial class CollisionEffects : Node3D
 			return;
 		CrashEvent? crash = CrashEvent.Ships(_frame, e.A, e.B, e.Level, e.IsNewImpact, e.Graze, e.Facing, e.Point, velocity, _settings);
 		if (crash.HasValue)
-			_fx.Crash(crash.Value, dt);
+			Crash(crash.Value, dt);
 	}
 
 	// El derrape de una nave en este paso de física de dt segundos (spec docs/efectos-2-derrape.md). slipAngle: el de
@@ -338,6 +359,7 @@ public partial class CollisionEffects : Node3D
 		var s = CollisionFxSettings.Default;
 		s.BarrierContactAhead = BarrierContactAhead;
 		s.BarrierGraze.Rate = BarrierGrazeRate;
+		s.BarrierSpinRate = BarrierSpinGrazeRate;
 		s.BarrierMedium.Count = BarrierMediumSparks;
 		s.BarrierMedium.Embers = BarrierMediumEmbers;
 		s.BarrierStrong.Count = BarrierStrongSparks;
