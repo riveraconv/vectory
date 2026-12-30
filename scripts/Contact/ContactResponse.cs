@@ -14,6 +14,7 @@ public struct ShipContactSettings
 	public const float DefaultCullDistance = 20f;
 	public const float DefaultMutualMargin = 0.7f;
 	public const float DefaultSideGrazeAngle = 45f;   // grados
+	public const float DefaultContactTolerance = 0.1f;
 
 	public float MaxHeightDifference;  // m de diferencia de altura sobre la superficie desde los que no chocan
 	public float CullDistance;         // m entre naves (en planta) desde los que no se miran
@@ -30,6 +31,8 @@ public struct ShipContactSettings
 	public float SideGrazeAngle;       // rad: entre la normal y la marcha, por encima es roce de lado y si no, por detrás
 	public float RecoveryDuration;     // corrección tras un golpe fuerte (la de la barrera)
 	public float RecoveryControl;
+	public float ContactTolerance;     // con el casco, s seguidos sin tocarse hasta que el contacto se da por terminado
+	public ContactUnhookSettings Unhook;   // con el casco, soltarse si una punta queda trabada en la otra
 
 	public static ShipContactSettings Default => new()
 	{
@@ -47,7 +50,9 @@ public struct ShipContactSettings
 		PairCooldown = ShipPhysicsDefaults.ImpactCooldown,
 		SideGrazeAngle = DefaultSideGrazeAngle * MathF.PI / 180f,
 		RecoveryDuration = ShipPhysicsDefaults.RecoveryDuration,
-		RecoveryControl = ShipPhysicsDefaults.RecoveryControl
+		RecoveryControl = ShipPhysicsDefaults.RecoveryControl,
+		ContactTolerance = DefaultContactTolerance,
+		Unhook = ContactUnhookSettings.Default
 	};
 }
 

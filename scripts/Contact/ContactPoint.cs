@@ -4,7 +4,7 @@ using System.Numerics;
 namespace Vectory.Contact;
 
 // Punto de contacto entre dos naves en planta (spec docs/efectos-1-choques.md, 3): el centro del solape de sus
-// rectángulos, recortando uno con el otro (Sutherland–Hodgman). En un alcance por detrás queda en el morro del de
+// rectángulos, o de las dos piezas de sus cascos que se tocan (spec docs/naves-9-colision.md, 6.1), recortando uno con el otro (Sutherland–Hodgman). En un alcance por detrás queda en el morro del de
 // detrás; puerta con puerta, entre los dos costados. Si ya no se solapan (redondeos), el punto medio entre los dos
 // puntos más cercanos de cada centro hacia el otro. Lógica pura.
 public static class ContactPoint
@@ -15,16 +15,21 @@ public static class ContactPoint
 		Span<Vector2> b = stackalloc Vector2[4];
 		Corners(positionA, yawA, shapeA, a);
 		Corners(positionB, yawB, shapeB, b);
+		return Between(a, b);
+	}
 
-		// El recorte de un cuadrilátero convexo con otro tiene como mucho 8 vértices
-		Span<Vector2> poly = stackalloc Vector2[16];
-		Span<Vector2> next = stackalloc Vector2[16];
-		int count = 4;
+	// Lo mismo con dos polígonos convexos en planta, en sentido antihorario en (x, z)
+	public static Vector2 Between(ReadOnlySpan<Vector2> a, ReadOnlySpan<Vector2> b)
+	{
+		// El recorte de un convexo con otro tiene como mucho los vértices de los dos
+		Span<Vector2> poly = stackalloc Vector2[2 * (a.Length + b.Length)];
+		Span<Vector2> next = stackalloc Vector2[2 * (a.Length + b.Length)];
+		int count = a.Length;
 		a.CopyTo(poly);
-		for (int e = 0; e < 4 && count > 0; e++)
+		for (int e = 0; e < b.Length && count > 0; e++)
 		{
 			Vector2 p0 = b[e];
-			Vector2 p1 = b[(e + 1) % 4];
+			Vector2 p1 = b[(e + 1) % b.Length];
 			int n = 0;
 			for (int i = 0; i < count; i++)
 			{
@@ -60,9 +65,7 @@ public static class ContactPoint
 				sum += poly[i];
 			return sum / count;
 		}
-		Vector2 ca = shapeA.Center(positionA, yawA);
-		Vector2 cb = shapeB.Center(positionB, yawB);
-		return (Closest(a, cb) + Closest(b, ca)) * 0.5f;
+		return (Closest(a, Middle(b)) + Closest(b, Middle(a))) * 0.5f;
 	}
 
 	// Esquinas del frente derecho al frente izquierdo: en los ejes de planta (x, z) van en sentido antihorario
@@ -117,14 +120,22 @@ public static class ContactPoint
 		return c / (3f * area);
 	}
 
+	private static Vector2 Middle(ReadOnlySpan<Vector2> points)
+	{
+		Vector2 sum = Vector2.Zero;
+		for (int i = 0; i < points.Length; i++)
+			sum += points[i];
+		return sum / points.Length;
+	}
+
 	private static Vector2 Closest(ReadOnlySpan<Vector2> corners, Vector2 point)
 	{
 		Vector2 best = corners[0];
 		float bestD = float.MaxValue;
-		for (int i = 0; i < 4; i++)
+		for (int i = 0; i < corners.Length; i++)
 		{
 			Vector2 a = corners[i];
-			Vector2 b = corners[(i + 1) % 4];
+			Vector2 b = corners[(i + 1) % corners.Length];
 			Vector2 ab = b - a;
 			float t = Math.Clamp(Vector2.Dot(point - a, ab) / ab.LengthSquared(), 0f, 1f);
 			Vector2 p = a + ab * t;

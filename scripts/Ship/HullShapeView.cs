@@ -1,12 +1,13 @@
 using Godot;
 using Vectory.Circuit;
+using Vectory.Contact;
 using Vectory.Core;
 using Vectory.Rivals;
 
 namespace Vectory.Ship;
 
 // Depuración (F9, HULL SHAPES): los contornos con los que choca cada nave, sobre el casco y a la altura de su centro: la
-// envolvente contra el muro, las piezas entre naves y una cruz en el punto que toca la barrera (spec docs/naves-9-colision.md,
+// envolvente contra el muro, las piezas entre naves y una cruz en el punto que toca la barrera u otra nave (spec docs/naves-9-colision.md,
 // 7). Se ven a través de todo. Main solo lo crea en compilaciones de depuración; apagado no dibuja nada.
 public partial class HullShapeView : MeshInstance3D
 {
@@ -49,6 +50,8 @@ public partial class HullShapeView : MeshInstance3D
 				RivalShip ship = Rivals.Ships[i];
 				Draw(ship.GlobalTransform, ship.Car.Ship.Visual.CollisionShape, ship.Car.LastTouch);
 			}
+			for (int i = 0; i < Rivals.Contacts.Events.Count; i++)
+				ContactCross(Rivals.Contacts.Events[i]);
 		}
 		_lines.SurfaceEnd();
 	}
@@ -63,6 +66,20 @@ public partial class HullShapeView : MeshInstance3D
 		System.Numerics.Vector2 p = touch.HullPoint;
 		Line(ship, new(p.X - CrossSize, p.Y), new(p.X + CrossSize, p.Y), Palette.HullShapeContact);
 		Line(ship, new(p.X, p.Y - CrossSize), new(p.X, p.Y + CrossSize), Palette.HullShapeContact);
+	}
+
+	// Dónde se tocan dos naves, a la altura de la segunda (siempre es un rival)
+	private void ContactCross(in ShipContactEvent e)
+	{
+		for (int i = 0; i < Rivals.Ships.Count; i++)
+		{
+			if (Rivals.Ships[i].Car.Id != e.B)
+				continue;
+			var at = new Transform3D(Basis.Identity, new Vector3(e.Point.X, Rivals.Ships[i].GlobalPosition.Y, e.Point.Y));
+			Line(at, new(-CrossSize, 0f), new(CrossSize, 0f), Palette.HullShapeContact);
+			Line(at, new(0f, -CrossSize), new(0f, CrossSize), Palette.HullShapeContact);
+			return;
+		}
 	}
 
 	private void Outline(Transform3D ship, System.Numerics.Vector2[] points, Color color)

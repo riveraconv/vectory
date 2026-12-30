@@ -2045,6 +2045,22 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Medido** (simulado, `circuit_01`): 8 carreras normales, entre naves 8 golpes medios y 0 fuertes, contra el muro 19 y 3, nadie atascado y la regla de rodear no actúa. 24 carreras con una nave parada: acaban los 7 rivales en todas (antes, en 3 de 8 no acababa ninguno). `BalanceRunner`, idéntico. En el juego, con tu nave parada en la parrilla, los 7 pasan sin atascos.
 - **Límites conocidos**: en una de esas 24, un rival fue 5,75 s pegado a la parada, empujándola a unos 7 km/h (la spec pide 3 s), y salió solo. En la parrilla, un rival apartó unos 10 m a la nave parada. Rendimiento sin medir.
 
+## Colisión al casco: etapa 3, entre naves (0.51.2)
+
+(spec `docs/naves-9-colision.md` 6 y 7, rama `feature/hull-collision`): hecha y validada por el usuario jugando. Las naves chocan entre sí con las piezas de sus cascos, y si una punta queda trabada en otra nave, se sueltan. Queda el cierre (etapa 4).
+
+- **Se aparta de la spec o la concreta**:
+  - Separación: de las 6 vueltas, las 3 primeras van cada una por su eje y las demás todas por el mismo (`Clearance`). Con dos cascos encajados, una pieza empujaba a un lado y otra al contrario, y no acababa nunca.
+  - El tiempo del desenganche tiene tope (`UnhookDelay` + `UnhookBlend`): si no, tras un rato largo trabadas seguiría empujando después de soltarse.
+  - Con más de 1,5 m de diferencia de altura, la tolerancia y el desenganche se cortan al momento.
+  - Con una nave contra el muro, la otra resbala lo de las dos: hasta 8 m/s.
+- Durante la tolerancia de 0,1 s, `Touched` sigue siendo verdadero: si no, cada hueco ponía a cero el atasco (`STK`).
+- `IContactShip.ContactHull` a null (`HULL` apagado) en cualquiera de las dos: los rectángulos de siempre.
+- **Aviso de 6.1**: de frente, dos naves a tope con boost pedirían unos 14 subpasos (el morro de HAMMER mide 0,70 m) y el tope es 8. Contra una parada bastan. En las pruebas no se ha escapado ningún choque, tampoco de frente.
+- **Medido** (simulado): 64 carreras de `circuit_01`, entre naves 42 golpes medios y 13 fuertes (con los rectángulos, 63 y 15); contra el muro 187 y 34 (180 y 29); nadie atascado y acaban todas. 24 con una nave parada: acaban los 7 rivales en todas, atasco máximo 1,48 s. Trabadas en paralelo: 0,9 s como mucho (sin la regla, unos 4 s). Empujando de lado con más ángulo aún pueden seguir juntas más rato. `BalanceRunner`, idéntico.
+- **Coste** (8 naves, por paso, sin Godot): sueltas, como antes; amontonadas a la fuerza, **+0,14 ms**, más que el objetivo de +0,1. En la parrilla (filas a 16 m) no se tocan. Sin basura. En el juego, `HULL` encendido no salió peor que apagado, en una medida corta, con ruido y casi sin contactos.
+- **Trampa de las pruebas**: para provocar un contacto en el juego, dejar la nave parada en la parrilla: el de detrás la empuja. Acelerando se va delante de todos, y persiguiendo a un rival sin seguir la pista acaba en el muro.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

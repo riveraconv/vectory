@@ -144,6 +144,7 @@ public class RivalAroundTests
         public int Id => 0;
         public ShipPhysics Physics { get; } = new();
         public ShipShape Shape => ShipShape.From(VectorShip.Definition.Visual);
+        public HullShape ContactHull => VectorShip.Definition.Visual.CollisionShape;
         public Vector3 Position => _position;
         public Vector3 PreviousPosition { get; private set; }
         public PassableState Passable { get; } = new();

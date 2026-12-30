@@ -11,7 +11,8 @@ namespace Vectory.Contact;
 public interface IContactShip
 {
 	int Id { get; }                     // orden fijo de las parejas: 0 el jugador, 1–7 los rivales
-	ShipShape Shape { get; }
+	ShipShape Shape { get; }            // su rectángulo: para la IA y para chocar si no hay casco
+	HullShape ContactHull => null;             // el casco con el que choca; null = el rectángulo
 	ShipPhysics Physics { get; }
 	Vector3 Position { get; }
 	Vector3 PreviousPosition { get; }   // al empezar el paso de física
@@ -31,6 +32,9 @@ public readonly record struct ShipContactEvent(int A, int B, ImpactLevel Level, 
 // Paso de contactos entre naves (spec docs/rivales-3-contacto.md, 3.2): después de mover todas (barrera incluida), recorre
 // las parejas por orden de id, descarta las lejanas, detecta, separa, aplica el golpe y vuelve a pasar la barrera de las
 // que ha movido. Lleva la espera de cada pareja y si estaba en contacto (el roce es continuo). Las atravesables no chocan.
+// Con el casco de las dos (spec docs/naves-9-colision.md, 6): chocan sus piezas, se separan hasta que ninguna se solape, el
+// contacto aguanta ContactTolerance sin tocarse y, si una queda trabada en la otra, resbalan hacia fuera (ContactUnhook). Si
+// alguna no lo tiene (o con HULL apagado en F9), los dos rectángulos, como siempre.
 // El daño, la sacudida y la consola los pone quien lo usa, con Events.
 // Lógica pura: no depende de Godot.
 public sealed class ShipContactSolver
@@ -39,7 +43,14 @@ public sealed class ShipContactSolver
 	{
 		public double CooldownUntil;   // tiempo del solver hasta el que no cuenta otro golpe medio o fuerte
 		public bool InContact;
+		public double TouchedAt;       // con el casco: la última vez que se tocaron de verdad
+		public Vector2 Normal;         // y con qué normal
+		public float Hooked;           // s que llevan trabadas
 	}
+
+	private const int MaxSeparations = 6;          // vueltas para separar dos cascos
+	private const int FreeSeparations = 3;         // las primeras, cada una por su eje; las demás, todas por el mismo
+	private const float SeparationMargin = 0.0005f;   // m de más al separarlos
 
 	private readonly Dictionary<long, PairState> _pairs = new();
 	private readonly List<ShipContactEvent> _events = new();
@@ -56,7 +67,7 @@ public sealed class ShipContactSolver
 	// Contactos del último paso
 	public IReadOnlyList<ShipContactEvent> Events => _events;
 
-	// Si la nave tocó a otra en el último paso (para el atasco)
+	// Si la nave tocó a otra en el último paso, o sigue en la tolerancia del contacto (para el atasco)
 	public bool Touched(int id) => _touching.Contains(id);
 
 	public void Solve(IReadOnlyList<IContactShip> ships, float dt)
@@ -87,6 +98,15 @@ public sealed class ShipContactSolver
 		long key = ((long)a.Id << 32) | (uint)b.Id;
 		_pairs.TryGetValue(key, out PairState state);
 
+		HullShape hullA = a.ContactHull;
+		HullShape hullB = b.ContactHull;
+		if (hullA != null && hullB != null)
+		{
+			SolveHulls(a, hullA, b, hullB, ref state, dt);
+			_pairs[key] = state;
+			return;
+		}
+
 		ContactHit hit = default;
 		bool hasHit = a.CanCollide && b.CanCollide && Detect(a, b, out hit);
 		if (!hasHit)
@@ -103,11 +123,87 @@ public sealed class ShipContactSolver
 			return;
 		}
 
+		// Dónde se tocan, antes de separarlas (solo para los efectos: no cambia nada del choque)
+		Vector2 point = ContactPoint.Between(Plan(a), a.Physics.Dynamics.Yaw, a.Shape, Plan(b), b.Physics.Dynamics.Yaw, b.Shape);
+		Respond(a, b, hit, point, ref state, dt);
+		_pairs[key] = state;
+	}
+
+	// Dos naves con su casco
+	private void SolveHulls(IContactShip a, HullShape hullA, IContactShip b, HullShape hullB, ref PairState state, float dt)
+	{
+		ShipContactSettings s = Settings;
+		// Una por encima de la otra (un salto) tampoco: ni la tolerancia ni el desenganche siguen
+		if (!a.CanCollide || !b.CanCollide || a.Passable.Finished || b.Passable.Finished || Far(a, b)
+			|| MathF.Abs(Height(a) - Height(b)) >= s.MaxHeightDifference)
+		{
+			state.InContact = false;
+			state.Hooked = 0f;
+			return;
+		}
+
+		bool touching = HullContact.Detect(Body(a, hullA), Body(b, hullB), s.MaxHeightDifference, out HullHit hit);
+		if (touching)
+		{
+			Vector2 point = HullContact.Point(Plan(a), a.Physics.Dynamics.Yaw, hullA, Plan(b), b.Physics.Dynamics.Yaw, hullB, hit);
+			Respond(a, b, hit.Hit with { Depth = hit.Hit.Depth + SeparationMargin }, point, ref state, dt);
+			state.TouchedAt = _time;
+			state.Normal = hit.Hit.Normal;
+		}
+		else if (state.InContact && _time - state.TouchedAt > s.ContactTolerance + 1e-6)
+		{
+			state.InContact = false;
+		}
+		else if (state.InContact)
+		{
+			// En la tolerancia siguen en contacto, también para el atasco
+			_touching.Add(a.Id);
+			_touching.Add(b.Id);
+		}
+
+		if (!state.InContact && state.Hooked <= 0f)
+			return;
+		ShipDynamics da = a.Physics.Dynamics;
+		ShipDynamics db = b.Physics.Dynamics;
+		Vector2 slide = ContactUnhook.Step(ref state.Hooked, state.InContact, state.Normal, Plan(a), Plan(b), da.Forward, db.Forward,
+			da.Velocity, db.Velocity, s.Unhook, dt);
+		if (slide != Vector2.Zero)
+			Separate(a, b, slide * 2f);
+		if (!touching && slide == Vector2.Zero)
+			return;
+
+		// Con varias piezas, separar por una puede dejar otra solapada; y la barrera puede devolver a una contra la otra
+		Vector2 axis = state.Normal;
+		for (int i = 0; i < MaxSeparations; i++)
+		{
+			if (!HullContact.Overlap(Plan(a), da.Yaw, hullA, Plan(b), db.Yaw, hullB, out HullHit left))
+				break;
+			// Encajadas, una pieza empuja hacia un lado y otra hacia el contrario, y no acabaría nunca: por un solo eje sí
+			if (i < FreeSeparations)
+				axis = left.Hit.Normal;
+			float depth = i < FreeSeparations ? left.Hit.Depth : HullContact.Clearance(Plan(a), da.Yaw, hullA, Plan(b), db.Yaw, hullB, axis);
+			Separate(a, b, axis * (depth + SeparationMargin));
+		}
+	}
+
+	// Separa dos naves apart metros (de a hacia b), a medias; entera la otra si una no puede moverse por la barrera
+	private static void Separate(IContactShip a, IContactShip b, Vector2 apart)
+	{
+		bool aBlocked = Blocked(a, -apart);
+		bool bBlocked = Blocked(b, apart);
+		float shareA = aBlocked == bBlocked ? 0.5f : aBlocked ? 0f : 1f;
+		if (shareA > 0f)
+			a.MoveBy(-apart * shareA);
+		if (shareA < 1f)
+			b.MoveBy(apart * (1f - shareA));
+	}
+
+	// El golpe: separación, empujón, pérdidas y el evento
+	private void Respond(IContactShip a, IContactShip b, in ContactHit hit, Vector2 point, ref PairState state, float dt)
+	{
 		ShipContactSettings s = Settings;
 		ShipDynamics da = a.Physics.Dynamics;
 		ShipDynamics db = b.Physics.Dynamics;
-		// Dónde se tocan, antes de separarlas (solo para los efectos: no cambia nada del choque)
-		Vector2 point = ContactPoint.Between(Plan(a), da.Yaw, a.Shape, Plan(b), db.Yaw, b.Shape);
 		GrazeKind facing = ContactResponse.Kind(hit.Normal, da.Forward, db.Forward, s.SideGrazeAngle);
 		ContactResult r = ContactResponse.Resolve(da.Velocity, db.Velocity, hit,
 			Blocked(a, -hit.Normal), Blocked(b, hit.Normal), state.InContact, _time < state.CooldownUntil - 1e-6, s, dt,
@@ -118,7 +214,6 @@ public sealed class ShipContactSolver
 		state.InContact = true;
 		if (r.IsNewImpact)
 			state.CooldownUntil = _time + s.PairCooldown;
-		_pairs[key] = state;
 
 		Apply(a, r.A, s);
 		Apply(b, r.B, s);
@@ -136,24 +231,28 @@ public sealed class ShipContactSolver
 	private bool Detect(IContactShip a, IContactShip b, out ContactHit hit)
 	{
 		hit = default;
-		Vector3 pa = a.Position;
-		Vector3 pb = b.Position;
-		float cull = Settings.CullDistance;
-		float dx = pb.X - pa.X;
-		float dz = pb.Z - pa.Z;
-		if (dx * dx + dz * dz > cull * cull)
+		if (Far(a, b))
 			return false;
 		return ShipContactDetector.Detect(Body(a), Body(b), Settings.MaxHeightDifference, out hit);
 	}
 
-	private static ContactBody Body(IContactShip ship)
+	private bool Far(IContactShip a, IContactShip b)
 	{
-		Vector3 p = ship.Position;
-		Vector3 previous = ship.PreviousPosition;
-		ShipPhysics physics = ship.Physics;
-		float height = physics.HasSurface ? p.Y - physics.Surface.SurfaceY : p.Y;
-		return new ContactBody(new Vector2(p.X, p.Z), new Vector2(previous.X, previous.Z), physics.Dynamics.Yaw, height, ship.Shape);
+		float cull = Settings.CullDistance;
+		return Vector2.DistanceSquared(Plan(a), Plan(b)) > cull * cull;
 	}
+
+	private static ContactBody Body(IContactShip ship) =>
+		new(Plan(ship), PreviousPlan(ship), ship.Physics.Dynamics.Yaw, Height(ship), ship.Shape);
+
+	private static HullBody Body(IContactShip ship, HullShape hull) =>
+		new(Plan(ship), PreviousPlan(ship), ship.Physics.Dynamics.Yaw, Height(ship), hull);
+
+	private static Vector2 PreviousPlan(IContactShip ship) => new(ship.PreviousPosition.X, ship.PreviousPosition.Z);
+
+	// Altura sobre la superficie
+	private static float Height(IContactShip ship) =>
+		ship.Physics.HasSurface ? ship.Position.Y - ship.Physics.Surface.SurfaceY : ship.Position.Y;
 
 	// La nave toca la barrera hacia donde la separación la movería
 	private static bool Blocked(IContactShip ship, Vector2 move)

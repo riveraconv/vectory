@@ -162,6 +162,15 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1,0.01")] public float ShipContactMutualMargin = ShipContactSettings.DefaultMutualMargin;   // golpe mutuo si la aportación menor llega a esta fracción de la mayor
 	[Export(PropertyHint.Range, "0,90,1")] public float ShipContactSideGrazeAngle = ShipContactSettings.DefaultSideGrazeAngle;   // grados entre la normal y la marcha: por encima, roce de lado (frena); si no, por detrás (no frena)
 	[Export] public float ShipContactCooldown = ShipPhysicsDefaults.ImpactCooldown;   // segundos sin contar otro golpe medio o fuerte de la misma pareja
+	[Export(PropertyHint.Range, "0,0.5,0.01")] public float ShipContactTolerance = ShipContactSettings.DefaultContactTolerance;   // s sin tocarse hasta que el roce se da por terminado
+	// Desenganche: una punta trabada en el hueco de otra nave (spec docs/naves-9-colision.md, 6.3)
+	[Export(PropertyHint.Range, "0,1,0.01")] public float UnhookMinAlong = ContactUnhookSettings.DefaultMinAlong;   // parte del empuje a lo largo de la marcha desde la que no es puro costado
+	[Export] public float UnhookMinOffset = ContactUnhookSettings.DefaultMinOffset;     // m de lado entre las dos desde los que cuenta…
+	[Export] public float UnhookFullOffset = ContactUnhookSettings.DefaultFullOffset;   // …y desde los que actúa entero
+	[Export] public float UnhookMaxSpeedDifference = ContactUnhookSettings.DefaultMaxSpeedDifference;   // m/s de diferencia: con más, no están trabadas
+	[Export] public float UnhookDelay = ContactUnhookSettings.DefaultDelay;             // s trabadas hasta que empiezan a resbalar
+	[Export] public float UnhookBlend = ContactUnhookSettings.DefaultBlend;             // s en los que entra
+	[Export] public float UnhookSpeed = ContactUnhookSettings.DefaultSpeed;             // m/s hacia fuera, cada una (0 = sin desenganche)
 
 	// Rebufo de todas las naves (spec docs/rivales-4-personalidades.md, 4.1): los rivales usan estos mismos valores
 	[ExportGroup("Rebufo")]
@@ -1208,6 +1217,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Choque con las otras naves (IContactShip): el jugador es el 0
 	public int Id => 0;
 	public ShipShape Shape => ShipShape.From(ExteriorVisual);
+	public HullShape ContactHull => Physics.UseHull ? ExteriorVisual.CollisionShape : null;
 	public ShipPhysics Physics => _physics;
 	// Node3D ya tiene Position (la local): esta es la del contacto, en el mundo
 	System.Numerics.Vector3 IContactShip.Position => ToNumerics(GlobalPosition);
@@ -2204,7 +2214,18 @@ public partial class Player : CharacterBody3D, IContactShip
 			SideGrazeAngle = Mathf.DegToRad(ShipContactSideGrazeAngle),
 			PairCooldown = ShipContactCooldown,
 			RecoveryDuration = RecoveryDuration,
-			RecoveryControl = RecoveryControl
+			RecoveryControl = RecoveryControl,
+			ContactTolerance = ShipContactTolerance,
+			Unhook = new ContactUnhookSettings
+			{
+				MinAlong = UnhookMinAlong,
+				MinOffset = UnhookMinOffset,
+				FullOffset = UnhookFullOffset,
+				MaxSpeedDifference = UnhookMaxSpeedDifference,
+				Delay = UnhookDelay,
+				Blend = UnhookBlend,
+				Speed = UnhookSpeed
+			}
 		};
 	}
 

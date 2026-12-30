@@ -71,6 +71,7 @@ public sealed class RivalCar : IContactShip
 	// Choque entre naves (IContactShip)
 	public int Id => Entry.Number;
 	public ShipShape Shape { get; }
+	public HullShape ContactHull => _physics.UseHull ? Ship.Visual.CollisionShape : null;
 	public Vector3 PreviousPosition => _previousPosition;
 	public PassableState Passable { get; } = new();
 	public bool CanCollide => _canDrive;
