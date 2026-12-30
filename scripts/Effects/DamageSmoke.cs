@@ -300,13 +300,6 @@ public sealed class DamageSmoke
 		Phase = Range(0f, _s.PhaseMax)
 	};
 
-	// Recolocación (7): fuera las bocanadas de esa nave
-	public void Clear(int shipId)
-	{
-		_puffs.RemoveAll(p => p.ShipId == shipId);
-		ClearAccumulators(shipId);
-	}
-
 	public float Radius(in DamagePuff p)
 	{
 		float u = Math.Clamp(p.Age / p.Life, 0f, 1f);

@@ -285,7 +285,7 @@ public partial class TuningLabPanel : CanvasLayer
 			RivalDriver driver = car.Driver;
 			text.Append($"{car.Entry.Pilot.Nickname,-8}{PilotProfiles.ScreenName(car.Entry.Pilot.Profile),-13}{ShipCatalog.Find(car.Ship.Id)?.Name ?? car.Ship.Id,-7}"
 				+ $"{HullPaints.DisplayName(style, car.Entry.PaintIndex),-30}"
-				+ $"LAP {lap,-4} DMG {car.Damage.Level} {car.Damage.Points,2}P  HIT {car.Contacts,-3} RSP {car.Respawns,-2} "
+				+ $"LAP {lap,-4} DMG {car.Damage.Level} {car.Damage.Points,2}P  HIT {car.Contacts,-3} STK {car.Stuck.Total,-4:0} "
 				+ $"SHIP {car.Rams}/{car.Received}/{car.Mutual}  "
 				+ string.Create(CultureInfo.InvariantCulture,
 					$"STR {driver.StraightMargin * 100f:0.0} CRV {driver.CurveMargin * 100f:0.0} BRK {driver.Traits.Braking:0.00} REA {driver.ReactionTime:0.00}  "

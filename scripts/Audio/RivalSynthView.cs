@@ -93,20 +93,6 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_sourceVelocity = velocity;
 	}
 
-	public void ResetDrive()
-	{
-		if (_mouthSlot >= 0)
-			_mouths.Cancel(_mouthSlot);
-		if (_landingSlot >= 0)
-			_landings.Cancel(_landingSlot);
-		if (_hitSlot >= 0)
-		{
-			_hits.Cancel(_hitSlot);
-			_hits.Cancel(_hitSlot + 1);
-		}
-		_synth?.ResetDrive();
-	}
-
 	// Aterrizaje del rival (sonido-7, 5): lo pide con semilla nueva; suena en cuanto está calculado (Fill). Lejos (a más de
 	// 400 m), ni se pide
 	public void TriggerLanding(LandingSoundLevel level)

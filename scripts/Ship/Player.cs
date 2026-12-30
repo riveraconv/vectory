@@ -144,6 +144,18 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export] public float ImpactCooldown = ShipPhysicsDefaults.ImpactCooldown;         // segundos sin contar otro impacto medio o fuerte en el mismo lado
 	[Export(PropertyHint.Range, "0,20,0.5")] public float BarrierTailAngle = ShipPhysicsDefaults.TailAngle;   // grados del morro hacia fuera del muro desde los que un roce es de cola: aparta la nave sin frenarla
 	[Export(PropertyHint.Range, "0,0.5,0.01")] public float BarrierContactTolerance = ShipPhysicsDefaults.ContactTolerance;   // s sin tocar el muro hasta que el roce se da por terminado
+	[Export(PropertyHint.Range, "0,90,1")] public float FrontStartAngle = ShipPhysicsDefaults.FrontStartAngle;   // grados del morro contra el muro desde los que un golpe empieza a ser de frente
+	[Export(PropertyHint.Range, "0,90,1")] public float FrontFullAngle = ShipPhysicsDefaults.FrontFullAngle;      // ídem desde los que es de frente del todo
+	[Export(PropertyHint.Range, "0,1,0.01")] public float FrontRestitution = ShipPhysicsDefaults.FrontRestitution;   // rebote de frente del todo
+	[Export(PropertyHint.Range, "0,1,0.01")] public float FrontMediumLoss = ShipPhysicsDefaults.FrontMediumLoss;     // velocidad que se pierde de frente del todo, medio
+	[Export(PropertyHint.Range, "0,1,0.01")] public float FrontStrongLoss = ShipPhysicsDefaults.FrontStrongLoss;     // ídem, fuerte
+	[Export(PropertyHint.Range, "0,180,1")] public float WallExitTurn = ShipPhysicsDefaults.WallExitTurn;            // °/s a los que el morro resbala por el muro con gas
+	[Export(PropertyHint.Range, "0,10,0.1")] public float WallExitMinAngle = ShipPhysicsDefaults.WallExitMinAngle;   // con menos grados contra el muro, no actúa
+	[Export(PropertyHint.Range, "0,45,0.5")] public float WallExitEaseAngle = ShipPhysicsDefaults.WallExitEaseAngle; // últimos grados, más despacio
+	[Export] public float WallExitFullSpeed = ShipPhysicsDefaults.WallExitFullSpeed;       // km/h reales hasta los que actúa entera
+	[Export] public float WallExitEndSpeed = ShipPhysicsDefaults.WallExitEndSpeed;         // km/h desde los que no actúa
+	[Export(PropertyHint.Range, "0,45,0.5")] public float WallExitSquareAngle = ShipPhysicsDefaults.WallExitSquareAngle;   // a menos grados de la perpendicular, sale en el sentido de la marcha
+	[Export] public float WallExitEngineMin = ShipPhysicsDefaults.WallExitEngineMin;       // km/h: tope mínimo del motor contra el muro, para que pueda girar
 	// Choques entre naves (spec docs/rivales-3-contacto.md): umbrales, restituciones, roce y pérdidas son los de arriba
 	[Export] public float ShipContactMaxHeight = ShipContactSettings.DefaultMaxHeightDifference;   // m de diferencia de altura sobre la pista desde los que no chocan
 	[Export] public float ShipContactCullDistance = ShipContactSettings.DefaultCullDistance;       // m entre naves desde los que no se miran
@@ -160,10 +172,6 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1,0.01")] public float SlipstreamDragCut = SlipstreamSettings.DefaultDragCut;      // Drag × (1 − esto × r)
 	[Export] public float SlipstreamRiseTime = SlipstreamSettings.DefaultRiseTime;          // s de 0 a 1
 	[Export] public float SlipstreamFallTime = SlipstreamSettings.DefaultFallTime;          // s de 1 a 0
-
-	[ExportGroup("Recolocación")]
-	[Export(PropertyHint.Range, "0,1,0.01")] public float RespawnBlinkOpacity = RespawnBlink.DefaultOpacity;   // la nave atravesable tras recolocarla baja a esta opacidad
-	[Export] public float RespawnBlinkFrequency = RespawnBlink.DefaultFrequency;                              // Hz del parpadeo
 
 	[ExportGroup("Sacudida de cámara")]
 	[Export] public float MediumShakeAmplitude = 0.06f;   // m (cámara exterior)
@@ -1214,8 +1222,6 @@ public partial class Player : CharacterBody3D, IContactShip
 	public Slipstream Slipstream { get; } = new();
 	private float _airLineTime;
 	public bool CanCollide => _race != null && _race.CanDrive;
-	private float _blinkTime;
-	private float _hullOpacity = 1f;
 
 	// Separación de otra nave: la barrera otra vez, sin que pase tiempo
 	public void MoveBy(NVec2 delta)
@@ -1255,7 +1261,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Velocidad real actual en m/s (la usa el HUD)
 	public float Speed => Dynamics.RealSpeed;
 
-	// Contacto con la barrera en el último paso de física (lo leen Main para el destello y la recolocación)
+	// Contacto con la barrera en el último paso de física (lo lee Main para el destello)
 	public BarrierTouch LastBarrierTouch => _physics.LastBarrierTouch;
 
 	// Velocidad máxima con un boost desde la punta (m/s): tope de la barra de velocidad del HUD
@@ -1347,9 +1353,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	// La nave que se ve en el mundo, con su inclinación y su cabeceo (de ahí nacen las chispas del derrape)
 	public Transform3D HullTransform => _ship.DrawnTransform;
 	public Spaceship Hull => _ship;
-	// Sus bocas de sustentación (con F10, otras) y las veces que se ha recolocado, para su vapor
+	// Sus bocas de sustentación (con F10, otras), para su vapor
 	public LiftState Lift => _lift;
-	public int Respawns { get; private set; }
 
 	// Distancia sobre el eje de la pista desde la meta (m), la de la superficie bajo la nave
 	public float TrackDistance => _physics.HasSurface ? _physics.Surface.Frame.Distance : 0f;
@@ -1579,29 +1584,6 @@ public partial class Player : CharacterBody3D, IContactShip
 		_chaseCam.Snap(GlobalPosition, Dynamics.Yaw, SpeedFactor(), CameraSettings(), SurfaceUp());
 	}
 
-	// Recolocación automática (atasco o fuera de pista): al instante en la posición dada, parada,
-	// mirando según yaw, en el suelo y alineada con la superficie (si estaba en el aire, se cancela el vuelo).
-	// El boost no cambia; se cancela la corrección de un impacto fuerte.
-	public void Respawn(Vector3 position, float yaw)
-	{
-		GlobalPosition = position;
-		_physics.Respawn(ToNumerics(GlobalPosition), yaw);
-		PreviousPosition = ToNumerics(GlobalPosition);
-		Passable.Respawned();
-		Respawns++;
-		Slipstream.Reset();
-		_bank.Reset();
-		_ship.ResetThrusters();
-		_ship.ResetTrails();
-		_engineSound?.ResetDrive();
-		_gasBrake.Reset();
-		_gasKick.Reset();
-		_afterfire.Reset();
-		ResetCameraEffects();
-		SettleOnSurface();
-		_chaseCam.Snap(GlobalPosition, Dynamics.Yaw, SpeedFactor(), CameraSettings(), SurfaceUp());
-	}
-
 	// Las bocas del casco actual, con su propio azar
 	private LiftState BuildLift() => new(_ship.LiftMouths, new System.Random(IdleMotion.SeedFor(Id, 1)));
 
@@ -1698,7 +1680,6 @@ public partial class Player : CharacterBody3D, IContactShip
 			ScreenGlow = CockpitScreenGlowIntensity
 		}, dt);
 		UpdateHullEffects(dt);
-		UpdateRespawnBlink(dt);
 		UpdateGasBrake(dt);
 
 		if (_shipFlicker == null)
@@ -1712,27 +1693,6 @@ public partial class Player : CharacterBody3D, IContactShip
 		if (_cockpitFlicker.Update(dt))
 			_cockpit.ShowEdgeFlicker(_cockpitFlicker);
 	}
-
-	// Atravesable tras recolocarla: el casco parpadea (en cabina no se ve). Con la pausa no avanza.
-	private void UpdateRespawnBlink(float dt)
-	{
-		float opacity = 1f;
-		if (Passable.FromRespawn)
-		{
-			_blinkTime += dt;
-			opacity = new RespawnBlink(RespawnBlinkOpacity, RespawnBlinkFrequency).At(_blinkTime);
-		}
-		else
-		{
-			_blinkTime = 0f;
-		}
-		if (opacity == _hullOpacity)
-			return;
-		_hullOpacity = opacity;
-		_ship.SetHullOpacity(opacity);
-	}
-
-	public RespawnBlink BuildRespawnBlink() => new(RespawnBlinkOpacity, RespawnBlinkFrequency);
 
 	public AirLineSettings BuildAirLineSettings()
 	{
@@ -2026,7 +1986,6 @@ public partial class Player : CharacterBody3D, IContactShip
 		{
 			Altitude = Physics.HasSurface ? Physics.Surface.Height - Circuit.Track.ShipHover : 0f,
 			OnGrid = _race != null && _race.State == RaceState.PreStart,
-			Passable = Passable.FromRespawn,
 			TimeTrial = _race != null && _race.IsFlyingStart,
 			HeadlightsOut = 1f - Headlights.On,
 			HighBeam = Headlights.High,
@@ -2125,6 +2084,7 @@ public partial class Player : CharacterBody3D, IContactShip
 				MaxBank = Mathf.DegToRad(ShipPhysicsDefaults.BankMax)
 			},
 			Collision = BuildCollisionSettings(),
+			WallExit = BuildWallExitSettings(),
 			Vertical = new VerticalSettings
 			{
 				Gravity = Gravity,
@@ -2201,7 +2161,27 @@ public partial class Player : CharacterBody3D, IContactShip
 			StrongSpeedLoss = StrongSpeedLoss,
 			ImpactCooldown = ImpactCooldown,
 			TailAngle = Mathf.DegToRad(BarrierTailAngle),
-			ContactTolerance = BarrierContactTolerance
+			ContactTolerance = BarrierContactTolerance,
+			FrontStart = Mathf.DegToRad(FrontStartAngle),
+			FrontFull = Mathf.DegToRad(FrontFullAngle),
+			FrontRestitution = FrontRestitution,
+			FrontMediumLoss = FrontMediumLoss,
+			FrontStrongLoss = FrontStrongLoss
+		};
+	}
+
+	private WallExitSettings BuildWallExitSettings()
+	{
+		return new WallExitSettings
+		{
+			TurnRate = Mathf.DegToRad(WallExitTurn),
+			MinAngle = Mathf.DegToRad(WallExitMinAngle),
+			EaseAngle = Mathf.DegToRad(WallExitEaseAngle),
+			FullSpeed = WallExitFullSpeed / KmhPerMs,
+			EndSpeed = WallExitEndSpeed / KmhPerMs,
+			SquareAngle = Mathf.DegToRad(WallExitSquareAngle),
+			EngineAngle = Mathf.DegToRad(FrontStartAngle),
+			EngineMinSpeed = WallExitEngineMin / KmhPerMs
 		};
 	}
 
@@ -2309,7 +2289,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_sonicConeView?.SetSource(_sonicCone.Amount, _boostCamera.Amount, _sonicCone.Flow, View);
 	}
 
-	// Recolocación y colocación: todos los efectos a su valor base al momento
+	// Colocación: todos los efectos a su valor base al momento
 	private void ResetCameraEffects()
 	{
 		_cockpitBank.Reset();

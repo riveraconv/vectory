@@ -235,17 +235,4 @@ public class ShipLightsDamageTests
                 Assert.Equal(1f, state.Damage.Factor(i));
     }
 
-    // ---------- Atravesable (11) ----------
-
-    [Fact]
-    public void Passable_TurnsOffTrackLightsHullBrakeAndHeadlights()
-    {
-        var state = new ShipLightState(Lights("vector"), S, 1, new Random(1));
-        state.Update(Dt, new ShipLightInput { Speed = 50f, TopSpeed = 100f, Passable = true });
-        Assert.Equal(0f, state.TrackLeft);
-        Assert.Equal(0f, state.TrackRear);
-        Assert.Equal(0f, state.HullBrakeEnergy);
-        Assert.Equal(0f, state.HeadlightFactor);
-        Assert.True(state.Intensity(0) > 0f);   // las piezas siguen (las oculta el parpadeo del casco)
-    }
 }

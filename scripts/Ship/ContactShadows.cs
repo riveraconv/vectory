@@ -65,7 +65,7 @@ public partial class ContactShadows : Node3D
 		float opacity = 0f;
 		float h = surface.Height - Track.ShipHover;
 		if (shape != null && UseShape(slot, shape, ship))
-			opacity = rules.OpacityAt(h, _night) * ship.HullOpacity;
+			opacity = rules.OpacityAt(h, _night);
 		bool shown = opacity > 0.002f;
 		if (slot.Node.Visible != shown)
 			slot.Node.Visible = shown;

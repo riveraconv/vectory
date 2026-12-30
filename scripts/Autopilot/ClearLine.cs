@@ -133,7 +133,7 @@ public struct ClearLineSettings
 // naves) y se aparta poco a poco, con la velocidad de la línea desplazada; sin hueco, la sigue a 0,5 s igualando su
 // velocidad. Cuando la ha pasado y ese lado está libre, vuelve a la trazada. Sin defender, cerrar ni errores (spec 4).
 // El pasillo va de su carril (la trazada con su desplazamiento) a la trazada: así también mira hacia donde vuelve. Y el
-// desplazamiento empieza donde está la nave (en la salida, su columna de la parrilla; tras recolocarla, el centro): llega
+// desplazamiento empieza donde está la nave (en la salida, su columna de la parrilla): llega
 // a la trazada a MaxLateralSpeed y solo con ese lado libre, como al volver de pasar, sin cerrarse en diagonal sobre otra.
 // Lógica pura: no depende de Godot.
 public sealed partial class ClearLine
@@ -187,7 +187,7 @@ public sealed partial class ClearLine
 		_tableTop = table.Speeds[table.Speeds.Count - 1] - 0.01f;
 	}
 
-	// Sin nadie (al recolocar o al terminar): vuelve a la trazada al momento
+	// Sin nadie (al terminar): vuelve a la trazada al momento
 	public void Reset()
 	{
 		_placed = false;
@@ -198,6 +198,7 @@ public sealed partial class ClearLine
 		SpeedCap = float.PositiveInfinity;
 		Blocker = -1;
 		EndDuel();
+		EndAround();
 	}
 
 	public void Update(in TrafficShip self, IReadOnlyList<TrafficShip> others, float dt) => Update(self, others, dt, default);
@@ -213,7 +214,7 @@ public sealed partial class ClearLine
 		SpeedCap = float.PositiveInfinity;
 
 		// El desplazamiento se mide en el punto al que apunta el piloto: lo que se aparta de la trazada allí. La primera
-		// vez (en la parrilla, o recolocada) y después de quedarse en su carril, parte de donde está de verdad.
+		// vez (en la parrilla) y después de quedarse en su carril, parte de donde está de verdad.
 		float aimLine = _line.LateralAt(self.Distance + AutopilotDriver.Lookahead(speed));
 		float deviation = self.Lateral - aimLine;
 		if (!_placed || _holding)
@@ -226,6 +227,10 @@ public sealed partial class ClearLine
 		bool hold = false;
 		int blocker = FindBlocker(self, others);
 		Blocker = blocker >= 0 ? others[blocker].Id : -1;
+
+		// Parado detrás de otra parada: la rodea, sin nada de lo demás
+		if (UpdateAround(self, others, blocker, aimLine, dt))
+			return;
 
 		bool duel = Duel.HasValue && ahead.Valid;
 		bool defending = false;
@@ -427,7 +432,7 @@ public sealed partial class ClearLine
 
 	// Al apartarse, todavía en el carril de la de delante: la de seguirla, pero nunca menos de PassMinSpeed. Detrás de una
 	// nave parada, seguirla deja la velocidad en 0, y parada no puede girar para apartarse: se quedaba ahí para siempre. Con
-	// el mínimo sale; si llega a tocarla, es un roce por detrás (no frena) y, tocándola, el atasco la recoloca. En carrera
+	// el mínimo sale; si llega a tocarla, es un roce por detrás (no frena). En carrera
 	// normal nunca se va tan despacio, así que no cambia nada.
 	private float PassCap(in TrafficShip self, in TrafficShip b) => MathF.Max(FollowCap(self, b), Settings.PassMinSpeed);
 

@@ -209,25 +209,6 @@ public class DamageFireTests
     }
 
     [Fact]
-    public void Respawn_clears_puffs_and_embers_of_that_ship_only()
-    {
-        var smoke = new DamageSmoke(S, new Random(1));
-        var embers = Embers();
-        for (int i = 0; i < 60; i++)
-            foreach (int ship in new[] { 0, 5 })
-            {
-                smoke.Emit(ship, 3, Foci, Pose, Velocity, 1f, 1f / 60f);
-                embers.Emit(ship, 3, Foci, Pose, Velocity, 1f, 1f / 60f);
-            }
-        smoke.Clear(0);
-        embers.Clear(0);
-        Assert.True(smoke.Count > 0);
-        Assert.True(embers.Count > 0);
-        Assert.All(Enumerable.Range(0, smoke.Count), i => Assert.Equal(5, smoke[i].ShipId));
-        Assert.All(Enumerable.Range(0, embers.Count), i => Assert.Equal(5, embers[i].ShipId));
-    }
-
-    [Fact]
     public void Ember_color_fades_and_its_tail_is_relative_to_your_ship()
     {
         var embers = Embers();

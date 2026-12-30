@@ -276,9 +276,6 @@ public sealed class DriftMarkTrail
 		Push(new DriftMarkSample(left, right, time, d, _stroke));
 	}
 
-	// Corta el trazo (recolocación): lo que ya hay se queda
-	public void Cut() => _open = false;
-
 	public void Clear()
 	{
 		Count = 0;
@@ -342,12 +339,6 @@ public sealed class DriftMarks
 			_trails[shipId] = trail = new DriftMarkTrail(_s);
 		}
 		trail.Update(state.Active, state.D, left, right, Now);
-	}
-
-	public void Cut(int shipId)
-	{
-		if (_trails.TryGetValue(shipId, out DriftMarkTrail trail))
-			trail.Cut();
 	}
 
 	public void Clear()

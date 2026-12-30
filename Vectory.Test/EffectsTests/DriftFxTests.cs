@@ -115,19 +115,6 @@ public class DriftFxTests
         Assert.Equal(0, trail.Count);
     }
 
-    [Fact]
-    public void Recolocation_CutsTheStroke_AndKeepsTheMarks()
-    {
-        var marks = new DriftMarks(S);
-        var on = new DriftState(true, 1f, BarrierSide.Left);
-        marks.Update(1, on, new Vector3(-2f, 0f, 0f), new Vector3(2f, 0f, 0f));
-        marks.Cut(1);
-        marks.Update(1, on, new Vector3(-2f, 0f, -0.1f), new Vector3(2f, 0f, -0.1f));
-        DriftMarkTrail trail = Assert.Single(marks.Trails);
-        Assert.Equal(2, trail.Count);
-        Assert.NotEqual(trail[0].Stroke, trail[1].Stroke);
-    }
-
     // ---------- Dónde roza ----------
 
     [Fact]

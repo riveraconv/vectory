@@ -69,19 +69,6 @@ public class TunnelSoundTests
     }
 
     [Fact]
-    public void Hearing_ARespawnIsNotACrossing()
-    {
-        var hearing = new TunnelHearing(OneTunnel, 1);
-
-        Assert.Equal(TunnelCrossing.None, hearing.Update(0, 299f, true, out _));   // el primero nunca cuenta
-        Assert.Equal(TunnelCrossing.Entered, hearing.Update(0, 301f, true, out _));
-        hearing.Update(0, 590f, true, out _);
-        hearing.Respawned(0);
-        Assert.Equal(TunnelCrossing.None, hearing.Update(0, 605f, true, out float inside));
-        Assert.Equal(0f, inside);
-    }
-
-    [Fact]
     public void Hearing_WithoutGroundKeepsTheLastInside()
     {
         var hearing = new TunnelHearing(OneTunnel, 1);

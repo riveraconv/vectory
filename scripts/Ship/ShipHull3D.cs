@@ -1145,16 +1145,6 @@ void fragment() {
 		}
 	}
 
-	// Opacidad de todo el casco (1 = normal), para el parpadeo de la nave atravesable tras recolocarla (spec
-	// docs/rivales-3-contacto.md, 5.2): la transparencia de cada malla, sin tocar sus materiales
-	public void SetOpacity(float opacity)
-	{
-		float transparency = Mathf.Clamp(1f - opacity, 0f, 1f);
-		_hullLights?.SetOpacity(opacity);
-		foreach (MeshInstance3D mesh in _pieces.Values)
-			mesh.Transparency = transparency;
-	}
-
 	// Cada frame: anticolisión (time: el de la nave, que la pausa congela)
 	public void UpdateEffects(float time)
 	{

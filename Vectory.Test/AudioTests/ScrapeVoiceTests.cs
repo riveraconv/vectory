@@ -202,9 +202,6 @@ public class ScrapeVoiceTests
         Assert.Equal(ScrapeAction.None, gate.Scrape(0, ScrapeSoundKind.None, 0.3));
         Assert.Equal(ScrapeAction.Stop, gate.Scrape(0, ScrapeSoundKind.None, 0.35));
         Assert.Equal(ScrapeAction.Start, gate.Scrape(0, ScrapeSoundKind.Rear, 0.5));
-        gate.ResetShip(0);
-        Assert.Equal(ScrapeSoundKind.None, gate.ScrapeKind(0));
-        Assert.Equal(ScrapeAction.Start, gate.Scrape(0, ScrapeSoundKind.Rear, 0.6));
     }
 
     // Tu nave: el roce suena en la mezcla de fuera, se calla al recolocar y con F10, y sin roces la salida no cambia

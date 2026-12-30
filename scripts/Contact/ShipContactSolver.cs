@@ -30,8 +30,8 @@ public readonly record struct ShipContactEvent(int A, int B, ImpactLevel Level, 
 
 // Paso de contactos entre naves (spec docs/rivales-3-contacto.md, 3.2): después de mover todas (barrera incluida), recorre
 // las parejas por orden de id, descarta las lejanas, detecta, separa, aplica el golpe y vuelve a pasar la barrera de las
-// que ha movido. Lleva la espera de cada pareja y si estaba en contacto (el roce es continuo). Las atravesables no chocan,
-// pero su solape cuenta para que lo sigan siendo. El daño, la sacudida y la consola los pone quien lo usa, con Events.
+// que ha movido. Lleva la espera de cada pareja y si estaba en contacto (el roce es continuo). Las atravesables no chocan.
+// El daño, la sacudida y la consola los pone quien lo usa, con Events.
 // Lógica pura: no depende de Godot.
 public sealed class ShipContactSolver
 {
@@ -44,7 +44,6 @@ public sealed class ShipContactSolver
 	private readonly Dictionary<long, PairState> _pairs = new();
 	private readonly List<ShipContactEvent> _events = new();
 	private readonly HashSet<int> _touching = new();
-	private readonly HashSet<int> _overlapping = new();
 	private IContactShip[] _order = Array.Empty<IContactShip>();
 	private static readonly Comparison<IContactShip> ById = (x, y) => x.Id.CompareTo(y.Id);
 	private double _time;
@@ -64,7 +63,6 @@ public sealed class ShipContactSolver
 	{
 		_events.Clear();
 		_touching.Clear();
-		_overlapping.Clear();
 
 		_time += dt;
 
@@ -82,9 +80,6 @@ public sealed class ShipContactSolver
 					SolvePair(_order[i], _order[j], dt);
 			}
 		}
-
-		foreach (IContactShip ship in _order)
-			ship.Passable.Update(dt, _overlapping.Contains(ship.Id));
 	}
 
 	private void SolvePair(IContactShip a, IContactShip b, float dt)
@@ -101,10 +96,8 @@ public sealed class ShipContactSolver
 			return;
 		}
 
-		if (a.Passable.IsPassable || b.Passable.IsPassable)
+		if (a.Passable.Finished || b.Passable.Finished)
 		{
-			_overlapping.Add(a.Id);
-			_overlapping.Add(b.Id);
 			state.InContact = false;
 			_pairs[key] = state;
 			return;

@@ -51,10 +51,6 @@ public partial class RivalShip : Node3D
 	private float _kerbAmplitude;
 	private float _kerbTime;   // reloj de la vibración del piano: avanza con los pasos de física
 	private int _damageLevel;
-	private int _respawns;
-	private RespawnBlink _blink;
-	private float _blinkTime;
-	private float _hullOpacity = 1f;
 	private RivalSynthView _sound;
 	private int _boostEndsHeard;   // finales del impulso que ya han dado su cola (sonido-6)
 
@@ -127,9 +123,8 @@ public partial class RivalShip : Node3D
 	public Spaceship ShipView => _ship;
 
 	// Antes de añadirlo al árbol
-	public void Setup(RivalCar car, RaceSession race, RaceShipList raceShips, RivalLook look, float flickerOpacity, RespawnBlink blink)
+	public void Setup(RivalCar car, RaceSession race, RaceShipList raceShips, RivalLook look, float flickerOpacity)
 	{
-		_blink = blink;
 		_car = car;
 		_race = race;
 		_raceShips = raceShips;
@@ -191,74 +186,57 @@ public partial class RivalShip : Node3D
 	// Pinta el paso que acaba de dar su RivalCar (lo mueve RivalField, con los contactos entre naves)
 	public override void _PhysicsProcess(double delta)
 	{
-		if (_car.Respawns != _respawns)
+		ShipDynamics d = _car.Dynamics;
+		float top = _car.Ship.Technical.MaxSpeed * _car.Damage.TopSpeedFactor;
+		float speedRatio = top > 0f ? d.RealSpeed / top : 0f;
+		_bank.Update(d.Steer, speedRatio, d.Drifting, _look.Bank, (float)delta);
+		_kerbTime += (float)delta;
+		ShipPhysics physics = _car.Physics;
+		if (physics.HasSurface)
 		{
-			_respawns = _car.Respawns;
-			_bank.Reset();
-			_ship.ResetThrusters();
-			_ship.ResetTrails();
-			_cone.ResetState();
-			_idle.Reset();
-			_lift.Reset();
-			_ride.Reset();
-			SettleOnSurface();
-			_sound.ResetDrive();
+			_attitude.Update(physics.Vertical.Grounded, physics.Vertical.Landed, physics.Surface.Frame.Normal, d.Yaw,
+				physics.Vertical.VerticalSpeed, d.RealSpeed, _look.Attitude, (float)delta);
 		}
-		else
+		ShipInput input = _car.LastInput;
+		_ride.Update(RideInput.From(physics, RideInput.OrderOf(input), top, _car.Position.Y, _car.Ship.Visual.CollisionHalfWidth,
+			Circuit.Track.ShipHover, Listener?.Gravity ?? ShipPhysicsDefaults.Gravity),
+			Listener != null ? Listener.BuildRideSettings() : RideSettings.Default, (float)delta);
+		ApplyTransform();
+		_ship.FeedThrusters(new ThrusterInput
 		{
-			ShipDynamics d = _car.Dynamics;
-			float top = _car.Ship.Technical.MaxSpeed * _car.Damage.TopSpeedFactor;
-			float speedRatio = top > 0f ? d.RealSpeed / top : 0f;
-			_bank.Update(d.Steer, speedRatio, d.Drifting, _look.Bank, (float)delta);
-			_kerbTime += (float)delta;
-			ShipPhysics physics = _car.Physics;
-			if (physics.HasSurface)
-			{
-				_attitude.Update(physics.Vertical.Grounded, physics.Vertical.Landed, physics.Surface.Frame.Normal, d.Yaw,
-					physics.Vertical.VerticalSpeed, d.RealSpeed, _look.Attitude, (float)delta);
-			}
-			ShipInput input = _car.LastInput;
-			_ride.Update(RideInput.From(physics, RideInput.OrderOf(input), top, _car.Position.Y, _car.Ship.Visual.CollisionHalfWidth,
-				Circuit.Track.ShipHover, Listener?.Gravity ?? ShipPhysicsDefaults.Gravity),
-				Listener != null ? Listener.BuildRideSettings() : RideSettings.Default, (float)delta);
-			ApplyTransform();
-			_ship.FeedThrusters(new ThrusterInput
-			{
-				Accelerate = input.Accelerate,
-				Brake = input.Brake,
-				Steer = ThrusterInput.SteerOf(input),
-				Drifting = d.Drifting,
-				SlipAngle = d.SlipAngle,
-				Boosting = _car.Boost.IsImpulseActive,
-				Speed = d.RealSpeed,
-				TopSpeed = _car.Ship.Technical.MaxSpeed,
-				DamageLevel = _damageLevel
-			});
-			Headlights.Update((float)delta);
-			_ship.FeedLightContext(new ShipLightContext
-			{
-				Altitude = physics.HasSurface ? physics.Surface.Height - Circuit.Track.ShipHover : 0f,
-				OnGrid = _car.Phase == RivalPhase.PreStart,
-				Passable = _car.Passable.FromRespawn,
-				HeadlightsOut = 1f - Headlights.On,
-				Day = !Headlights.Night
-			});
-			_ship.FeedTrails((float)delta, new WingTrailMotion { Velocity = d.Velocity, Drifting = d.Drifting, SlipAngle = d.SlipAngle });
-			_cone.Feed(d.RealSpeed, _car.Ship.Technical.MaxSpeed, _car.Boost.IsImpulseActive, (float)delta);
-			float baseTop = _car.Ship.Technical.MaxSpeed;
-			_sound.SetSource(baseTop > 0f ? d.RealSpeed / baseTop : 0f, baseTop * KmhPerMs, input.Accelerate, input.Brake,
-				_car.Boost.IsImpulseActive, new NVec3(d.Velocity.X, physics.Vertical.VerticalSpeed, d.Velocity.Y), Listener != null && Listener.View == CameraView.Cockpit);
-			// Cola del boost (spec docs/sonido-6-cola-boost.md, 5): corta si lo canceló frenando; entera si acabó solo o en la meta
-			if (_car.Boost.ImpulseEnds != _boostEndsHeard)
-			{
-				_boostEndsHeard = _car.Boost.ImpulseEnds;
-				_sound.TriggerBoostTail(_car.Boost.LastImpulseEnd != BoostEnd.Braked);
-			}
-			// Aterrizaje (spec docs/sonido-7-aterrizaje.md, 5): con el nivel de su caída y los umbrales y el mínimo de tu nave
-			if (physics.Vertical.Landed && Listener != null)
-				_sound.TriggerLanding(LandingSound.Level(physics.Vertical.LandingSpeed, Listener.SoundRecipe.LandingMinSpeed,
-					Listener.LandingThresholds));
+			Accelerate = input.Accelerate,
+			Brake = input.Brake,
+			Steer = ThrusterInput.SteerOf(input),
+			Drifting = d.Drifting,
+			SlipAngle = d.SlipAngle,
+			Boosting = _car.Boost.IsImpulseActive,
+			Speed = d.RealSpeed,
+			TopSpeed = _car.Ship.Technical.MaxSpeed,
+			DamageLevel = _damageLevel
+		});
+		Headlights.Update((float)delta);
+		_ship.FeedLightContext(new ShipLightContext
+		{
+			Altitude = physics.HasSurface ? physics.Surface.Height - Circuit.Track.ShipHover : 0f,
+			OnGrid = _car.Phase == RivalPhase.PreStart,
+			HeadlightsOut = 1f - Headlights.On,
+			Day = !Headlights.Night
+		});
+		_ship.FeedTrails((float)delta, new WingTrailMotion { Velocity = d.Velocity, Drifting = d.Drifting, SlipAngle = d.SlipAngle });
+		_cone.Feed(d.RealSpeed, _car.Ship.Technical.MaxSpeed, _car.Boost.IsImpulseActive, (float)delta);
+		float baseTop = _car.Ship.Technical.MaxSpeed;
+		_sound.SetSource(baseTop > 0f ? d.RealSpeed / baseTop : 0f, baseTop * KmhPerMs, input.Accelerate, input.Brake,
+			_car.Boost.IsImpulseActive, new NVec3(d.Velocity.X, physics.Vertical.VerticalSpeed, d.Velocity.Y), Listener != null && Listener.View == CameraView.Cockpit);
+		// Cola del boost (spec docs/sonido-6-cola-boost.md, 5): corta si lo canceló frenando; entera si acabó solo o en la meta
+		if (_car.Boost.ImpulseEnds != _boostEndsHeard)
+		{
+			_boostEndsHeard = _car.Boost.ImpulseEnds;
+			_sound.TriggerBoostTail(_car.Boost.LastImpulseEnd != BoostEnd.Braked);
 		}
+		// Aterrizaje (spec docs/sonido-7-aterrizaje.md, 5): con el nivel de su caída y los umbrales y el mínimo de tu nave
+		if (physics.Vertical.Landed && Listener != null)
+			_sound.TriggerLanding(LandingSound.Level(physics.Vertical.LandingSpeed, Listener.SoundRecipe.LandingMinSpeed,
+				Listener.LandingThresholds));
 		Publish();
 	}
 
@@ -280,23 +258,6 @@ public partial class RivalShip : Node3D
 			_ship.ShowEdgeFlicker(_flicker, _flickerOpacity);
 
 		UpdateLineStateDebug();
-
-		// Atravesable tras recolocarla: el casco parpadea
-		float opacity = 1f;
-		if (_car.Passable.FromRespawn)
-		{
-			_blinkTime += dt;
-			opacity = _blink.At(_blinkTime);
-		}
-		else
-		{
-			_blinkTime = 0f;
-		}
-		if (opacity != _hullOpacity)
-		{
-			_hullOpacity = opacity;
-			_ship.SetHullOpacity(opacity);
-		}
 	}
 
 	// Texto del estado (CLEAR, PASS L, PASS R, FOLLOW) y pasillo de la trazada, desplazada, hasta la distancia de mirada
@@ -394,7 +355,7 @@ public partial class RivalShip : Node3D
 		_ship.ShowEdgeFlicker(_flicker, _flickerOpacity);
 	}
 
-	// En el suelo y con la orientación de la superficie al momento (al colocarla y al recolocarla)
+	// En el suelo y con la orientación de la superficie al momento (al colocarla)
 	private void SettleOnSurface()
 	{
 		ShipPhysics physics = _car.Physics;

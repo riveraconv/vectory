@@ -246,21 +246,6 @@ public class DamageSmokeTests
     }
 
     [Fact]
-    public void Respawn_clears_only_that_ship()
-    {
-        var smoke = Smoke();
-        for (int i = 0; i < 60; i++)
-        {
-            smoke.Emit(0, 3, Foci, Pose, Forward(300f), 1f, 1f / 60f);
-            smoke.Emit(5, 3, Foci, Pose, Forward(300f), 1f, 1f / 60f);
-        }
-        smoke.Clear(0);
-        Assert.True(smoke.Count > 0);
-        for (int i = 0; i < smoke.Count; i++)
-            Assert.Equal(5, smoke[i].ShipId);
-    }
-
-    [Fact]
     public void Smoke_focus_is_the_manifest_empty_of_each_hull()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

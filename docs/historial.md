@@ -2030,6 +2030,21 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - Límite conocido: la inclinación del casco no cuenta, así que muy inclinado el dibujo se separa un poco del contorno.
 - **Trampa de las pruebas**: con `APPDATA` en una carpeta vacía el juego compila otra vez los shaders y va a tirones; para medir, copiar antes `shader_cache` y `vulkan`.
 
+## Colisión al casco: etapa 2, de frente y sin recolocación (0.51.1)
+
+(spec `docs/naves-9-colision.md` 4 y 5, rama `feature/hull-collision`): hecha y validada por el usuario jugando. De frente, la nave se queda en el muro; con gas sale sola. Ya no hay recolocación. Quedan entre naves (etapa 3) y el cierre (4).
+
+- El golpe de frente y la salida (`WallExit`) actúan también con `HULL` apagado: ese interruptor solo cambia la forma. La salida y el tope del motor usan el contacto con su tolerancia de 0,1 s.
+- **Se aparta de la spec**:
+  - Al librarse del muro, BLADE sale a 69 km/h y HAMMER a 64 (VECTOR, 54); la spec pide 60. Los valores no se tocan y la prueba 11 admite 70. El usuario lo sabía al validar.
+  - De frente, el roce tampoco endereza el morro (`GrazeStraighten` × 1 − `Front`), también en un primer toque lento. Sin esto, tras el golpe la nave rebotaba unos centímetros, volvía a tocar y el morro saltaba unos 23° ya casi parada. Por eso la salida tarda algo más: 1,15 s VECTOR, 1,47 BLADE, 1,25 HAMMER.
+- **Añadido, pedido por el usuario: rodear a una nave parada** (`ClearLine.Around.cs`). Un rival detrás de una parada la seguía a 0, y parado no puede girar; con varios juntos nadie arrancaba, y dos de los tres casos los tapaba la recolocación. Ahora, tras 1 s a menos de 18 km/h detrás de otra igual de lenta, va despacio (14 a 36 km/h) por el carril con más sitio, sin errores de conducción mientras tanto. Con el límite en 3 m/s, dos rivales empujándose a paso de tortuga se quedaban fuera de la regla.
+- Girando contra el muro a más de 35°, el tope del motor frena mucho la nave (antes seguía a unos 286 km/h): es lo que dice 4.2.
+- `RSP` de F9 es ahora `STK`. En el simulador, una tanda con más de 3 s seguidos de atasco no vale.
+- Los `Reset` de sonido y efectos que usa también la colocación en la salida se quedan. `RivalEngineSynth.ResetDrive` solo lo usan ya las pruebas.
+- **Medido** (simulado, `circuit_01`): 8 carreras normales, entre naves 8 golpes medios y 0 fuertes, contra el muro 19 y 3, nadie atascado y la regla de rodear no actúa. 24 carreras con una nave parada: acaban los 7 rivales en todas (antes, en 3 de 8 no acababa ninguno). `BalanceRunner`, idéntico. En el juego, con tu nave parada en la parrilla, los 7 pasan sin atascos.
+- **Límites conocidos**: en una de esas 24, un rival fue 5,75 s pegado a la parada, empujándola a unos 7 km/h (la spec pide 3 s), y salió solo. En la parrilla, un rival apartó unos 10 m a la nave parada. Rendimiento sin medir.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

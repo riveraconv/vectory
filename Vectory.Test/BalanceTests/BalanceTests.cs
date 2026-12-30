@@ -198,14 +198,14 @@ public class BalanceTests
     [Theory]
     [InlineData("test_oval")]
     [InlineData("circuit_01")]
-    public void All_ships_complete_the_stint_without_respawns(string circuitId)
+    public void All_ships_complete_the_stint_without_getting_stuck(string circuitId)
     {
         BalanceCircuit circuit = Circuit(circuitId);
         foreach (string ship in Ships)
         {
             StintResult result = StintRunner.Run(circuit, Ship(ship), StintOptions.Default);
             Assert.True(result.Finished, ship);
-            Assert.Equal(0, result.Respawns);
+            Assert.Equal(0f, result.LongestStuck);
             Assert.True(result.IsValid);
             Assert.True(result.FlyingLap > 0.0);
             Assert.Equal(circuit.CheckpointIndices.Count + 1, result.Sectors.Count);
@@ -269,14 +269,14 @@ public class BalanceTests
 
     // --- Reglas ---
 
-    private static StintResult Stint(string ship, double lap, double[] sectors, string circuit = "c", bool test = false, int respawns = 0) => new()
+    private static StintResult Stint(string ship, double lap, double[] sectors, string circuit = "c", bool test = false, float stuck = 0f) => new()
     {
         CircuitId = circuit,
         CircuitName = circuit,
         CircuitIsTest = test,
         ShipId = ship,
         Finished = true,
-        Respawns = respawns,
+        LongestStuck = stuck,
         FlyingLap = lap,
         Sectors = sectors
     };
@@ -336,7 +336,7 @@ public class BalanceTests
     public void A_stint_with_a_respawn_is_not_valid_and_fails_the_rules()
     {
         List<StintResult> stints = Fair();
-        stints[0] = Stint("ship_02", 50.1, new[] { 10.0, 11.0, 12.0, 13.0 }, respawns: 1);
+        stints[0] = Stint("ship_02", 50.1, new[] { 10.0, 11.0, 12.0, 13.0 }, stuck: 3.5f);
 
         CircuitCheck check = BalanceRules.CheckCircuit(stints);
 
@@ -526,7 +526,7 @@ public class BalanceTests
         foreach (string column in new[]
         {
             "circuit", "ship", "valid", "flying_lap", "first_lap", "total_time", "sectors", "top_speed_kmh", "top_speed_at_m",
-            "curve_min_kmh", "full_throttle_pct", "grazes", "medium", "strong", "respawns"
+            "curve_min_kmh", "full_throttle_pct", "grazes", "medium", "strong", "stuck_s"
         })
             Assert.Contains(column, header);
 

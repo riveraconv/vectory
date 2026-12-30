@@ -55,6 +55,20 @@ public static class ShipPhysicsDefaults
 	public const float ImpactCooldown = 0.3f;
 	public const float TailAngle = 1f;
 	public const float ContactTolerance = 0.1f;
+
+	// De frente contra el muro y salida con gas (spec docs/naves-9-colision.md, 4)
+	public const float FrontStartAngle = 35f;
+	public const float FrontFullAngle = 70f;
+	public const float FrontRestitution = 0.08f;
+	public const float FrontMediumLoss = 0.75f;
+	public const float FrontStrongLoss = 0.9f;
+	public const float WallExitTurn = 80f;
+	public const float WallExitMinAngle = 1.5f;
+	public const float WallExitEaseAngle = 11.5f;
+	public const float WallExitFullSpeed = 60f;
+	public const float WallExitEndSpeed = 100f;
+	public const float WallExitSquareAngle = 5f;
+	public const float WallExitEngineMin = 36f;
 }
 
 // Parámetros de un paso de ShipPhysics, con las velocidades en m/s y los ángulos en radianes.
@@ -69,6 +83,7 @@ public struct ShipPhysicsSettings
 	public SlopeSettings Slope;
 	public BankGripSettings BankGrip;
 	public BarrierCollisionSettings Collision;
+	public WallExitSettings WallExit;
 	public VerticalSettings Vertical;
 	public float AirTurn;            // giro en el aire respecto al normal
 	public float LandingSpeedLoss;   // fracción de velocidad que se pierde al aterrizar
@@ -114,6 +129,7 @@ public struct ShipPhysicsSettings
 			MaxBank = ShipPhysicsDefaults.BankMax * DegToRad
 		},
 		Collision = BarrierCollisionSettings.Default,
+		WallExit = WallExitSettings.Default,
 		Vertical = new VerticalSettings
 		{
 			Gravity = ShipPhysicsDefaults.Gravity,
@@ -212,16 +228,6 @@ public sealed class ShipPhysics
 		Settle(position);
 	}
 
-	// Recolocación: parada, sin tocar el boost, en el suelo (si estaba en el aire, se cancela el vuelo)
-	public void Respawn(Vector3 position, float yaw)
-	{
-		Dynamics.Reset(yaw);
-		_collision.Reset();
-		Recovery.Cancel();
-		LastBarrierTouch = default;
-		Settle(position);
-	}
-
 	private void Settle(Vector3 position)
 	{
 		Vertical.Reset(position.Y);
@@ -276,7 +282,26 @@ public sealed class ShipPhysics
 			Dynamics.StepAirborne(input, baseTuning, dt, boostGain, s.AirTurn, Recovery.Factor);
 		else
 			Dynamics.Step(input, ApplyTrackSurface(baseTuning, s), s.Drift, dt, boostGain, Boost.IsImpulseActive, Recovery.Factor);
+		LeaveWall(input, s.WallExit, dt);
 		MotorAcceleration = dt > 0f && !airborne ? (Dynamics.Speed - speedBefore) / dt : 0f;
+	}
+
+	// Con gas y el morro contra el muro, resbala hasta quedar paralela. Con el rumbo ya cambiado, la barrera de este mismo
+	// paso usa el alcance bueno. No la reduce la corrección tras un fuerte. En el aire no hay gas, así que no actúa
+	private void LeaveWall(in ShipInput input, in WallExitSettings s, float dt)
+	{
+		if (!input.Accelerate || !HasSurface || !TouchedSide(out BarrierSide side))
+			return;
+		(float along, float lateral) = OnTrack(Dynamics.Forward);
+		float steer = (input.SteerLeft ? 1f : 0f) - (input.SteerRight ? 1f : 0f);
+		Dynamics.TurnBy(WallExit.Turn(along, lateral, side, steer, Dynamics.RealSpeed, s, dt));
+	}
+
+	// El muro que está tocando, si toca alguno
+	private bool TouchedSide(out BarrierSide side)
+	{
+		side = _collision.Touching(BarrierSide.Right) ? BarrierSide.Right : BarrierSide.Left;
+		return _collision.Touching(side);
 	}
 
 	// Segunda parte, con la nave ya movida: velocity es la que resulta de moverla y collided, si chocó contra algo.
@@ -292,6 +317,9 @@ public sealed class ShipPhysics
 
 		UpdateSurface(position);
 		ApplyBarriers(ref position, halfWidth, s, dt);
+		if (HasSurface && TouchedSide(out BarrierSide side))
+			Dynamics.LimitSpeed(WallExit.EngineLimit(OnTrack(Dynamics.Forward).Lateral, side,
+				Vector2.Dot(Dynamics.Velocity, Dynamics.Forward), s.WallExit));
 
 		// Si choca contra algo, el motor también pierde velocidad
 		if (collided)

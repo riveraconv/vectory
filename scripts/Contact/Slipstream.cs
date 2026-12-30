@@ -109,7 +109,7 @@ public sealed class Slipstream
 		Source = target > 0f ? source : Strength > 0f ? Source : -1;
 	}
 
-	// A cero (recolocada, colocada en la salida)
+	// A cero (colocada en la salida)
 	public void Reset()
 	{
 		Strength = 0f;

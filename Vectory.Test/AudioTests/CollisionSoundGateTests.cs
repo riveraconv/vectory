@@ -138,15 +138,4 @@ public class CollisionSoundGateTests
         Assert.True(CollisionSoundGate.TryLevel(true, ImpactLevel.Strong, out HitSoundLevel s));
         Assert.Equal(S, s);
     }
-
-    [Fact]
-    public void A_respawn_resets_the_window_and_frees_the_voices()
-    {
-        var gate = new CollisionSoundGate();
-        gate.Barrier(0, M, 0, 0);
-        gate.Ships(0, 2, 2, M, 0, 0, 5);
-        gate.ResetShip(0);
-        Assert.Equal(0, gate.Sounding(0.1));
-        Assert.True(gate.Barrier(0, M, 0.1, 0).Play);
-    }
 }

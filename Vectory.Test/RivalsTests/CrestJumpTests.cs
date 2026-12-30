@@ -50,18 +50,11 @@ public class CrestJumpTests
 			BarrierOffset = barrier,
 			LapLength = frame.LapLength,
 			CheckpointIndices = CenterlineBuilder.CheckpointIndices(frame.Plan, file.CheckpointCount),
-			Respawn = new RespawnSettings
-			{
-				BarrierOffset = barrier,
-				StuckSpeed = RespawnSettings.DefaultStuckSpeedKmh / 3.6f,
-				StuckTime = RespawnSettings.DefaultStuckTime,
-				OutsideMargin = RespawnSettings.DefaultOutsideMargin
-			}
 		};
 	}
 
-	// Una carrera de 3 vueltas de un rival solo: saltos (despegues con aterrizaje de 1 m/s o más), roces y recolocaciones
-	private static (int Jumps, int Contacts, int Respawns, bool Finished) Race(TrackFrame frame, string id, string shipId, int pilot)
+	// Una carrera de 3 vueltas de un rival solo: saltos (despegues con aterrizaje de 1 m/s o más), roces y s atascada
+	private static (int Jumps, int Contacts, float Stuck, bool Finished) Race(TrackFrame frame, string id, string shipId, int pilot)
 	{
 		TrackFile file = TrackFile.Load(id);
 		var cache = new PilotCache(frame, file.TrackWidth, Physics, AutopilotSettings.Default);
@@ -74,7 +67,7 @@ public class CrestJumpTests
 			if (car.Physics.Vertical.Landed && car.Physics.Vertical.LandingSpeed >= 1f)
 				jumps++;
 		}
-		return (jumps, car.Contacts, car.Respawns, car.Tracker.State == RaceState.Finished);
+		return (jumps, car.Contacts, car.Stuck.Longest, car.Tracker.State == RaceState.Finished);
 	}
 
 	[Theory]
@@ -115,11 +108,11 @@ public class CrestJumpTests
 		{
 			for (int p = 0; p < PilotCatalog.All.Count; p += 6)
 			{
-				(int jumps, int contacts, int respawns, bool finished) = Race(frame, "test_hills", ship, p);
+				(int jumps, int contacts, float stuck, bool finished) = Race(frame, "test_hills", ship, p);
 				Assert.True(finished, $"{ship} {p}");
 				Assert.Equal(3, jumps);
 				Assert.Equal(0, contacts);
-				Assert.Equal(0, respawns);
+				Assert.Equal(0, stuck);
 			}
 		}
 	}
@@ -140,10 +133,10 @@ public class CrestJumpTests
 
 		foreach (string ship in new[] { ShipCatalog.Ship01, ShipCatalog.Ship02, ShipCatalog.Ship03 })
 		{
-			(_, int contacts, int respawns, bool finished) = Race(frame, "test_hills", ship, 0);
+			(_, int contacts, float stuck, bool finished) = Race(frame, "test_hills", ship, 0);
 			Assert.True(finished, ship);
 			Assert.Equal(0, contacts);
-			Assert.Equal(0, respawns);
+			Assert.Equal(0, stuck);
 		}
 	}
 }

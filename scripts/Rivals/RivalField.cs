@@ -50,14 +50,13 @@ public partial class RivalField : Node3D
 
 	// Después de añadirlo al árbol: con el circuito ya generado, el jugador ya creado y la carrera ya montada
 	public void Setup(IReadOnlyList<RivalEntry> lineup, Track track, Player player, RaceSession race, RaceShipList raceShips,
-		RivalRaceContext context, float paceOffset, float cooldownPace, ContactDamageSettings contactDamage, float passableTime)
+		RivalRaceContext context, float paceOffset, float cooldownPace, ContactDamageSettings contactDamage)
 	{
 		_raceShips = raceShips;
 		_player = player;
 		_contactDamage = contactDamage;
 		_lapLength = context.LapLength;
 		Contacts.Settings = player.BuildShipContactSettings();
-		player.Passable.RespawnTime = passableTime;
 		PaceOffset = paceOffset;
 		Hull3DSettings hullSettings = player.BuildHull3DSettings();
 		var look = new RivalLook(hullSettings, player.BuildBankSettings(), player.BuildAttitudeSettings(),
@@ -78,9 +77,8 @@ public partial class RivalField : Node3D
 			ShipDefinition definition = definitions[i];
 			var car = new RivalCar(entry, definition, pilots, context, paceOffset);
 			car.Driver.CooldownPace = cooldownPace;
-			car.Passable.RespawnTime = passableTime;
 			var ship = new RivalShip { SoundIndex = i };
-			ship.Setup(car, race, raceShips, look, player.FlickerOpacity, player.BuildRespawnBlink());
+			ship.Setup(car, race, raceShips, look, player.FlickerOpacity);
 			ship.Listener = player;
 			AddChild(ship);
 			_ships.Add(ship);
@@ -118,8 +116,8 @@ public partial class RivalField : Node3D
 	}
 
 	// Un paso de física de la carrera, después del del jugador: mueve los rivales, resuelve los contactos entre todas las
-	// naves (con la barrera otra vez) y termina el paso de cada rival (destello, daño y recolocación). El daño, la
-	// sacudida y la recolocación del jugador los pone Main con Contacts. Con la pausa no se llama.
+	// naves (con la barrera otra vez) y termina el paso de cada rival (destello, daño y atasco). El daño y la
+	// sacudida del jugador los pone Main con Contacts. Con la pausa no se llama.
 	public void StepPhysics(bool raceStarted, float dt)
 	{
 		// Todas las naves al empezar el paso, para la trazada clara: así no importa en qué orden se mueven

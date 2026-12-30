@@ -176,7 +176,11 @@ public sealed partial class RivalDriver
 		Ahead = ahead;
 		ClearLine.Update(self, traffic, _stepTime, ahead);
 		_pilot.LateBraking = ClearLine.LateBraking;
-		float errorOffset = UpdateError(state.Distance, ahead, self, traffic);
+		float errorOffset = 0f;
+		if (ClearLine.GoingAround)
+			EndError();   // rodeando a una parada, sin errores: su desvío lo llevaría contra ella o contra el muro
+		else
+			errorOffset = UpdateError(state.Distance, ahead, self, traffic);
 
 		LineState line = ClearLine.State;
 		bool clear = ClearLine.Blocker < 0 && line is LineState.Clear or LineState.DefendLeft or LineState.DefendRight;
@@ -211,15 +215,6 @@ public sealed partial class RivalDriver
 
 	// Roce de lado con otra nave (away: hacia dónde apartarse, −1 izquierda, +1 derecha)
 	public void OnSideGraze(int away) => ClearLine.Yield(away);
-
-	// Recolocado: a la trazada
-	public void Reset()
-	{
-		ClearLine.Reset();
-		_pilot.LateBraking = false;
-		EndError();
-		_errorOffset = 0f;
-	}
 
 	// La pista por delante en un punto (m desde la meta)
 	public TrackAhead AheadAt(float distance)

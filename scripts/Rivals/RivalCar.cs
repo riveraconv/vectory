@@ -21,7 +21,6 @@ public sealed class RivalRaceContext
 	public float Hover { get; init; } = 2f;
 	public ShipPhysicsSettings Physics { get; init; } = ShipPhysicsSettings.Default;
 	public DamageSettings Damage { get; init; } = DamageSettings.Default;
-	public RespawnSettings Respawn { get; init; }
 	public BarrierFlashSettings Flash { get; init; } = BarrierFlashSettings.Default;
 	public float StepTime { get; init; } = 1f / 60f;
 	public Difficulty Difficulty { get; init; } = DifficultyRules.Default;   // leída al montar la carrera
@@ -29,7 +28,7 @@ public sealed class RivalRaceContext
 
 // La carrera de un rival, sin nodos (spec docs/rivales-1-parrilla.md, 4): su nave en su marca, su conductor, la física
 // de siempre (ShipPhysics), su propio RaceTracker y las mismas reglas que el jugador para barreras, destello,
-// recolocación y daño. Arranca con el GO de la carrera; al completar la última vuelta cancela el impulso del boost y
+// atasco y daño. Arranca con el GO de la carrera; al completar la última vuelta cancela el impulso del boost y
 // sigue en su vuelta de enfriamiento. Lógica pura: el nodo RivalShip solo la pinta.
 public sealed class RivalCar : IContactShip
 {
@@ -37,7 +36,6 @@ public sealed class RivalCar : IContactShip
 	private readonly ShipTuning _tuning;
 	private readonly float _halfWidth;
 	private readonly LineCrossingDetector _detector;
-	private readonly RespawnDetector _respawn;
 	private readonly ShipPhysics _physics = new();
 	private Vector3 _position;
 	private Vector3 _previousPosition;
@@ -60,7 +58,7 @@ public sealed class RivalCar : IContactShip
 	public event System.Action<RivalCar, int> CrestCrossed;
 
 	public int Contacts { get; private set; }   // veces que ha empezado a tocar la barrera
-	public int Respawns { get; private set; }
+	public StuckDetector Stuck { get; } = new();   // lo que lleva atascada, solo para medir
 
 	// Lo que pidió su piloto en el último paso (para la llama de sus toberas; sin control, nada)
 	public ShipInput LastInput { get; private set; }
@@ -115,7 +113,6 @@ public sealed class RivalCar : IContactShip
 		Tracker = new RaceTracker(context.CheckpointIndices.Count, context.Laps);
 		Damage = new DamageModel(context.Damage);
 		Flash = new BarrierFlash(context.LapLength, context.Flash);
-		_respawn = new RespawnDetector(context.Respawn);
 
 		_physics.SetTrack(context.Frame, context.BarrierOffset);
 		TrackPlacement.GridStart(context.Frame, entry.GridPosition, ship.Visual.NoseDistance, context.TrackWidth, context.Grid,
@@ -150,7 +147,7 @@ public sealed class RivalCar : IContactShip
 		float speed = Vector2.Dot(velocity, new Vector2(f.PlanTangent.X, f.PlanTangent.Z));
 		float lateralSpeed = Vector2.Dot(velocity, new Vector2(f.PlanRight.X, f.PlanRight.Z));
 		return new TrafficShip(ship.Id, f.Distance, physics.Surface.Lateral, speed, ship.Shape.HalfWidth, ship.Shape.Front,
-			ship.Shape.Back, ship.Passable.IsPassable || !ship.CanCollide, lateralSpeed);
+			ship.Shape.Back, ship.Passable.Finished || !ship.CanCollide, lateralSpeed);
 	}
 
 	// Primera parte del paso: conducir, mover (barrera incluida) y la carrera. Después van los contactos entre naves.
@@ -201,7 +198,7 @@ public sealed class RivalCar : IContactShip
 		}
 	}
 
-	// Segunda parte, con los contactos ya resueltos: barrera (destello, daño) y recolocación. touchedShip: ha tocado
+	// Segunda parte, con los contactos ya resueltos: barrera (destello, daño) y atasco. touchedShip: ha tocado
 	// a otra nave en este paso (cuenta para el atasco).
 	public void AfterContacts(bool touchedShip)
 	{
@@ -229,7 +226,7 @@ public sealed class RivalCar : IContactShip
 			Damage.AddPoints(points);
 	}
 
-	// Destello, daño (solo en carrera) y recolocación (siempre que conduce, también en la vuelta de enfriamiento)
+	// Destello, daño (solo en carrera) y atasco, contra la barrera o contra otra nave (siempre que conduce)
 	private void UpdateBarrier(float dt, bool canDrive, bool touchedShip)
 	{
 		BarrierTouch touch = _physics.LastBarrierTouch;
@@ -250,21 +247,7 @@ public sealed class RivalCar : IContactShip
 			}
 		}
 
-		if (!canDrive)
-		{
-			_respawn.Reset();
-			return;
-		}
-		// El atasco cuenta contra la barrera o contra otra nave
-		if (_respawn.Update(dt, touch.Contact || touchedShip, Dynamics.RealSpeed, touch.Lateral, _physics.Vertical.Airborne))
-		{
-			TrackPlacement.Respawn(_context.Frame, _position, _context.Hover, out _position, out float yaw);
-			_physics.Respawn(_position, yaw);
-			Driver.Reset();
-			Slipstream.Reset();
-			_previousPosition = _position;
-			Passable.Respawned();
-			Respawns++;
-		}
+		if (canDrive)
+			Stuck.Update(dt, touch.Contact || touchedShip, Dynamics.RealSpeed, _physics.Vertical.Airborne);
 	}
 }

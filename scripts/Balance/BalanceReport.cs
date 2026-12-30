@@ -37,7 +37,7 @@ public static class BalanceReport
 			text.AppendLine($"=== {check.CircuitName} ({check.CircuitId}){(check.IsMandatory ? "" : " · test circuit: informative only")} ===");
 			int sectors = stints.Max(s => s.Sectors.Count);
 			string sectorHeader = string.Concat(Enumerable.Range(1, sectors).Select(i => $"{"S" + i,-11}"));
-			text.AppendLine($"{"SHIP",-8}{"FLYING",-11}{"GAP",-9}{sectorHeader}{"FIRST",-11}{"TOTAL",-11}{"TOP KM/H",-16}{"W %",-6}{"G/M/S",-8}{"DMG",-5}{"RESP",-6}{"BOOST",-6}");
+			text.AppendLine($"{"SHIP",-8}{"FLYING",-11}{"GAP",-9}{sectorHeader}{"FIRST",-11}{"TOTAL",-11}{"TOP KM/H",-16}{"W %",-6}{"G/M/S",-8}{"DMG",-5}{"STK",-6}{"BOOST",-6}");
 			foreach (StintResult stint in stints)
 			{
 				check.GapToReference.TryGetValue(stint.ShipId, out double gap);
@@ -46,7 +46,7 @@ public static class BalanceReport
 				string top = $"{Kmh(stint.TopSpeed)} @ {Number(stint.TopSpeedAt, "0")}";
 				string gapText = double.IsNaN(gap) ? "—" : DeltaFormat.Format(gap);
 				string name = stint.IsValid ? ShipName(stint.ShipId) : ShipName(stint.ShipId) + "!";
-				text.AppendLine($"{name,-8}{Time(stint, stint.FlyingLap),-11}{gapText,-9}{sectorTimes}{Time(stint, stint.FirstLap),-11}{Time(stint, stint.TotalTime),-11}{top,-16}{Number(stint.FullThrottleShare * 100f, "0"),-6}{$"{stint.Grazes}/{stint.MediumImpacts}/{stint.StrongImpacts}",-8}{stint.DamageLevel,-5}{stint.Respawns,-6}{stint.BoostsUsed,-6}");
+				text.AppendLine($"{name,-8}{Time(stint, stint.FlyingLap),-11}{gapText,-9}{sectorTimes}{Time(stint, stint.FirstLap),-11}{Time(stint, stint.TotalTime),-11}{top,-16}{Number(stint.FullThrottleShare * 100f, "0"),-6}{$"{stint.Grazes}/{stint.MediumImpacts}/{stint.StrongImpacts}",-8}{stint.DamageLevel,-5}{Number(stint.LongestStuck, "0.0"),-6}{stint.BoostsUsed,-6}");
 				text.AppendLine($"        curves min km/h: {string.Join(" ", stint.CurveMinSpeeds.Select(Kmh))}");
 			}
 
@@ -56,7 +56,7 @@ public static class BalanceReport
 			text.AppendLine($"RULE 1 {(check.Rule1 ? Yes : No)} within ±{Number(BalanceRules.Rule1Margin, "0.0")} s: {gaps}");
 			text.AppendLine($"RULE 2 {(check.Rule2 ? Yes : No)} sectors won: {wins}");
 			if (!check.AllValid)
-				text.AppendLine($"{No} Invalid stint: not finished or repositioned (ships marked with !)");
+				text.AppendLine($"{No} Invalid stint: not finished or stuck (ships marked with !)");
 		}
 
 		text.AppendLine();
@@ -68,7 +68,7 @@ public static class BalanceReport
 	public static string Csv(IReadOnlyList<StintResult> results)
 	{
 		var csv = new StringBuilder();
-		csv.AppendLine("circuit,ship,valid,flying_lap,first_lap,total_time,sectors,top_speed_kmh,top_speed_at_m,curve_min_kmh,full_throttle_pct,grazes,medium,strong,respawns,damage_level,boosts");
+		csv.AppendLine("circuit,ship,valid,flying_lap,first_lap,total_time,sectors,top_speed_kmh,top_speed_at_m,curve_min_kmh,full_throttle_pct,grazes,medium,strong,stuck_s,damage_level,boosts");
 
 		foreach (StintResult r in results)
 		{
@@ -89,7 +89,7 @@ public static class BalanceReport
 				r.Grazes.ToString(CultureInfo.InvariantCulture),
 				r.MediumImpacts.ToString(CultureInfo.InvariantCulture),
 				r.StrongImpacts.ToString(CultureInfo.InvariantCulture),
-				r.Respawns.ToString(CultureInfo.InvariantCulture),
+				Number(r.LongestStuck, "0.00"),
 				r.DamageLevel.ToString(CultureInfo.InvariantCulture),
 				r.BoostsUsed.ToString(CultureInfo.InvariantCulture)));
 		}

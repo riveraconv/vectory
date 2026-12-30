@@ -20,6 +20,13 @@ public struct BarrierCollisionSettings
 	public float TailAngle;          // rad: con el morro más hacia fuera del muro que esto, un roce es de cola y no frena
 	public float ContactTolerance;   // con contorno, s sin tocar el muro hasta que el contacto se da por terminado
 
+	// De frente (F va de 0 en FrontStart a 1 en FrontFull): los medios y fuertes se mezclan con estos valores
+	public float FrontStart;         // rad del morro contra el muro desde los que un golpe empieza a ser de frente
+	public float FrontFull;          // ídem desde los que lo es del todo
+	public float FrontRestitution;   // rebote de frente del todo
+	public float FrontMediumLoss;    // fracción de velocidad que se pierde de frente del todo, medio
+	public float FrontStrongLoss;    // ídem, fuerte
+
 	// Valores por defecto, con las velocidades ya en m/s
 	public static BarrierCollisionSettings Default => new()
 	{
@@ -34,7 +41,12 @@ public struct BarrierCollisionSettings
 		StrongSpeedLoss = Vectory.Ship.ShipPhysicsDefaults.StrongSpeedLoss,
 		ImpactCooldown = Vectory.Ship.ShipPhysicsDefaults.ImpactCooldown,
 		TailAngle = Vectory.Ship.ShipPhysicsDefaults.TailAngle * MathF.PI / 180f,
-		ContactTolerance = Vectory.Ship.ShipPhysicsDefaults.ContactTolerance
+		ContactTolerance = Vectory.Ship.ShipPhysicsDefaults.ContactTolerance,
+		FrontStart = Vectory.Ship.ShipPhysicsDefaults.FrontStartAngle * MathF.PI / 180f,
+		FrontFull = Vectory.Ship.ShipPhysicsDefaults.FrontFullAngle * MathF.PI / 180f,
+		FrontRestitution = Vectory.Ship.ShipPhysicsDefaults.FrontRestitution,
+		FrontMediumLoss = Vectory.Ship.ShipPhysicsDefaults.FrontMediumLoss,
+		FrontStrongLoss = Vectory.Ship.ShipPhysicsDefaults.FrontStrongLoss
 	};
 }
 
@@ -73,7 +85,7 @@ public struct BarrierContactResult
 	public float SpeedLoss;            // m/s que se restan además a la velocidad del motor (fricción del roce)
 }
 
-// Colisión de la nave con las barreras (specs docs/barreras-y-colisiones.md, 3 y 4, y docs/naves-9-colision.md, 3).
+// Colisión de la nave con las barreras (specs docs/barreras-y-colisiones.md, 3 y 4, y docs/naves-9-colision.md, 3 y 4.1).
 // No usa físicas: la barrera es un límite lateral respecto al eje. Hay contacto cuando
 // |desplazamiento lateral| + alcance >= desplazamiento de la barrera; el alcance es lo que sobresale el casco hacia ese
 // lado con el rumbo de ese momento (sin contorno, el semiancho fijo). Entonces la nave se coloca
@@ -91,7 +103,10 @@ public sealed class BarrierCollision
 	private readonly float[] _apart = { NoContact, NoContact };   // s desde el último contacto de cada lado
 	private const float NoContact = float.MaxValue;
 
-	// Olvida contactos y esperas (al recolocar la nave)
+	// Tocando ese muro, o hace menos de ContactTolerance (el contacto parpadea al girar)
+	public bool Touching(BarrierSide side) => _apart[(int)side] < NoContact;
+
+	// Olvida contactos y esperas (al colocar la nave)
 	public void Reset()
 	{
 		Array.Clear(_cooldown);
@@ -175,8 +190,10 @@ public sealed class BarrierCollision
 			{
 				result.IsGrazeStart = true;
 				result.SpeedScale = 1f - s.GrazeEntryLoss;
-				if (angle > 0f)
-					Turn(ref result, input, angle * (1f - s.GrazeStraighten), sign);
+				// De frente no se endereza: tras el golpe la nave rebota unos centímetros, vuelve a tocar y el morro saltaría
+				float straighten = s.GrazeStraighten * (1f - Front(angle, s));
+				if (angle > 0f && straighten > 0f)
+					Turn(ref result, input, angle * (1f - straighten), sign);
 			}
 			else
 			{
@@ -188,10 +205,14 @@ public sealed class BarrierCollision
 			return result;
 		}
 
-		// Medio o fuerte: rebote hacia dentro, dirección girada hacia fuera de la barrera y pérdida de velocidad
+		// Medio o fuerte: rebote hacia dentro, dirección girada hacia fuera de la barrera y pérdida de velocidad. Cuanto más
+		// de frente, menos rebota, más velocidad pierde y menos gira: la nave se queda en el muro
+		float front = Front(angle, s);
 		bool strong = level == ImpactLevel.Strong;
 		float restitution = strong ? s.StrongRestitution : s.MediumRestitution;
+		restitution += (s.FrontRestitution - restitution) * front;
 		float loss = strong ? s.StrongSpeedLoss : s.MediumSpeedLoss;
+		loss += ((strong ? s.FrontStrongLoss : s.FrontMediumLoss) - loss) * front;
 
 		result.IsNewImpact = true;
 		_cooldown[side] = s.ImpactCooldown;
@@ -200,10 +221,19 @@ public sealed class BarrierCollision
 		result.SpeedScale = 1f - loss;
 		result.VelocityAlong *= result.SpeedScale;
 
-		if (angle > 0f)
-			Turn(ref result, input, -angle * 0.5f, sign);
+		if (angle > 0f && front < 1f)
+			Turn(ref result, input, -angle * 0.5f + angle * 1.5f * front, sign);
 
 		return result;
+	}
+
+	// Cuánto de frente es un golpe con el morro a ese ángulo del muro: 0 de lado, 1 de frente del todo
+	private static float Front(float angle, in BarrierCollisionSettings s)
+	{
+		if (angle <= s.FrontStart || s.FrontFull <= s.FrontStart)
+			return 0f;
+		float x = MathF.Min(1f, (angle - s.FrontStart) / (s.FrontFull - s.FrontStart));
+		return x * x * (3f - 2f * x);
 	}
 
 	// Desplazamiento lateral máximo hacia un lado (sign: +1 derecha, −1 izquierda) con un rumbo, y el punto que tocaría

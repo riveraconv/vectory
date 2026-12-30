@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace Vectory.Circuit;
 
-// Dónde colocar una nave sobre la pista: parrilla, salida lanzada y recolocación. Lo usan Track y lo que simule una
+// Dónde colocar una nave sobre la pista: parrilla y salida lanzada. Lo usan Track y lo que simule una
 // nave sin escena. Lógica pura: no depende de Godot.
 public static class TrackPlacement
 {
@@ -37,15 +37,6 @@ public static class TrackPlacement
 		float y = frame.PointAt(frame.LapLength - MathF.Max(0f, distance), 0f, 0f).Y + hover;
 		shipPosition = new Vector3(point.X, y, point.Z);
 		yaw = MathF.Atan2(-forward.X, -forward.Z);
-	}
-
-	// Recolocación: en el punto del eje bajo la posición, centrada, a la altura de vuelo sobre la superficie y
-	// mirando en el sentido de la marcha
-	public static void Respawn(TrackFrame frame, Vector3 position, float hover, out Vector3 shipPosition, out float yaw)
-	{
-		FramePoint f = frame.SurfaceUnder(position.X, position.Z, position.Y).Frame;
-		shipPosition = new Vector3(f.Position.X, f.Position.Y + hover, f.Position.Z);
-		yaw = MathF.Atan2(-f.PlanTangent.X, -f.PlanTangent.Z);
 	}
 
 	// Punto de la línea central a "distance" metros por detrás de la meta (en sentido contrario al de la marcha)

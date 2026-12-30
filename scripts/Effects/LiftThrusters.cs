@@ -68,7 +68,6 @@ public partial class LiftThrusters : MultiMeshInstance3D
 	private float _time;
 	private float _scroll;
 	private float _sinceWrite;
-	private float _opacityWritten = 1f;
 	private float _near;
 	private float _lightWritten;
 	private bool _lit;   // hay llama en el búfer
@@ -179,8 +178,8 @@ public partial class LiftThrusters : MultiMeshInstance3D
 		_heatWidth = HeatWidthBase + HeatWidthReach * reach;
 	}
 
-	// Cada frame, con la nave ya movida; en pausa no se llama. opacity: la del casco (atravesable tras recolocar)
-	public void Show(LiftState state, in LiftView view, float opacity, float dt)
+	// Cada frame, con la nave ya movida; en pausa no se llama.
+	public void Show(LiftState state, in LiftView view, float dt)
 	{
 		if (_mouths == 0 || state.Count < _mouths)
 			return;
@@ -199,17 +198,17 @@ public partial class LiftThrusters : MultiMeshInstance3D
 				if (_lit)
 					TurnOffFlames();
 			}
-			else if (!_lit || opacity != _opacityWritten || _sinceWrite >= LiftFlame.WriteInterval(view.Distance))
+			else if (!_lit || _sinceWrite >= LiftFlame.WriteInterval(view.Distance))
 			{
-				WriteFlames(state, flame, opacity);
+				WriteFlames(state, flame);
 				WriteThroats(state, flame, LiftFlame.WriteInterval(view.Distance) > 0f ? ThroatFarEpsilon : ThroatEpsilon);
 			}
 		}
-		WriteLight(on ? LiftFlame.LightEnergy(total, view.Night) * view.Settings.Light * _near * opacity : 0f);
-		ShowHeat(on && _exterior ? MathF.Min(HeatMaxPower, total / _mouths) * view.Settings.Heat * _near * opacity : 0f, view.Distance);
+		WriteLight(on ? LiftFlame.LightEnergy(total, view.Night) * view.Settings.Light * _near : 0f);
+		ShowHeat(on && _exterior ? MathF.Min(HeatMaxPower, total / _mouths) * view.Settings.Heat * _near : 0f, view.Distance);
 	}
 
-	private void WriteFlames(LiftState state, float flame, float opacity)
+	private void WriteFlames(LiftState state, float flame)
 	{
 		// La nave baja al aterrizar y vibra en los pianos: la pista queda más cerca
 		float trackY = _trackY - GetParentNode3D().Position.Y;
@@ -220,7 +219,7 @@ public partial class LiftThrusters : MultiMeshInstance3D
 			float room = n.Position.Y + n.Height - trackY;
 			float length = power > 0f ? LiftFlame.Length(power, room, _time, i) : 0f;
 			float radius = length > 0f ? n.Radius * LiftFlame.MouthWidth : 0f;
-			float brightness = LiftFlame.Brightness(power) * flame * opacity;
+			float brightness = LiftFlame.Brightness(power) * flame;
 			// cada boca, en otra parte del ruido
 			float scroll = (_scroll + i * 7f) % ScrollPeriod;
 			WriteInstance(i * FlameLayers, n.Position, radius, length, brightness, scroll, 0f);
@@ -229,7 +228,6 @@ public partial class LiftThrusters : MultiMeshInstance3D
 		RenderingServer.MultimeshSetBuffer(_multi.GetRid(), _buffer);
 		_lit = true;
 		_sinceWrite = 0f;
-		_opacityWritten = opacity;
 	}
 
 	private void WriteInstance(int index, NVector3 p, float radius, float length, float brightness, float scroll, float layer)

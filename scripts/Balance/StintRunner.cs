@@ -18,8 +18,8 @@ public sealed class StintResult
 	public bool UsedBoost { get; init; }
 
 	public bool Finished { get; init; }
-	public int Respawns { get; init; }
-	public bool IsValid => Finished && Respawns == 0;
+	public float LongestStuck { get; init; }   // s seguidos atascada
+	public bool IsValid => Finished && LongestStuck <= StuckDetector.Limit;
 
 	public double FlyingLap { get; init; }
 	public double FirstLap { get; init; }
@@ -52,7 +52,7 @@ public struct StintOptions
 }
 
 // Una tanda: el piloto conduce una nave en un circuito hasta terminar sus vueltas, desde parado, sin rivales.
-// El daño por contacto se aplica y se apunta; si hay recolocación, la tanda no vale. Lógica pura: no depende de Godot.
+// El daño por contacto se aplica y se apunta; si se atasca más de 3 s seguidos, la tanda no vale. Lógica pura: no depende de Godot.
 public static class StintRunner
 {
 	private const double MaxTime = 900.0;   // s: una tanda que no acaba en este tiempo no vale
@@ -149,7 +149,7 @@ public static class StintRunner
 			ShipId = ship.Id,
 			UsedBoost = options.Pilot.UseBoost,
 			Finished = finished,
-			Respawns = simulator.Respawns,
+			LongestStuck = simulator.LongestStuck,
 			FlyingLap = laps.Count >= StintOptions.FlyingLapNumber ? laps[StintOptions.FlyingLapNumber - 1] : 0.0,
 			FirstLap = laps.Count >= 1 ? laps[0] : 0.0,
 			TotalTime = total,

@@ -58,7 +58,7 @@ public static class TunnelZone
 }
 
 // La escucha de los túneles (spec docs/sonido-9-tuneles.md, 7): la s anterior de cada nave, para dar cada frame su u y
-// su cruce. Una por carrera; Respawned hace que el frame siguiente no cuente como cruce. Sin basura. Lógica pura.
+// su cruce. Una por carrera. Sin basura. Lógica pura.
 public sealed class TunnelHearing
 {
 	private readonly IReadOnlyList<TrackSpan> _tunnels;
@@ -91,7 +91,4 @@ public sealed class TunnelHearing
 		_known[ship] = true;
 		return crossing;
 	}
-
-	// Recolocación: la nueva posición no es un cruce
-	public void Respawned(int ship) => _known[ship] = false;
 }

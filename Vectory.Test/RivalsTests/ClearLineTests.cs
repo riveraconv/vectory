@@ -242,13 +242,6 @@ public class ClearLineTests
 			BarrierOffset = barrier,
 			LapLength = frame.LapLength,
 			CheckpointIndices = CenterlineBuilder.CheckpointIndices(frame.Plan, file.CheckpointCount),
-			Respawn = new RespawnSettings
-			{
-				BarrierOffset = barrier,
-				StuckSpeed = RespawnSettings.DefaultStuckSpeedKmh / 3.6f,
-				StuckTime = RespawnSettings.DefaultStuckTime,
-				OutsideMargin = RespawnSettings.DefaultOutsideMargin
-			}
 		};
 		var cache = new PilotCache(frame, file.TrackWidth, Physics, AutopilotSettings.Default);
 		var entry = new RivalEntry("rival_1", 1, 8, ShipCatalog.Ship01, 0, HullPaints.ChoiceAt(HullStyle.Racing, 0), PilotCatalog.All[0]);

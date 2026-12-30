@@ -63,15 +63,4 @@ public class HeadlightPoolTests
     [InlineData(20f, 0f)]
     public void It_goes_away_with_the_height(float height, float expected) =>
         Assert.Equal(expected, HeadlightPool.HeightFactor(height, 9f), 4);
-
-    [Fact]
-    public void It_goes_out_with_a_ship_that_can_be_passed_through()
-    {
-        var state = new ShipLightState(ShipLightCatalog.From(Hull3DTests.Manifest));
-        state.Update(1f / 60f, new ShipLightInput());
-        Assert.Equal(state.HeadlightFactor, state.HeadlightPoolFactor, 4);
-        Assert.True(state.HeadlightPoolFactor > 0f);
-        state.Update(1f / 60f, new ShipLightInput { Passable = true });
-        Assert.Equal(0f, state.HeadlightPoolFactor);
-    }
 }

@@ -55,7 +55,6 @@ void fragment() {
 	private int _sparkCount;
 	private readonly Dictionary<string, int> _index = new();
 	private ShipLightInput _input;
-	private float _opacity = 1f;
 	private ShipHull3D _hull;
 	// Luz de freno sobre el casco (6.3) y luz de cada tobera de retro (7.5), en la capa del casco
 	private OmniLight3D _brakeLight;
@@ -160,13 +159,12 @@ void fragment() {
 		return light;
 	}
 
-	// En este paso: altura sobre la pista (por encima de la de vuelo), si está en la parrilla, si es atravesable tras
-	// recolocarla, si la carrera es TIME TRIAL y sus faros
+	// En este paso: altura sobre la pista (por encima de la de vuelo), si está en la parrilla, si la carrera
+	// es TIME TRIAL y sus faros
 	public void SetContext(in ShipLightContext context)
 	{
 		_input.Altitude = context.Altitude;
 		_input.OnGrid = context.OnGrid;
-		_input.Passable = context.Passable;
 		_input.TimeTrial = context.TimeTrial;
 		_input.HeadlightsOut = context.HeadlightsOut;
 		_input.HighBeam = context.HighBeam;
@@ -194,9 +192,6 @@ void fragment() {
 		if (_index.TryGetValue(piece, out int i))
 			_state.SetBaseColor(i, new NVector3(color.R, color.G, color.B));
 	}
-
-	// Nave atravesable tras recolocar: los halos siguen la opacidad del casco
-	public void SetOpacity(float opacity) => _opacity = opacity;
 
 	// Recolocación: sin freno ni giro al momento
 	public void ResetState()
@@ -302,7 +297,7 @@ void fragment() {
 			}
 		}
 
-		float bloom = ActiveSettings.Bloom * _opacity;
+		float bloom = ActiveSettings.Bloom;
 		float offset = _settings.HaloOffset;
 		bool dirty = false;
 		for (int h = 0; h < _haloLights.Length; h++)

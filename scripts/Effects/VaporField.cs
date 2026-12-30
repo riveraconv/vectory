@@ -197,7 +197,7 @@ public sealed class VaporField
 		RefreshPlanes(dt);
 	}
 
-	// Recolocación o casco nuevo: fuera las de esa nave
+	// Casco nuevo: fuera las de esa nave
 	public void Clear(int ship)
 	{
 		for (int i = Count - 1; i >= 0; i--)

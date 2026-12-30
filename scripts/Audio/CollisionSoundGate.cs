@@ -176,18 +176,6 @@ public sealed class CollisionSoundGate
 		return new HitSoundDecision(true, owner, HitSoundKind.Ships, level, cut, cutKind, cut2 >= 0 ? cut2 : cut3, HitSoundKind.Ships);
 	}
 
-	// Recolocación: su ventana a 0 y sus golpes y su roce dejan de sonar (quien lo usa los corta sin sonido)
-	public void ResetShip(int ship)
-	{
-		if (!Valid(ship))
-			return;
-		_windows[ship * 2] = new Window { Until = double.NegativeInfinity, Owner = -1 };
-		_windows[ship * 2 + 1] = new Window { Until = double.NegativeInfinity, Owner = -1 };
-		Release(ship, HitSoundKind.Barrier);
-		Release(ship, HitSoundKind.Ships);
-		_scrapes[ship] = default;   // y su roce (quien lo usa lo calla sin sonido)
-	}
-
 	// Un golpe de esa nave y tipo se ha cortado por otro motivo (F10, fuera de alcance): deja de contar para el tope
 	public void Release(int ship, HitSoundKind kind)
 	{

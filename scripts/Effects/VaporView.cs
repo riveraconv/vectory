@@ -38,8 +38,6 @@ public partial class VaporView : MultiMeshInstance3D
 	private VaporField _field;
 	private MultiMesh _multi;
 	private LiftState[] _lifts;
-	private int[] _respawns;
-	private float[] _opacity;
 	private NVector3[] _flames;   // color de su llama, lineal
 	private NVector3 _outside;    // luz fuera del túnel y dentro, lineales
 	private NVector3 _inside;
@@ -57,8 +55,6 @@ public partial class VaporView : MultiMeshInstance3D
 		int ships = 1 + (rivals?.Ships.Count ?? 0);
 		_field = new VaporField(ships, new Random(), track.Frame);
 		_lifts = new LiftState[ships];
-		_respawns = new int[ships];
-		_opacity = new float[ships];
 		_flames = new NVector3[ships];
 		SetLight(track.Ambience);
 
@@ -91,30 +87,28 @@ public partial class VaporView : MultiMeshInstance3D
 		_field.Update(dt);
 
 		System.Numerics.Vector2 v = _player.PlanVelocity;
-		Feed(0, _player.Hull, _player.Lift, _player.Physics, new NVector3(v.X, _player.VerticalSpeed, v.Y), 0f, _player.Respawns, settings, dt);
+		Feed(0, _player.Hull, _player.Lift, _player.Physics, new NVector3(v.X, _player.VerticalSpeed, v.Y), 0f, settings, dt);
 		for (int i = 1; i < _lifts.Length; i++)
 		{
 			RivalShip ship = _rivals.Ships[i - 1];
 			RivalCar car = ship.Car;
 			v = car.Dynamics.Velocity;
 			Feed(i, ship.Hull, ship.Lift, car.Physics, new NVector3(v.X, car.Physics.Vertical.VerticalSpeed, v.Y), ship.CameraDistance,
-				car.Respawns, settings, dt);
+				settings, dt);
 		}
 		Draw(GetViewport().GetCamera3D(), settings.Vapor);
 	}
 
-	private void Feed(int index, Spaceship ship, LiftState lift, ShipPhysics physics, NVector3 velocity, float distance, int respawns,
+	private void Feed(int index, Spaceship ship, LiftState lift, ShipPhysics physics, NVector3 velocity, float distance,
 		in IdleSettings settings, float dt)
 	{
-		// Recolocada o con otro casco (F10): sin su vapor de antes
-		if (lift != _lifts[index] || respawns != _respawns[index])
+		// Con otro casco (F10): sin su vapor de antes
+		if (lift != _lifts[index])
 		{
 			_field.Clear(index);
 			_lifts[index] = lift;
-			_respawns[index] = respawns;
 			_flames[index] = Linear(ship.Visual.Idle.FlameWith(ship.Visual.Thrusters.Colors).Out);
 		}
-		_opacity[index] = ship.HullOpacity;
 		if (!physics.HasSurface)
 			return;
 		Transform3D hull = ship.DrawnTransform;
@@ -167,7 +161,7 @@ public partial class VaporView : MultiMeshInstance3D
 			buffer[o + 12] = light.X * white + flame.X * p.Tint;
 			buffer[o + 13] = light.Y * white + flame.Y * p.Tint;
 			buffer[o + 14] = light.Z * white + flame.Z * p.Tint;
-			buffer[o + 15] = MathF.Min(1f, p.Opacity * strength * _opacity[p.Ship]);
+			buffer[o + 15] = MathF.Min(1f, p.Opacity * strength);
 			buffer[o + 16] = p.Rotation; buffer[o + 17] = p.Tile;
 			buffer[o + 18] = p.Radius; buffer[o + 19] = p.Height;
 		}

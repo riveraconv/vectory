@@ -473,61 +473,6 @@ public class ShipContactTests
 		Assert.True(finished.Physics.LastBarrierTouch.Contact);
 	}
 
-	// 16
-	[Fact]
-	public void A_respawned_ship_is_passable_for_two_seconds_and_while_it_still_overlaps()
-	{
-		var state = new PassableState();
-		Assert.False(state.IsPassable);
-		state.Respawned();
-		for (int i = 0; i < 119; i++)
-			state.Update(Step, false);
-		Assert.True(state.IsPassable);
-		state.Update(Step, false);
-		state.Update(Step, false);
-		Assert.False(state.IsPassable);
-
-		state.Respawned();
-		for (int i = 0; i < 125; i++)
-			state.Update(Step, true);
-		Assert.True(state.FromRespawn);
-		state.Update(Step, false);
-		Assert.False(state.IsPassable);
-
-		var blink = RespawnBlink.Default;
-		Assert.Equal(0.4f, blink.At(0.01f));
-		Assert.Equal(1f, blink.At(0.2f));
-		Assert.Equal(0.4f, blink.At(0.26f));
-	}
-
-	// 17
-	[Fact]
-	public void Stuck_against_another_ship_respawns_once()
-	{
-		var a = new FakeShip(0, VectorShape, new Vector3(0f, 2f, 7f));
-		var b = new FakeShip(1, VectorShape, Vector3.UnitY * 2f);
-		var solver = new ShipContactSolver();
-		var detector = new RespawnDetector(new RespawnSettings
-		{
-			BarrierOffset = 20.5f,
-			StuckSpeed = RespawnSettings.DefaultStuckSpeedKmh * Kmh,
-			StuckTime = RespawnSettings.DefaultStuckTime,
-			OutsideMargin = RespawnSettings.DefaultOutsideMargin
-		});
-
-		int respawns = 0;
-		for (int i = 0; i < 200; i++)
-		{
-			// Empuja contra la otra a 5 km/h, sin avanzar
-			a.Set(new Vector3(0f, 2f, 7f), Ahead * (5f * Kmh));
-			b.Set(Vector3.UnitY * 2f, Vector2.Zero);
-			solver.Solve(new IContactShip[] { a, b }, Step);
-			if (detector.Update(Step, solver.Touched(0), 5f * Kmh, 0f))
-				respawns++;
-		}
-		Assert.Equal(1, respawns);
-	}
-
 	[Fact]
 	public void Collision_lengths_match_the_hull_manifests()
 	{

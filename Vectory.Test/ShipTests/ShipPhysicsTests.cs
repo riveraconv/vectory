@@ -96,25 +96,6 @@ public class ShipPhysicsTests
     }
 
     [Fact]
-    public void Respawn_stops_the_ship_and_keeps_the_boost_while_place_resets_it()
-    {
-        BoostTuning boost = Settings.Boost;
-        boost.InitialCharges = 2;
-        var physics = new ShipPhysics();
-        Vector3 position = Vector3.Zero;
-        physics.Place(position, 0f, 50f, boost);
-        physics.Move(ref position, Throttle, true, true, Vector.Technical, Vector.Visual.CollisionHalfWidth, Settings, Dt);
-
-        physics.Respawn(position, 1f);
-        Assert.Equal(0f, physics.Dynamics.Speed);
-        Assert.Equal(1f, physics.Dynamics.Yaw);
-        Assert.Equal(1, physics.Boost.Charges);
-
-        physics.Place(position, 0f, 0f, boost);
-        Assert.Equal(2, physics.Boost.Charges);
-    }
-
-    [Fact]
     public void On_the_ground_the_ship_flies_at_hover_height()
     {
         TrackFrame frame = TrackFile.Load("test_hills").Frame();
@@ -217,22 +198,6 @@ public class ShipPhysicsTests
         Assert.Equal(10f, b.Lateral, 0.01f);
         Assert.Equal(frame.LapLength - GridSettings.DefaultFirstDistance - nose - 0.5f, a.Distance, 0.5f);
         Assert.Equal(a.Distance - GridSettings.DefaultEvenOffset, b.Distance, 0.5f);
-    }
-
-    [Fact]
-    public void Respawn_point_is_centred_on_the_axis_below_the_ship()
-    {
-        TrackFrame frame = TrackFile.Load("test_hills").Frame();
-        FramePoint f = frame.At(1000f);
-        Vector3 ship = f.PointAt(12f, 5f);
-
-        TrackPlacement.Respawn(frame, ship, Hover, out Vector3 position, out float yaw);
-
-        SurfacePoint surface = frame.SurfaceUnder(position.X, position.Z, position.Y);
-        Assert.Equal(1000f, surface.Distance, 1f);
-        Assert.Equal(0f, surface.Lateral, 0.01f);
-        Assert.Equal(Hover, surface.Height, 0.01f);
-        Assert.Equal(YawAlong(surface.Frame), yaw, 0.01f);
     }
 
     [Fact]

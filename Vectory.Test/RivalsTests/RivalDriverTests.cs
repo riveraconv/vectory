@@ -65,13 +65,6 @@ public class RivalDriverTests
 			BarrierOffset = BarrierGeometry.Offset(file.TrackWidth, BarrierGeometry.DefaultGap),
 			LapLength = frame.LapLength,
 			CheckpointIndices = CenterlineBuilder.CheckpointIndices(frame.Plan, file.CheckpointCount),
-			Respawn = new RespawnSettings
-			{
-				BarrierOffset = BarrierGeometry.Offset(file.TrackWidth, BarrierGeometry.DefaultGap),
-				StuckSpeed = RespawnSettings.DefaultStuckSpeedKmh / 3.6f,
-				StuckTime = RespawnSettings.DefaultStuckTime,
-				OutsideMargin = RespawnSettings.DefaultOutsideMargin
-			}
 		};
 	}
 
@@ -209,7 +202,7 @@ public class RivalDriverTests
 		}
 
 		Assert.Equal(3, leader.Tracker.CurrentLap);
-		Assert.Equal(0, leader.Respawns);
+		Assert.Equal(0f, leader.Stuck.Longest);
 		Assert.Equal(RaceState.PreStart, waiting.Tracker.State);
 		Assert.Equal(0, waiting.Dynamics.Speed);
 		Assert.Equal(RaceState.PreStart, player.State);

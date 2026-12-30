@@ -209,7 +209,8 @@ public class HullShapeTests
             physics.AfterMove(ref position, velocity, false, ship.Visual.CollisionHalfWidth, Settings, Dt, ship.Visual.CollisionShape);
             if (physics.LastBarrierTouch.Contact)
                 contacts++;
-            if (physics.Dynamics.Speed < before * 0.97f)
+            // Desde 35° contra el muro, el motor no pasa de la velocidad real y también baja: eso no es la entrada
+            if (Heading(physics) < 35f && physics.Dynamics.Speed < before * 0.97f)
                 entries++;
         }
         Assert.True(contacts > 10, $"{contacts} contacts");

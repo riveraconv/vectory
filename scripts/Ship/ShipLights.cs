@@ -197,7 +197,6 @@ public struct ShipLightInput
 	public bool OnGrid;     // en la parrilla, antes del GO
 	public int DamageLevel; // 0–3
 	public bool TimeTrial;  // sin parpadeo con daño
-	public bool Passable;   // atravesable tras recolocarla: sin luz en pista, luz de freno en el casco ni faros
 	public float HeadlightsOut;   // faros: 0 encendidos, 1 apagados
 	public float HighBeam;        // 0 cortas, 1 largas
 	public bool Day;              // ambientación de día
@@ -208,7 +207,6 @@ public struct ShipLightContext
 {
 	public float Altitude;   // altura sobre la pista por encima de la de vuelo (m)
 	public bool OnGrid;      // en la parrilla, antes del GO
-	public bool Passable;    // atravesable tras recolocarla
 	public bool TimeTrial;
 	public float HeadlightsOut;   // faros: 0 encendidos, 1 apagados
 	public float HighBeam;        // 0 cortas, 1 largas
@@ -428,9 +426,7 @@ public sealed class ShipLightState
 	// Luz en pista, luz de freno en el casco y retro (6.3, 7.3 y 7.5)
 	private void ComputeWorld(float bt)
 	{
-		// atravesable: sin luz en pista, luz de freno en el casco ni faros (11)
-		float pw = _last.Passable ? 0f : 1f;
-		float height = MathF.Max(0f, 1f - MathF.Max(0f, _last.Altitude) / _s.TrackFadeHeight) * pw;
+		float height = MathF.Max(0f, 1f - MathF.Max(0f, _last.Altitude) / _s.TrackFadeHeight);
 		float side = _s.TrackSide * _s.TrackSideBoost * height;
 		TrackLeft = side * (InnerSide < 0 ? 1f + _s.TrackTurnInner * Turn : 1f) * Damage.SideAverage(-1);
 		TrackRight = side * (InnerSide > 0 ? 1f + _s.TrackTurnInner * Turn : 1f) * Damage.SideAverage(1);
@@ -445,9 +441,9 @@ public sealed class ShipLightState
 		TrackNozzleColor = Vector3.Lerp(_nozzleColor, _nozzleBoostColor, bt);
 
 		HullBrakeEnergy = HasBrakeLights
-			? _s.HullBrakeEnergy * (_s.HullBrakeBase + Brake + _s.HullBrakeBoost * bt) * pw * Damage.BrakeAverage
+			? _s.HullBrakeEnergy * (_s.HullBrakeBase + Brake + _s.HullBrakeBoost * bt) * Damage.BrakeAverage
 			: 0f;
-		HeadlightFactor = pw * Damage.Average * (1f - _last.HeadlightsOut);
+		HeadlightFactor = Damage.Average * (1f - _last.HeadlightsOut);
 		HeadlightPoolFactor = HeadlightFactor * HeadlightPool.HeightFactor(_last.Altitude, _s.PoolFadeHeight)
 			* (_last.Day ? _s.PoolDayGain : 1f);
 		HullBrakeColor = TrackRearColor;

@@ -279,18 +279,6 @@ public sealed class DamageEmbers
 		_accumulators.Clear();
 	}
 
-	public void Clear(int shipId)
-	{
-		for (int i = _embers.Count - 1; i >= 0; i--)
-			if (_embers[i].ShipId == shipId)
-			{
-				int last = _embers.Count - 1;
-				_embers[i] = _embers[last];
-				_embers.RemoveAt(last);
-			}
-		_accumulators.Remove(shipId);
-	}
-
 	// Brillo de la cabeza del trazo: naranja × (1 − u) × parpadeo
 	public Vector3 ColorOf(in DamageEmber e)
 	{

@@ -500,20 +500,4 @@ public class Track3DShipTests
         vertical.Update(Dt, SurfaceSample.Flat(0f), dynamics.Velocity, Vertical);
         Assert.True(vertical.Grounded);
     }
-
-    [Fact]
-    public void StuckDetector_DoesNotCountInTheAir()
-    {
-        var detector = new RespawnDetector(new RespawnSettings
-        {
-            BarrierOffset = 20.5f,
-            StuckSpeed = 10f * Kmh,
-            StuckTime = 3f,
-            OutsideMargin = 2f
-        });
-
-        for (int i = 0; i < 400; i++)
-            Assert.False(detector.Update(Dt, true, 1f, 17f, airborne: true));
-        Assert.Equal(0f, detector.StuckTimer);
-    }
 }

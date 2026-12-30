@@ -124,12 +124,6 @@ public partial class Main : Node3D
 	[Export(PropertyHint.Range, "-15,5,0.5")] public float RivalPaceOffset = 0f;   // puntos sobre los márgenes de cada piloto (ajuste de depuración)
 	[Export(PropertyHint.Range, "0.1,1,0.01")] public float RivalCooldownPace = RivalDriver.DefaultCooldownPace;   // vuelta de enfriamiento: fracción de su objetivo
 
-	[ExportGroup("Recolocación")]
-	[Export] public float StuckSpeed = RespawnSettings.DefaultStuckSpeedKmh;          // km/h: por debajo, y tocando la barrera, la nave está atascada
-	[Export] public float StuckTime = RespawnSettings.DefaultStuckTime;               // segundos seguidos atascada antes de recolocarla
-	[Export] public float OutsideTrackMargin = RespawnSettings.DefaultOutsideMargin;  // metros más allá de la barrera para considerarla fuera de la pista
-	[Export] public float PassableAfterRespawn = PassableState.DefaultRespawnTime;   // segundos sin chocar con otras naves tras recolocarla
-
 	// Sonidos de la meta, el semáforo, la parrilla y los checkpoints (spec circuito-meta-salida, 9): volumen de cada uno
 	// sobre el de la maqueta; × 4 (+12 dB) tras probarlos, porque con el motor no se oían
 	[ExportGroup("Meta y salida (sonido)")]
@@ -150,7 +144,7 @@ public partial class Main : Node3D
 	private int _beepLights;
 	private Track _track;
 	private Vectory.Audio.TunnelHearing _tunnelHearing;   // túneles del sonido (sonido-9): u y cruces de las bocas; null sin túneles
-	private readonly int[] _tunnelRespawns = new int[16];  // recolocaciones de cada rival ya vistas por la escucha (plaza 1 + índice)
+	private const int MaxTunnelShips = 16;                // tu nave (plaza 0) y los rivales (1 + índice)
 	private RaceSession _race;
 	private Hud _hud;
 	private PauseMenu _pause;
@@ -166,21 +160,18 @@ public partial class Main : Node3D
 	private float _finishedTime;   // segundos desde que terminó la carrera
 	private bool _resultsShown;
 
-	// Barreras: destello en el punto de contacto y recolocación automática
+	// Barreras: destello en el punto de contacto
 	private BarrierFlash _barrierFlash;
 	private BarrierFlash[] _allFlashes;      // la tuya y las de los rivales, sin listas nuevas cada paso
 	private KerbContact[] _kerbContacts;     // ranura 0 tu nave, 1–7 los rivales (spec circuito-suelo-pianos-barrera, 8.3)
-	private RespawnDetector _respawn;
 
 	// Daños (solo RACE; null en TIME TRIAL)
 	private DamageModel _damage;
-	private int _playerRespawns;   // para borrar su humo de daños al recolocarla
 
 	// Sonido de los golpes de choque (spec docs/sonido-8-choques.md, 5 y 8): la puerta sin metralleta de todas las naves,
-	// con el tiempo de física (no avanza en pausa) y las recolocaciones vistas (por id) para volver su ventana a 0
+	// con el tiempo de física (no avanza en pausa)
 	private readonly Vectory.Audio.CollisionSoundGate _hitGate = new();
 	private double _hitClock;
-	private readonly int[] _hitRespawns = new int[16];
 	private readonly Vectory.Audio.ScrapeSoundKind[] _scrapeKinds = new Vectory.Audio.ScrapeSoundKind[16];   // roce de cada nave en este paso, por id
 
 	// Las demás naves de la carrera (rivales y naves de prueba; el fantasma no entra) y el radar que las lee
@@ -287,7 +278,7 @@ public partial class Main : Node3D
 		_player.SetTrack(_track);
 		if (_track.Tunnels.Count > 0)
 		{
-			_tunnelHearing = new Vectory.Audio.TunnelHearing(_track.Tunnels, _tunnelRespawns.Length);
+			_tunnelHearing = new Vectory.Audio.TunnelHearing(_track.Tunnels, MaxTunnelShips);
 			_player.SetupTunnelSound(_track.TrackWidth * 0.5f, _track.TunnelApex);
 		}
 		_mode = GameSession.Mode;
@@ -347,7 +338,6 @@ public partial class Main : Node3D
 		SetupTrackSfx();
 
 		_barrierFlash = new BarrierFlash(_track.LapLength, _track.BarrierFlashSettings);
-		_respawn = new RespawnDetector(BuildRespawnSettings());
 
 		_race.CheckpointPassed += OnCheckpointPassed;
 		_race.LapCompleted += OnLapCompleted;
@@ -410,7 +400,7 @@ public partial class Main : Node3D
 			_rivals = new RivalField { Name = "Rivals" };
 			AddChild(_rivals);
 			_rivals.Setup(_lineup, _track, _player, _race, _raceShips, BuildRivalContext(), RivalPaceOffset / 100f, RivalCooldownPace,
-				BuildContactDamageSettings(), PassableAfterRespawn);
+				BuildContactDamageSettings());
 			// Desde aquí, el ajuste en vivo de la ambientación también llega a sus cascos
 			_ambience.SetShips(_player, _rivals);
 		}
@@ -582,7 +572,7 @@ public partial class Main : Node3D
 		}
 	}
 
-	// Después de mover la nave: barreras (destello, sacudida y recolocación) y, en TIME TRIAL,
+	// Después de mover la nave: barreras (destello y sacudida) y, en TIME TRIAL,
 	// muestras de la vuelta en curso para el fantasma
 	public override void _PhysicsProcess(double delta)
 	{
@@ -628,7 +618,7 @@ public partial class Main : Node3D
 		if (_player.JustLanded)
 			_collisionFx.Landing(_player.LandingSpeed, landing, _player.HullTransform, _player.PlanVelocity, _player.ExteriorProfile);
 		System.Numerics.Vector2 pv = _player.PlanVelocity;
-		_collisionFx.DamageShip(_player.Id, _damage?.Level ?? 0, _playerRespawns, _player.HullTransform,
+		_collisionFx.DamageShip(_player.Id, _damage?.Level ?? 0, _player.HullTransform,
 			new System.Numerics.Vector3(pv.X, _player.VerticalSpeed, pv.Y), _player.ExteriorProfile,
 			_player.View != CameraView.Cockpit, delta);
 		_collisionFx.LightSparks(_player.ShipView, new System.Numerics.Vector3(pv.X, _player.VerticalSpeed, pv.Y));
@@ -649,7 +639,7 @@ public partial class Main : Node3D
 					_collisionFx.Landing(car.Physics.Vertical.LandingSpeed, landing, ship.HullTransform, car.Dynamics.Velocity,
 						car.Ship.Visual);
 				System.Numerics.Vector2 rv = car.Dynamics.Velocity;
-				_collisionFx.DamageShip(car.Id, car.Damage.Level, car.Respawns, ship.HullTransform,
+				_collisionFx.DamageShip(car.Id, car.Damage.Level, ship.HullTransform,
 					new System.Numerics.Vector3(rv.X, car.Physics.Vertical.VerticalSpeed, rv.Y), car.Ship.Visual, true, delta);
 				_collisionFx.LightSparks(ship.ShipView, new System.Numerics.Vector3(rv.X, car.Physics.Vertical.VerticalSpeed, rv.Y));
 			}
@@ -670,7 +660,7 @@ public partial class Main : Node3D
 	}
 
 	// Túneles (spec docs/sonido-9-tuneles.md, 3 y 5): u de dentro y cruces de las bocas de cada nave, cada paso: la tuya en la
-	// plaza 0 y cada rival en la suya (1 + su índice). Un rival recolocado no suena a cruce.
+	// plaza 0 y cada rival en la suya (1 + su índice).
 	// También los faros en automático, que se encienden dentro (spec docs/luces-faros.md, 3).
 	private void UpdateTunnelSounds()
 	{
@@ -682,17 +672,12 @@ public partial class Main : Node3D
 		_player.Headlights.Tunnel = inside;
 		if (_rivals == null)
 			return;
-		int count = System.Math.Min(_rivals.Ships.Count, _tunnelRespawns.Length - 1);
+		int count = System.Math.Min(_rivals.Ships.Count, MaxTunnelShips - 1);
 		for (int ri = 0; ri < count; ri++)
 		{
 			RivalShip ship = _rivals.Ships[ri];
 			RivalCar car = ship.Car;
 			int slot = ri + 1;
-			if (car.Respawns != _tunnelRespawns[slot])
-			{
-				_tunnelRespawns[slot] = car.Respawns;
-				_tunnelHearing.Respawned(slot);
-			}
 			crossing = _tunnelHearing.Update(slot, car.TrackDistance, car.Physics.HasSurface, out inside);
 			ship.TunnelSound(inside, crossing);
 			ship.Headlights.Tunnel = inside;
@@ -727,12 +712,6 @@ public partial class Main : Node3D
 		gate.PlayerId = _player.Id;
 		gate.ScrapeHold = _player.SynthScrapeHold;
 		double t = _hitClock;
-
-		// Recolocación: su ventana a 0 y sus golpes fuera (las naves ya los cortan en su ResetDrive)
-		ResetHitsOnRespawn(_player.Id, _playerRespawns);
-		if (_rivals != null)
-			for (int ri = 0; ri < _rivals.Ships.Count; ri++)
-				ResetHitsOnRespawn(_rivals.Ships[ri].Car.Id, _rivals.Ships[ri].Car.Respawns);
 
 		BarrierTouch touch = _player.LastBarrierTouch;
 		if (touch.Contact && Vectory.Audio.CollisionSoundGate.TryLevel(touch.IsNewImpact, touch.Level, out var level))
@@ -832,14 +811,6 @@ public partial class Main : Node3D
 			RivalById(id)?.ScrapeSound(action, kind);
 	}
 
-	private void ResetHitsOnRespawn(int id, int respawns)
-	{
-		if (id < 0 || id >= _hitRespawns.Length || _hitRespawns[id] == respawns)
-			return;
-		_hitRespawns[id] = respawns;
-		_hitGate.ResetShip(id);
-	}
-
 	// Lo que decide la puerta: cortes (fundido de 5 ms) y el golpe, en tu nave o en el rival que toque
 	private void ApplyHit(in Vectory.Audio.HitSoundDecision d)
 	{
@@ -922,9 +893,8 @@ public partial class Main : Node3D
 		return System.Numerics.Vector2.Zero;
 	}
 
-	// Contacto de la nave con la barrera en este paso: destello en el lado tocado, sacudida en los
-	// impactos medios y fuertes, y recolocación si se atasca o sale de la pista. Solo se recoloca con
-	// la nave bajo control (en carrera, y en TIME TRIAL desde el GO!), no en la previa ni al terminar.
+	// Contacto de la nave con la barrera en este paso: destello en el lado tocado y sacudida en los
+	// impactos medios y fuertes
 	private void UpdateBarrierContact(float delta)
 	{
 		BarrierTouch touch = _player.LastBarrierTouch;
@@ -947,25 +917,6 @@ public partial class Main : Node3D
 		}
 		// El del jugador y los de los rivales
 		_track.SetBarrierFlashes(_allFlashes, _allFlashes.Length);
-
-		bool canRespawn = _race.CanDrive && _race.State != RaceState.Finished;
-		if (!canRespawn)
-		{
-			_respawn.Reset();
-			return;
-		}
-
-		// El atasco cuenta contra la barrera o contra otra nave
-		bool touchedShip = _rivals != null && _rivals.Contacts.Touched(_player.Id);
-		if (_respawn.Update(delta, touch.Contact || touchedShip, _player.Speed, touch.Lateral, _player.IsAirborne))
-		{
-			_track.GetRespawn(_player.GlobalPosition, out Vector3 position, out float yaw);
-			_player.Respawn(position, yaw);
-			_tunnelHearing?.Respawned(0);
-			_collisionFx?.CutDrift(_player.Id);
-			_playerRespawns++;
-			GD.Print("[Race] Ship repositioned on the track");
-		}
 	}
 
 	// Golpes del jugador con otras naves en este paso: sacudida como con la barrera (medio y fuerte) y daño según su papel
@@ -1471,18 +1422,7 @@ public partial class Main : Node3D
 		};
 	}
 
-	private RespawnSettings BuildRespawnSettings()
-	{
-		return new RespawnSettings
-		{
-			BarrierOffset = _track.BarrierOffset,
-			StuckSpeed = StuckSpeed / 3.6f,
-			StuckTime = StuckTime,
-			OutsideMargin = OutsideTrackMargin
-		};
-	}
-
-	// Lo que comparten los rivales: el circuito y las mismas reglas que el jugador (física, daño, recolocación y destello)
+	// Lo que comparten los rivales: el circuito y las mismas reglas que el jugador (física, daño y destello)
 	private ContactDamageSettings BuildContactDamageSettings()
 	{
 		return new ContactDamageSettings
@@ -1511,7 +1451,6 @@ public partial class Main : Node3D
 			Hover = Track.ShipHover,
 			Physics = _player.BuildPhysicsSettings(),
 			Damage = BuildDamageSettings(),
-			Respawn = BuildRespawnSettings(),
 			Flash = _track.BarrierFlashSettings,
 			StepTime = 1f / Engine.PhysicsTicksPerSecond,
 			Difficulty = GameSession.Difficulty

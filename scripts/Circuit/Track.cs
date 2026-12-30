@@ -1210,16 +1210,8 @@ void fragment() {
 	}
 
 	// ---------------------------------------------------------------
-	// Eje del circuito: punto más cercano, recolocación y barreras
+	// Eje del circuito: punto más cercano y barreras
 	// ---------------------------------------------------------------
-
-	// Recolocación: en el punto del eje más cercano, centrada, a la altura de vuelo sobre la superficie y
-	// mirando en el sentido de la marcha
-	public void GetRespawn(Vector3 position, out Vector3 shipPosition, out float yaw)
-	{
-		TrackPlacement.Respawn(Frame, new NVec3(position.X, position.Y, position.Z), ShipHover, out NVec3 p, out yaw);
-		shipPosition = ToGodot(p);
-	}
 
 	// Brillo del tramo de barrera naranja de las crestas (latido; lo pasa TrackElements cada frame)
 	public void SetCrestBarrierBrightness(float brightness)

@@ -138,8 +138,6 @@ public partial class CollisionEffects : Node3D
 	private ImmediateMesh _emberMesh;
 	private const int FireStride = 20;    // como el humo: transformación 12, color 4, datos propios 4 (medio ancho y medio alto)
 	private const int MaxFireShips = 16;
-	// Recolocaciones de cada nave vistas la última vez: al cambiar, se borra su humo de daños
-	private readonly Dictionary<int, int> _respawns = new();
 	private int[] _smokeOrder;
 	private float[] _smokeDepth;
 	private NVector3[] _smokeWorld;
@@ -263,8 +261,7 @@ public partial class CollisionEffects : Node3D
 	}
 
 	// El humo de daños de una nave en este paso de física (spec docs/efectos-4-humo-danos.md): level, su nivel de daño
-	// (0 fuera de RACE); respawns, cuántas veces se ha recolocado (al cambiar, su humo y sus brasas se borran; el fuego
-	// sigue, porque va con la nave); hull: la nave que se ve; velocity: su velocidad en el mundo; showFire: false para tu
+	// (0 fuera de RACE); hull: la nave que se ve; velocity: su velocidad en el mundo; showFire: false para tu
 	// nave en cabina (el casco no se dibuja y el fuego va pegado a él).
 	// Chispas del parpadeo con daño de las luces de una nave (spec docs/efectos-8-luces.md, 9.3): las que ha juntado
 	// desde la última vez, con su velocidad; luego las borra
@@ -281,17 +278,11 @@ public partial class CollisionEffects : Node3D
 		ship.ClearLightSparks();
 	}
 
-	public void DamageShip(int shipId, int level, int respawns, Transform3D hull, NVector3 velocity, ShipVisualProfile visual,
+	public void DamageShip(int shipId, int level, Transform3D hull, NVector3 velocity, ShipVisualProfile visual,
 		bool showFire, float dt)
 	{
 		if (_damageSmoke == null)
 			return;
-		if (_respawns.TryGetValue(shipId, out int seen) && seen != respawns)
-		{
-			_damageSmoke.Clear(shipId);
-			_damageEmbers.Clear(shipId);
-		}
-		_respawns[shipId] = respawns;
 		if (DamageFire.Burns(level) && showFire)
 			_fires[shipId] = (hull, visual.SmokeFoci, velocity);
 		else
@@ -304,9 +295,6 @@ public partial class CollisionEffects : Node3D
 		_damageSmoke.Emit(shipId, level, visual.SmokeFoci, pose, velocity, _fx.Quality, dt);
 		_damageEmbers.Emit(shipId, level, visual.SmokeFoci, pose, velocity, _fx.Quality, dt);
 	}
-
-	// Recolocación: el trazo de esa nave se corta y las marcas se quedan
-	public void CutDrift(int shipId) => _drift?.Cut(shipId);
 
 	public override void _Process(double delta)
 	{

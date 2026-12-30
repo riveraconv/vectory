@@ -174,7 +174,7 @@ public partial class Spaceship : Node3D
 	}
 
 	// Cada frame, con las bocas ya movidas (LiftState.Update)
-	public void ShowLift(LiftState state, in LiftView view, float dt) => _liftThrusters?.Show(state, view, HullOpacity, dt);
+	public void ShowLift(LiftState state, in LiftView view, float dt) => _liftThrusters?.Show(state, view, dt);
 
 	// Enciende las luces de la nave en su casco 3D (realce, halos, freno, giro, faros y daño). seed: elige sus
 	// luces muertas con daño 3, siempre las mismas. Antes o después de _Ready.
@@ -299,14 +299,6 @@ public partial class Spaceship : Node3D
 	// Silueta para la sombra de contacto (spec docs/circuito-luz-naves.md, 4) y la carpeta de su imagen; sin casco 3D, null
 	public HullManifestShadow ShadowShape => _hull3D?.Manifest?.Shadow;
 	public string ShadowFolder => _hull3D?.Profile.ManifestPath.GetBaseDir();
-	public float HullOpacity { get; private set; } = 1f;
-
-	// Opacidad del casco 3D (parpadeo tras recolocar); el wireframe no la usa
-	public void SetHullOpacity(float opacity)
-	{
-		HullOpacity = opacity;
-		_hull3D?.SetOpacity(opacity);
-	}
 
 	// Tiempo de la nave para la anticolisión
 	public void UpdateHullEffects(float time)

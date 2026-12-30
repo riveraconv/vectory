@@ -47,13 +47,6 @@ public partial class RivalSonicCone : MeshInstance3D
 		_state.Update(speed, baseTopSpeed, _boost, _settings, dt);
 	}
 
-	// Recolocación: sin cono al momento
-	public void ResetState()
-	{
-		_boost = 0f;
-		_state.Reset();
-	}
-
 	public override void _Process(double delta)
 	{
 		float opacity = SonicConeCurves.RivalOpacity(_state.Amount, ActiveSettings.SpeedLines, _settings);

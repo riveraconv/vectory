@@ -13,7 +13,7 @@ public sealed class CircuitCheck
 
 	public bool Rule1 { get; init; }               // nadie imbatible
 	public bool Rule2 { get; init; }               // personalidad
-	public bool AllValid { get; init; }            // todas las tandas terminadas y sin recolocación
+	public bool AllValid { get; init; }            // todas las tandas terminadas y sin atascos
 
 	// Por nave: diferencia con la de referencia (s; positiva = más lenta) y sectores ganados
 	public IReadOnlyDictionary<string, double> GapToReference { get; init; } = new Dictionary<string, double>();

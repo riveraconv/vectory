@@ -245,6 +245,18 @@ public class ShipDynamics
 		Speed = MathF.Max(0f, Speed - amount);
 	}
 
+	// Tope de la velocidad del motor
+	public void LimitSpeed(float max)
+	{
+		Speed = MathF.Min(Speed, max);
+	}
+
+	// Gira el morro sin cambiar la velocidad real (positivo, a la izquierda)
+	public void TurnBy(float angle)
+	{
+		Yaw += angle;
+	}
+
 	// Resultado de un contacto con la barrera: velocidad real y orientación nuevas, y la velocidad
 	// del motor multiplicada por speedScale y reducida en speedLoss (sin bajar de 0).
 	// El yaw se aplica como el giro más corto desde el actual, para que no salte de vuelta.

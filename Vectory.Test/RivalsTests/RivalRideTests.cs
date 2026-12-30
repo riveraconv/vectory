@@ -26,13 +26,6 @@ public class RivalRideTests
 			TrackWidth = file.TrackWidth,
 			BarrierOffset = BarrierGeometry.Offset(file.TrackWidth, BarrierGeometry.DefaultGap),
 			LapLength = frame.LapLength,
-			Respawn = new RespawnSettings
-			{
-				BarrierOffset = BarrierGeometry.Offset(file.TrackWidth, BarrierGeometry.DefaultGap),
-				StuckSpeed = RespawnSettings.DefaultStuckSpeedKmh / 3.6f,
-				StuckTime = RespawnSettings.DefaultStuckTime,
-				OutsideMargin = RespawnSettings.DefaultOutsideMargin
-			},
 			CheckpointIndices = CenterlineBuilder.CheckpointIndices(frame.Plan, file.CheckpointCount)
 		};
 		var cache = new PilotCache(frame, file.TrackWidth, context.Physics, Vectory.Autopilot.AutopilotSettings.Default);
@@ -67,7 +60,7 @@ public class RivalRideTests
 				+ HullClearance.LowestPoint(visual.RideExtremes, p.Roll, p.Pitch));
 		}
 		_output.WriteLine($"{circuit} {shipId}: whips {ride.Whips}, roll {highest:0.0}, step {jump:0.00}, lowest {lowest:0.00}");
-		Assert.Equal(0, car.Respawns);
+		Assert.Equal(0f, car.Stuck.Longest);
 		Assert.InRange(highest, 12f, 37.7f);
 		Assert.InRange(jump, 0f, 4f);
 		Assert.True(lowest >= 0.35f);
