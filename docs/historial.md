@@ -2061,6 +2061,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Coste** (8 naves, por paso, sin Godot): sueltas, como antes; amontonadas a la fuerza, **+0,14 ms**, más que el objetivo de +0,1. En la parrilla (filas a 16 m) no se tocan. Sin basura. En el juego, `HULL` encendido no salió peor que apagado, en una medida corta, con ruido y casi sin contactos.
 - **Trampa de las pruebas**: para provocar un contacto en el juego, dejar la nave parada en la parrilla: el de detrás la empuja. Acelerando se va delante de todos, y persiguiendo a un rival sin seguir la pista acaba en el muro.
 
+## Colisión al casco: etapa 4, cierre (0.51.3)
+
+(spec `docs/naves-9-colision.md` 9 y 12, rama `feature/hull-collision`): **spec cerrada** por el usuario. Sin cambios de código: solo comprobaciones, documentos y versión.
+
+- **Valores definitivos**: los de la spec, que ya son los valores por defecto del código; ninguna escena los pisa. El simulador usa esos valores por defecto, no el Inspector: un cambio hecho solo en el Inspector no lo ve.
+- `barreras-y-colisiones` 7 y `rivales-3-contacto` 5.2 y 5.3 llevan la nota de que los sustituye esta spec.
+- **Medido en el juego** (8 naves desde la salida, sin vsync, `HULL` alternando cada 30 pasos, dos tomas): la mediana del paso de física entero cambia menos de 0,01 ms (0,70 en la primera toma y 0,65 en la segunda, en la salida). En la segunda, ningún frame pasa de 19 ms. En la primera hubo uno de 126 ms en la salida, sin repetir; lo más probable es que fuera la sonda al activar el piloto, sin demostrar. Un paso de 8 ms hacia el primer contacto salió con `HULL` apagado: no es del casco.
+- Queda por encima del objetivo, solo simulado: +0,14 ms por paso con las 8 amontonadas a la fuerza.
+- No consta hecha la prueba manual 13 (TIME TRIAL con fantasma y un choque de frente).
+- **Trampa de las medidas**: al alternar un interruptor, no empezar siempre por el mismo estado ni activar nada en el primer bloque: los picos del arranque se le apuntan a él.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -165,6 +165,8 @@ Ejemplos orientativos: a 300 km/h, unos 6° contra la barrera es roce, unos 12°
 
 ## 7. Recolocación automática
 
+> **Sustituido por `docs/naves-9-colision.md`, 5** (0.51.1): ya no hay recolocación, ni por atasco ni por fuera de pista. El contador de atasco solo mide. Lo de abajo queda como historia.
+
 ### 7.1 Cuándo
 
 - **Atasco**: la nave está **en contacto con la barrera** y va a **menos de 10 km/h** durante **3 s** seguidos.

@@ -159,12 +159,16 @@ Una nave atravesable **no choca con otras naves**, pero **sí con la barrera**.
 
 ### 5.2 Recolocación
 
+> **Sustituido por `docs/naves-9-colision.md`, 5** (0.51.1): ya no hay recolocación, así que tampoco parpadeo ni tiempo atravesable. Las naves terminadas siguen siendo atravesables. Lo de abajo queda como historia.
+
 - Una nave recolocada es atravesable **2 s**.
 - Durante esos 2 s, su casco **parpadea**: baja al 40 % de opacidad y vuelve, a **4 Hz**. Si no se puede hacer semitransparente, se avisa con lo que sí se puede (inventario, punto 7).
 - Si al acabar los 2 s sigue solapada con otra nave, **sigue atravesable** hasta que deje de solaparse.
 - En la vista de cabina, tu propia nave no parpadea (no se ve el casco).
 
 ### 5.3 Atasco
+
+> **Sustituido por `docs/naves-9-colision.md`, 5** (0.51.1): ya no hay recolocación, así que el atasco solo se cuenta (`StuckDetector`, `STK` en F9). Lo de abajo queda como historia.
 
 - El atasco de la recolocación pasa a contar con el contacto **con la barrera o con otra nave**: a menos de 10 km/h durante 3 s seguidos. Así no hay dos naves encajadas para siempre.
 - Lo demás de la recolocación, igual.
