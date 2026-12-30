@@ -1,4 +1,6 @@
 using System;
+using System.Numerics;
+using Vectory.Ship;
 
 namespace Vectory.Circuit;
 
@@ -15,6 +17,8 @@ public struct BarrierCollisionSettings
 	public float MediumSpeedLoss;    // fracción de velocidad que se pierde en un medio
 	public float StrongSpeedLoss;    // ídem en un fuerte
 	public float ImpactCooldown;     // segundos sin contar otro impacto medio o fuerte en el mismo lado
+	public float TailAngle;          // rad: con el morro más hacia fuera del muro que esto, un roce es de cola y no frena
+	public float ContactTolerance;   // con contorno, s sin tocar el muro hasta que el contacto se da por terminado
 
 	// Valores por defecto, con las velocidades ya en m/s
 	public static BarrierCollisionSettings Default => new()
@@ -28,7 +32,9 @@ public struct BarrierCollisionSettings
 		StrongRestitution = Vectory.Ship.ShipPhysicsDefaults.StrongRestitution,
 		MediumSpeedLoss = Vectory.Ship.ShipPhysicsDefaults.MediumSpeedLoss,
 		StrongSpeedLoss = Vectory.Ship.ShipPhysicsDefaults.StrongSpeedLoss,
-		ImpactCooldown = Vectory.Ship.ShipPhysicsDefaults.ImpactCooldown
+		ImpactCooldown = Vectory.Ship.ShipPhysicsDefaults.ImpactCooldown,
+		TailAngle = Vectory.Ship.ShipPhysicsDefaults.TailAngle * MathF.PI / 180f,
+		ContactTolerance = Vectory.Ship.ShipPhysicsDefaults.ContactTolerance
 	};
 }
 
@@ -37,7 +43,8 @@ public struct BarrierCollisionSettings
 public struct BarrierContactInput
 {
 	public float Lateral;          // desplazamiento lateral del origen de la nave (m)
-	public float HalfWidth;        // semiancho de colisión de la nave (m)
+	public float HalfWidth;        // semiancho de colisión de la nave (m), si no hay contorno
+	public HullShape Shape;        // contorno del casco: el alcance sale de él y del rumbo (null: el semiancho fijo)
 	public float BarrierOffset;    // desplazamiento lateral de la barrera (m)
 	public float VelocityAlong;    // velocidad real (m/s)
 	public float VelocityLateral;
@@ -52,7 +59,10 @@ public struct BarrierContactResult
 	public BarrierSide Side;
 	public ImpactLevel Level;          // Graze también si un medio/fuerte cae dentro de la espera entre impactos
 	public bool IsNewImpact;           // impacto medio o fuerte que cuenta (destello, sacudida, daños)
-	public bool IsGrazeStart;          // primer paso de un roce (sin contacto en ese lado en el paso anterior)
+	public bool IsGrazeStart;          // primer paso de un roce (sin contacto reciente en ese lado)
+	public bool IsStart;               // primer paso de un contacto, sea roce o golpe (sin contacto reciente en ese lado)
+	public bool IsTail;                // la cola se apoya: aparta la nave sin quitarle velocidad ni girarla
+	public Vector2 HullPoint;          // con contorno, el punto del casco que toca, en los ejes de la nave (x; f)
 	public float PerpendicularSpeed;   // velocidad contra la barrera al tocarla (m/s, >= 0)
 	public float Lateral;              // desplazamiento lateral corregido (justo en el límite si hay contacto)
 	public float VelocityAlong;
@@ -63,25 +73,29 @@ public struct BarrierContactResult
 	public float SpeedLoss;            // m/s que se restan además a la velocidad del motor (fricción del roce)
 }
 
-// Colisión de la nave con las barreras (spec docs/barreras-y-colisiones.md, 3 y 4).
+// Colisión de la nave con las barreras (specs docs/barreras-y-colisiones.md, 3 y 4, y docs/naves-9-colision.md, 3).
 // No usa físicas: la barrera es un límite lateral respecto al eje. Hay contacto cuando
-// |desplazamiento lateral| + semiancho >= desplazamiento de la barrera; entonces la nave se coloca
+// |desplazamiento lateral| + alcance >= desplazamiento de la barrera; el alcance es lo que sobresale el casco hacia ese
+// lado con el rumbo de ese momento (sin contorno, el semiancho fijo). Entonces la nave se coloca
 // justo en el límite (solo cambia la parte lateral de la posición) y se aplica el roce o el rebote.
 // Como se mira la posición después de mover, una nave que en un paso pasaría de dentro a fuera
 // también hace contacto: no se puede saltar la barrera.
 //
-// Guarda por lado la espera entre impactos y si había contacto en el paso anterior.
+// Guarda por lado la espera entre impactos y cuánto hace del último contacto. Con el contorno, al girar cambia lo que
+// sobresale el casco y el contacto parpadea: hasta ContactTolerance sin tocar sigue siendo el mismo roce. Si no, cada
+// parpadeo cobraba otra vez la pérdida de entrada (hasta 25 veces en 1,5 s apretando contra el muro).
 // Lógica pura: no depende de Godot.
 public sealed class BarrierCollision
 {
 	private readonly float[] _cooldown = new float[2];
-	private readonly bool[] _wasInContact = new bool[2];
+	private readonly float[] _apart = { NoContact, NoContact };   // s desde el último contacto de cada lado
+	private const float NoContact = float.MaxValue;
 
 	// Olvida contactos y esperas (al recolocar la nave)
 	public void Reset()
 	{
 		Array.Clear(_cooldown);
-		Array.Clear(_wasInContact);
+		Array.Fill(_apart, NoContact);
 	}
 
 	public BarrierContactResult Resolve(in BarrierContactInput input, in BarrierCollisionSettings s, float dt)
@@ -103,21 +117,31 @@ public sealed class BarrierCollision
 			SpeedLoss = 0f
 		};
 
-		float limit = MathF.Max(0f, input.BarrierOffset - input.HalfWidth);
-		if (MathF.Abs(input.Lateral) < limit)
+		// Sin contorno, el contacto acaba en el primer paso sin tocar
+		float tolerance = input.Shape != null ? s.ContactTolerance : -1f;
+
+		// Cada lado con su alcance; si tocara los dos, manda el que más se pasa
+		float rightLimit = Limit(input, input.HeadingAlong, input.HeadingLateral, 1f, out Vector2 rightPoint);
+		float leftLimit = Limit(input, input.HeadingAlong, input.HeadingLateral, -1f, out Vector2 leftPoint);
+		bool right = input.Lateral - rightLimit >= -input.Lateral - leftLimit;
+		float limit = right ? rightLimit : leftLimit;
+		if ((right ? input.Lateral : -input.Lateral) < limit)
 		{
-			_wasInContact[0] = false;
-			_wasInContact[1] = false;
+			for (int i = 0; i < 2; i++)
+				_apart[i] = _apart[i] + dt <= tolerance ? _apart[i] + dt : NoContact;
 			return result;
 		}
 
+		result.Side = right ? BarrierSide.Right : BarrierSide.Left;
+		result.HullPoint = right ? rightPoint : leftPoint;
 		int side = (int)result.Side;
-		float sign = result.Side == BarrierSide.Right ? 1f : -1f;
-		bool continuing = _wasInContact[side];
-		_wasInContact[side] = true;
-		_wasInContact[1 - side] = false;
+		float sign = right ? 1f : -1f;
+		bool continuing = _apart[side] < NoContact;
+		_apart[side] = 0f;
+		_apart[1 - side] = NoContact;
 
 		result.Contact = true;
+		result.IsStart = !continuing;
 		result.Lateral = sign * limit;
 
 		// Velocidad y dirección "hacia fuera" (positivas = contra la barrera)
@@ -139,12 +163,20 @@ public sealed class BarrierCollision
 			if (outwardSpeed > 0f)
 				result.VelocityLateral = 0f;
 
+			// La cola se apoya: ni pérdidas ni enderezar
+			if (input.Shape != null && angle < -s.TailAngle)
+			{
+				result.IsTail = true;
+				result.IsGrazeStart = !continuing;
+				return result;
+			}
+
 			if (!continuing)
 			{
 				result.IsGrazeStart = true;
 				result.SpeedScale = 1f - s.GrazeEntryLoss;
 				if (angle > 0f)
-					SetHeading(ref result, input.HeadingAlong, angle * (1f - s.GrazeStraighten), sign);
+					Turn(ref result, input, angle * (1f - s.GrazeStraighten), sign);
 			}
 			else
 			{
@@ -169,9 +201,26 @@ public sealed class BarrierCollision
 		result.VelocityAlong *= result.SpeedScale;
 
 		if (angle > 0f)
-			SetHeading(ref result, input.HeadingAlong, -angle * 0.5f, sign);
+			Turn(ref result, input, -angle * 0.5f, sign);
 
 		return result;
+	}
+
+	// Desplazamiento lateral máximo hacia un lado (sign: +1 derecha, −1 izquierda) con un rumbo, y el punto que tocaría
+	private static float Limit(in BarrierContactInput input, float headingAlong, float headingLateral, float sign, out Vector2 point)
+	{
+		point = default;
+		float reach = input.Shape != null
+			? HullReach.Reach(input.Shape, headingAlong, headingLateral, sign, out point)
+			: input.HalfWidth;
+		return MathF.Max(0f, input.BarrierOffset - reach);
+	}
+
+	// El golpe cambia el rumbo: con el nuevo, el casco llega hasta otro sitio y la nave se coloca otra vez
+	private static void Turn(ref BarrierContactResult result, in BarrierContactInput input, float angle, float sign)
+	{
+		SetHeading(ref result, input.HeadingAlong, angle, sign);
+		result.Lateral = sign * Limit(input, result.HeadingAlong, result.HeadingLateral, sign, out _);
 	}
 
 	// Nueva dirección con un ángulo dado respecto a la barrera (positivo = contra ella),

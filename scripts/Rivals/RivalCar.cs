@@ -41,7 +41,6 @@ public sealed class RivalCar : IContactShip
 	private readonly ShipPhysics _physics = new();
 	private Vector3 _position;
 	private Vector3 _previousPosition;
-	private bool _wasInContact;
 	private bool _canDrive;
 
 	// Sus errores salen de otra semilla que sus decisiones al defender, así no cambian cuando defiende
@@ -178,7 +177,7 @@ public sealed class RivalCar : IContactShip
 		var status = new RivalStatus(Boost.Charges, _context.Physics.Boost.MaxCharges, Boost.IsImpulseActive,
 			Tracker.HasLapLimit && Tracker.CurrentLap >= Tracker.TotalLaps);
 		RivalCommand command = Driver.Decide(phase, state, Boost.CanActivate, Traffic, traffic ?? System.Array.Empty<TrafficShip>(), status);
-		_physics.Move(ref _position, command.Input, command.Boost, canDrive, tuning, _halfWidth, _context.Physics, dt);
+		_physics.Move(ref _position, command.Input, command.Boost, canDrive, tuning, _halfWidth, _context.Physics, dt, Ship.Visual.CollisionShape);
 		LastInput = canDrive ? command.Input : default;
 
 		_detector.Update(_context.Frame.NearestIndex(_position.X, _position.Z));
@@ -237,7 +236,7 @@ public sealed class RivalCar : IContactShip
 		Flash.Update(dt);
 		if (touch.Contact)
 		{
-			if (!_wasInContact)
+			if (touch.IsStart)
 				Contacts++;
 			if (touch.IsNewImpact)
 			{
@@ -250,7 +249,6 @@ public sealed class RivalCar : IContactShip
 				Flash.Graze(touch.Side, touch.AxisDistance);
 			}
 		}
-		_wasInContact = touch.Contact;
 
 		if (!canDrive)
 		{

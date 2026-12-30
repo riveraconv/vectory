@@ -20,10 +20,10 @@ public readonly record struct CrashEvent(CrashKind Kind, ImpactLevel Level, Graz
 	Vector3 Point, Vector3 Normal, Vector3 Up, Vector3 Back, Vector3 Velocity, float AxisDistance)
 {
 	// Contacto con la barrera de una nave en este paso, o null si no la toca. Punto: en la barrera del lado golpeado,
-	// BarrierContactHeight sobre la pista, a la altura del centro de la nave BarrierContactAhead m hacia el morro (la
-	// colisión es un límite lateral y no dice qué parte toca). forward y velocity, en planta (x, z).
+	// BarrierContactHeight sobre la pista, a la altura del centro de la nave BarrierContactAhead m hacia el morro; con
+	// onHull, axisDistance ya es la del punto del casco que toca y se usa tal cual. forward y velocity, en planta (x, z).
 	public static CrashEvent? Barrier(TrackFrame frame, float barrierOffset, int shipId, BarrierSide side, ImpactLevel level,
-		bool isNewImpact, float axisDistance, Vector2 forward, Vector2 velocity, CollisionFxSettings s)
+		bool isNewImpact, float axisDistance, Vector2 forward, Vector2 velocity, CollisionFxSettings s, bool onHull = false)
 	{
 		if (frame == null)
 			return null;
@@ -31,7 +31,7 @@ public readonly record struct CrashEvent(CrashKind Kind, ImpactLevel Level, Graz
 		var planForward = new Vector3(forward.X, 0f, forward.Y);
 		float alongShip = Vector3.Dot(planForward, here.PlanTangent);
 		// El punto BarrierContactAhead m hacia el morro, proyectado sobre el eje
-		float distance = axisDistance + s.BarrierContactAhead * alongShip;
+		float distance = onHull ? axisDistance : axisDistance + s.BarrierContactAhead * alongShip;
 		FramePoint f = frame.At(distance);
 		float sign = side == BarrierSide.Right ? 1f : -1f;
 		Vector3 point = f.PointAt(sign * (barrierOffset - s.BarrierContactInset), s.BarrierContactHeight);

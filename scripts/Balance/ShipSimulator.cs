@@ -54,6 +54,7 @@ public sealed class ShipSimulator
 	private readonly BalanceCircuit _circuit;
 	private readonly ShipTuning _tuning;
 	private readonly float _halfWidth;
+	private readonly HullShape _shape;
 	private readonly ShipPhysicsSettings _settings = ShipPhysicsSettings.Default;
 	private readonly LineCrossingDetector _detector;
 	private readonly RespawnDetector _respawnDetector;
@@ -81,6 +82,7 @@ public sealed class ShipSimulator
 		_circuit = circuit;
 		_tuning = ship.Technical;
 		_halfWidth = ship.Visual.CollisionHalfWidth;
+		_shape = ship.Visual.CollisionShape;
 		Laps = laps;
 
 		float barrierOffset = BarrierGeometry.Offset(circuit.TrackWidth, BarrierGeometry.DefaultGap);
@@ -112,7 +114,7 @@ public sealed class ShipSimulator
 		tuning.TurnRate *= _damage.TurnFactor;
 		_physics.Boost.ActivationAllowed = _damage.BoostAllowed;
 
-		_physics.Move(ref _position, input, boostPressed, canDrive, tuning, _halfWidth, _settings, StepTime);
+		_physics.Move(ref _position, input, boostPressed, canDrive, tuning, _halfWidth, _settings, StepTime, _shape);
 		Time += StepTime;
 
 		_detector.Update(_circuit.Frame.NearestIndex(_position.X, _position.Z));

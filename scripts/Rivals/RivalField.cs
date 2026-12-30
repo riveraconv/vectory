@@ -265,6 +265,13 @@ public partial class RivalField : Node3D
 			ship.Car.Driver.Errors.Enabled = enabled;
 	}
 
+	// Con qué chocan los rivales: el contorno del casco o el ancho fijo de antes (HULL del panel de pruebas)
+	public void SetHullEnabled(bool enabled)
+	{
+		foreach (RivalShip ship in _ships)
+			ship.Car.Physics.UseHull = enabled;
+	}
+
 	// Cambia el ajuste global de ritmo de todos los rivales al momento (panel de pruebas)
 	public void SetPace(float paceOffset)
 	{

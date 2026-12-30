@@ -53,6 +53,8 @@ public static class ShipPhysicsDefaults
 	public const float RecoveryDuration = 1f;
 	public const float RecoveryControl = 0.5f;
 	public const float ImpactCooldown = 0.3f;
+	public const float TailAngle = 1f;
+	public const float ContactTolerance = 0.1f;
 }
 
 // Parámetros de un paso de ShipPhysics, con las velocidades en m/s y los ángulos en radianes.
@@ -144,6 +146,7 @@ public sealed class ShipPhysics
 
 	// Los del último paso, para volver a pasar la barrera tras un choque con otra nave
 	private float _halfWidth;
+	private HullShape _shape;
 	private ShipPhysicsSettings _settings = ShipPhysicsSettings.Default;
 
 	// Superficie de la pista bajo la nave en el último paso (sin circuito: ninguna, la nave no sube ni baja)
@@ -159,6 +162,38 @@ public sealed class ShipPhysics
 
 	// Del eje de la pista a cada barrera (m)
 	public float BarrierOffset => _barrierOffset;
+
+	// Con false (panel de pruebas), la barrera usa el semiancho fijo en lugar del contorno del casco
+	public bool UseHull { get; set; } = true;
+
+	private HullShape ActiveShape => UseHull ? _shape : null;
+
+	// Metros del casco a la barrera más cercana con el rumbo de ahora (0: tocándola) y de qué lado está (−1 izquierda, +1
+	// derecha). halfWidth: el semiancho, para una nave sin contorno. Sin circuito, lejos de todo.
+	public float WallDistance(float halfWidth, out int side)
+	{
+		side = 1;
+		if (!HasSurface)
+			return Vectory.Audio.WallGap.Far;
+		HullShape shape = ActiveShape;
+		if (shape == null)
+		{
+			side = Vectory.Audio.WallGap.Side(Surface.Lateral);
+			return Vectory.Audio.WallGap.Gap(Surface.Lateral, _barrierOffset, halfWidth);
+		}
+		(float along, float lateral) = OnTrack(Dynamics.Forward);
+		float right = _barrierOffset - Surface.Lateral - HullReach.Reach(shape, along, lateral, 1f, out _);
+		float left = _barrierOffset + Surface.Lateral - HullReach.Reach(shape, along, lateral, -1f, out _);
+		side = left < right ? -1 : 1;
+		return MathF.Max(0f, MathF.Min(left, right));
+	}
+
+	// Un vector en planta, en los ejes de la pista bajo la nave: a lo largo y hacia la derecha
+	private (float Along, float Lateral) OnTrack(Vector2 v)
+	{
+		FramePoint f = Surface.Frame;
+		return (v.X * f.PlanTangent.X + v.Y * f.PlanTangent.Z, v.X * f.PlanRight.X + v.Y * f.PlanRight.Z);
+	}
 
 	// Circuito sobre el que conduce (null = ninguno: sin barreras ni superficie)
 	public void SetTrack(TrackFrame frame, float barrierOffset)
@@ -195,12 +230,12 @@ public sealed class ShipPhysics
 
 	// Un paso entero, moviendo en línea recta
 	public void Move(ref Vector3 position, in ShipInput input, bool boostPressed, bool canDrive, in ShipTuning baseTuning,
-		float halfWidth, in ShipPhysicsSettings s, float dt)
+		float halfWidth, in ShipPhysicsSettings s, float dt, HullShape shape = null)
 	{
 		BeginStep(input, boostPressed, canDrive, baseTuning, s, dt);
 		Vector2 velocity = Dynamics.Velocity;
 		position += new Vector3(velocity.X, 0f, velocity.Y) * dt;
-		AfterMove(ref position, velocity, false, halfWidth, s, dt);
+		AfterMove(ref position, velocity, false, halfWidth, s, dt, shape);
 	}
 
 	// Primera parte del paso: boost y dinámica. Deja en Dynamics.Velocity la velocidad con la que mover la nave.
@@ -245,11 +280,14 @@ public sealed class ShipPhysics
 	}
 
 	// Segunda parte, con la nave ya movida: velocity es la que resulta de moverla y collided, si chocó contra algo.
-	// Barreras (también en el aire: la barrera es infinitamente alta) y capa vertical.
-	public void AfterMove(ref Vector3 position, Vector2 velocity, bool collided, float halfWidth, in ShipPhysicsSettings s, float dt)
+	// Barreras (también en el aire: la barrera es infinitamente alta) y capa vertical. shape: el contorno del casco
+	// (null: contra la barrera cuenta el semiancho fijo).
+	public void AfterMove(ref Vector3 position, Vector2 velocity, bool collided, float halfWidth, in ShipPhysicsSettings s, float dt,
+		HullShape shape = null)
 	{
 		Dynamics.SetVelocity(velocity);
 		_halfWidth = halfWidth;
+		_shape = shape;
 		_settings = s;
 
 		UpdateSurface(position);
@@ -291,6 +329,8 @@ public sealed class ShipPhysics
 			LastBarrierTouch = first;
 		else if (first.Contact && !second.Contact)
 			LastBarrierTouch = first with { Lateral = second.Lateral };
+		else if (first.IsStart)
+			LastBarrierTouch = second with { IsStart = true };
 	}
 
 	// Superficie bajo la nave en su posición actual (en planta)
@@ -368,6 +408,7 @@ public sealed class ShipPhysics
 		{
 			Lateral = surface.Lateral,
 			HalfWidth = halfWidth,
+			Shape = ActiveShape,
 			BarrierOffset = _barrierOffset,
 			VelocityAlong = Vector2.Dot(velocity, tangent),
 			VelocityLateral = Vector2.Dot(velocity, right),
@@ -376,10 +417,21 @@ public sealed class ShipPhysics
 		};
 
 		BarrierContactResult r = _collision.Resolve(input, s.Collision, dt);
-		LastBarrierTouch = new BarrierTouch(r.Contact, r.Side, r.Level, r.IsNewImpact, f.Distance, surface.Lateral);
-
 		if (!r.Contact)
+		{
+			LastBarrierTouch = new BarrierTouch(false, r.Side, r.Level, r.IsNewImpact, f.Distance, surface.Lateral);
 			return;
+		}
+
+		// Con contorno, el contacto es donde está el punto del casco que toca; sin él, a la altura del centro de la nave
+		bool onHull = input.Shape != null;
+		float contactDistance = f.Distance;
+		if (onHull)
+		{
+			Vector2 p = Dynamics.Right * r.HullPoint.X + forward * r.HullPoint.Y;
+			contactDistance = _frame.SurfaceUnder(position.X + p.X, position.Z + p.Y, position.Y).Distance;
+		}
+		LastBarrierTouch = new BarrierTouch(true, r.Side, r.Level, r.IsNewImpact, contactDistance, surface.Lateral, onHull, r.HullPoint, r.IsStart);
 
 		// En planta, el lateral sobre la superficie avanza a lo largo de la parte horizontal de su lado (en llano, Right)
 		float correction = r.Lateral - surface.Lateral;
@@ -406,6 +458,9 @@ public sealed class ShipPhysics
 }
 
 // Contacto de la nave con la barrera en un paso de física: lado, nivel, si es un impacto medio o fuerte
-// que cuenta, punto del eje (m desde la meta) y desplazamiento lateral antes de corregirlo
+// que cuenta, punto del eje (m desde la meta) y desplazamiento lateral antes de corregirlo.
+// OnHull: el contacto sale del contorno del casco; entonces AxisDistance es la del punto que toca y HullPoint, ese punto en
+// los ejes de la nave (x a la derecha; f hacia el morro). IsStart: el contacto empieza en este paso. Sin contorno, AxisDistance es la del centro de la nave.
 public readonly record struct BarrierTouch(
-	bool Contact, BarrierSide Side, ImpactLevel Level, bool IsNewImpact, float AxisDistance, float Lateral);
+	bool Contact, BarrierSide Side, ImpactLevel Level, bool IsNewImpact, float AxisDistance, float Lateral,
+	bool OnHull = false, Vector2 HullPoint = default, bool IsStart = false);

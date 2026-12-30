@@ -60,6 +60,9 @@ public static class Palette
 	public static readonly Color RivalStateSlip = Blue;             // ídem pegada detrás en el rebufo
 	public static readonly Color RivalStateAttack = BlueGray;       // ídem adelantando decidida
 	public static readonly Color RivalStateDefend = new Color(Cyan, 0.45f);   // ídem cubriendo el interior
+	public static readonly Color HullShapeEnvelope = Cyan;          // depuración: contorno del casco contra el muro
+	public static readonly Color HullShapePart = Magenta;           // ídem piezas del casco entre naves
+	public static readonly Color HullShapeContact = Orange;         // ídem punto que toca la barrera
 	public static readonly Color StartLightOn = Magenta;            // luz del semáforo 2D encendida (StartLightsView; el HUD ya no la usa)
 	public static readonly Color StartLightGlow = new Color(Magenta, 0.25f); // halo de la luz encendida
 	public static readonly Color StartLightOff = BoostEmpty;        // borde de la luz apagada (como la carga de boost vacía)

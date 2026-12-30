@@ -119,6 +119,21 @@ public sealed record ShipVisualProfile
 	// Semiancho que usa la colisión con la barrera. Sale del diseño: el de una nave con alas llega a la punta del ala.
 	public required float CollisionHalfWidth { get; init; }
 
+	// Contorno de su casco para los choques (spec docs/naves-9-colision.md, 2). Sin él, el rectángulo del semiancho y el largo;
+	// también si es de otro tamaño: una nave hecha a partir de otra (with) no hereda su contorno.
+	private HullShape _collisionShape;
+	public HullShape CollisionShape
+	{
+		get
+		{
+			if (_collisionShape == null || _collisionShape.HalfWidth != CollisionHalfWidth || _collisionShape.Front != CollisionFront
+				|| _collisionShape.Back != CollisionBack)
+				_collisionShape = HullShape.Box(CollisionHalfWidth, CollisionFront, CollisionBack);
+			return _collisionShape;
+		}
+		init => _collisionShape = value;
+	}
+
 	// Dónde roza al derrapar (spec docs/efectos-2-derrape.md): las puntas de las alas, a esta z (positivo hacia la popa)
 	public required DriftContactShape DriftContact { get; init; }
 

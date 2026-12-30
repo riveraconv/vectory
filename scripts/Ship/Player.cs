@@ -142,6 +142,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export] public float RecoveryDuration = ShipPhysicsDefaults.RecoveryDuration;     // segundos de control reducido tras un impacto fuerte
 	[Export(PropertyHint.Range, "0,1,0.01")] public float RecoveryControl = ShipPhysicsDefaults.RecoveryControl;   // giro y aceleración al empezar la corrección
 	[Export] public float ImpactCooldown = ShipPhysicsDefaults.ImpactCooldown;         // segundos sin contar otro impacto medio o fuerte en el mismo lado
+	[Export(PropertyHint.Range, "0,20,0.5")] public float BarrierTailAngle = ShipPhysicsDefaults.TailAngle;   // grados del morro hacia fuera del muro desde los que un roce es de cola: aparta la nave sin frenarla
+	[Export(PropertyHint.Range, "0,0.5,0.01")] public float BarrierContactTolerance = ShipPhysicsDefaults.ContactTolerance;   // s sin tocar el muro hasta que el roce se da por terminado
 	// Choques entre naves (spec docs/rivales-3-contacto.md): umbrales, restituciones, roce y pérdidas son los de arriba
 	[Export] public float ShipContactMaxHeight = ShipContactSettings.DefaultMaxHeightDifference;   // m de diferencia de altura sobre la pista desde los que no chocan
 	[Export] public float ShipContactCullDistance = ShipContactSettings.DefaultCullDistance;       // m entre naves desde los que no se miran
@@ -1796,7 +1798,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		// vuelo y aterrizaje), con la nave ya movida
 		System.Numerics.Vector3 position = ToNumerics(GlobalPosition);
 		_physics.AfterMove(ref position, new NVec2(Velocity.X, Velocity.Z), GetSlideCollisionCount() > 0,
-			ExteriorVisual.CollisionHalfWidth, physics, dt);
+			ExteriorVisual.CollisionHalfWidth, physics, dt, ExteriorVisual.CollisionShape);
 		GlobalPosition = new Vector3(position.X, position.Y, position.Z);
 		ApplyBodyRotation();
 
@@ -2197,7 +2199,9 @@ public partial class Player : CharacterBody3D, IContactShip
 			StrongRestitution = StrongRestitution,
 			MediumSpeedLoss = MediumSpeedLoss,
 			StrongSpeedLoss = StrongSpeedLoss,
-			ImpactCooldown = ImpactCooldown
+			ImpactCooldown = ImpactCooldown,
+			TailAngle = Mathf.DegToRad(BarrierTailAngle),
+			ContactTolerance = BarrierContactTolerance
 		};
 	}
 

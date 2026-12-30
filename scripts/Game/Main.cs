@@ -456,6 +456,7 @@ public partial class Main : Node3D
 		{
 			var tuningPanel = new TuningLabPanel { Name = "TuningLabPanel", Player = _player, Rivals = _rivals, Ambience = _ambience };
 			AddChild(tuningPanel);
+			AddChild(new HullShapeView { Name = "HullShapeView", Player = _player, Rivals = _rivals });
 			AddChild(new AutopilotToggle { Name = "AutopilotToggle", Player = _player });
 			AddChild(new DebugOrbitCamera { Name = "DebugOrbitCamera", Player = _player });
 
@@ -698,25 +699,18 @@ public partial class Main : Node3D
 		}
 	}
 
-	// Soplido de muros (spec docs/sonido-10-muros.md, 3 y 6): metros entre el costado de cada nave y la barrera más cercana
+	// Soplido de muros (spec docs/sonido-10-muros.md, 3 y 6): metros entre el casco de cada nave, con su rumbo, y la barrera más cercana
 	// (la real, BarrierOffset; decisión del usuario), cada paso; en tu nave, también su lado. En el aire, lejos (no suena)
 	private void UpdateWallSounds()
 	{
-		float offset = _track.BarrierOffset;
-		float lateral = _player.TrackLateral;
-		float gap = _player.HasTrackDistance
-			? Vectory.Audio.WallGap.Gap(lateral, offset, _player.CollisionHalfWidth)
-			: Vectory.Audio.WallGap.Far;
-		_player.WallSound(gap, Vectory.Audio.WallGap.Side(lateral));
+		float gap = _player.Physics.WallDistance(_player.CollisionHalfWidth, out int side);
+		_player.WallSound(gap, side);
 		if (_rivals == null)
 			return;
 		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
 		{
 			RivalShip ship = _rivals.Ships[ri];
-			ShipPhysics physics = ship.Car.Physics;
-			ship.WallSound(physics.HasSurface
-				? Vectory.Audio.WallGap.Gap(physics.Surface.Lateral, offset, ship.Car.Ship.Visual.CollisionHalfWidth)
-				: Vectory.Audio.WallGap.Far);
+			ship.WallSound(ship.Car.Physics.WallDistance(ship.Car.Ship.Visual.CollisionHalfWidth, out _));
 		}
 	}
 

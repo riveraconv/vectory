@@ -30,7 +30,7 @@ public partial class CollisionEffects : Node3D
 	private static readonly CollisionFxSettings D = CollisionFxSettings.Default;
 
 	[ExportGroup("Punto de contacto")]
-	[Export] public float BarrierContactAhead { get; set; } = D.BarrierContactAhead;   // m hacia el morro desde el centro de la nave
+	[Export] public float BarrierContactAhead { get; set; } = D.BarrierContactAhead;   // m hacia el morro desde el centro de la nave (solo sin el contorno del casco: HULL de F9 apagado)
 
 	[ExportGroup("Chispas")]
 	[Export] public int BarrierGrazeRate { get; set; } = (int)D.BarrierGraze.Rate;
@@ -203,7 +203,7 @@ public partial class CollisionEffects : Node3D
 		if (_fx == null || !touch.Contact)
 			return;
 		CrashEvent? e = CrashEvent.Barrier(_frame, _barrierOffset, shipId, touch.Side, touch.Level, touch.IsNewImpact,
-			touch.AxisDistance, forward, velocity, _settings);
+			touch.AxisDistance, forward, velocity, _settings, touch.OnHull);
 		if (e.HasValue)
 			_fx.Crash(e.Value, dt);
 	}

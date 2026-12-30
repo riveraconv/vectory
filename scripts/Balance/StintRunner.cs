@@ -86,7 +86,6 @@ public static class StintRunner
 		int strong = 0;
 		int boosts = 0;
 		float firstBoostAt = -1f;
-		bool wasInContact = false;
 
 		while (simulator.Tracker.State == RaceState.Running && simulator.Time < MaxTime)
 		{
@@ -116,11 +115,10 @@ public static class StintRunner
 				else
 					medium++;
 			}
-			else if (touch.Contact && !wasInContact)
+			else if (touch.IsStart)
 			{
 				grazes++;
 			}
-			wasInContact = touch.Contact;
 
 			if (!flying)
 				continue;

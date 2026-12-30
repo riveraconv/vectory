@@ -42,7 +42,7 @@ public struct RideInput
 	public float LandingSpeed;          // si aterriza en este paso, su velocidad de caída (m/s)
 
 	// Lo que ha hecho la física en el paso que acaba de dar: tu nave y los rivales. y: la altura de la nave en el mundo ya puesta;
-	// hover: su altura normal sobre la pista
+	// halfWidth: su semiancho, si choca sin contorno; hover: su altura normal sobre la pista
 	public static RideInput From(ShipPhysics physics, float order, float topSpeed, float y, float halfWidth, float hover, float gravity)
 	{
 		ShipDynamics d = physics.Dynamics;
@@ -60,7 +60,7 @@ public struct RideInput
 			Speed = d.RealSpeed,
 			TopSpeed = topSpeed,
 			Drifting = d.Drifting,
-			WallGap = surface ? Audio.WallGap.Gap(physics.Surface.Lateral, physics.BarrierOffset, halfWidth) : Audio.WallGap.Far,
+			WallGap = physics.WallDistance(halfWidth, out _),
 			Height = surface ? HeightOver(physics, y) : hover,
 			Acceleration = physics.MotorAcceleration,
 			Boosting = boost.IsImpulseActive,

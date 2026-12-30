@@ -60,6 +60,7 @@ public partial class TuningLabPanel : CanvasLayer
 	private static float? _rivalPace;   // el del deslizador, si se ha movido
 	private static bool _contactEnabled = true;   // CONTACT: dura hasta cerrar el juego, no se guarda
 	private static bool _errorsEnabled = true;    // ERRORS (spec docs/rivales-4-personalidades.md, 8): ídem
+	private static bool _hullEnabled = true;      // HULL (spec docs/naves-9-colision.md, 7): ídem
 	private CheckBox _contactCheck;
 	private Button _difficultyButton;
 	private CheckBox _statesCheck;
@@ -99,6 +100,7 @@ public partial class TuningLabPanel : CanvasLayer
 		if (Rivals != null)
 			Rivals.Contacts.Enabled = _contactEnabled;
 		Rivals?.SetErrorsEnabled(_errorsEnabled);
+		ApplyHull();
 
 		Build();
 		_root.Visible = false;
@@ -219,6 +221,21 @@ public partial class TuningLabPanel : CanvasLayer
 		if (Rivals != null)
 			Rivals.Contacts.Enabled = enabled;
 		GD.Print($"[TuningLab] Ship contact: {(enabled ? "ON" : "OFF")}");
+	}
+
+	// Con qué chocan todas las naves: el contorno del casco o, apagado, el ancho fijo de antes, para comparar
+	private void OnHullToggled(bool enabled)
+	{
+		_hullEnabled = enabled;
+		ApplyHull();
+		GD.Print($"[TuningLab] Hull collision: {(enabled ? "ON" : "OFF")}");
+	}
+
+	private void ApplyHull()
+	{
+		if (Player != null)
+			Player.Physics.UseHull = _hullEnabled;
+		Rivals?.SetHullEnabled(_hullEnabled);
 	}
 
 	// La dificultad de la carrera siguiente: la de esta no cambia
@@ -431,6 +448,22 @@ public partial class TuningLabPanel : CanvasLayer
 		_linearCheck.AddThemeColorOverride("font_hover_pressed_color", Palette.SelectValue);
 		_linearCheck.Toggled += OnLinearToggled;
 		column.AddChild(_linearCheck);
+
+		// Choque con el contorno del casco y su dibujo, también en TIME TRIAL
+		CheckBox HullCheck(string text, bool pressed)
+		{
+			var check = new CheckBox { Text = text, ButtonPressed = pressed, FocusMode = Control.FocusModeEnum.None };
+			check.AddThemeFontOverride("font", font);
+			check.AddThemeFontSizeOverride("font_size", fontSize);
+			check.AddThemeColorOverride("font_color", Palette.SelectLabel);
+			check.AddThemeColorOverride("font_hover_color", Palette.SelectValue);
+			check.AddThemeColorOverride("font_pressed_color", Palette.SelectValue);
+			check.AddThemeColorOverride("font_hover_pressed_color", Palette.SelectValue);
+			column.AddChild(check);
+			return check;
+		}
+		HullCheck("HULL", _hullEnabled).Toggled += OnHullToggled;
+		HullCheck("HULL SHAPES", HullShapeView.Shown).Toggled += shown => HullShapeView.Shown = shown;
 
 		_testShipsLabel = new Label { LabelSettings = value };
 		column.AddChild(_testShipsLabel);
