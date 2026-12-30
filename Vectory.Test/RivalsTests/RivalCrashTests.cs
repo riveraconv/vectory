@@ -172,6 +172,144 @@ public class RivalCrashTests
         }
     }
 
+    private static CrashImpulse Tail(float side, float kmh) =>
+        new(new Vector2(-side * 2f, -3f), new Vector2(side * kmh / 3.6f * 0.75f, 0f), kmh / 3.6f, ImpactLevel.Strong, 0f);
+
+    // 20. Viniendo de un trompo de verdad, en marcha y por la pista: en él lo suelta todo y va hacia delante en menos de 8 s
+    [Theory]
+    [InlineData(ShipCatalog.Ship01)]
+    [InlineData(ShipCatalog.Ship02)]
+    [InlineData(ShipCatalog.Ship03)]
+    public void A_rival_drives_forward_again_after_a_spin(string shipId)
+    {
+        foreach (float kmh in new[] { 90f, 120f, 150f, 180f })
+            foreach (float side in new[] { 1f, -1f })
+            {
+                RivalCar car = Car(shipId);
+                int steps = 0;
+                for (int spin = 0; spin < 8; spin++)
+                {
+                    for (int i = 0; i < 500; i++)
+                        Step(car);
+                    int before = car.Physics.Spin.Spins, boosts = car.Driver.Boosts;
+                    car.Physics.Hit(Tail(side, kmh));
+                    steps = 0;
+                    int good = 0;
+                    for (; steps < 60 * 12 && good < 30; steps++)
+                    {
+                        Step(car);
+                        if (car.Physics.Spin.Spinning)
+                        {
+                            Assert.Equal(default, car.LastInput);
+                            Assert.Equal(boosts, car.Driver.Boosts);
+                            Assert.False(car.Driver.Pilot.TurningAround || car.Driver.ClearLine.IsAttacking || car.Driver.ErrorActive);
+                        }
+                        Vector2 along = Tangent(car.Physics.Surface.Frame);
+                        good = !car.Physics.Spin.Spinning && Vector2.Dot(car.Dynamics.Forward, along) > 0.7f && Vector2.Dot(car.Dynamics.Velocity, along) > 10f ? good + 1 : 0;
+                    }
+                    Assert.True(car.Physics.Spin.Spins > before);
+                    Assert.True((steps - good) * Dt < 8f, $"{shipId}: {kmh} km/h, side {side}, spin {spin}: {(steps - good) * Dt:0.0} s");
+                }
+            }
+    }
+
+    // Una nave en trompo, aunque aún vaya más rápida que él: la esquiva, sin seguirla, atacarla, ni defenderse de ella
+    [Theory]
+    [InlineData(75f)]
+    [InlineData(55f)]
+    [InlineData(20f)]
+    [InlineData(-10f)]
+    public void It_dodges_a_ship_in_a_spin(float speed)
+    {
+        PilotData pilot = Circuit.Value.Cache.Get(VectorShip.Definition);
+        RivalRaceContext context = Circuit.Value.Context;
+        ShipVisualProfile v = VectorShip.Definition.Visual;
+        const float At = 200f;
+        TrafficShip Ship(int id, float ahead, float s, bool spinning) => new(id, At + ahead, pilot.Line.LateralAt(At + ahead), s,
+            v.CollisionHalfWidth, v.CollisionFront, v.CollisionBack, false, Stray: spinning, Spinning: spinning);
+        var straight = new TrackAhead(true, true, 400f, 1, 0);
+        ClearLine NewLine(bool dodge = true) => new(pilot.Line, pilot.Table, context.LapLength, context.BarrierOffset, 40f)
+        {
+            Duel = new DuelTraits(1f, 1f, 0.5f),
+            DodgeStopped = dodge
+        };
+
+        ClearLine line = NewLine();
+        line.Update(Ship(0, 0f, 60f, false), Array.Empty<TrafficShip>(), Dt, straight);
+        TrafficShip[] ahead = { Ship(1, 40f, speed, true) };
+        for (int i = 0; i < 30; i++)
+        {
+            line.Update(Ship(0, 0f, 60f, false), ahead, Dt, straight);
+            Assert.Equal(1, line.Blocker);
+            Assert.True(line.State is LineState.PassLeft or LineState.PassRight, $"{line.State}");
+            Assert.Equal(-1, line.AttackTarget);
+        }
+        Assert.True(MathF.Abs(line.Offset) > 1f);
+
+        // Sin CRASH, o girada sin trompo, a una más rápida ni la mira
+        if (speed > 61f)
+        {
+            line = NewLine(dodge: false);
+            line.Update(Ship(0, 0f, 60f, false), ahead, Dt, straight);
+            Assert.Equal(-1, line.Blocker);
+        }
+
+        // Detrás de él: no defiende
+        line = NewLine();
+        for (int i = 0; i < 30; i++)
+            line.Update(Ship(0, 0f, 60f, false), new[] { Ship(1, -15f, 70f, true) }, Dt, straight);
+        Assert.Equal(LineState.Clear, line.State);
+        Assert.Equal(float.PositiveInfinity, line.BehindGap);
+    }
+
+    // Empieza un trompo a la que estaba atacando: deja el ataque
+    [Fact]
+    public void It_stops_attacking_a_ship_that_starts_to_spin()
+    {
+        PilotData pilot = Circuit.Value.Cache.Get(VectorShip.Definition);
+        ShipVisualProfile v = VectorShip.Definition.Visual;
+        TrafficShip Ship(int id, float at, float lateral, float s, bool spinning = false) => new(id, at, lateral, s,
+            v.CollisionHalfWidth, v.CollisionFront, v.CollisionBack, false, Stray: spinning, Spinning: spinning);
+        var line = new ClearLine(pilot.Line, pilot.Table, Circuit.Value.Context.LapLength, Circuit.Value.Context.BarrierOffset, 40f)
+        {
+            Duel = new DuelTraits(1f, 0f, 0.5f)
+        };
+        float lane = pilot.Line.LateralAt(200f);
+        // En la recta, a la distancia de la frenada en que sale del rebufo
+        for (int i = 0; i < 30 && line.AttackTarget < 0; i++)
+            line.Update(Ship(0, 200f, lane, 61f), new[] { Ship(1, 215f, lane, 60f) }, Dt, new TrackAhead(true, true, i < 5 ? 400f : 200f, 1, 0));
+        Assert.Equal(1, line.AttackTarget);
+        line.Update(Ship(0, 200f, lane, 61f), new[] { Ship(1, 215f, lane, 60f, true) }, Dt, new TrackAhead(true, true, 200f, 1, 0));
+        Assert.Equal(-1, line.AttackTarget);
+        Assert.False(line.IsAttacking || line.LateBraking);
+    }
+
+    // La que esquivaba deja el trompo y sigue más rápida que él: la suelta, vuelve a la trazada y sin tope
+    [Fact]
+    public void It_goes_back_to_normal_when_the_spin_it_dodged_ends()
+    {
+        PilotData pilot = Circuit.Value.Cache.Get(VectorShip.Definition);
+        ShipVisualProfile v = VectorShip.Definition.Visual;
+        TrafficShip Ship(int id, float at, float s, bool spinning = false) => new(id, at, pilot.Line.LateralAt(at), s,
+            v.CollisionHalfWidth, v.CollisionFront, v.CollisionBack, false, Stray: spinning, Spinning: spinning);
+        var line = new ClearLine(pilot.Line, pilot.Table, Circuit.Value.Context.LapLength, Circuit.Value.Context.BarrierOffset, 40f)
+        {
+            Duel = new DuelTraits(1f, 1f, 0.5f)
+        };
+        var straight = new TrackAhead(true, true, 400f, 1, 0);
+        line.Update(Ship(0, 200f, 60f), Array.Empty<TrafficShip>(), Dt, straight);
+        for (int i = 0; i < 40; i++)
+            line.Update(Ship(0, 200f, 60f), new[] { Ship(1, 240f, 75f, true) }, Dt, straight);
+        Assert.True(line.State is LineState.PassLeft or LineState.PassRight);
+
+        for (int i = 0; i < 180; i++)
+            line.Update(Ship(0, 200f, 60f), new[] { Ship(1, 240f, 75f) }, Dt, straight);
+        Assert.Equal(-1, line.Blocker);
+        Assert.Equal(LineState.Clear, line.State);
+        Assert.False(line.GoingAround || line.IsAttacking || line.LateBraking);
+        Assert.Equal(float.PositiveInfinity, line.SpeedCap);
+    }
+
     private static void Step(RivalCar car)
     {
         car.Move(true);

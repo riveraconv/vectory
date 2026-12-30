@@ -176,6 +176,24 @@ public class ShipDynamics
 		return along - before;
 	}
 
+	// Paso en trompo (spec docs/naves-12-choques.md, 5): el morro gira angle y la velocidad real conserva su dirección y se
+	// pierde, más cuanto más de lado vaya. El motor solo sigue a la velocidad hacia el morro
+	public void StepSpin(float angle, bool airborne, in CrashSettings crash, float dt)
+	{
+		EndDrift();
+		Steer *= MathF.Exp(-dt / crash.SpinSteerTime);
+		Yaw += angle;
+		float speed = RealSpeed;
+		if (speed > 0f)
+		{
+			float side = MathF.Abs(Vector2.Dot(Velocity, Right)) / speed;
+			float loss = airborne ? crash.SpinAirLoss : crash.SpinLoss + crash.SpinSideLoss * side;
+			Velocity *= MathF.Max(0f, 1f - loss * dt / speed);
+		}
+		SyncMotor();
+		TurnFactor = Math.Clamp(Speed / 10f, 0f, 1f);
+	}
+
 	// El motor, a la velocidad real hacia el morro
 	public void SyncMotor() => Speed = MathF.Max(0f, Vector2.Dot(Velocity, Forward));
 

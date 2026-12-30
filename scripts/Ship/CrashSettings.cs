@@ -2,7 +2,7 @@ using System;
 
 namespace Vectory.Ship;
 
-// Valores de los choques (spec docs/naves-12-choques.md, 3, 4 y 8), los mismos para todas las naves. Velocidades en m/s,
+// Valores de los choques (spec docs/naves-12-choques.md, 3, 4, 5 y 8), los mismos para todas las naves. Velocidades en m/s,
 // ángulos en radianes y fracciones de 0 a 1. SpinAmount, Weight y WallBounce salen del Inspector del Player (grupo «Choques»)
 public struct CrashSettings
 {
@@ -43,6 +43,21 @@ public struct CrashSettings
 	public float LooseGrip;         // con menos agarre que esto, la nave raspa…
 	public float ScrapeLoss;        // …y pierde esto por segundo, dé donde dé el casco
 
+	// Trompo (5)
+	public float SpinFrom;          // rad/s: un fuerte que deja más giro que esto acaba en trompo…
+	public float SpinEnd;           // …y con menos que esto, en el suelo, termina
+	public float SpinCarry;         // parte del giro que queda al recibir otro golpe en pleno trompo
+	public float SpinBrake;         // rad/s que pierde por segundo…
+	public float SpinBrakeRate;     // …más esto por cada rad/s que lleve
+	public float SpinWallBrake;     // 1/s: tocando el muro se frena además así
+	public float SpinSteer;         // rad/s²: lo que dan A y D
+	public float SpinLoss;          // m/s² que pierde la nave…
+	public float SpinSideLoss;      // …más esto por la parte que va de lado
+	public float SpinAirShare;      // en el aire, la parte del frenado del giro y de los mandos…
+	public float SpinAirLoss;       // …y los m/s² que pierde la nave
+	public float SpinSteerTime;     // s: constante de tiempo del timón al soltarse
+	public float SpinExitGrip;      // agarre al terminar
+
 	public static CrashSettings Default => new()
 	{
 		SpinAmount = DefaultSpinAmount,
@@ -68,6 +83,19 @@ public struct CrashSettings
 		StrongLoss = 0.3f,
 		StraightenTime = 0.1f,
 		LooseGrip = 0.5f,
-		ScrapeLoss = 30f / 3.6f
+		ScrapeLoss = 30f / 3.6f,
+		SpinFrom = 3f,
+		SpinEnd = 1f,
+		SpinCarry = 0.6f,
+		SpinBrake = 3.2f,
+		SpinBrakeRate = 0.5f,
+		SpinWallBrake = 1.2f,
+		SpinSteer = 2.4f,
+		SpinLoss = 10f,
+		SpinSideLoss = 9f,
+		SpinAirShare = 0.3f,
+		SpinAirLoss = 1.5f,
+		SpinSteerTime = 0.1f,
+		SpinExitGrip = 0.05f
 	};
 }

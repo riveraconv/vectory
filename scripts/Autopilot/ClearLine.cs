@@ -81,9 +81,9 @@ public struct DuelSettings
 
 // Una nave de la carrera vista desde la pista: distancia sobre el eje desde la meta, lateral sobre la superficie
 // (positivo = derecha), velocidad a lo largo del eje (m/s), su forma y su velocidad de lado (m/s, positivo = derecha).
-// Stray: le han dado un golpe y aún no ha vuelto a ir hacia delante
+// Stray: le han dado un golpe y aún no ha vuelto a ir hacia delante. Spinning: está en trompo
 public readonly record struct TrafficShip(int Id, float Distance, float Lateral, float Speed, float HalfWidth, float Front, float Back,
-	bool Passable, float LateralSpeed = 0f, bool Stray = false);
+	bool Passable, float LateralSpeed = 0f, bool Stray = false, bool Spinning = false);
 
 // Parámetros de la trazada clara (m, s y m/s)
 public struct ClearLineSettings
@@ -233,8 +233,8 @@ public sealed partial class ClearLine
 		if (UpdateAround(self, others, blocker, aimLine, dt))
 			return;
 
-		// Una nave parada o que va hacia atrás no es rival: ni la sigue, ni la espera, ni la ataca
-		bool dodging = blocker >= 0 && IsStopped(others[blocker]);
+		// Una nave parada, en trompo o que va hacia atrás no es rival: ni la sigue, ni la espera, ni la ataca
+		bool dodging = blocker >= 0 && IsHelpless(others[blocker]);
 		bool duel = Duel.HasValue && ahead.Valid && !dodging;
 		bool defending = false;
 		LateBraking = false;
@@ -334,7 +334,8 @@ public sealed partial class ClearLine
 			if (ds <= 0f)
 				continue;
 			float gap = ds - self.Front - o.Back;
-			if (gap > Lookahead || o.Speed > self.Speed + Settings.SpeedTolerance)
+			// Una en trompo cuenta aunque aún vaya más rápida: se va a parar
+			if (gap > Lookahead || (o.Speed > self.Speed + Settings.SpeedTolerance && !IsSpinning(o)))
 				continue;
 			// Su pasillo: de su carril a la trazada, con su ancho
 			float lineLateral = _line.LateralAt(o.Distance);

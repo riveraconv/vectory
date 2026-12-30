@@ -448,6 +448,7 @@ public partial class Main : Node3D
 			AddChild(tuningPanel);
 			AddChild(new HullShapeView { Name = "HullShapeView", Player = _player, Rivals = _rivals });
 			AddChild(new AutopilotToggle { Name = "AutopilotToggle", Player = _player });
+			AddChild(new CrashTrigger { Name = "CrashTrigger", Player = _player });
 			AddChild(new DebugOrbitCamera { Name = "DebugOrbitCamera", Player = _player });
 
 			var testShips = new TestShips { Name = "TestShips" };

@@ -177,6 +177,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,2,0.01")] public float CrashSpinAmount = CrashSettings.DefaultSpinAmount;   // giro que deja un golpe
 	[Export(PropertyHint.Range, "0,2,0.01")] public float CrashWeight = CrashSettings.DefaultWeight;           // lo que se levanta, clava y salta el casco; no depende de RideAmount
 	[Export(PropertyHint.Range, "0,1,0.01")] public float WallBounce = CrashSettings.DefaultWallBounce;        // contra el muro, parte de MediumRestitution y StrongRestitution
+	[Export] public bool CockpitSpinOutside = false;   // en cabina, el trompo se ve desde fuera, y 0,5 s más
 
 	// Rebufo de todas las naves (spec docs/rivales-4-personalidades.md, 4.1): los rivales usan estos mismos valores
 	[ExportGroup("Rebufo")]
@@ -1209,6 +1210,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	private ChaseCamera _chaseCam;
 	private readonly ChaseCameraLife _chaseLife = new();
 	private readonly CockpitRide _cockpitRide = new();
+	private readonly CrashCamera _crashCamera = new();
+	private bool _forcedOutside;   // CrashCamera.Outside: la vista exterior, sea cual sea la elegida
 	private RaceSession _race;
 
 	private bool _chaseView = true;
@@ -1306,7 +1309,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	public Headlights Headlights { get; } = new();
 
 	// Vista de cámara actual y su cambio con la tecla C
-	public CameraView View => _chaseView ? CameraView.Chase : CameraView.Cockpit;
+	public CameraView View => _chaseView || _forcedOutside ? CameraView.Chase : CameraView.Cockpit;
 	public event System.Action<CameraView> ViewChanged;
 
 	// Qué se enseña en la vista actual, según la cabina de la nave que se conduce
@@ -1427,6 +1430,7 @@ public partial class Player : CharacterBody3D, IContactShip
 
 		_chaseCam = new ChaseCamera { Name = "ChaseCamera" };
 		_chaseCam.SetLife(_chaseLife);
+		_chaseCam.SetCrash(_crashCamera);
 		AddChild(_chaseCam);
 
 		_tunnelView = new TunnelVisionView { Name = "TunnelVision" };
@@ -1511,7 +1515,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		Vector3 p = GlobalPosition;
 		_autopilot.CanTurnAround = _physics.UseCrash;
 		return _autopilot.Drive(new PilotState(new NVec2(p.X, p.Z), Dynamics.Velocity, Dynamics.Yaw, Dynamics.Steer,
-			Dynamics.Speed, _physics.Surface.Distance, _physics.Surface.Frame.Bank));
+			Dynamics.Speed, _physics.Surface.Distance, _physics.Surface.Frame.Bank, _physics.Spin.Spinning));
 	}
 
 	// Carrera en la que participa: la nave le pasa su posición cada paso y le pregunta si puede conducir
@@ -1674,17 +1678,47 @@ public partial class Player : CharacterBody3D, IContactShip
 		}
 	}
 
-	private void ApplyView()
+	// takeCamera: con false, la cámara activa no se toca
+	private void ApplyView(bool takeCamera = true)
 	{
-		_ship.SetExteriorVisible(_chaseView);
-		if (_chaseView)
+		bool chase = View == CameraView.Chase;
+		_ship.SetExteriorVisible(chase);
+		if (chase)
 			_ship.SetThrusterOffset(Transform3D.Identity);   // sin esperar al paso de física: las llamas saldrían sueltas
 		_cockpit.ApplyRules(ViewRules);
-		if (_chaseView)
+		if (takeCamera)
+			MakeViewCurrent();
+		PushTunnel();   // el factor de cámara cambia al momento
+	}
+
+	// La cámara de la vista de ahora (también al quitar la orbital de depuración)
+	public void MakeViewCurrent()
+	{
+		if (View == CameraView.Chase)
 			_chaseCam.MakeCurrent();
 		else
 			_cockpit.Camera.MakeCurrent();
-		PushTunnel();   // el factor de cámara cambia al momento
+	}
+
+	// Trompo visto desde fuera (CockpitSpinOutside): no cambia la vista elegida ni le quita la cámara a la orbital
+	private void UpdateForcedOutside()
+	{
+		if (_forcedOutside == _crashCamera.Outside)
+			return;
+		_forcedOutside = _crashCamera.Outside;
+		if (_chaseView)
+			return;
+		ApplyView(_chaseCam.Current || _cockpit.Camera.Current);
+		ViewChanged?.Invoke(View);
+	}
+
+	// Depuración (F3): un trompo hacia side (+1 izquierda, −1 derecha), por el camino de un golpe de verdad
+	public bool ForceSpin(float side)
+	{
+		if (!_physics.UseCrash || (_race != null && !_race.CanDrive))
+			return false;
+		_physics.Hit(CrashSpin.Forced(side));
+		return true;
 	}
 
 	// HUD de cabina y parpadeo de las aristas dañadas (con la pausa no avanzan: quedan congelados)
@@ -1737,6 +1771,10 @@ public partial class Player : CharacterBody3D, IContactShip
 		float dt = (float)delta;
 		PreviousPosition = ToNumerics(GlobalPosition);
 
+		// Con los golpes del paso anterior ya aplicados se sabe si está en trompo: lo miran el piloto y, sin gas, las toberas,
+		// el sonido y el casco
+		_physics.TakeHits();
+
 		// 1. Boost por cargas y reglas de conducción (lógica pura).
 		// Sin carrera en marcha no hay input ni boost (ni recarga): en la previa la nave está
 		// quieta y, al terminar, se cancela el impulso y se para sola con el Drag.
@@ -1755,6 +1793,8 @@ public partial class Player : CharacterBody3D, IContactShip
 			else
 				_inputBlocked = false;
 		}
+
+		input = _physics.Spin.Filter(input);   // en trompo, solo A y D
 
 		ShipTuning baseTuning = BuildTuning();
 		ShipPhysicsSettings physics = BuildPhysicsSettings();
@@ -1873,7 +1913,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		Vector3 cockpit = new Vector3(_ride.CabinPose.Lateral, _ride.CabinPose.Rise, 0f) * (CockpitRide.BodyShare * ActiveSettings.CockpitShake);
 		_cockpit.Position = new Vector3(0f, -drop, 0f).Lerp(cockpit, RideAmount);
 		// En cabina, los chorros del retro van con ella y no con el casco
-		_ship.SetThrusterOffset(_chaseView ? Transform3D.Identity
+		_ship.SetThrusterOffset(View == CameraView.Chase ? Transform3D.Identity
 			: _ship.Transform.AffineInverse() * new Transform3D(Basis.FromEuler(new Vector3(0f, 0f, bank)), _cockpit.Position + new Vector3(0f, kerb, 0f)));
 	}
 
@@ -2165,7 +2205,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	// 0 parada ... 1 a velocidad máxima con boost (para alejar la cámara y abrir el FOV)
 	private float SpeedFactor()
 	{
-		return Mathf.Clamp(Dynamics.Speed / BoostedTopSpeed, 0f, 1f);
+		float speed = Mathf.Lerp(Dynamics.Speed, Dynamics.RealSpeed, _crashCamera.RealSpeedShare);
+		return Mathf.Clamp(speed / BoostedTopSpeed, 0f, 1f);
 	}
 
 	private BarrierCollisionSettings BuildCollisionSettings()
@@ -2311,7 +2352,19 @@ public partial class Player : CharacterBody3D, IContactShip
 			FlightHeight = _physics.HasSurface && Vertical.Airborne ? SurfaceHeight() - Track.ShipHover : 0f
 		}, BuildChaseLifeSettings(), dt);
 		_cockpitRide.Update(_ride.CabinPose, ActiveSettings.CockpitShake * RideAmount, dt);
+		_crashCamera.Update(new CrashCameraInput
+		{
+			Spinning = _physics.Spin.Spinning,
+			Hits = _physics.Spin.Hits,
+			Rate = _physics.Spin.Rate,
+			Velocity = Dynamics.Velocity,
+			HullPitch = _ride.CrashPitch,
+			HullRoll = _ride.CrashRoll,
+			CockpitShake = ActiveSettings.CockpitShake,
+			ShowOutside = CockpitSpinOutside
+		}, dt);
 		ApplyCameraEffects(s);
+		UpdateForcedOutside();
 
 		// Visión túnel (spec docs/efectos-9-vision-tunel.md): f con la punta base, b el de la cámara (0,25 s / 0,5 s)
 		TunnelVisionSettings tunnel = BuildTunnelSettings();
@@ -2340,7 +2393,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		_sonicCone.Reset();
 		_chaseLife.Reset();
 		_cockpitRide.Reset();
+		_crashCamera.Reset();
 		ApplyCameraEffects(BuildCameraEffects());
+		UpdateForcedOutside();
 		PushTunnel();
 	}
 
@@ -2353,6 +2408,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		// La cabina hereda el ladeo de la pista del cuerpo; con un factor menor que 1 se quita esa parte
 		float trackBank = (1f - s.CockpitTrackBankFactor) * _attitude.Roll;
 		_cockpit.SetRide(_cockpitRide.Pitch, _cockpitRide.Back);
+		_cockpit.SetCrash(_crashCamera.HeadPitch, _crashCamera.HeadTurn, _crashCamera.HeadRoll);
 		_cockpit.SetEffects(_cockpitBank.Angle - trackBank, new Vector2(cockpit.X, cockpit.Y), _boostCamera.Push(CameraView.Cockpit, s), fovExtra);
 
 		// La cabina 3D se mueve por su cuenta a partir de los mismos datos, sin sus metros
@@ -2365,6 +2421,8 @@ public partial class Player : CharacterBody3D, IContactShip
 		// El temblor del roce también mueve la cabina por dentro, a la mitad (el mundo ya se mueve con SetShake)
 		System.Numerics.Vector2 rumble = CrashFeel.RumbleOffset(ActiveSettings.CockpitShake * 0.5f);
 		pose = _cockpitRide.Apply(pose with { Position = pose.Position + new System.Numerics.Vector3(rumble.X, rumble.Y, 0f) });
+		// La cabeza gira también dentro de la cabina
+		pose = pose with { Rotation = pose.Rotation with { Y = pose.Rotation.Y + _crashCamera.HeadTurn } };
 		_cockpit.Update3D(pose, BuildCockpit3DSettings());
 	}
 

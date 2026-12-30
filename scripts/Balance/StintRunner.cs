@@ -91,7 +91,7 @@ public static class StintRunner
 		{
 			ShipDynamics d = simulator.Dynamics;
 			Vector3 p = simulator.Position;
-			var state = new PilotState(new Vector2(p.X, p.Z), d.Velocity, d.Yaw, d.Steer, d.Speed, simulator.Distance, simulator.Bank);
+			var state = new PilotState(new Vector2(p.X, p.Z), d.Velocity, d.Yaw, d.Steer, d.Speed, simulator.Distance, simulator.Bank, simulator.Spinning);
 			ShipInput input = driver.Drive(state);
 			bool boost = driver.WantsBoost(simulator.Distance);
 			int chargesBefore = simulator.Boost.Charges;

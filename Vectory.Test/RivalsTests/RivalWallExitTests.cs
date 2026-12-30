@@ -52,12 +52,20 @@ public class RivalWallExitTests
                     Vector2 forward = tangent * MathF.Cos(angle * Deg) + right * (side * MathF.Sin(angle * Deg));
                     car.Physics.Dynamics.Reset(MathF.Atan2(-forward.X, -forward.Y), 40f);
 
+                    // Vuelve a ir hacia delante, medio segundo seguido y sin trompo, antes de 8 s (naves-12, 12); después puede llevarse otro golpe
+                    bool forwardAgain = false;
+                    int good = 0;
                     for (int i = 0; i < 60 * 8; i++)
                     {
                         car.Move(true);
                         car.AfterContacts(false);
+                        Vector3 t = car.Physics.Surface.Frame.PlanTangent;
+                        var along = new Vector2(t.X, t.Z);
+                        good = !car.Physics.Spin.Spinning && Vector2.Dot(car.Dynamics.Velocity, along) > 15f
+                            && Vector2.Dot(car.Dynamics.Forward, along) > 0.8f ? good + 1 : 0;
+                        forwardAgain |= good >= 30;
                     }
-                    if (car.Stuck.Longest > StuckDetector.Limit || car.Dynamics.RealSpeed < 10f)
+                    if (car.Stuck.Longest > StuckDetector.Limit || !forwardAgain)
                         failures.Add($"{at:0} m, side {side}, {angle} deg: stuck {car.Stuck.Longest:0.0} s, {car.Dynamics.RealSpeed * 3.6f:0} km/h");
                 }
 

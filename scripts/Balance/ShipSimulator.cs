@@ -74,6 +74,7 @@ public sealed class ShipSimulator
 	public float Distance => _physics.Surface.Distance;
 	public float Lateral => _physics.Surface.Lateral;
 	public float Bank => _physics.Surface.Frame.Bank;
+	public bool Spinning => _physics.Spin.Spinning;
 	public int DamageLevel => _damage.Level;
 	public int Laps { get; }
 

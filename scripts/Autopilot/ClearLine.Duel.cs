@@ -83,7 +83,7 @@ public sealed partial class ClearLine
 		for (int i = 0; i < others.Count; i++)
 		{
 			TrafficShip o = others[i];
-			if (o.Id == self.Id || o.Passable)
+			if (o.Id == self.Id || o.Passable || IsSpinning(o))
 				continue;
 			if (MathF.Abs(o.Lateral - self.Lateral) > self.HalfWidth + o.HalfWidth + Settings.CorridorMargin)
 				continue;
@@ -101,7 +101,7 @@ public sealed partial class ClearLine
 		if (_attackId < 0)
 			return false;
 		int index = IndexOf(others, _attackId);
-		if (index < 0 || others[index].Passable)
+		if (index < 0 || others[index].Passable || IsSpinning(others[index]))
 		{
 			_attackId = -1;
 			return false;
@@ -276,7 +276,7 @@ public sealed partial class ClearLine
 		for (int i = 0; i < others.Count; i++)
 		{
 			TrafficShip o = others[i];
-			if (o.Id == self.Id || o.Passable)
+			if (o.Id == self.Id || o.Passable || IsSpinning(o))
 				continue;
 			float ds = Relative(o.Distance - self.Distance);
 			if (ds >= 0f)

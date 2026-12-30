@@ -146,7 +146,8 @@ public class WallExitTests
         }
     }
 
-    // 12. Con cualquier ángulo y velocidad, con gas (sin girar, con A y con D) siempre sale sola
+    // 12. Con cualquier ángulo y velocidad, con gas (sin girar, con A y con D) siempre sale sola. En trompo no hay gas y A o D lo
+    // alargan (naves-12, 5): ese tiempo no cuenta, pero tampoco pone a cero lo que llevaba
     [Theory]
     [MemberData(nameof(Ships))]
     public void With_throttle_it_never_stays_stuck(string name)
@@ -160,7 +161,7 @@ public class WallExitTests
                     for (int i = 0; i < 360; i++)
                     {
                         run.Step(true, steer);
-                        slow = run.Speed < 30f ? slow + Dt : 0f;
+                        slow = run.Speed >= 30f ? 0f : run.Physics.Spin.Spinning ? slow : slow + Dt;
                         worst = MathF.Max(worst, slow);
                         Assert.True(float.IsFinite(run.Position.X) && float.IsFinite(run.Speed));
                     }
@@ -188,7 +189,7 @@ public class WallExitTests
                         {
                             run.Physics.Move(ref run.Position, input, i == 0, true, run.Ship.Technical,
                                 run.Ship.Visual.CollisionHalfWidth, settings, Dt, run.Ship.Visual.CollisionShape);
-                            slow = run.Speed < 30f ? slow + Dt : 0f;
+                            slow = run.Speed >= 30f ? 0f : run.Physics.Spin.Spinning ? slow : slow + Dt;
                             worst = MathF.Max(worst, slow);
                         }
                         Assert.True(worst <= 3f, $"{name}: {angle} deg, {kmh} km/h, steer {steer}, drift {drift}: {worst:0.00} s");

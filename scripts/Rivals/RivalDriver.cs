@@ -169,7 +169,8 @@ public sealed partial class RivalDriver
 			return default;
 		}
 
-		if (finished)
+		// En trompo lo suelta todo: ni duelo, ni error, ni boost
+		if (finished || state.Spinning)
 		{
 			_pilot.LateBraking = false;
 			EndError();

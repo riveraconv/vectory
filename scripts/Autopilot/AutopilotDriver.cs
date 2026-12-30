@@ -31,8 +31,9 @@ public struct AutopilotSettings
 	};
 }
 
-// Lo que el piloto mira de la nave en cada paso
-public readonly record struct PilotState(Vector2 Position, Vector2 Velocity, float Yaw, float Steer, float MotorSpeed, float Distance, float Bank);
+// Lo que el piloto mira de la nave en cada paso. Spinning: está en trompo
+public readonly record struct PilotState(Vector2 Position, Vector2 Velocity, float Yaw, float Steer, float MotorSpeed, float Distance, float Bank,
+	bool Spinning = false);
 
 // Conducción del piloto (spec 4.4): sigue su trazada y su perfil de velocidad con la misma entrada que da el teclado,
 // todo o nada, sin derrapar. Sirve para cualquier nave: todo lo propio de cada una está en la trazada y el perfil.
@@ -120,6 +121,13 @@ public sealed class AutopilotDriver
 	// de los rivales; sin desplazamiento ni límite, es lo de siempre
 	public ShipInput Drive(in PilotState state, float lateralOffset, float speedCap, float lateralLimit = float.PositiveInfinity)
 	{
+		// En trompo lo suelta todo; al acabar, decide de nuevo si tiene que darse la vuelta
+		if (state.Spinning)
+		{
+			_recovery.Reset();
+			_steerError = 0f;
+			return default;
+		}
 		if (TurnAround(state, lateralOffset, lateralLimit))
 		{
 			_steerError = 0f;

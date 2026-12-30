@@ -33,6 +33,7 @@ public partial class ChaseCamera : Camera3D
 	private float _push;
 	private float _fovExtra;
 	private ChaseCameraLife _life = new();
+	private CrashCamera _crash = new();
 	private TrackFrame _track;
 	private float _barrierOffset;
 
@@ -47,6 +48,9 @@ public partial class ChaseCamera : Camera3D
 
 	// Vida en marcha (spec docs/naves-8-movimiento.md, 4.1): la actualiza el Player. La pista, para no salirse por la barrera
 	public void SetLife(ChaseCameraLife life) => _life = life;
+
+	// Trompos y golpes (spec docs/naves-12-choques.md, 9.1): también la actualiza el Player
+	public void SetCrash(CrashCamera crash) => _crash = crash;
 
 	public void SetTrack(TrackFrame track, float barrierOffset)
 	{
@@ -72,7 +76,7 @@ public partial class ChaseCamera : Camera3D
 	{
 		_camYaw = yaw;
 		_up = up.Normalized();
-		Place(targetPosition, speedFactor, s);
+		Place(targetPosition, speedFactor, s, 0f);
 		_fov = Mathf.Lerp(s.BaseFov, s.MaxFov, speedFactor);
 		Fov = _fov + _fovExtra + _life.Fov;
 	}
@@ -81,12 +85,12 @@ public partial class ChaseCamera : Camera3D
 	public void UpdateFollow(float dt, Vector3 targetPosition, float yaw, float speedFactor, in ChaseCameraSettings s, Vector3 up)
 	{
 		float t = 1f - Mathf.Exp(-s.FollowRate * dt);
-		_camYaw = Mathf.LerpAngle(_camYaw, yaw, t);
+		_camYaw = _crash.Active ? _crash.Follow(_camYaw, yaw, s.FollowRate, dt) : Mathf.LerpAngle(_camYaw, yaw, t);
 
 		float u = s.UpSmoothTime > 0f ? 1f - Mathf.Exp(-dt / s.UpSmoothTime) : 1f;
 		_up = _up.Lerp(up.Normalized(), u).Normalized();
 
-		Place(targetPosition, speedFactor, s);
+		Place(targetPosition, speedFactor, s, dt);
 
 		float targetFov = Mathf.Lerp(s.BaseFov, s.MaxFov, speedFactor);
 		_fov = Mathf.Lerp(_fov, targetFov, t);
@@ -95,7 +99,7 @@ public partial class ChaseCamera : Camera3D
 
 	private static System.Numerics.Vector3 ToNumerics(Vector3 v) => new(v.X, v.Y, v.Z);
 
-	private void Place(Vector3 targetPosition, float speedFactor, in ChaseCameraSettings s)
+	private void Place(Vector3 targetPosition, float speedFactor, in ChaseCameraSettings s, float dt)
 	{
 		// Rumbo de la cámara, inclinado para que su "arriba" sea _up (en llano, sin inclinación)
 		var camBasis = new Basis(Vector3.Up, _camYaw);
@@ -108,7 +112,9 @@ public partial class ChaseCamera : Camera3D
 		Vector3 position = targetPosition + camBasis * offset;
 		System.Numerics.Vector3 trim = _life.Trim(_track, _barrierOffset, ToNumerics(position), ToNumerics(camBasis.X), ToNumerics(camBasis.Y),
 			ToNumerics(camBasis.Z));
-		GlobalPosition = position + new Vector3(trim.X, trim.Y, trim.Z);
+		position += new Vector3(trim.X, trim.Y, trim.Z);
+		System.Numerics.Vector3 limit = _crash.Limit(_track, _barrierOffset, ToNumerics(position), dt);
+		GlobalPosition = position + new Vector3(limit.X, limit.Y, limit.Z);
 		LookAt(targetPosition + camBasis * look, camBasis * Vector3.Up);
 
 		Vector2 planeOffset = _shakeOffset + _vibration;

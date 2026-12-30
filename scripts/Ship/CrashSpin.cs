@@ -31,6 +31,9 @@ public static class CrashSpin
 		return cap * MathF.Tanh(turn / cap);
 	}
 
+	// Un golpe fuerte en la cola que la pone en trompo sin moverla (F3). side: +1 a la izquierda, −1 a la derecha
+	public static CrashImpulse Forced(float side) => new(new Vector2(-side * 2f, -3f), new Vector2(side * 24f, 0f), 120f / 3.6f, ImpactLevel.Strong, 0f);
+
 	// Agarre lateral que queda, de 0 a 1. De frente no se pierde, igual que no hay giro: ese golpe y su salida son los de siempre
 	public static float Grip(in CrashImpulse hit, in CrashSettings s)
 	{

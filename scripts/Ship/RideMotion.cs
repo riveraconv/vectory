@@ -57,7 +57,7 @@ public struct RideInput
 		return new RideInput
 		{
 			Steer = d.Steer,
-			Order = order,
+			Order = physics.Spin.Spinning ? 0f : order,
 			Speed = d.RealSpeed,
 			TopSpeed = topSpeed,
 			Drifting = d.Drifting,
@@ -247,6 +247,10 @@ public sealed class RideMotion
 	// Para las cámaras: la aceleración suavizada (m/s², 0 con el boost) y el derrape (de 0 a 1)
 	public float Acceleration => _acceleration;
 	public float Drift => _drift;
+
+	// Lo que cabecea y se inclina el casco por los golpes (rad), sin lo que se levanta al resbalar: para la cámara de cabina
+	public float CrashPitch => _crashPitch.X;
+	public float CrashRoll => _crashRoll.X;
 
 	// Latigazos desde que existe
 	public int Whips { get; private set; }

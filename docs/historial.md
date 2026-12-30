@@ -2092,6 +2092,23 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Sin probar por el agente**: fantasma con un golpe, cabina y sonido.
 - **Trampas de las pruebas**: una sonda que recorre la escena en cada paso da un tirón de 35 a 50 ms cada 2 s (la basura de `GetChildren`). Los tests de tiempos de audio fallan si a la vez corren simulaciones. Desde GDScript no se leen el giro ni la pose: hace falta una sonda en C#.
 
+## Choques espectaculares: etapa 2, el trompo (0.52.1)
+
+(spec `docs/naves-12-choques.md` v1.0, rama `feature/crash-reactions`): hecha y validada por el usuario jugando. Un golpe fuerte que deja la nave girando deprisa acaba en trompo, los pilotos lo sueltan todo y las cámaras lo siguen. Quedan el espectáculo (3) y el siniestro, el sonido y el cierre (4).
+
+- **Se aparta de la spec o la concreta**:
+  - En cabina, la cabeza se adelanta al giro, como dice la spec; la maqueta la retrasa.
+  - El peso del casco en cabina (45 % y 30 %) mueve solo la cámara del mundo, no la de la cabina 3D. El giro de la cabeza, las dos.
+  - En trompo, la cámara de persecución usa la velocidad real: la del motor sube y baja con cada vuelta del morro. Se queda a 1,2 m de la barrera y 0,45 m sobre la pista como mínimo.
+  - F3 (depuración) solo hace girar la nave, sin empujón ni daño, una vez a cada lado.
+  - `YOUR SPN` va encima de las filas de los rivales en F9, porque debajo no cabe en pantalla. En TIME TRIAL no sale.
+- **Pruebas de `naves-9` ajustadas**: suponían que un fuerte nunca acaba en trompo. En `WallExitTests`, el tiempo en trompo no cuenta como clavada (A o D lo alargan, y la spec lo permite). En `RivalWallExitTests`, el rival tiene que ir hacia delante medio segundo seguido antes de 8 s, en vez de mirar solo el instante 8.
+- `CRASH` apagado sigue siendo idéntico a `naves-9`, y encendido, a la etapa 1 hasta el primer trompo, bit a bit.
+- **Medido** (64 carreras simuladas de `circuit_01`, etapa 1 → 2): 126 trompos, unos 2 por carrera (34 carreras sin ninguno, 9 en la que más). Entre naves, 68 → 99 medios y 21 → 56 fuertes; contra el muro, 193 → 239 y 34 → 41. Acaban todos; atasco más largo, 0,68 s. Último, de media, 131,3 → 134,1 s. `BalanceRunner`, idéntico.
+- **Pendiente para la etapa 4**: 11 golpes de 180 km/h o más y poco de frente (10 entre naves y 1 contra el muro; el mayor, 282) serían siniestros: 1 cada 6 carreras, y el objetivo es 1 cada 10 como mucho. Vienen de choques en cadena: la que se da la vuelta cruza la pista y las de detrás se la encuentran de lado. Hacer que `ClearLine` previera su movimiento no lo mejoró (68 fuertes, 16 de 180 o más) y se quitó.
+- **En el juego**: F3 a 288 km/h, 1,2 s y 256°; un fuerte contra el muro, 0,93 s y 172°. Los siete rivales puestos en trompo van hacia delante en 3,5 s como mucho. 27 s de carrera con 8 naves, sin vsync: peor frame 26 ms, ninguno lento junto a un golpe.
+- **Sin probar por el agente**: la cámara de trompo en el túnel y en peralte, el fantasma con un trompo y el sonido.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

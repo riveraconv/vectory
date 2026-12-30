@@ -55,6 +55,7 @@ public partial class Cockpit : Node3D
 	private float _fovExtra;
 	private float _ridePitch;        // movimiento en marcha (CockpitRide): rad y m
 	private float _rideBack;
+	private Vector3 _crash;          // golpes (CrashCamera): cabeceo, giro de la cabeza e inclinación (rad)
 	private Vector3 _idleOffset;     // idle de la nave (spec docs/naves-7-idle.md, 4.7): la parte que se nota dentro
 	private Vector3 _idleRotation;
 	private AirLinesView _airLines;
@@ -131,6 +132,12 @@ public partial class Cockpit : Node3D
 		_rideBack = back;
 	}
 
+	// Golpes (spec docs/naves-12-choques.md, 9.1), en rad. Se aplica con SetEffects.
+	public void SetCrash(float pitch, float turn, float roll)
+	{
+		_crash = new Vector3(pitch, turn, roll);
+	}
+
 	// Idle de la nave: desplazamiento (m) y giro (rad) de la vista, encima de lo demás. Va en cada frame, no en cada paso.
 	public void SetIdle(Vector3 offset, Vector3 rotation)
 	{
@@ -151,7 +158,7 @@ public partial class Cockpit : Node3D
 	{
 		Vector2 offset = _shakeOffset + _vibration;
 		Camera.Position = CameraPosition + new Vector3(offset.X, offset.Y, _push + _rideBack) + _idleOffset;
-		Camera.Rotation = new Vector3(Pitch + _ridePitch, 0f, _shakeRoll + _bank) + _idleRotation;
+		Camera.Rotation = new Vector3(Pitch + _ridePitch, 0f, _shakeRoll + _bank) + _idleRotation + _crash;
 	}
 
 	// Líneas de aire del rebufo (spec docs/rivales-4-personalidades.md, 4.2): solo en la vista de cabina

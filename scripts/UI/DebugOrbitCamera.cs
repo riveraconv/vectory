@@ -28,7 +28,6 @@ public partial class DebugOrbitCamera : Node3D
 	private float _distance = 11f;
 	private bool _dragging;
 	private Camera3D _camera;
-	private Camera3D _previous;
 	private Label _label;
 
 	public Player Player { get; set; }
@@ -86,13 +85,12 @@ public partial class DebugOrbitCamera : Node3D
 			return;
 		if (_camera.Current)
 		{
-			_previous?.MakeCurrent();
+			Player.MakeViewCurrent();   // la vista de ahora: puede haber cambiado sola en un trompo
 			_label.Visible = false;
 			_dragging = false;
 			GD.Print("[Orbit] Off");
 			return;
 		}
-		_previous = GetViewport().GetCamera3D();
 		_camera.MakeCurrent();
 		_label.Visible = true;
 		GD.Print(Player.View == CameraView.Cockpit

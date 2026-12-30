@@ -270,6 +270,9 @@ public sealed class ShipPhysics
 		_hullKick = _hullKick.With(HullKick.From(impulse));
 	}
 
+	// Aplica ya los golpes del paso anterior, sin esperar a BeginStep: así quien decide las órdenes sabe si está en trompo
+	public void TakeHits() => Spin.Begin(_settings.Crash);
+
 	// Lo que tiene que notar el casco dibujado desde la última vez. Una sola vez
 	public HullKick TakeHullKick()
 	{
@@ -301,6 +304,17 @@ public sealed class ShipPhysics
 		if (!canDrive)
 			input = default;
 
+		// Los golpes del paso anterior. En trompo no hay gas, freno, derrape ni boost, y se corta el que hubiera en marcha
+		if (dt > 0f)
+			Spin.Begin(s.Crash);
+		bool spinning = Spin.Spinning;
+		if (spinning)
+		{
+			input = Spin.Filter(input);
+			boostPressed = false;
+			Boost.CancelImpulse();
+		}
+
 		// En el aire, W y S no hacen nada (tampoco cortan el boost)
 		bool airborne = Vertical.Airborne;
 		if (airborne)
@@ -328,12 +342,12 @@ public sealed class ShipPhysics
 		// (en llano los factores son 1); en el aire, sin W/S ni agarre y con el giro reducido.
 		// Tras un golpe, además, resbala con menos agarre lateral y sigue girando sola (SpinState).
 		Recovery.Update(dt);
-		bool loose = false;
-		if (dt > 0f)
+		if (spinning)
 		{
-			Spin.Begin(s.Crash);
-			loose = Spin.Loose;
+			Spinning(input, airborne, s, dt);
+			return;
 		}
+		bool loose = dt > 0f && Spin.Loose;
 		if (loose)
 			Dynamics.SyncMotor();
 		float speedBefore = Dynamics.Speed;
@@ -353,6 +367,17 @@ public sealed class ShipPhysics
 			Spin.Settled();
 		LeaveWall(input, s.WallExit, dt);
 		MotorAcceleration = dt > 0f && !airborne ? motorChange / dt : 0f;
+	}
+
+	// Trompo: solo gira y resbala, sin nada de lo que ayuda a conducir. La corrección dura todo el trompo y lo suyo después
+	private void Spinning(in ShipInput input, bool airborne, in ShipPhysicsSettings s, float dt)
+	{
+		float steer = (input.SteerLeft ? 1f : 0f) - (input.SteerRight ? 1f : 0f);
+		Dynamics.StepSpin(Spin.TurnSpinning(steer, TouchedSide(out _), airborne, s.Crash, dt), airborne, s.Crash, dt);
+		Recovery.Duration = s.RecoveryDuration;
+		Recovery.MinFactor = s.RecoveryControl;
+		Recovery.Start();
+		MotorAcceleration = 0f;
 	}
 
 	// El giro del golpe y lo que se endereza al empezar un roce, sin tocar la velocidad real, y el agarre que vuelve
@@ -399,7 +424,7 @@ public sealed class ShipPhysics
 
 		UpdateSurface(position);
 		ApplyBarriers(ref position, halfWidth, s, dt);
-		if (HasSurface && TouchedSide(out BarrierSide side))
+		if (HasSurface && !Spin.Spinning && TouchedSide(out BarrierSide side))
 			Dynamics.LimitSpeed(WallExit.EngineLimit(OnTrack(Dynamics.Forward).Lateral, side,
 				Vector2.Dot(Dynamics.Velocity, Dynamics.Forward), s.WallExit));
 

@@ -22,7 +22,7 @@ public sealed partial class ClearLine
 	private float _stoppedTime;
 	private float _aroundLane = float.NaN;   // sin ninguno
 
-	// Una nave que va hacia atrás, o que se ha quedado parada tras un golpe (spec docs/naves-12-choques.md, 11). A la que se
+	// Una nave en trompo, que va hacia atrás o que se ha quedado parada tras un golpe (spec docs/naves-12-choques.md, 11). A la que se
 	// para sin más se la sigue como siempre
 	private const float StoppedSpeed = 1f;   // m/s a lo largo de la pista
 
@@ -66,8 +66,10 @@ public sealed partial class ClearLine
 		return true;
 	}
 
-	private bool IsStopped(in TrafficShip o) =>
-		DodgeStopped && (o.Speed < -StoppedSpeed || (o.Stray && o.Speed <= StoppedSpeed));
+	private bool IsHelpless(in TrafficShip o) =>
+		DodgeStopped && (o.Spinning || o.Speed < -StoppedSpeed || (o.Stray && o.Speed <= StoppedSpeed));
+
+	private bool IsSpinning(in TrafficShip o) => DodgeStopped && o.Spinning;
 
 	// Va a su lado por donde haya hueco y, si no lo hay, al carril con más sitio. Mientras la tenga delante frena según su
 	// velocidad de verdad, que puede ser hacia él, pero sin pararse

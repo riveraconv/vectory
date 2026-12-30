@@ -148,7 +148,7 @@ public sealed class RivalCar : IContactShip
 		float speed = Vector2.Dot(velocity, new Vector2(f.PlanTangent.X, f.PlanTangent.Z));
 		float lateralSpeed = Vector2.Dot(velocity, new Vector2(f.PlanRight.X, f.PlanRight.Z));
 		return new TrafficShip(ship.Id, f.Distance, physics.Surface.Lateral, speed, ship.Shape.HalfWidth, ship.Shape.Front,
-			ship.Shape.Back, ship.Passable.Finished || !ship.CanCollide, lateralSpeed, physics.Spin.Stray);
+			ship.Shape.Back, ship.Passable.Finished || !ship.CanCollide, lateralSpeed, physics.Spin.Stray, physics.Spin.Spinning);
 	}
 
 	// Primera parte del paso: conducir, mover (barrera incluida) y la carrera. Después van los contactos entre naves.
@@ -170,8 +170,9 @@ public sealed class RivalCar : IContactShip
 		tuning.TurnRate *= Damage.TurnFactor;
 		_physics.Boost.ActivationAllowed = Damage.BoostAllowed;
 
+		_physics.TakeHits();
 		var state = new PilotState(new Vector2(_position.X, _position.Z), Dynamics.Velocity, Dynamics.Yaw, Dynamics.Steer,
-			Dynamics.Speed, _physics.Surface.Distance, _physics.Surface.Frame.Bank);
+			Dynamics.Speed, _physics.Surface.Distance, _physics.Surface.Frame.Bank, _physics.Spin.Spinning);
 		var status = new RivalStatus(Boost.Charges, _context.Physics.Boost.MaxCharges, Boost.IsImpulseActive,
 			Tracker.HasLapLimit && Tracker.CurrentLap >= Tracker.TotalLaps);
 		Driver.CrashAware = _physics.UseCrash;
