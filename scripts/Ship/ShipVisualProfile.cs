@@ -61,8 +61,9 @@ public readonly record struct DriftContactShape(float TipZ, float EdgeStartZ, fl
 // Focos del humo de daños (spec docs/efectos-4-humo-danos.md, 3), en los ejes de la nave: Smoke es el vacío del
 // manifiesto de su casco (una prueba lo compara); Smoke2 y Smoke3, dos puntos más sobre la piel, solo para el nivel 3.
 // SkinGaps: lo que hay de cada foco (X, Y, Z = Smoke, Smoke2, Smoke3) a la piel que tiene debajo, medido en el .glb; el
-// fuego nace ahí, pegado al casco, y el humo en el foco
-public readonly record struct DamageSmokeFoci(Vector3 Smoke, Vector3 Smoke2, Vector3 Smoke3, Vector3 SkinGaps = default);
+// fuego nace ahí, pegado al casco, y el humo en el foco. SingleFlame: en Smoke no cabe una segunda llama a su lado
+public readonly record struct DamageSmokeFoci(Vector3 Smoke, Vector3 Smoke2, Vector3 Smoke3, Vector3 SkinGaps = default,
+	bool SingleFlame = false);
 
 // Colores de la llama de las toberas sin boost (spec docs/efectos-6-toberas.md, 4.4): núcleo, medio y fuera, como los da
 // la maqueta (se pasan tal cual al shader). El medio es también el de la boca del casco 3D.

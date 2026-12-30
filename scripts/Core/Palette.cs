@@ -34,8 +34,6 @@ public static class Palette
 	public static readonly Color SlipstreamGlow = new Color(Cyan, 0.25f);     // su halo
 	public static readonly Color SlipstreamAirLine = Cyan;                    // líneas de aire del rebufo en la cabina
 	public static readonly Color IdleVapor = new Color(0.90f, 0.95f, 1f);        // vapor de las bocas de sustentación: blanco frío, × la luz de la ambientación
-	public static readonly Color SonicVapor = new Color(0.75f, 0.95f, 1f);      // cono de vapor: blanco-cian (maqueta)
-	public static readonly Color SonicVaporBoost = new Color(1f, 0.8f, 0.5f);   // …y ámbar claro con boost
 	// Bola de fuego del petardeo (spec docs/sonido-2b-petardeo-bola-fuego.md, 4): valores lineales, como en la maqueta
 	public static readonly Color AfterfireHot = new Color(1f, 0.92f, 0.75f);        // bola: blanco caliente al reventar
 	public static readonly Color AfterfireOrange = new Color(1f, 0.45f, 0.1f);      // …naranja
@@ -57,6 +55,15 @@ public static class Palette
 	public static readonly Color CrashLight = new Color("FF9A3C");  // luz de los golpes medios y fuertes
 	public static readonly Color SpinMarkHot = new Color(1.5f, 0.7f, 0.2f);      // marcas del trompo: al rojo vivo al nacer…
 	public static readonly Color SpinMarkCold = new Color(0.8f, 0.22f, 0.03f);   // …y ya frías (lineales, como en la maqueta)
+	// Fuego del daño 3 (spec docs/naves-13-destruccion.md, 3): lineales, como en la maqueta, menos el de la luz
+	public static readonly Color SevereFireEdge = new Color(1f, 0.13f, 0.015f);  // llama: rojo oscuro en los bordes…
+	public static readonly Color SevereFireMid = new Color(1f, 0.42f, 0.06f);    // …naranja…
+	public static readonly Color SevereFireCore = new Color(1f, 0.80f, 0.38f);   // …y amarillo en la base
+	public static readonly Color SevereEmberHot = new Color(1f, 0.5f, 0.1f);     // brasa al nacer…
+	public static readonly Color SevereEmberCold = new Color(1f, 0.2f, 0.1f);    // …y al apagarse
+	public static readonly Color SevereSmokeTint = new Color(1.35f, 0.42f, 0.10f);   // humo recién salido del fuego
+	public static readonly Color SevereSmokeGlow = new Color(1f, 0.33f, 0.07f);  // humo alumbrado por el fuego
+	public static readonly Color SevereFireLight = new Color("FF7A24");          // luz del fuego
 	public static readonly Color RivalStateClear = Cyan;            // depuración: estado y pasillo de un rival con la trazada clara
 	public static readonly Color RivalStatePass = Magenta;          // ídem apartándose para pasar
 	public static readonly Color RivalStateFollow = Orange;         // ídem siguiendo a la de delante

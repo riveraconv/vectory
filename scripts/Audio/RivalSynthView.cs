@@ -122,6 +122,13 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		_synth.SpinAirAmount = amount;
 	}
 
+	// Fuego de este paso (FireVoice): 1, el del daño 3; 0, nada
+	public void SetFire(float amount)
+	{
+		if (_synth != null)
+			_synth.FireAmount = amount;
+	}
+
 	// Golpe de choque del rival (sonido-8, 6): lo pide con semilla nueva, los G y k de tu nave y tu vista (el fuerte entre
 	// naves, F2 en cabina y F3 fuera; 1.2); suena en cuanto está
 	// calculado (Fill). Lejos (a más de 400 m), ni se pide

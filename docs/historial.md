@@ -2146,6 +2146,27 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Para `naves-10`**: `RideMotion.AddImpulse(altura, cabeceo, inclinación)` ya existe; esa spec aún no está en el repo.
 - **Trampa de las pruebas**: con la sonda abierta, una tecla pulsada fuera de ella llega a su ventana. Anotar las teclas recibidas antes de dar un fallo por bueno.
 
+## Destrucción de la nave: etapa 1, daño 3 nuevo (0.53.0)
+
+(spec `docs/naves-13-destruccion.md` v1.1, rama `feature/ship-destruction`): hecha y validada por el usuario jugando. Llamas, humo, brasas, chispazos, luz, calor y sonido del fuego en nivel 3, en las tres naves y en los rivales. Quita el fuego y el humo de nivel 3 de `efectos-4`; el nivel 2 no cambia. Quedan los cascos rotos, la destrucción y el cierre.
+
+- **Decisiones del usuario, contra la spec (3.1 y 3.2)**:
+  - **Llamas**: la mitad de largas que en la spec. Al correr se tumban contra la marcha hasta unos 80° (la spec las paraba en 35°) y pierden un 25 % de largo y un 30 % de ancho. Tumbadas y vistas desde detrás no se verían: el shader les deja algo de grosor.
+  - **HAMMER**: una sola llama en la chimenea (`SingleFlame`); la segunda flotaba al lado.
+  - **Humo de tu nave desde fuera**: casi se quita donde tapa la pista; entero junto al fuego y por encima del horizonte. Se abre con la velocidad (del todo a 40 m/s). `SevereSmokeClear`, grupo «Destrucción». El de los rivales sigue tapando.
+  - **Fuera el cono de vapor** de `efectos-9`, en todas las naves, con su código. SPEED LINES queda solo para las líneas del rebufo.
+- **Se aparta de la spec o la concreta**:
+  - Las llamas nacen en la piel del casco (`SkinGaps`), no a 12 cm fijos. Las tuyas no se dibujan en cabina; humo, brasas, luz y sonido, sí.
+  - Al saltar, el humo hereda solo 0,3 de la velocidad vertical, con tope de 1,5 m/s al caer: si no, se hundía bajo la pista. Se funde con el suelo en 0,35 m; la altura se consulta cada 0,08 s.
+  - 3 luces propias, con un 15 % de margen al repartirlas para que no salten de una nave a otra. El chispazo suma a la luz del fuego de su nave. El calor, solo en la tuya y desde fuera.
+  - Tope común de bocanadas: de 420 a 1500 (visto en el juego: unas 905). `SevereFire` ajusta también el sonido.
+  - Las clases se llaman `SevereDamage…` porque `Wreck…` ya es el siniestro.
+- **Tecla**: F2 pone tu nave en nivel 3, solo en RACE.
+- **Medido** a 2560 × 1440, sin vsync, antes de los cambios de llamas, humo y cono (después no se ha vuelto a medir): con 3 naves ardiendo, el tiempo por frame no cambia (unos 9 ms). La GPU sí: +1,2 ms, casi todo el humo; **pasa del +0,4 ms de la spec**. Al llegar a nivel 3, tres frames de 17 a 19 ms, causa sin aislar.
+- **Equilibrio**: en 64 carreras simuladas llegan a nivel 3 VECTOR 2 veces, BLADE 4 y HAMMER 13, y acaban todas.
+- **Trampa**: el ruido con `fract(sin())` da valores distintos a los dos lados de una celda y las llamas salían a cuadros. Con un hash de enteros, no.
+- **Sin probar por el agente**: el sonido de oído y el nivel 2 comparado al píxel.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

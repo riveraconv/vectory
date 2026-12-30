@@ -5,23 +5,21 @@ using Vectory.Ship;
 
 namespace Vectory.Effects;
 
-// Lo que saca un nivel de daño (valores en HIGH): bocanadas por segundo en Smoke y en los otros dos focos, vida, radios
-// (de partida y final, con su aleatorio), subida inicial, color y opacidad máxima
+// Lo que saca el nivel 2 (valores en HIGH): bocanadas por segundo en Smoke, vida, radios (de partida y final, con su
+// aleatorio), subida inicial, color y opacidad máxima
 public sealed class DamageSmokeLevel
 {
-	public float Rate;              // por segundo en Smoke
-	public float SecondaryRate;     // por segundo en Smoke2 y en Smoke3 (solo con tres focos)
+	public float Rate;              // por segundo
 	public float LifeMin, LifeMax;
 	public float StartRadius, EndRadius;
 	public float RiseMin, RiseMax;
 	public Vector3 Color;
 	public float Opacity;
 
-	public DamageSmokeLevel(float rate, float secondaryRate, float lifeMin, float lifeMax, float startRadius, float endRadius,
+	public DamageSmokeLevel(float rate, float lifeMin, float lifeMax, float startRadius, float endRadius,
 		float riseMin, float riseMax, Vector3 color, float opacity)
 	{
 		Rate = rate;
-		SecondaryRate = secondaryRate;
 		LifeMin = lifeMin;
 		LifeMax = lifeMax;
 		StartRadius = startRadius;
@@ -34,16 +32,11 @@ public sealed class DamageSmokeLevel
 }
 
 // Ajustes del humo de daños (spec docs/efectos-4-humo-danos.md, 8), con los valores de la maqueta
-// designs/efectos-humo-danos.html (versión 2). Distancias en m, velocidades en m/s, tiempos en s. Lógica pura: datos.
+// designs/efectos-humo-danos.html (versión 2). Solo el nivel 2: el 3 es de SevereDamageFx.
+// Distancias en m, velocidades en m/s, tiempos en s. Lógica pura: datos.
 public sealed class DamageSmokeSettings
 {
-	public DamageSmokeLevel Medium = new(6.5f, 0f, 0.9f, 1.3f, 0.35f, 1.5f, 0.6f, 1.0f, new Vector3(0.42f, 0.44f, 0.5f), 0.42f);
-	public DamageSmokeLevel Strong = new(10f, 7f, 1.0f, 1.5f, 0.45f, 2.2f, 0.8f, 1.4f, new Vector3(0.17f, 0.175f, 0.2f), 0.62f);
-
-	// Tamaño del fuego en Smoke2 y Smoke3 (Smoke, 1: el mayor). Distintos, para que las llamas no parezcan copias
-	// (decisión del usuario)
-	public float Smoke2Size = 0.7f;
-	public float Smoke3Size = 0.5f;
+	public DamageSmokeLevel Medium = new(6.5f, 0.9f, 1.3f, 0.35f, 1.5f, 0.6f, 1.0f, new Vector3(0.42f, 0.44f, 0.5f), 0.42f);
 
 	// --- Penacho (4.2): hereda la velocidad de la nave menos un retraso hacia atrás
 	public float LagFraction = 0.06f;            // de la velocidad de la nave
@@ -66,9 +59,8 @@ public sealed class DamageSmokeSettings
 	public float FadePower = 1.4f;
 	public int TextureVariants = 4;
 
-	// --- Máximo (4.4): para todas las naves. La spec dice 300; la maqueta, 420 (decisión del usuario: 420, porque 8 naves
-	// en nivel 3 llenan casi 300)
-	public int MaxPuffs = 420;
+	// --- Máximo (4.4): para todas las naves, y a medias con el humo del nivel 3 (spec docs/naves-13-destruccion.md, 3.4)
+	public int MaxPuffs = 1500;
 
 	// --- B · ENVUELTO (la otra variante de la maqueta; decisión del usuario, para probarla: el penacho le parecía demasiado
 	// grande). Va en los ejes de la nave y se mueve con ella: se abre por los lados del casco hacia atrás, igual a
@@ -82,50 +74,10 @@ public sealed class DamageSmokeSettings
 	public float WrapLifeScale = 0.85f;
 	public float WrapEndRadiusScale = 0.85f;
 
-	// --- Fuego y brasas (5 y 6)
-	public DamageFireSettings Fire = new();
+	// --- Brasas (6)
 	public DamageEmberSettings Embers = new();
 
-	public DamageSmokeLevel LevelOf(int level) => level switch
-	{
-		2 => Medium,
-		>= 3 => Strong,
-		_ => null
-	};
-
 	public static DamageSmokeSettings Default => new();
-}
-
-// Un foco activo: su punto en los ejes de la nave, su tamaño (el del fuego: 1 en Smoke, 0,7 y 0,5 en los otros), su
-// índice y lo que hay de él a la piel de debajo (el fuego nace ahí)
-public readonly record struct SmokeFocus(int Index, Vector3 Local, float Size, float SkinGap = 0f)
-{
-	// Base del fuego: en la piel, debajo del foco
-	public Vector3 FireBase => Local - Vector3.UnitY * SkinGap;
-}
-
-// Focos del humo de daños (3): nivel 0 y 1, ninguno; 2, Smoke; 3, los tres. Lógica pura.
-public static class DamageSmokeFocusRules
-{
-	// Cuántos focos tiene un nivel, y cada uno sin crear listas (el emisor lo llama en cada paso de cada nave)
-	public static int Count(int level) => level < 2 ? 0 : level == 2 ? 1 : 3;
-
-	public static SmokeFocus At(int index, in DamageSmokeFoci foci, DamageSmokeSettings s) => index switch
-	{
-		0 => new SmokeFocus(0, foci.Smoke, 1f, foci.SkinGaps.X),
-		1 => new SmokeFocus(1, foci.Smoke2, s.Smoke2Size, foci.SkinGaps.Y),
-		_ => new SmokeFocus(2, foci.Smoke3, s.Smoke3Size, foci.SkinGaps.Z)
-	};
-
-	public static IReadOnlyList<SmokeFocus> Active(int level, in DamageSmokeFoci foci, DamageSmokeSettings s)
-	{
-		if (level < 2)
-			return Array.Empty<SmokeFocus>();
-		var active = new SmokeFocus[Count(level)];
-		for (int i = 0; i < active.Length; i++)
-			active[i] = At(i, foci, s);
-		return active;
-	}
 }
 
 // Una bocanada del humo de daños. Carry: la velocidad heredada (la de la nave menos el retraso), que no se frena; Side
@@ -133,7 +85,6 @@ public static class DamageSmokeFocusRules
 public struct DamagePuff
 {
 	public int ShipId;
-	public int Level;
 	public Vector3 Position;
 	public Vector3 Carry;
 	public Vector3 SideAxis;
@@ -154,19 +105,22 @@ public struct DamagePuff
 	public Vector3 LocalVelocity;
 }
 
-// Humo de daños de todas las naves (spec docs/efectos-4-humo-danos.md, 4): emisor con un acumulador por nave y foco y
-// simulación del penacho. Con el máximo lleno, las nuevas no salen. Lógica pura.
+// Humo de daños de las naves en nivel 2 (spec docs/efectos-4-humo-danos.md, 4): emisor desde Smoke con un acumulador por nave
+// y simulación del penacho. Con el máximo lleno, las nuevas no salen. Lógica pura.
 public sealed class DamageSmoke
 {
+	public const int Level = 2;
+
 	private readonly DamageSmokeSettings _s;
 	private readonly Random _random;
-	private readonly List<DamagePuff> _puffs = new();
-	private readonly Dictionary<(int Ship, int Focus), float> _accumulators = new();
+	private readonly List<DamagePuff> _puffs;
+	private readonly Dictionary<int, float> _accumulators = new();
 
 	public DamageSmoke(DamageSmokeSettings settings, Random random)
 	{
 		_s = settings ?? throw new ArgumentNullException(nameof(settings));
 		_random = random ?? throw new ArgumentNullException(nameof(random));
+		_puffs = new List<DamagePuff>(Math.Max(0, settings.MaxPuffs));   // sin crecer en plena carrera
 	}
 
 	public DamageSmokeSettings Settings => _s;
@@ -176,64 +130,59 @@ public sealed class DamageSmoke
 	// Retraso del penacho (4.2): 6 % de la velocidad de la nave, entre 1,5 y 7 m/s
 	public float Lag(float speed) => Math.Clamp(_s.LagFraction * MathF.Max(0f, speed), _s.LagMin, _s.LagMax);
 
-	// Un paso de dt segundos de una nave con daño level. pose: la nave que se ve; velocity: su velocidad en el mundo;
-	// quality: PARTICLES. Devuelve cuántas han salido.
-	public int Emit(int shipId, int level, in DamageSmokeFoci foci, in ShipPose pose, Vector3 velocity, float quality, float dt)
+	// Un paso de dt segundos de una nave con daño level (solo el 2 saca este humo). pose: la nave que se ve; velocity: su
+	// velocidad en el mundo; quality: PARTICLES; others: las bocanadas de fuera de aquí que cuentan para el máximo. Devuelve
+	// cuántas han salido.
+	public int Emit(int shipId, int level, in DamageSmokeFoci foci, in ShipPose pose, Vector3 velocity, float quality, float dt,
+		int others = 0)
 	{
-		DamageSmokeLevel l = _s.LevelOf(level);
-		if (l == null || dt <= 0f)
+		if (level != Level)
 		{
-			if (l == null)
-				ClearAccumulators(shipId);
+			_accumulators.Remove(shipId);
 			return 0;
 		}
+		if (dt <= 0f)
+			return 0;
+		DamageSmokeLevel l = _s.Medium;
 		Vector3 back = BackOf(velocity, pose);
 		var side = new Vector3(-back.Z, 0f, back.X);
 		float speed = velocity.Length();
 		int added = 0;
-		int focusCount = DamageSmokeFocusRules.Count(level);
-		for (int f = 0; f < focusCount; f++)
+		_accumulators.TryGetValue(shipId, out float acc);
+		acc += l.Rate * quality * dt;
+		while (acc >= 1f)
 		{
-			SmokeFocus focus = DamageSmokeFocusRules.At(f, foci, _s);
-			float rate = focus.Index == 0 ? l.Rate : l.SecondaryRate;
-			var key = (shipId, focus.Index);
-			_accumulators.TryGetValue(key, out float acc);
-			acc += rate * quality * dt;
-			while (acc >= 1f)
+			acc -= 1f;
+			if (_puffs.Count + others >= _s.MaxPuffs)
+				continue;
+			if (_s.Wrap)
 			{
-				acc -= 1f;
-				if (_puffs.Count >= _s.MaxPuffs)
-					continue;
-				if (_s.Wrap)
-				{
-					_puffs.Add(WrapPuff(shipId, level, l, focus));
-					added++;
-					continue;
-				}
-				float lag = Lag(speed) * Range(_s.LagScaleMin, _s.LagScaleMax);
-				_puffs.Add(new DamagePuff
-				{
-					ShipId = shipId,
-					Level = level,
-					Position = pose.Point(focus.Local) + side * Range(-_s.StartJitter, _s.StartJitter),
-					Carry = velocity + back * lag,
-					SideAxis = side,
-					Side = Range(-_s.SideSpeed, _s.SideSpeed),
-					Rise = Range(l.RiseMin, l.RiseMax),
-					Age = 0f,
-					Life = Range(l.LifeMin, l.LifeMax),
-					StartRadius = l.StartRadius * Range(_s.StartRadiusScaleMin, _s.StartRadiusScaleMax),
-					EndRadius = l.EndRadius * Range(_s.EndRadiusScaleMin, _s.EndRadiusScaleMax),
-					Rotation = Range(0f, MathF.Tau),
-					Spin = Range(-_s.Spin, _s.Spin),
-					Texture = Math.Min(_s.TextureVariants - 1, (int)(_random.NextSingle() * _s.TextureVariants)),
-					Shade = Range(_s.ShadeMin, _s.ShadeMax),
-					Phase = Range(0f, _s.PhaseMax)
-				});
+				_puffs.Add(WrapPuff(shipId, l, foci.Smoke));
 				added++;
+				continue;
 			}
-			_accumulators[key] = acc;
+			float lag = Lag(speed) * Range(_s.LagScaleMin, _s.LagScaleMax);
+			_puffs.Add(new DamagePuff
+			{
+				ShipId = shipId,
+				Position = pose.Point(foci.Smoke) + side * Range(-_s.StartJitter, _s.StartJitter),
+				Carry = velocity + back * lag,
+				SideAxis = side,
+				Side = Range(-_s.SideSpeed, _s.SideSpeed),
+				Rise = Range(l.RiseMin, l.RiseMax),
+				Age = 0f,
+				Life = Range(l.LifeMin, l.LifeMax),
+				StartRadius = l.StartRadius * Range(_s.StartRadiusScaleMin, _s.StartRadiusScaleMax),
+				EndRadius = l.EndRadius * Range(_s.EndRadiusScaleMin, _s.EndRadiusScaleMax),
+				Rotation = Range(0f, MathF.Tau),
+				Spin = Range(-_s.Spin, _s.Spin),
+				Texture = Math.Min(_s.TextureVariants - 1, (int)(_random.NextSingle() * _s.TextureVariants)),
+				Shade = Range(_s.ShadeMin, _s.ShadeMax),
+				Phase = Range(0f, _s.PhaseMax)
+			});
+			added++;
 		}
+		_accumulators[shipId] = acc;
 		return added;
 	}
 
@@ -250,7 +199,10 @@ public sealed class DamageSmoke
 			p.Age += dt;
 			if (p.Age >= p.Life)
 			{
-				_puffs.RemoveAt(i);
+				// La última ocupa su sitio, sin mover las demás (quien dibuja las ordena)
+				int last = _puffs.Count - 1;
+				_puffs[i] = _puffs[last];
+				_puffs.RemoveAt(last);
 				continue;
 			}
 			float t = p.Age;
@@ -281,13 +233,12 @@ public sealed class DamageSmoke
 	public static Vector3 WorldPosition(in DamagePuff p, in ShipPose pose) => p.Wrap ? pose.Point(p.Local) : p.Position;
 
 	// Una bocanada de B · ENVUELTO: nace en el foco y se abre hacia atrás y por su lado
-	private DamagePuff WrapPuff(int shipId, int level, DamageSmokeLevel l, SmokeFocus focus) => new()
+	private DamagePuff WrapPuff(int shipId, DamageSmokeLevel l, Vector3 focus) => new()
 	{
 		ShipId = shipId,
-		Level = level,
 		Wrap = true,
-		Local = focus.Local + new Vector3(Range(-_s.WrapJitter, _s.WrapJitter), 0f, Range(-_s.WrapJitter, _s.WrapJitter)),
-		LocalVelocity = new Vector3(Range(-_s.WrapSideSpeed, _s.WrapSideSpeed) + MathF.Sign(focus.Local.X) * _s.WrapOutward,
+		Local = focus + new Vector3(Range(-_s.WrapJitter, _s.WrapJitter), 0f, Range(-_s.WrapJitter, _s.WrapJitter)),
+		LocalVelocity = new Vector3(Range(-_s.WrapSideSpeed, _s.WrapSideSpeed) + MathF.Sign(focus.X) * _s.WrapOutward,
 			Range(l.RiseMin, l.RiseMax) * _s.WrapRiseScale, Range(_s.WrapBackMin, _s.WrapBackMax)),
 		Age = 0f,
 		Life = Range(l.LifeMin, l.LifeMax) * _s.WrapLifeScale,
@@ -308,25 +259,15 @@ public sealed class DamageSmoke
 
 	public float Opacity(in DamagePuff p)
 	{
-		DamageSmokeLevel l = _s.LevelOf(p.Level);
-		if (l == null || p.Life <= 0f)
+		if (p.Life <= 0f)
 			return 0f;
 		float u = Math.Clamp(p.Age / p.Life, 0f, 1f);
 		float fadeIn = _s.FadeIn > 0f ? MathF.Min(1f, p.Age / _s.FadeIn) : 1f;
-		return l.Opacity * MathF.Pow(1f - u, _s.FadePower) * fadeIn;
+		return _s.Medium.Opacity * MathF.Pow(1f - u, _s.FadePower) * fadeIn;
 	}
 
-	// Color de la bocanada con su tono; con fuego (nivel 3), naranja al salir (4.3)
-	public Vector3 Color(in DamagePuff p)
-	{
-		DamageSmokeLevel l = _s.LevelOf(p.Level);
-		if (l == null)
-			return Vector3.Zero;
-		Vector3 color = l.Color * p.Shade;
-		if (!DamageFire.Burns(p.Level) || p.Life <= 0f)
-			return color;
-		return DamageFire.Tint(color, Math.Clamp(p.Age / p.Life, 0f, 1f), _s.Fire);
-	}
+	// Color de la bocanada con su tono (4.3)
+	public Vector3 Color(in DamagePuff p) => _s.Medium.Color * p.Shade;
 
 	public static float RotationOf(in DamagePuff p) => p.Rotation + p.Spin * p.Age;
 
@@ -338,12 +279,6 @@ public sealed class DamageSmoke
 			return -Vector3.Normalize(v);
 		var b = new Vector3(pose.Back.X, 0f, pose.Back.Z);
 		return b.LengthSquared() > 1e-6f ? Vector3.Normalize(b) : Vector3.UnitZ;
-	}
-
-	private void ClearAccumulators(int shipId)
-	{
-		for (int f = 0; f < 3; f++)
-			_accumulators.Remove((shipId, f));
 	}
 
 	private float Range(float min, float max) => min + (max - min) * _random.NextSingle();

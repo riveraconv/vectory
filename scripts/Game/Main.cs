@@ -453,6 +453,7 @@ public partial class Main : Node3D
 			AddChild(new HullShapeView { Name = "HullShapeView", Player = _player, Rivals = _rivals });
 			AddChild(new AutopilotToggle { Name = "AutopilotToggle", Player = _player });
 			AddChild(new CrashTrigger { Name = "CrashTrigger", Player = _player });
+			AddChild(new SevereDamageTrigger { Name = "SevereDamageTrigger", Force = ForceSevereDamage });
 			AddChild(new DebugOrbitCamera { Name = "DebugOrbitCamera", Player = _player });
 
 			var testShips = new TestShips { Name = "TestShips" };
@@ -598,6 +599,7 @@ public partial class Main : Node3D
 		UpdateTunnelSounds();
 		UpdateWallSounds();
 		UpdateSpinSounds();
+		UpdateFireSounds();
 
 		if (_recorder != null && _recorder.IsRecording && _race.State == RaceState.Running)
 			SampleGhost();
@@ -629,7 +631,7 @@ public partial class Main : Node3D
 		System.Numerics.Vector2 pv = _player.PlanVelocity;
 		_collisionFx.DamageShip(_player.Id, _damage?.Level ?? 0, _player.HullTransform,
 			new System.Numerics.Vector3(pv.X, _player.VerticalSpeed, pv.Y), _player.ExteriorProfile,
-			_player.View != CameraView.Cockpit, delta);
+			_player.Physics, true, _player.View != CameraView.Cockpit, delta);
 		_collisionFx.LightSparks(_player.ShipView, new System.Numerics.Vector3(pv.X, _player.VerticalSpeed, pv.Y));
 		if (_rivals != null)
 		{
@@ -651,7 +653,8 @@ public partial class Main : Node3D
 						car.Ship.Visual);
 				System.Numerics.Vector2 rv = car.Dynamics.Velocity;
 				_collisionFx.DamageShip(car.Id, car.Damage.Level, ship.HullTransform,
-					new System.Numerics.Vector3(rv.X, car.Physics.Vertical.VerticalSpeed, rv.Y), car.Ship.Visual, true, delta);
+					new System.Numerics.Vector3(rv.X, car.Physics.Vertical.VerticalSpeed, rv.Y), car.Ship.Visual,
+					car.Physics, false, true, delta);
 				_collisionFx.LightSparks(ship.ShipView, new System.Numerics.Vector3(rv.X, car.Physics.Vertical.VerticalSpeed, rv.Y));
 			}
 			for (int ci = 0; ci < _rivals.Contacts.Events.Count; ci++)
@@ -731,6 +734,18 @@ public partial class Main : Node3D
 			}
 			_rivals.Ships[ri].SpinAirSound(nearer < SpinAirRivals);
 		}
+	}
+
+	// Fuego de las naves en nivel 3 (spec docs/naves-13-destruccion.md, 9): el tuyo y el de los rivales más cercanos
+	private void UpdateFireSounds()
+	{
+		if (_collisionFx == null)
+			return;
+		_player.FireSound(_collisionFx.FireSound(_player.Id));
+		if (_rivals == null)
+			return;
+		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
+			_rivals.Ships[ri].FireSound(_collisionFx.FireSound(_rivals.Ships[ri].Car.Id));
 	}
 
 	private static float PlanDistanceSquared(System.Numerics.Vector3 p, Vector3 to) =>
@@ -1442,6 +1457,15 @@ public partial class Main : Node3D
 		_damage.LevelChanged += OnDamageLevelChanged;
 		_hud.ShowDamageIndicator();
 		_player.CockpitDamageEnabled = true;
+	}
+
+	// Depuración (F2): los puntos que faltan para el nivel 3, por el camino de un golpe de verdad
+	private bool ForceSevereDamage()
+	{
+		if (_damage == null || _race.State != RaceState.Running || _damage.Level >= DamageModel.MaxLevel)
+			return false;
+		_damage.AddPoints(DamageLevel3Points - _damage.Points);
+		return true;
 	}
 
 	// Reglas del daño del grupo Daños: las del jugador y las de los rivales

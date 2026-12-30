@@ -215,5 +215,8 @@ public sealed class CollisionFxSettings
 	// --- Humo de daños (spec docs/efectos-4-humo-danos.md)
 	public DamageSmokeSettings DamageSmoke = new();
 
+	// --- Daño 3 (spec docs/naves-13-destruccion.md, 3)
+	public SevereDamageSettings SevereDamage = new();
+
 	public static CollisionFxSettings Default => new();
 }

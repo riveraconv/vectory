@@ -12,7 +12,7 @@ public partial class CrashLightPool : Node3D
 {
 	// Energía por unidad de fuerza. La maqueta da 48 cd, que con esta misma caída son 48 / π = 15,3; algo menos porque la luz
 	// del destello de la barrera también es más floja en el juego que en la maqueta
-	private const float Energy = 13f;
+	internal const float Energy = 13f;   // también la de los chispazos del daño 3
 	private const float Attenuation = 2f;   // la caída de la maqueta: con el cuadrado de la distancia
 	private const float Range = 34f;        // m
 	// En 64 carreras simuladas (435 golpes) nunca hay más de 4 encendidas a la vez, y con 3 se quitaría alguna que aún se ve

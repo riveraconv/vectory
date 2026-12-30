@@ -143,7 +143,7 @@ Los textos en inglés son los de la página.
 | VIDEO | **RESOLUTION** | La lista de 4.2 | La de hoy | 4.2 |
 | VIDEO | **BLOOM** | 0–100 % | 100 % | Multiplica la intensidad del glow de todas las escenas. 100 % = como hoy; 0 % = sin glow |
 | EFFECTS | **TUNNEL VISION** | 0–100 % | 100 % | Multiplica la intensidad de la visión túnel |
-| EFFECTS | **SPEED LINES** | OFF / ON | ON | Quita las líneas de velocidad **y las líneas de aire del rebufo** |
+| EFFECTS | **SPEED LINES** | OFF / ON | ON | Quita las líneas de aire del rebufo (el cono de vapor ya no existe desde la 0.53.0) |
 | EFFECTS | **SPEED FOV** | 0–100 % | 100 % | Multiplica el FOV extra por velocidad y el del boost |
 | EFFECTS | **PARTICLES** | LOW / MEDIUM / HIGH | HIGH | Emisión y máximo de partículas al 25 / 50 / 100 %. En LOW, la visión túnel usa 6 muestras en vez de 16 (spec `efectos-velocidad`) |
 | EFFECTS | **COCKPIT SHAKE** | 0–100 % | 100 % | Multiplica la vibración por velocidad y boost de la spec `camara`, en las dos cámaras. A 0 % no vibra |

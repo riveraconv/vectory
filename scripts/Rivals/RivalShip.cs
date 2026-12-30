@@ -14,8 +14,7 @@ namespace Vectory.Rivals;
 // Lo que la nave de un rival toma de la del jugador, para verse igual: casco 3D, inclinación, orientación, parpadeo del
 // daño y balizas de HAMMER (con los valores del Inspector del Player)
 public sealed record RivalLook(Hull3DSettings Hull, BankSettings Bank, AttitudeSettings Attitude, EdgeFlickerSettings Flicker,
-	IndustrialLampSettings Lamps, ThrusterFxSettings Thrusters, WingTrailSettings Trails, ShipLightSettings Lights,
-	SonicConeSettings Cone);
+	IndustrialLampSettings Lamps, ThrusterFxSettings Thrusters, WingTrailSettings Trails, ShipLightSettings Lights);
 
 // Nave de un rival (spec docs/rivales-1-parrilla.md, 3.3 y 4): pinta la carrera de su RivalCar, que lleva toda la lógica.
 // Su casco 3D con su pintura, en la capa de los rivales (ShipHull3D.RivalLayer, iluminada por un juego de luces común),
@@ -39,7 +38,6 @@ public partial class RivalShip : Node3D
 	public float CameraDistance { get; private set; } = float.PositiveInfinity;
 	public bool NearCamera { get; set; }
 	private RideMotion _ride;   // movimiento en marcha (spec docs/naves-8-movimiento.md, 5.1), con los ajustes de tu nave
-	private RivalSonicCone _cone;
 	private RivalCar _car;
 	private RaceSession _race;
 	private RaceShipList _raceShips;
@@ -88,6 +86,8 @@ public partial class RivalShip : Node3D
 		_sound?.SetSpinAir(physics.Dynamics.RealSpeed, System.Numerics.Vector2.Dot(physics.Dynamics.Velocity, physics.Dynamics.Right),
 			near ? (float)SpinAirVoice.Amount(physics.Spin.Spinning, physics.Spin.Grip) : 0f);
 	}
+	// Su fuego en nivel 3 (spec docs/naves-13-destruccion.md, 9): 1, el de la spec; 0, nada (lo dice Main)
+	public void FireSound(float amount) => _sound?.SetFire(amount);
 	// Túnel (sonido-9): u de este rival y, si cruzó una boca, su golpe de aire, con su velocidad
 	public void TunnelSound(float inside, TunnelCrossing crossing)
 	{
@@ -170,9 +170,6 @@ public partial class RivalShip : Node3D
 		_ride = new RideMotion(definition.Visual.Ride, definition.Visual.RideExtremes, number, definition.Visual.RolledExtremes);
 		_idle = new IdleMotion(definition.Visual.Idle, number, new System.Random(IdleMotion.SeedFor(number)));
 		_lift = new LiftState(_ship.LiftMouths, new System.Random(IdleMotion.SeedFor(number, 1)));
-		_cone = new RivalSonicCone { Name = "SonicCone" };
-		_cone.Setup(definition.Visual, _look.Cone, -Circuit.Track.ShipHover);
-		_ship.AddChild(_cone);
 
 		// Sonido del motor: el núcleo de su nave, desafinado al azar por rival (spec docs/sonido-3-motores-naves.md, 9)
 		var soundRandom = new System.Random(System.Random.Shared.Next() ^ (_car.Entry.Number * 7919));
@@ -232,7 +229,6 @@ public partial class RivalShip : Node3D
 			Day = !Headlights.Night
 		});
 		_ship.FeedTrails((float)delta, new WingTrailMotion { Velocity = d.Velocity, Drifting = d.Drifting, SlipAngle = d.SlipAngle });
-		_cone.Feed(d.RealSpeed, _car.Ship.Technical.MaxSpeed, _car.Boost.IsImpulseActive, (float)delta);
 		float baseTop = _car.Ship.Technical.MaxSpeed;
 		_sound.SetSource(baseTop > 0f ? d.RealSpeed / baseTop : 0f, baseTop * KmhPerMs, input.Accelerate, input.Brake,
 			_car.Boost.IsImpulseActive, new NVec3(d.Velocity.X, physics.Vertical.VerticalSpeed, d.Velocity.Y), Listener != null && Listener.View == CameraView.Cockpit);

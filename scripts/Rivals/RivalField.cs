@@ -61,7 +61,7 @@ public partial class RivalField : Node3D
 		Hull3DSettings hullSettings = player.BuildHull3DSettings();
 		var look = new RivalLook(hullSettings, player.BuildBankSettings(), player.BuildAttitudeSettings(),
 			player.BuildFlickerSettings(), player.BuildIndustrialLampSettings(), player.BuildThrusterSettings(), player.BuildTrailSettings(),
-			player.BuildLightSettings(), player.BuildSonicConeSettings());
+			player.BuildLightSettings());
 
 		_lights = new HullLightRig { Name = "RivalHullLights", Layer = ShipHull3D.RivalLayer };
 		_lights.Apply(hullSettings);

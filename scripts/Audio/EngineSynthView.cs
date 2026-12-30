@@ -59,6 +59,10 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	private SpinAirVoice _spinAir;
 	private readonly float[] _spinAirMono = new float[Chunk];
 	private float _spinSpeed, _spinSide, _spinAmount;
+	// Fuego del daño 3 (naves-13-destruccion, 9): mono, sumado al soplido, con lo de fuera; lo de este paso
+	private FireVoice _fire;
+	private readonly float[] _fireMono = new float[Chunk];
+	private float _fireAmount;
 	// Pianos (circuito-suelo-pianos-barrera 15.2.3): su voz, ya repartida en L y R, con el cuerpo de cabina (lowshelf por
 	// canal) y sumada al soplido, con lo de fuera; su hit y el lado del último piano pisado
 	private KerbRumbleVoice _kerb;
@@ -115,6 +119,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		ResetTunnel();
 		_wall?.Reset();
 		_spinAir?.Reset();
+		_fire?.Reset();
 		_kerbSeed = kerbSeed;
 		if (_kerb != null)
 			_kerb = new KerbRumbleVoice(_rate, kerbSeed);   // en reposo, con su semilla
@@ -137,6 +142,9 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_spinSide = side;
 		_spinAmount = amount;
 	}
+
+	// Fuego de este paso: 1, el del daño 3; 0, nada
+	public void SetFire(float amount) => _fireAmount = amount;
 
 	// La voz del soplido, para las pruebas (null hasta _Ready)
 	public WallAirVoice Wall => _wall;
@@ -331,6 +339,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_hits?.CancelAll();
 		_idle?.Reset();
 		_spinAir?.Reset();
+		_fire?.Reset();
 		for (int c = 0; c < 2; c++)
 			_synths[c]?.ResetDrive();
 	}
@@ -357,6 +366,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_mouthSeeds = new SynthRandom(_seed ^ 0x7B23);
 		_wall = new WallAirVoice(rate, _seed ^ 0x2E51);
 		_spinAir = new SpinAirVoice(rate, _seed ^ 0x4F1D);
+		_fire = new FireVoice(rate, _seed ^ 0x6A97);
 		_kerb = new KerbRumbleVoice(rate, _kerbSeed);
 		_idle = new IdleVoices(rate, _seed ^ 0x1D1E, _idleProfile);
 		_kerbShelfL = new LowShelf(rate);
@@ -438,6 +448,17 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 				{
 					_wallL[i] += _spinAirMono[i];
 					_wallR[i] += _spinAirMono[i];
+				}
+				wall = true;
+			}
+			// Fuego: centrado
+			_fire.Update(_fireAmount, 1);
+			if (_fire.Mix(_fireMono, 0, Chunk))
+			{
+				for (int i = 0; i < Chunk; i++)
+				{
+					_wallL[i] += _fireMono[i];
+					_wallR[i] += _fireMono[i];
 				}
 				wall = true;
 			}

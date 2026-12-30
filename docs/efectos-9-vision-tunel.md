@@ -2,6 +2,8 @@
 
 Versión 1.3 · 2026-11-24 · Estado: **hecha (etapas 1 y 2)**
 
+> **El cono de vapor (sección 5) ya no existe**: el usuario lo quitó de todas las naves en la 0.53.0. SPEED LINES queda para las líneas de aire del rebufo.
+
 **v1.3**: las líneas de velocidad (3D) no gustaron al probarlas en el juego y se sustituyen por un **cono de vapor** (sección 5), elegido en la maqueta `designs/efectos-cono-sonico.html` («A · VAPOR», a la mitad de opacidad, sin el anillo del estallido). Lo que dice este documento de líneas de velocidad fuera de la sección 5 vale para el cono, salvo el factor de cámara: el cono tiene una opacidad propia en cada cámara.
 
 Última spec de la **segunda tanda de efectos de nave**. Hace la **visión túnel** y las **líneas de velocidad** de `efectos-velocidad` (secciones 1, 2 y 3), que **nunca se implementaron**, con tres cambios sobre lo que decía aquella spec:

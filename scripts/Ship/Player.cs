@@ -595,25 +595,6 @@ public partial class Player : CharacterBody3D, IContactShip
 	private static readonly TunnelVisionSettings TunnelDefaults = new();
 	private readonly TunnelVisionSettings _tunnelSettings = new();
 
-	[ExportGroup("Cono de vapor")]   // spec docs/efectos-9-vision-tunel.md, 5 y 9
-	[Export(PropertyHint.Range, "0,1,0.01")] public float SonicConeVisibleFrom = ConeDefaults.VisibleFrom;   // fracción de la punta base
-	[Export(PropertyHint.Range, "0,1,0.01")] public float SonicConeVisibleFull = ConeDefaults.VisibleFull;
-	[Export] public float SonicConeBoostWeight = ConeDefaults.BoostWeight;
-	[Export] public float SonicConeMax = ConeDefaults.Max;
-	[Export] public float SonicConeSmoothing = ConeDefaults.SmoothTime;                                      // s
-	[Export(PropertyHint.Range, "0,1,0.01")] public float SonicConeCockpitOpacity = ConeDefaults.CockpitOpacity;
-	[Export(PropertyHint.Range, "0,1,0.01")] public float SonicConeChaseOpacity = ConeDefaults.ChaseOpacity;
-	[Export] public float SonicConeFlowBase = ConeDefaults.FlowBase;
-	[Export] public float SonicConeFlowSpeed = ConeDefaults.FlowSpeed;
-	[Export] public float SonicConeFlowBoost = ConeDefaults.FlowBoost;
-	[Export(PropertyHint.Range, "0,1,0.01")] public float SonicConeBoostMix = ConeDefaults.BoostMix;         // mezcla al ámbar con boost
-	[Export(PropertyHint.Range, "0,1,0.01")] public float SonicConeRivalOpacity = ConeDefaults.RivalOpacity;
-	[Export] public float SonicConeRivalFadeFrom = ConeDefaults.RivalFadeFrom;   // m de la cámara: más cerca, invisible
-	[Export] public float SonicConeRivalFadeFull = ConeDefaults.RivalFadeFull;   // m de la cámara: completo
-
-	private static readonly SonicConeSettings ConeDefaults = new();
-	private readonly SonicConeSettings _coneSettings = new();
-
 	// Rivales (spec docs/sonido-3-motores-naves.md, 9): volumen general de su sintetizador, nivel y alcance. Suenan con el
 	// núcleo de su nave y la receta de la tuya (subgrupo Núcleo); tu nave, con las capas y el núcleo de los subgrupos
 	[ExportGroup("Sintetizador")]
@@ -1135,27 +1116,6 @@ public partial class Player : CharacterBody3D, IContactShip
 		m.RivalBrakeHold = SynthRivalBrakeHold;
 	}
 
-	// Copia el grupo Cono de vapor al objeto de ajustes (siempre el mismo: sin basura por paso)
-	public SonicConeSettings BuildSonicConeSettings()
-	{
-		SonicConeSettings s = _coneSettings;
-		s.VisibleFrom = SonicConeVisibleFrom;
-		s.VisibleFull = SonicConeVisibleFull;
-		s.BoostWeight = SonicConeBoostWeight;
-		s.Max = SonicConeMax;
-		s.SmoothTime = SonicConeSmoothing;
-		s.CockpitOpacity = SonicConeCockpitOpacity;
-		s.ChaseOpacity = SonicConeChaseOpacity;
-		s.FlowBase = SonicConeFlowBase;
-		s.FlowSpeed = SonicConeFlowSpeed;
-		s.FlowBoost = SonicConeFlowBoost;
-		s.BoostMix = SonicConeBoostMix;
-		s.RivalOpacity = SonicConeRivalOpacity;
-		s.RivalFadeFrom = SonicConeRivalFadeFrom;
-		s.RivalFadeFull = SonicConeRivalFadeFull;
-		return s;
-	}
-
 	// Copia el grupo Visión túnel al objeto de ajustes (siempre el mismo: sin basura por paso)
 	private TunnelVisionSettings BuildTunnelSettings()
 	{
@@ -1197,8 +1157,6 @@ public partial class Player : CharacterBody3D, IContactShip
 	private readonly LandingCompression _compression = new();
 	private readonly TunnelVisionState _tunnel = new();
 	private TunnelVisionView _tunnelView;
-	private readonly SonicConeState _sonicCone = new();
-	private SonicConeView _sonicConeView;
 	private EngineSynthView _engineSound;
 	private CameraShake _shake;
 	private CockpitCrashFeel _crashFeel;
@@ -1444,12 +1402,6 @@ public partial class Player : CharacterBody3D, IContactShip
 		_tunnelView.SetSettings(BuildTunnelSettings());
 		AddChild(_tunnelView);
 
-		_sonicConeView = new SonicConeView { Name = "SonicCone" };
-		_sonicConeView.SetSettings(BuildSonicConeSettings());
-		_sonicConeView.Setup(_ship, _cockpit.Camera, -Track.ShipHover);
-		_sonicConeView.SetShip(ExteriorVisual);
-		AddChild(_sonicConeView);
-
 		// Bola de fuego del petardeo (spec docs/sonido-2b-petardeo-bola-fuego.md)
 		_afterfireView = new AfterfireView { Name = "Afterfire" };
 		_afterfireView.Setup(_ship, this);
@@ -1551,7 +1503,6 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ride.SetShip(visual.Ride, visual.RideExtremes, visual.RolledExtremes);
 		_cockpit.SetVisual(visual);
 		_ship.SetNoseCopy(_cockpit.NoseCopy);
-		_sonicConeView.SetShip(visual);
 		_afterfireView.SetShip(visual);
 		_engineSound?.SetCore(CoreCatalog.For(LabShipId(visual)), KerbRumbleVoice.SeedFor(LabShipId(visual), 1));
 		_engineSound?.SetIdleProfile(visual.Idle);
@@ -2394,17 +2345,13 @@ public partial class Player : CharacterBody3D, IContactShip
 		TunnelVisionSettings tunnel = BuildTunnelSettings();
 		_tunnel.Update(Speed, MaxSpeed, _boostCamera.Amount, tunnel, dt);
 		_tunnelView.SetSettings(tunnel);
-		SonicConeSettings cone = BuildSonicConeSettings();
-		_sonicCone.Update(Speed, MaxSpeed, _boostCamera.Amount, cone, dt);
-		_sonicConeView.SetSettings(cone);
 		PushTunnel();
 	}
 
-	// Visión túnel y cono de vapor: lo de este paso y la cámara activa
+	// Visión túnel: lo de este paso y la cámara activa
 	private void PushTunnel()
 	{
 		_tunnelView?.SetSource(_tunnel.Intensity, _boostCamera.Amount, View);
-		_sonicConeView?.SetSource(_sonicCone.Amount, _boostCamera.Amount, _sonicCone.Flow, View);
 	}
 
 	// Colocación: todos los efectos a su valor base al momento
@@ -2414,7 +2361,6 @@ public partial class Player : CharacterBody3D, IContactShip
 		_vibration.Reset();
 		_boostCamera.Reset();
 		_tunnel.Reset();
-		_sonicCone.Reset();
 		_chaseLife.Reset();
 		_cockpitRide.Reset();
 		_crashCamera.Reset();
@@ -2526,6 +2472,9 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Aire del trompo de este paso (spec docs/naves-12-choques.md, 10.2)
 	public void SpinAirSound() => _engineSound?.SetSpinAir(Dynamics.RealSpeed, NVec2.Dot(Dynamics.Velocity, Dynamics.Right),
 		(float)SpinAirVoice.Amount(_physics.Spin.Spinning, _physics.Spin.Grip));
+
+	// Fuego de tu nave en nivel 3 (spec docs/naves-13-destruccion.md, 9): 1, el de la spec; 0, nada (lo dice Main)
+	public void FireSound(float amount) => _engineSound?.SetFire(amount);
 
 	// Desplazamiento lateral respecto al eje (positivo, derecha); 0 sin suelo debajo (HasTrackDistance)
 	public float TrackLateral => _physics.HasSurface ? _physics.Surface.Lateral : 0f;

@@ -16,16 +16,17 @@ namespace Vectory.Effects;
 // cara a la cámara con mezcla normal. También los efectos del derrape (spec docs/efectos-2-derrape.md): sus marcas en
 // otra malla de líneas en suma, sus chispas con las de los choques y su foco (núcleo y halo de cara a la cámara) en
 // cuadrados en suma. Y los del aterrizaje (spec docs/efectos-3-aterrizaje.md): sus chispas con las de los choques y su
-// polvo con el humo, más ancho que alto. Las mallas se rehacen cada frame en _Process, así la pausa lo congela todo.
+// polvo con el humo, más ancho que alto. Y el humo de daños: el del nivel 2 y el del 3 en un solo MultiMesh, ordenado; lo
+// demás del nivel 3 (llamas, brasas, luz y calor) lo dibuja SevereDamageView. Las mallas se rehacen cada frame en _Process, así la pausa lo congela todo.
 // Sin reglas propias.
 public partial class CollisionEffects : Node3D
 {
 	// Nombres de parámetros de shader creados una vez (con un texto, cada llamada crea un StringName nuevo)
 	private static readonly StringName SnAtlas = "atlas";
-	private static readonly StringName SnSprite = "sprite";
-	private static readonly StringName SnCoreColor = "core_color";
-	private static readonly StringName SnMidColor = "mid_color";
-	private static readonly StringName SnEdgeColor = "edge_color";
+	private static readonly StringName SnPuff = "puff";
+	private static readonly StringName SnFireTint = "fire_tint";
+	private static readonly StringName SnFireGlow = "fire_glow";
+	private static readonly StringName SnClearView = "clear_view";
 
 	private static readonly CollisionFxSettings D = CollisionFxSettings.Default;
 
@@ -116,17 +117,19 @@ public partial class CollisionEffects : Node3D
 
 	[ExportGroup("Humo de daños")]
 	[Export] public float DamageSmokeMediumRate { get; set; } = D.DamageSmoke.Medium.Rate;         // por segundo en Smoke
-	[Export] public float DamageSmokeStrongRate { get; set; } = D.DamageSmoke.Strong.Rate;
-	[Export] public float DamageSmokeStrongSecondaryRate { get; set; } = D.DamageSmoke.Strong.SecondaryRate;   // en Smoke2 y Smoke3
 	[Export] public float DamageSmokeMediumOpacity { get; set; } = D.DamageSmoke.Medium.Opacity;
-	[Export] public float DamageSmokeStrongOpacity { get; set; } = D.DamageSmoke.Strong.Opacity;
 	[Export] public float DamageSmokeLagFraction { get; set; } = D.DamageSmoke.LagFraction;        // de la velocidad de la nave
 	[Export] public float DamageSmokeLagMin { get; set; } = D.DamageSmoke.LagMin;                  // m/s
 	[Export] public float DamageSmokeLagMax { get; set; } = D.DamageSmoke.LagMax;                  // m/s
 	[Export] public float DamageSmokeSwirlSide { get; set; } = D.DamageSmoke.SwirlSide;            // m/s
 	[Export] public float DamageSmokeSwirlUp { get; set; } = D.DamageSmoke.SwirlUp;                // m/s
-	[Export] public int DamageSmokeMaxPuffs { get; set; } = D.DamageSmoke.MaxPuffs;
+	[Export] public int DamageSmokeMaxPuffs { get; set; } = D.DamageSmoke.MaxPuffs;                // con las del nivel 3
 	[Export] public bool DamageSmokeWrap { get; set; } = D.DamageSmoke.Wrap;   // B · ENVUELTO (va con la nave); false: A · PENACHO
+
+	[ExportGroup("Destrucción")]   // daño 3 (spec docs/naves-13-destruccion.md, 3): 1 = los valores de la spec
+	[Export(PropertyHint.Range, "0,2,0.05")] public float SevereFire { get; set; } = D.SevereDamage.Fire;     // llamas, brasas, luz y sonido
+	[Export(PropertyHint.Range, "0,2,0.05")] public float SevereSmoke { get; set; } = D.SevereDamage.Smoke;   // bocanadas
+	[Export(PropertyHint.Range, "0,1,0.05")] public float SevereSmokeClear { get; set; } = D.SevereDamage.SmokeClear;   // tu humo delante de la pista, desde fuera: 0, entero; 1, nada. Se lee al cargar
 
 	private const int Bucket = 256;       // las mallas de líneas usan arrays de tamaño múltiplo de esto, para no crearlos cada frame
 	private const int QuadBucket = 32;    // ídem en cuadrados
@@ -136,19 +139,17 @@ public partial class CollisionEffects : Node3D
 	private DriftSparkEmitter _driftSparks;
 	private DamageSmoke _damageSmoke;
 	private DamageEmbers _damageEmbers;
-	// Naves con fuego (nivel 3) en su último paso: la nave que se ve y sus focos. Sin las que no se ven (tu nave en cabina).
-	private readonly Dictionary<int, (Transform3D Hull, DamageSmokeFoci Foci, NVector3 Velocity)> _fires = new();
-	private float _fireTime;
-	private MultiMeshInstance3D _flameView, _haloView;
-	private MultiMesh _flameMulti, _haloMulti;
-	private float[] _flameBuffer, _haloBuffer;
+	private SevereDamageFx _severe;
+	private SevereDamageView _severeView;
+	private Vector3 _eye;                // la cámara en el último frame
+	private bool _hasEye;
 	private MeshInstance3D _emberView;
 	private ImmediateMesh _emberMesh;
-	private const int FireStride = 20;    // como el humo: transformación 12, color 4, datos propios 4 (medio ancho y medio alto)
-	private const int MaxFireShips = 16;
 	private int[] _smokeOrder;
 	private float[] _smokeDepth;
 	private NVector3[] _smokeWorld;
+	private readonly float[] _fireGlow = new float[SevereDamageFx.MaxShips];   // de cada nave que arde, para su humo
+	private readonly NVector3[] _firePosition = new NVector3[SevereDamageFx.MaxShips];
 	// La nave que se ve de cada una en su último paso: el humo de B · ENVUELTO va en sus ejes
 	private readonly Dictionary<int, ShipPose> _smokePoses = new();
 	// Foco del derrape de cada nave en su último paso: intensidades del núcleo y del halo, y dónde está
@@ -169,9 +170,9 @@ public partial class CollisionEffects : Node3D
 	private MeshInstance3D _smokeView;
 	private MeshInstance3D _markView;
 	private MeshInstance3D _driftGlowView;
-	private MultiMeshInstance3D _damageSmokeView;
 	private MultiMesh _damageSmokeMulti;
 	private float[] _damageSmokeBuffer;
+	private int _damageSmokeDrawn;
 	private const int SmokeStride = 20;   // floats por bocanada: transformación 12, color 4, datos propios 4
 	private ArrayMesh _sparkMesh;
 	private ArrayMesh _lineMesh;
@@ -200,11 +201,19 @@ public partial class CollisionEffects : Node3D
 		_driftSparks = new DriftSparkEmitter(_settings.Drift, new Random());
 		_damageSmoke = new DamageSmoke(_settings.DamageSmoke, new Random());
 		_damageEmbers = new DamageEmbers(_settings.DamageSmoke, new Random());
+		_severe = new SevereDamageFx(_settings.SevereDamage, _settings.DamageSmoke.MaxPuffs, new Random())
+		{
+			Night = track.Ambience?.IsNight ?? true,
+			Ground = _ground
+		};
 		ApplyQuality();
 		ReserveArrays();
 		BuildViews();
 		_crashLights = new CrashLightPool { Name = "CrashLights" };
 		AddChild(_crashLights);
+		_severeView = new SevereDamageView { Name = "SevereDamage" };
+		AddChild(_severeView);
+		_severeView.Setup(_severe);
 		_spinMarks = new SpinMarks { Name = "SpinMarks" };
 		_spinMarks.Setup(_frame, _visual, _barrierOffset);
 		AddChild(_spinMarks);
@@ -294,9 +303,6 @@ public partial class CollisionEffects : Node3D
 		_fx.Land(level, _frame, pose, velocity, visual.CollisionHalfWidth, visual.CollisionBack, visual.BellyY, _visual);
 	}
 
-	// El humo de daños de una nave en este paso de física (spec docs/efectos-4-humo-danos.md): level, su nivel de daño
-	// (0 fuera de RACE); hull: la nave que se ve; velocity: su velocidad en el mundo; showFire: false para tu
-	// nave en cabina (el casco no se dibuja y el fuego va pegado a él).
 	// Chispas del parpadeo con daño de las luces de una nave (spec docs/efectos-8-luces.md, 9.3): las que ha juntado
 	// desde la última vez, con su velocidad; luego las borra
 	public void LightSparks(Spaceship ship, NVector3 velocity)
@@ -312,22 +318,38 @@ public partial class CollisionEffects : Node3D
 		ship.ClearLightSparks();
 	}
 
-	public void DamageShip(int shipId, int level, Transform3D hull, NVector3 velocity, ShipVisualProfile visual,
-		bool showFire, float dt)
+	// Los daños de una nave en este paso de física (specs docs/efectos-4-humo-danos.md, el nivel 2, y docs/naves-13-destruccion.md,
+	// 3, el nivel 3): level, su nivel de daño (0 fuera de RACE); hull: la nave que se ve; velocity: su velocidad en el mundo;
+	// physics: de ahí sale la pista que tiene debajo; own: es tu nave; showFire: false para tu nave en cabina (el casco no se
+	// dibuja y las llamas van pegadas a él)
+	public void DamageShip(int shipId, int level, Transform3D hull, NVector3 velocity, ShipVisualProfile visual, ShipPhysics physics,
+		bool own, bool showFire, float dt)
 	{
 		if (_damageSmoke == null)
 			return;
-		if (DamageFire.Burns(level) && showFire)
-			_fires[shipId] = (hull, visual.SmokeFoci, velocity);
-		else
-			_fires.Remove(shipId);
 		Basis b = hull.Basis;
 		var pose = new ShipPose(N(hull.Origin), N(b.X.Normalized()), N(b.Y.Normalized()), N(b.Z.Normalized()));
 		_smokePoses[shipId] = pose;
-		if (level < 2)
-			return;
-		_damageSmoke.Emit(shipId, level, visual.SmokeFoci, pose, velocity, _fx.Quality, dt);
+		_damageSmoke.Emit(shipId, level, visual.SmokeFoci, pose, velocity, _fx.Quality, dt, _severe.PuffCount);
 		_damageEmbers.Emit(shipId, level, visual.SmokeFoci, pose, velocity, _fx.Quality, dt);
+		if (level < SevereDamageFx.Level)
+		{
+			_severe.PutOut(shipId);
+			return;
+		}
+		SurfacePoint surface = physics.HasSurface ? physics.Surface : _frame.SurfaceUnder(hull.Origin.X, hull.Origin.Z);
+		var ship = new SevereShip(shipId, own, showFire, pose, visual.SmokeFoci, velocity, surface.Frame.Normal,
+			_hasEye ? _eye.DistanceTo(hull.Origin) : 0f, surface.Frame.Distance);
+		_severe.Step(ship, _fx.Quality, _damageSmoke.Count, _fx.Sparks, dt);
+	}
+
+	private const int FireVoices = 3;   // rivales que se oyen arder
+
+	// Cuánto suena el fuego de una nave (spec docs/naves-13-destruccion.md, 9): el tuyo y el de los rivales en nivel 3 más cercanos
+	public float FireSound(int shipId)
+	{
+		int slot = _severe?.SlotOf(shipId) ?? -1;
+		return slot >= 0 && _severe.Burning(slot) && (_severe.Ship(slot).Own || _severe.NearerRivals(slot) < FireVoices) ? SevereFire : 0f;
 	}
 
 	public override void _Process(double delta)
@@ -339,12 +361,13 @@ public partial class CollisionEffects : Node3D
 		_drift.Advance((float)delta);
 		_damageSmoke.Update((float)delta);
 		_damageEmbers.Update((float)delta);
-		if (delta > 0)
-			_fireTime += (float)delta;
+		_severe.Update((float)delta);
 		DrawDriftMarks();
 		Camera3D camera = GetViewport().GetCamera3D();
+		_hasEye = camera != null;
 		if (camera == null)
 			return;
+		_eye = camera.GlobalPosition;
 		Basis basis = camera.GlobalBasis;
 		Vector3 right = basis.X.Normalized();
 		Vector3 up = basis.Y.Normalized();
@@ -352,8 +375,8 @@ public partial class CollisionEffects : Node3D
 		DrawFlashLines(right, up);
 		DrawGlows(right, up);
 		DrawSmoke(right, up);
-		DrawDamageSmoke(camera.GlobalPosition);
-		DrawFire();
+		DrawDamageSmoke(_eye);
+		_severeView.Draw(_eye, (float)delta);
 		DrawEmbers();
 		DrawDriftFoci(right, up);
 	}
@@ -443,10 +466,7 @@ public partial class CollisionEffects : Node3D
 		s.Landing.DustInherit = LandingDustInherit;
 		s.Landing.Dust.Opacity = LandingDustOpacity;
 		s.DamageSmoke.Medium.Rate = DamageSmokeMediumRate;
-		s.DamageSmoke.Strong.Rate = DamageSmokeStrongRate;
-		s.DamageSmoke.Strong.SecondaryRate = DamageSmokeStrongSecondaryRate;
 		s.DamageSmoke.Medium.Opacity = DamageSmokeMediumOpacity;
-		s.DamageSmoke.Strong.Opacity = DamageSmokeStrongOpacity;
 		s.DamageSmoke.LagFraction = DamageSmokeLagFraction;
 		s.DamageSmoke.LagMin = DamageSmokeLagMin;
 		s.DamageSmoke.LagMax = DamageSmokeLagMax;
@@ -454,6 +474,9 @@ public partial class CollisionEffects : Node3D
 		s.DamageSmoke.SwirlUp = DamageSmokeSwirlUp;
 		s.DamageSmoke.MaxPuffs = DamageSmokeMaxPuffs;
 		s.DamageSmoke.Wrap = DamageSmokeWrap;
+		s.SevereDamage.Fire = SevereFire;
+		s.SevereDamage.Smoke = SevereSmoke;
+		s.SevereDamage.SmokeClear = SevereSmokeClear;
 		return s;
 	}
 
@@ -503,108 +526,11 @@ public partial class CollisionEffects : Node3D
 		};
 		_driftGlowView = View("DriftGlows", driftGlow, out _driftGlowMesh);
 		BuildDamageSmokeView();
-		BuildFireViews();
+		BuildEmberView();
 	}
 
-	// Halos: cuadrados de cara a la cámara, en suma, con medio ancho y medio alto propios
-	private const string FireShader = @"
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
-uniform sampler2D sprite : source_color, filter_linear_mipmap, repeat_disable;
-varying vec4 tint;
-void vertex() {
-	vec2 p = VERTEX.xy * 2.0 * INSTANCE_CUSTOM.xy;
-	vec3 center = MODEL_MATRIX[3].xyz;
-	vec3 world = center + INV_VIEW_MATRIX[0].xyz * p.x + INV_VIEW_MATRIX[1].xyz * p.y;
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
-	tint = COLOR;
-}
-void fragment() {
-	vec4 t = texture(sprite, UV);
-	ALBEDO = tint.rgb * t.rgb;
-	ALPHA = tint.a * t.a;
-}
-";
-
-	// Llamas: un cuadrado a lo largo del eje de cada una (el Y de su transformación: de la vertical a casi hacia atrás con
-	// el viento), girado de lado hacia la cámara alrededor de él, con la base en el foco. Forma y color salen de un ruido
-	// que corre por el eje: base ancha, cola que se rompe en lenguas, núcleo amarillo claro, naranja y bordes rojos.
-	// Datos propios: medio ancho, medio largo, tiempo del ruido (el de la carrera: la pausa lo congela) y semilla.
-	private const string FlameShader = @"
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
-uniform vec3 core_color;
-uniform vec3 mid_color;
-uniform vec3 edge_color;
-varying vec4 tint;
-varying vec2 noise_data;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float value_noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-float fbm(vec2 p) {
-	float v = 0.0;
-	float a = 0.5;
-	for (int i = 0; i < 4; i++) {
-		v += a * value_noise(p);
-		p = p * 2.03 + vec2(1.7, 9.2);
-		a *= 0.5;
-	}
-	return v;
-}
-void vertex() {
-	vec3 center = MODEL_MATRIX[3].xyz;
-	vec3 up = normalize(MODEL_MATRIX[1].xyz);
-	vec3 to_camera = INV_VIEW_MATRIX[3].xyz - center;
-	vec3 right = cross(up, to_camera);
-	right = length(right) > 1e-4 ? normalize(right) : INV_VIEW_MATRIX[0].xyz;
-	vec2 p = VERTEX.xy * 2.0 * INSTANCE_CUSTOM.xy;
-	vec3 world = center + right * p.x + up * p.y;
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
-	tint = COLOR;
-	noise_data = INSTANCE_CUSTOM.zw;
-}
-void fragment() {
-	vec2 uv = vec2(UV.x, 1.0 - UV.y);
-	// La llama ondula de lado, más hacia la cola, con un ruido que corre por el eje
-	float wave = fbm(vec2(uv.y * 3.0 - noise_data.x * 1.3, noise_data.y));
-	uv.x += (wave - 0.5) * 0.45 * uv.y;
-	float n = fbm(vec2(uv.x * 3.0 + noise_data.y, uv.y * 2.5 - noise_data.x));
-	float dx = abs(uv.x - 0.5) * 2.0;
-	// Base ancha y redonda, se afila hacia la cola; bordes suaves
-	float profile = pow(max(1.0 - uv.y, 0.0), 0.55) * (0.65 + 0.7 * n);
-	float body = 1.0 - smoothstep(profile * 0.35, profile, dx);
-	// La cola se rompe en lenguas sueltas que se apagan
-	float tongues = fbm(vec2(uv.x * 6.0 - noise_data.y, uv.y * 5.0 - noise_data.x * 1.6));
-	float breakup = smoothstep(0.2, 0.62, tongues + (1.0 - uv.y) * 0.55);
-	float top = 1.0 - smoothstep(0.35, 1.0, uv.y + (n - 0.5) * 0.5);
-	float bottom = smoothstep(0.0, 0.04, uv.y);
-	float heat = clamp(body * top * bottom * breakup, 0.0, 1.0);
-	vec3 color = mix(edge_color, mid_color, smoothstep(0.1, 0.5, heat));
-	color = mix(color, core_color, smoothstep(0.55, 0.95, heat));
-	ALBEDO = color;
-	ALPHA = clamp(heat * 1.3, 0.0, 1.0) * tint.a;
-}
-";
-
-	private void BuildFireViews()
+	private void BuildEmberView()
 	{
-		DamageFireSettings fire = _settings.DamageSmoke.Fire;
-		int foci = MaxFireShips * 3;
-		var flame = new ShaderMaterial { Shader = new Shader { Code = FlameShader }, RenderPriority = 1 };
-		flame.SetShaderParameter(SnCoreColor, G(fire.CoreColor));
-		flame.SetShaderParameter(SnMidColor, G(fire.MidColor));
-		flame.SetShaderParameter(SnEdgeColor, G(fire.EdgeColor));
-		(_flameView, _flameMulti, _flameBuffer) = FireView("DamageFlames", flame, foci);
-		// Después del humo: las mallas no tienen un centro con sentido para ordenarlas por distancia, y con el humo oscuro
-		// encima el fuego se apagaba
-		var halo = new ShaderMaterial { Shader = new Shader { Code = FireShader }, RenderPriority = 1 };
-		halo.SetShaderParameter(SnSprite, Radial(new[] { 0f, 0.3f, 1f }, new[] { 1f, 0.5f, 0f }));
-		(_haloView, _haloMulti, _haloBuffer) = FireView("DamageHalos", halo, foci);
-
 		// Brasas: líneas en suma; un ImmediateMesh se rellena vértice a vértice, sin arrays nuevos cada frame
 		_emberMesh = new ImmediateMesh();
 		_emberView = new MeshInstance3D
@@ -627,36 +553,27 @@ void fragment() {
 		AddChild(_emberView);
 	}
 
-	private (MultiMeshInstance3D, MultiMesh, float[]) FireView(string name, ShaderMaterial material, int max)
-	{
-		var multi = new MultiMesh
-		{
-			TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-			UseColors = true,
-			UseCustomData = true,
-			Mesh = new QuadMesh { Size = Vector2.One },
-			InstanceCount = max,
-			VisibleInstanceCount = 0
-		};
-		var view = new MultiMeshInstance3D
-		{
-			Name = name,
-			Multimesh = multi,
-			MaterialOverride = material,
-			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-			CustomAabb = new Aabb(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f)),
-			Visible = false
-		};
-		AddChild(view);
-		return (view, multi, new float[max * FireStride]);
-	}
-
-	// Cuadrado de cara a la cámara, girado y con su nube del atlas de 2 × 2, desde los datos de cada instancia
+	// Cuadrado de cara a la cámara, girado, desde los datos de cada instancia. Nivel 2: con su nube del atlas de 2 × 2, y el color
+	// de COLOR. Nivel 3 (nube −1): la textura puff; COLOR lleva el gris, la luz del fuego, la altura del centro sobre la pista
+	// y la opacidad; las columnas X e Y de la transformación, la normal de la pista y dónde está el fuego desde el centro; y el
+	// último dato, el peso del naranja. Se funde cerca de la cámara y con el suelo, de 0 a 35 cm
 	private const string DamageSmokeShader = @"
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D puff : filter_linear_mipmap, repeat_disable;
+uniform vec3 fire_tint;
+uniform vec3 fire_glow;
+uniform float clear_view;
 varying vec4 tint;
+varying flat float severe;
+varying flat float orange;
+varying vec3 to_fire;
+varying float depth;
+varying float height;
+varying vec3 ray;
+varying flat vec3 track_up;
+varying flat float own;
 void vertex() {
 	float a = INSTANCE_CUSTOM.x;
 	float tile = INSTANCE_CUSTOM.y;
@@ -666,13 +583,34 @@ void vertex() {
 	vec3 center = MODEL_MATRIX[3].xyz;
 	vec3 world = center + INV_VIEW_MATRIX[0].xyz * q.x + INV_VIEW_MATRIX[1].xyz * q.y;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
-	UV = vec2(mod(tile, 2.0), floor(tile / 2.0)) * 0.5 + UV * 0.5;
+	severe = tile < 0.0 ? 1.0 : 0.0;
+	if (severe < 0.5) {
+		UV = vec2(mod(tile, 2.0), floor(tile / 2.0)) * 0.5 + UV * 0.5;
+	}
 	tint = COLOR;
+	orange = INSTANCE_CUSTOM.w;
+	to_fire = MODEL_MATRIX[1].xyz - (world - center);
+	height = COLOR.b + dot(MODEL_MATRIX[0].xyz, world - center);
+	depth = -(VIEW_MATRIX * vec4(center, 1.0)).z;
+	ray = world - INV_VIEW_MATRIX[3].xyz;
+	track_up = MODEL_MATRIX[0].xyz;
+	own = MODEL_MATRIX[2].x;
 }
 void fragment() {
-	vec4 t = texture(atlas, UV);
-	ALBEDO = tint.rgb * t.rgb;
-	ALPHA = tint.a * t.a;
+	if (severe < 0.5) {
+		vec4 t = texture(atlas, UV);
+		ALBEDO = tint.rgb * t.rgb;
+		ALPHA = tint.a * t.a;
+	} else {
+		vec4 t = texture(puff, UV);
+		vec3 c = vec3(tint.r * (0.55 + 0.75 * t.r + 0.3 * (1.0 - 2.0 * UV.y)));
+		c += fire_glow * tint.g * (0.35 + 0.9 * t.r) / (1.0 + 0.55 * dot(to_fire, to_fire));
+		ALBEDO = mix(c, fire_tint * (0.5 + t.r), orange);
+		ALPHA = tint.a * t.a * smoothstep(0.5, 2.6, depth) * smoothstep(0.0, 0.35, height);
+		// El humo de tu nave, desde fuera: entero junto al fuego y por encima del horizonte; delante de la pista, casi se quita
+		float shown = max(smoothstep(0.08, 0.3, dot(normalize(ray), track_up)), 1.0 - smoothstep(0.7, 2.0, length(to_fire)));
+		ALPHA *= 1.0 - own * clear_view * (1.0 - shown);
+	}
 }
 ";
 
@@ -682,6 +620,10 @@ void fragment() {
 		var material = new ShaderMaterial { Shader = new Shader { Code = DamageSmokeShader } };
 		Clouds = CloudAtlas();
 		material.SetShaderParameter(SnAtlas, Clouds);
+		material.SetShaderParameter(SnPuff, PuffImage());
+		material.SetShaderParameter(SnFireTint, new Vector3(Palette.SevereSmokeTint.R, Palette.SevereSmokeTint.G, Palette.SevereSmokeTint.B));
+		material.SetShaderParameter(SnClearView, _settings.SevereDamage.SmokeClear);
+		material.SetShaderParameter(SnFireGlow, new Vector3(Palette.SevereSmokeGlow.R, Palette.SevereSmokeGlow.G, Palette.SevereSmokeGlow.B));
 		_damageSmokeMulti = new MultiMesh
 		{
 			TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -689,23 +631,42 @@ void fragment() {
 			UseCustomData = true,
 			Mesh = new QuadMesh { Size = Vector2.One },
 			InstanceCount = max,
-			VisibleInstanceCount = 0
+			VisibleInstanceCount = 1,
+			CustomAabb = new Aabb(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f))
 		};
 		_damageSmokeBuffer = new float[max * SmokeStride];
+		RenderingServer.MultimeshSetBuffer(_damageSmokeMulti.GetRid(), new ReadOnlySpan<float>(_damageSmokeBuffer));
 		_smokeOrder = new int[max];
 		_smokeDepth = new float[max];
 		_smokeWorld = new NVector3[max];
-		_damageSmokeView = new MultiMeshInstance3D
+		var view = new MultiMeshInstance3D
 		{
 			Name = "DamageSmoke",
 			Multimesh = _damageSmokeMulti,
 			MaterialOverride = material,
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			// El cuadrado se coloca en el shader: sin una caja grande, Godot lo descartaría fuera de su sitio
-			CustomAabb = new Aabb(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f)),
-			Visible = false
+			CustomAabb = new Aabb(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f))
 		};
-		AddChild(_damageSmokeView);
+		AddChild(view);
+	}
+
+	// Las bocanadas del nivel 3: el volumen en los tres colores y su alfa, con mipmaps
+	private static ImageTexture PuffImage()
+	{
+		(float Shade, float Alpha)[] pixels = PuffTexture.Pixels();
+		var data = new byte[pixels.Length * 4];
+		for (int i = 0; i < pixels.Length; i++)
+		{
+			byte shade = (byte)Math.Round(255f * pixels[i].Shade);
+			data[4 * i] = shade;
+			data[4 * i + 1] = shade;
+			data[4 * i + 2] = shade;
+			data[4 * i + 3] = (byte)Math.Round(255f * pixels[i].Alpha);
+		}
+		Image image = Image.CreateFromData(PuffTexture.Size, PuffTexture.Size, false, Image.Format.Rgba8, data);
+		image.GenerateMipmaps();
+		return ImageTexture.CreateFromImage(image);
 	}
 
 	// Las 4 nubes del humo de daños en una textura de 2 × 2, con mipmaps
@@ -941,115 +902,79 @@ void fragment() {
 		Commit(_smokeMesh, Mesh.PrimitiveType.Triangles, v, c, u);
 	}
 
-	// Humo de daños: de lejos a cerca de la cámara (es oscuro y con mezcla normal: el orden se nota), cada bocanada con su
-	// nube del atlas y su giro. Va en un MultiMesh con un búfer de floats que no cambia de tamaño: rehacer una malla con
-	// arrays de Godot crea objetos en cada frame, y el humo se dibuja durante toda la carrera.
+	// Humo de daños: de lejos a cerca de la cámara (es oscuro y con mezcla normal: el orden se nota), el del nivel 2 y el del 3
+	// juntos, cada bocanada con su textura y su giro. Va en un MultiMesh con un búfer de floats que no cambia de tamaño: rehacer
+	// una malla con arrays de Godot crea objetos en cada frame, y el humo se dibuja durante toda la carrera. Siempre está puesto:
+	// sin humo queda una bocanada vacía, para que su shader se compile al cargar.
 	private void DrawDamageSmoke(Vector3 cameraPosition)
 	{
 		DamageSmoke smoke = _damageSmoke;
-		int count = Math.Min(smoke.Count, _damageSmokeMulti.InstanceCount);
+		float[] buffer = _damageSmokeBuffer;
+		int light = Math.Min(smoke.Count, _damageSmokeMulti.InstanceCount);
+		int count = Math.Min(light + _severe.PuffCount, _damageSmokeMulti.InstanceCount);
 		if (count == 0)
 		{
-			if (_damageSmokeView.Visible)
-			{
-				_damageSmokeMulti.VisibleInstanceCount = 0;
-				_damageSmokeView.Visible = false;
-			}
-			return;
+			if (_damageSmokeDrawn == 0)
+				return;
+			Array.Clear(buffer, 0, SmokeStride);
 		}
-		_damageSmokeView.Visible = true;
 		NVector3 eye = N(cameraPosition);
 		for (int i = 0; i < count; i++)
 		{
-			DamagePuff puff = smoke[i];
-			// Las de B · ENVUELTO, con su nave de ahora; si ya no está, en el sitio de siempre y sin verse
-			_smokeWorld[i] = puff.Wrap && _smokePoses.TryGetValue(puff.ShipId, out ShipPose pose)
-				? DamageSmoke.WorldPosition(puff, pose)
-				: puff.Position;
+			if (i < light)
+			{
+				DamagePuff puff = smoke[i];
+				// Las de B · ENVUELTO, con su nave de ahora; si ya no está, en el sitio de siempre y sin verse
+				_smokeWorld[i] = puff.Wrap && _smokePoses.TryGetValue(puff.ShipId, out ShipPose pose)
+					? DamageSmoke.WorldPosition(puff, pose)
+					: puff.Position;
+			}
+			else
+				_smokeWorld[i] = _severe.Puff(i - light).Position;
 			_smokeOrder[i] = i;
 			_smokeDepth[i] = -NVector3.DistanceSquared(_smokeWorld[i], eye);
 		}
 		Array.Sort(_smokeDepth, _smokeOrder, 0, count);
-		float[] buffer = _damageSmokeBuffer;
+		for (int s = 0; s < _severe.Ships; s++)
+		{
+			_fireGlow[s] = _severe.GlowStrength(s);
+			_firePosition[s] = _severe.GlowPosition(s);
+		}
 		for (int q = 0; q < count; q++)
 		{
 			int index = _smokeOrder[q];
-			DamagePuff p = smoke[index];
-			NVector3 at = _smokeWorld[index];
-			NVector3 col = smoke.Color(p);
-			float opacity = p.Wrap && !_smokePoses.ContainsKey(p.ShipId) ? 0f : smoke.Opacity(p);
-			int o = q * SmokeStride;
-			// Transformación (base identidad y el centro), color y datos propios: giro, nube y radio
-			buffer[o] = 1f; buffer[o + 1] = 0f; buffer[o + 2] = 0f; buffer[o + 3] = at.X;
-			buffer[o + 4] = 0f; buffer[o + 5] = 1f; buffer[o + 6] = 0f; buffer[o + 7] = at.Y;
-			buffer[o + 8] = 0f; buffer[o + 9] = 0f; buffer[o + 10] = 1f; buffer[o + 11] = at.Z;
-			buffer[o + 12] = col.X; buffer[o + 13] = col.Y; buffer[o + 14] = col.Z; buffer[o + 15] = opacity;
-			buffer[o + 16] = DamageSmoke.RotationOf(p); buffer[o + 17] = p.Texture; buffer[o + 18] = smoke.Radius(p); buffer[o + 19] = 0f;
+			if (index < light)
+				WriteLightPuff(buffer, q * SmokeStride, smoke[index], _smokeWorld[index]);
+			else
+				WriteSeverePuff(buffer, q * SmokeStride, _severe.Puff(index - light));
 		}
 		RenderingServer.MultimeshSetBuffer(_damageSmokeMulti.GetRid(), new ReadOnlySpan<float>(buffer));
-		_damageSmokeMulti.VisibleInstanceCount = count;
+		if (count != _damageSmokeDrawn)
+			_damageSmokeMulti.VisibleInstanceCount = Math.Max(1, count);
+		_damageSmokeDrawn = count;
 	}
 
-	// Fuego del nivel 3: en cada foco, su llama y su halo, con la nave que se ve en su último paso (va con la nave)
-	private void DrawFire()
+	private void WriteLightPuff(float[] buffer, int o, in DamagePuff p, NVector3 at)
 	{
-		DamageFireSettings s = _settings.DamageSmoke.Fire;
-		int flames = 0, halos = 0;
-		foreach (KeyValuePair<int, (Transform3D Hull, DamageSmokeFoci Foci, NVector3 Velocity)> pair in _fires)
-		{
-			if (halos + 3 > _haloMulti.InstanceCount)
-				break;
-			Transform3D hull = pair.Value.Hull;
-			float time = _fireTime + DamageFire.Phase(pair.Key, s);
-			// Hacia atrás: contra su velocidad en planta, o contra el morro si va parada
-			NVector3 v = pair.Value.Velocity;
-			var plan = new NVector3(v.X, 0f, v.Z);
-			NVector3 back = plan.LengthSquared() > 0.25f
-				? -NVector3.Normalize(plan)
-				: NVector3.Normalize(new NVector3(hull.Basis.Z.X, 0f, hull.Basis.Z.Z) + new NVector3(0f, 0f, 1e-6f));
-			float speed = v.Length();
-			for (int f = 0; f < 3; f++)
-			{
-				SmokeFocus focus = DamageSmokeFocusRules.At(f, pair.Value.Foci, _settings.DamageSmoke);
-				Vector3 at = hull * G(focus.FireBase);
-				FireSprite flame = DamageFire.Flame(f, focus.Size, time, speed, s);
-				Vector3 axis = G(DamageFire.Axis(back, flame.Lean, s));
-				WriteFire(_flameBuffer, flames++, at + axis * (0.5f * flame.Length - DamageFire.Sink(flame.Lean, focus.Size, s)), axis,
-					NVector3.One, flame);
-				FireSprite halo = DamageFire.Halo(f, focus.Size, time, s);
-				WriteFire(_haloBuffer, halos++, at + Vector3.Up * halo.Rise, Vector3.Up, s.HaloColor, halo);
-			}
-		}
-		Show(_flameView, _flameMulti, _flameBuffer, flames);
-		Show(_haloView, _haloMulti, _haloBuffer, halos);
+		NVector3 col = _damageSmoke.Color(p);
+		float opacity = p.Wrap && !_smokePoses.ContainsKey(p.ShipId) ? 0f : _damageSmoke.Opacity(p);
+		// Transformación (base identidad y el centro), color y datos propios: giro, nube y radio
+		buffer[o] = 1f; buffer[o + 1] = 0f; buffer[o + 2] = 0f; buffer[o + 3] = at.X;
+		buffer[o + 4] = 0f; buffer[o + 5] = 1f; buffer[o + 6] = 0f; buffer[o + 7] = at.Y;
+		buffer[o + 8] = 0f; buffer[o + 9] = 0f; buffer[o + 10] = 1f; buffer[o + 11] = at.Z;
+		buffer[o + 12] = col.X; buffer[o + 13] = col.Y; buffer[o + 14] = col.Z; buffer[o + 15] = opacity;
+		buffer[o + 16] = DamageSmoke.RotationOf(p); buffer[o + 17] = p.Texture; buffer[o + 18] = _damageSmoke.Radius(p); buffer[o + 19] = 0f;
 	}
 
-	// La transformación lleva el eje de la llama como su Y (el resto, de la identidad): el shader lo lee de ahí
-	private static void WriteFire(float[] buffer, int index, Vector3 position, Vector3 axis, NVector3 color, in FireSprite sprite)
+	private void WriteSeverePuff(float[] buffer, int o, in SeverePuff p)
 	{
-		int o = index * FireStride;
-		buffer[o] = 1f; buffer[o + 1] = axis.X; buffer[o + 2] = 0f; buffer[o + 3] = position.X;
-		buffer[o + 4] = 0f; buffer[o + 5] = axis.Y; buffer[o + 6] = 0f; buffer[o + 7] = position.Y;
-		buffer[o + 8] = 0f; buffer[o + 9] = axis.Z; buffer[o + 10] = 1f; buffer[o + 11] = position.Z;
-		buffer[o + 12] = color.X; buffer[o + 13] = color.Y; buffer[o + 14] = color.Z; buffer[o + 15] = sprite.Opacity;
-		buffer[o + 16] = sprite.Width * 0.5f; buffer[o + 17] = sprite.Length * 0.5f;
-		buffer[o + 18] = sprite.NoiseTime; buffer[o + 19] = sprite.Seed;
-	}
-
-	private static void Show(MultiMeshInstance3D view, MultiMesh multi, float[] buffer, int count)
-	{
-		if (count == 0)
-		{
-			if (view.Visible)
-			{
-				multi.VisibleInstanceCount = 0;
-				view.Visible = false;
-			}
-			return;
-		}
-		view.Visible = true;
-		RenderingServer.MultimeshSetBuffer(multi.GetRid(), new ReadOnlySpan<float>(buffer));
-		multi.VisibleInstanceCount = count;
+		NVector3 at = p.Position, fire = _firePosition[p.Slot] - at, up = p.TrackUp;
+		buffer[o] = up.X; buffer[o + 1] = fire.X; buffer[o + 2] = _severe.ClearOf(p.Slot); buffer[o + 3] = at.X;
+		buffer[o + 4] = up.Y; buffer[o + 5] = fire.Y; buffer[o + 6] = 0f; buffer[o + 7] = at.Y;
+		buffer[o + 8] = up.Z; buffer[o + 9] = fire.Z; buffer[o + 10] = 1f; buffer[o + 11] = at.Z;
+		buffer[o + 12] = p.Gray; buffer[o + 13] = _fireGlow[p.Slot]; buffer[o + 14] = p.Height; buffer[o + 15] = _severe.Opacity(p);
+		buffer[o + 16] = SevereDamageFx.RotationOf(p); buffer[o + 17] = -1f; buffer[o + 18] = _severe.Radius(p);
+		buffer[o + 19] = _severe.TintOf(p);
 	}
 
 	// Brasas: un trazo corto cada una, de su color a negro, con la cola según su velocidad relativa a tu nave

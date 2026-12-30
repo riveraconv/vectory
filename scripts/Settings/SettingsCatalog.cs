@@ -77,7 +77,7 @@ public static class SettingsCatalog
 		new SettingDef(TunnelVision, Effects, "TUNNEL VISION", SettingKind.Percent, null, PercentSteps,
 			"Blur and darkening of the edges of the screen at high speed. [b]Lower it if it makes you dizzy.[/b]"),
 		new SettingDef(SpeedLines, Effects, "SPEED LINES", SettingKind.Toggle, null, 1,
-			"Streaks that fly past the camera at high speed. Also turns off the [b]slipstream air lines[/b] in the cockpit."),
+			"Air lines that fly past in the cockpit when you are in the [b]slipstream[/b] of another ship."),
 		new SettingDef(SpeedFov, Effects, "SPEED FOV", SettingKind.Percent, null, PercentSteps,
 			"How much the field of view opens up at top speed and with the boost."),
 		new SettingDef(Particles, Effects, "PARTICLES", SettingKind.Choice, new[] { "LOW", "MEDIUM", "HIGH" }, 2,

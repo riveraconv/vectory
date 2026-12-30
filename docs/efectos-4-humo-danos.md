@@ -2,6 +2,8 @@
 
 Versión 1.6 · 2026-11-19 · Estado: **implementada** (etapas 1 y 2, versión 0.24.0)
 
+> **El nivel 3 lo cambia `docs/naves-13-destruccion.md`**, 3 (0.53.0): fuego, humo y brasas nuevos. De aquí sigue valiendo el nivel 2.
+
 Cuarta y última spec de efectos de nave. **Sustituye el humo de daño** de los cascos 3D por uno nuevo, más elaborado y **pegado a la nave**:
 
 - **Nivel 2**: humo gris medio y unas pocas brasas.

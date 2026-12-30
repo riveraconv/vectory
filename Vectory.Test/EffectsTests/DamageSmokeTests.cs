@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Vectory.Test.EffectsTests;
 
-// Humo de daños: focos, emisor y penacho (spec docs/efectos-4-humo-danos.md, pruebas 1–9)
+// Humo de daños del nivel 2: emisor y penacho (spec docs/efectos-4-humo-danos.md, pruebas 1–9). El del 3, en SevereDamageTests
 public class DamageSmokeTests
 {
     private const float Kmh = 1f / 3.6f;
@@ -33,8 +33,8 @@ public class DamageSmokeTests
     {
         Assert.True(DamageSmokeSettings.Default.Wrap);
         var smoke = Wrapped();
-        for (int i = 0; i < 60; i++)
-            smoke.Emit(0, 3, Foci, Pose, Forward(300f), 1f, 1f / 60f);
+        for (int i = 0; i < 120; i++)
+            smoke.Emit(0, 2, Foci, Pose, Forward(300f), 1f, 1f / 60f);
         Assert.True(smoke.Count > 10);
         var s = DamageSmokeSettings.Default;
         for (int i = 0; i < smoke.Count; i++)
@@ -43,8 +43,8 @@ public class DamageSmokeTests
             Assert.True(p.Wrap);
             // Nace junto a su foco, en los ejes de la nave, y va hacia la popa y hacia fuera por su lado
             Assert.InRange(p.LocalVelocity.Z, s.WrapBackMin, s.WrapBackMax);
-            Assert.InRange(p.Life, s.Strong.LifeMin * 0.85f - 1e-4f, s.Strong.LifeMax * 0.85f + 1e-4f);
-            Assert.True(p.EndRadius <= s.Strong.EndRadius * 1.2f * 0.85f + 1e-4f);
+            Assert.InRange(p.Life, s.Medium.LifeMin * 0.85f - 1e-4f, s.Medium.LifeMax * 0.85f + 1e-4f);
+            Assert.True(p.EndRadius <= s.Medium.EndRadius * 1.2f * 0.85f + 1e-4f);
         }
         // Va con la nave: si la nave avanza 10 m, la bocanada también, aunque no pase el tiempo
         DamagePuff first = smoke[0];
@@ -59,23 +59,20 @@ public class DamageSmokeTests
         Assert.True(later.Local.Y > before.Y);
     }
 
-    [Fact]
-    public void Wrap_opens_outward_by_the_side_of_its_focus()
+    // Hacia el lado de su foco: el de VECTOR, a la derecha; con el foco cambiado de lado, a la izquierda
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(-1f)]
+    public void Wrap_opens_outward_by_the_side_of_its_focus(float side)
     {
+        var foci = Foci with { Smoke = Foci.Smoke with { X = side * MathF.Abs(Foci.Smoke.X) } };
         var smoke = Wrapped(3);
-        for (int i = 0; i < 120; i++)
-            smoke.Emit(0, 3, Foci, Pose, Forward(300f), 1f, 1f / 60f);
-        float left = 0f, right = 0f;
-        int nl = 0, nr = 0;
+        for (int i = 0; i < 600; i++)
+            smoke.Emit(0, 2, foci, Pose, Forward(300f), 1f, 1f / 60f);
+        float sum = 0f;
         for (int i = 0; i < smoke.Count; i++)
-        {
-            DamagePuff p = smoke[i];
-            if (p.Local.X < -0.3f) { left += p.LocalVelocity.X; nl++; }
-            if (p.Local.X > 0.3f) { right += p.LocalVelocity.X; nr++; }
-        }
-        Assert.True(nl > 0 && nr > 0);
-        Assert.True(left / nl < 0f);
-        Assert.True(right / nr > 0f);
+            sum += smoke[i].LocalVelocity.X;
+        Assert.True(side * sum / smoke.Count > 0.1f);
     }
 
     // Velocidad hacia −Z (el morro con rumbo 0)
@@ -90,42 +87,14 @@ public class DamageSmokeTests
         return total;
     }
 
-    [Fact]
-    public void Foci_by_level()
-    {
-        var s = DamageSmokeSettings.Default;
-        Assert.Empty(DamageSmokeFocusRules.Active(0, Foci, s));
-        Assert.Empty(DamageSmokeFocusRules.Active(1, Foci, s));
-        var two = DamageSmokeFocusRules.Active(2, Foci, s);
-        Assert.Equal(new[] { new SmokeFocus(0, Foci.Smoke, 1f, Foci.SkinGaps.X) }, two);
-        var three = DamageSmokeFocusRules.Active(3, Foci, s);
-        Assert.Equal(new[] { Foci.Smoke, Foci.Smoke2, Foci.Smoke3 }, three.Select(f => f.Local));
-        Assert.Equal(new[] { 1f, 0.7f, 0.5f }, three.Select(f => f.Size));
-
-        // El fuego nace en la piel, debajo de cada foco: VECTOR, 22 cm bajo Smoke (el vacío flota sobre la góndola)
-        Assert.Equal(Foci.Smoke - new Vector3(0f, 0.22f, 0f), three[0].FireBase);
-        Assert.Equal(Foci.Smoke3 - new Vector3(0f, 0.05f, 0f), three[2].FireBase);
-        Assert.Equal(0, Smoke().Emit(0, 1, Foci, Pose, Forward(300f), 1f, 1f));
-    }
-
-    [Fact]
-    public void Count_and_At_give_the_same_foci_as_Active()
-    {
-        var s = DamageSmokeSettings.Default;
-        for (int level = 0; level <= 3; level++)
-            Assert.Equal(DamageSmokeFocusRules.Active(level, Foci, s),
-                Enumerable.Range(0, DamageSmokeFocusRules.Count(level)).Select(i => DamageSmokeFocusRules.At(i, Foci, s)));
-    }
-
     [Theory]
     [InlineData(1f / 60f)]
     [InlineData(1f / 30f)]
     public void Puffs_per_second_do_not_depend_on_fps(float dt)
     {
         Assert.InRange(EmitFor(Smoke(), 2, 1f, dt), 5, 7);
-        Assert.InRange(EmitFor(Smoke(), 3, 1f, dt), 23, 25);
-        // LOW: 6 por segundo de media (cada foco tiene su acumulador, así que en el primer segundo salen 2 + 1 + 1)
-        Assert.InRange(EmitFor(Smoke(), 3, 4f, dt, 0.25f), 23, 25);
+        // LOW: una cuarta parte
+        Assert.InRange(EmitFor(Smoke(), 2, 4f, dt, 0.25f), 6, 7);
     }
 
     [Fact]
@@ -143,8 +112,8 @@ public class DamageSmokeTests
     {
         var smoke = Smoke();
         Vector3 v = Forward(400f);
-        for (int i = 0; i < 60; i++)
-            smoke.Emit(0, 3, Foci, Pose, v, 1f, 1f / 60f);
+        for (int i = 0; i < 120; i++)
+            smoke.Emit(0, 2, Foci, Pose, v, 1f, 1f / 60f);
         float lag = smoke.Lag(v.Length());
         Assert.True(smoke.Count > 10);
         for (int i = 0; i < smoke.Count; i++)
@@ -178,23 +147,21 @@ public class DamageSmokeTests
     {
         var s = DamageSmokeSettings.Default;
         var smoke = Smoke();
-        var p = new DamagePuff { Level = 3, Life = 1.2f };
+        var p = new DamagePuff { Life = 1.2f };
         Assert.Equal(0f, smoke.Opacity(p));
         p.Age = 0.08f;
-        Assert.Equal(0.62f * MathF.Pow(1f - 0.08f / 1.2f, 1.4f), smoke.Opacity(p), 4);
-        p.Level = 2;
         Assert.Equal(0.42f * MathF.Pow(1f - 0.08f / 1.2f, 1.4f), smoke.Opacity(p), 4);
         p.Age = 1.2f;
         Assert.Equal(0f, smoke.Opacity(p));
-        Assert.Equal(s.Medium.Color, smoke.Color(new DamagePuff { Level = 2, Shade = 1f }));
-        Assert.Equal(s.Strong.Color * 0.9f, smoke.Color(new DamagePuff { Level = 3, Shade = 0.9f }));
+        Assert.Equal(s.Medium.Color, smoke.Color(new DamagePuff { Shade = 1f }));
+        Assert.Equal(s.Medium.Color * 0.9f, smoke.Color(new DamagePuff { Shade = 0.9f }));
     }
 
     [Fact]
     public void Radius_at_half_life_is_nearer_the_end()
     {
         var smoke = Smoke();
-        var p = new DamagePuff { Level = 2, Life = 1f, Age = 0.5f, StartRadius = 0.35f, EndRadius = 1.5f };
+        var p = new DamagePuff { Life = 1f, Age = 0.5f, StartRadius = 0.35f, EndRadius = 1.5f };
         float r = smoke.Radius(p);
         Assert.True(r - 0.35f > 1.5f - r);
     }
@@ -203,12 +170,17 @@ public class DamageSmokeTests
     public void No_more_than_the_maximum()
     {
         var settings = DamageSmokeSettings.Default;
-        Assert.Equal(420, settings.MaxPuffs);
+        Assert.Equal(1500, settings.MaxPuffs);
         settings.MaxPuffs = 30;
         var smoke = Smoke(settings: settings);
         for (int ship = 0; ship < 8; ship++)
             for (int i = 0; i < 60; i++)
-                smoke.Emit(ship, 3, Foci, Pose, Forward(300f), 1f, 1f / 60f);
+                smoke.Emit(ship, 2, Foci, Pose, Forward(300f), 1f, 1f / 60f);
+        Assert.Equal(30, smoke.Count);
+        // Con las del nivel 3 ocupando el resto, ni una más
+        settings.MaxPuffs = 60;
+        for (int i = 0; i < 60; i++)
+            smoke.Emit(0, 2, Foci, Pose, Forward(300f), 1f, 1f / 60f, 30);
         Assert.Equal(30, smoke.Count);
     }
 
@@ -216,12 +188,12 @@ public class DamageSmokeTests
     public void Nothing_changes_with_zero_delta()
     {
         var smoke = Smoke();
-        EmitFor(smoke, 3, 0.5f, 1f / 60f);
+        EmitFor(smoke, 2, 0.5f, 1f / 60f);
         smoke.Update(0.2f);
         DamagePuff before = smoke[0];
         int count = smoke.Count;
         smoke.Update(0f);
-        Assert.Equal(0, smoke.Emit(0, 3, Foci, Pose, Forward(300f), 1f, 0f));
+        Assert.Equal(0, smoke.Emit(0, 2, Foci, Pose, Forward(300f), 1f, 0f));
         Assert.Equal(count, smoke.Count);
         Assert.Equal(before.Position, smoke[0].Position);
         Assert.Equal(before.Age, smoke[0].Age);
@@ -232,8 +204,8 @@ public class DamageSmokeTests
     {
         var a = Smoke(9);
         var b = Smoke(9);
-        EmitFor(a, 3, 1f, 1f / 60f);
-        EmitFor(b, 3, 1f, 1f / 60f);
+        EmitFor(a, 2, 1f, 1f / 60f);
+        EmitFor(b, 2, 1f, 1f / 60f);
         a.Update(0.3f);
         b.Update(0.3f);
         Assert.Equal(a.Count, b.Count);
@@ -243,6 +215,62 @@ public class DamageSmokeTests
             Assert.Equal(a[i].Texture, b[i].Texture);
             Assert.Equal(DamageSmoke.RotationOf(a[i]), DamageSmoke.RotationOf(b[i]));
         }
+    }
+
+    // Los niveles 0 y 1 no echan humo, y el 3 ya no es de aquí
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void Only_level_2_smokes(int level)
+    {
+        Assert.Equal(0, EmitFor(Smoke(), level, 2f, 1f / 60f));
+        Assert.Equal(0, EmitFor(Wrapped(), level, 2f, 1f / 60f));
+    }
+
+    // Prueba 15 de docs/naves-13-destruccion.md: el nivel 2, el de antes de esa spec. Los números salen de aquel código: 90
+    // pasos a 60 fps con la semilla 7, a 300 km/h; las bocanadas, de la más vieja a la más nueva
+    [Theory]
+    [InlineData(true, 0, 1.1151527f, 2.8778796f, 3.726163f, 0.8999998f, 0.9682349f, 1.3504525f, 0.010244422f, 0.38513944f, 0.40347943f, 0.45849934f, 3.9784074f, 0)]
+    [InlineData(true, 1, 1.4892972f, 2.9569218f, 4.2508883f, 0.7333333f, 0.82718337f, 1.143089f, 0.01995332f, 0.37274238f, 0.39049202f, 0.44374093f, 4.0524273f, 1)]
+    [InlineData(true, 2, 1.0338721f, 2.747696f, 3.9478805f, 0.58333343f, 0.9598791f, 1.1874504f, 0.11331589f, 0.41261944f, 0.432268f, 0.49121362f, 5.5831676f, 0)]
+    [InlineData(true, 3, 0.67144084f, 2.735953f, 2.9784014f, 0.4333335f, 0.878494f, 1.1367655f, 0.16215794f, 0.39091113f, 0.40952596f, 0.46537042f, 3.5241194f, 2)]
+    [InlineData(true, 4, 0.88694197f, 2.6449764f, 3.0369747f, 0.28333336f, 0.8286062f, 1.0491378f, 0.23378748f, 0.4253574f, 0.44561252f, 0.5063779f, 2.6584933f, 1)]
+    [InlineData(true, 5, 0.81056094f, 2.5827496f, 2.541314f, 0.11666667f, 0.93848795f, 0.67204523f, 0.34876862f, 0.39962488f, 0.41865465f, 0.47574392f, 1.8587236f, 0)]
+    [InlineData(false, 0, 0.4368376f, 3.086693f, -91.932495f, 1.1999996f, 1.2219534f, 1.7073278f, 0.0015117723f, 0.3790421f, 0.39709172f, 0.4512406f, 0.57220536f, 2)]
+    [InlineData(false, 1, 0.28334406f, 2.9310071f, -80.28947f, 1.0499997f, 1.0921226f, 1.637361f, 0.004405487f, 0.36795542f, 0.38547713f, 0.4380422f, 1.2969036f, 0)]
+    [InlineData(false, 2, 0.5090371f, 3.1804776f, -67.70808f, 0.8999998f, 1.2516003f, 1.1337752f, 0.07100135f, 0.44755742f, 0.4688697f, 0.53280646f, 0.53533846f, 3)]
+    [InlineData(false, 3, 1.2760512f, 3.1588135f, -54.759445f, 0.7333333f, 1.1828532f, 1.3066111f, 0.10839136f, 0.44095126f, 0.46194893f, 0.524942f, 5.340017f, 0)]
+    [InlineData(false, 4, 0.555668f, 2.8766775f, -43.233353f, 0.58333343f, 0.93343735f, 1.3996929f, 0.106415726f, 0.4292199f, 0.44965893f, 0.5109761f, 1.3757356f, 3)]
+    [InlineData(false, 5, 0.97255516f, 2.7978034f, -31.490137f, 0.4333335f, 1.0765696f, 1.2029779f, 0.20422497f, 0.38146856f, 0.39963374f, 0.45412925f, 2.5659122f, 1)]
+    [InlineData(false, 6, 0.61228293f, 2.6549768f, -19.99711f, 0.28333336f, 1.1270068f, 0.866694f, 0.28002465f, 0.38324335f, 0.40149307f, 0.4562421f, 4.0527415f, 0)]
+    [InlineData(false, 7, 0.55751055f, 2.5990639f, -7.0119047f, 0.11666667f, 0.95558757f, 0.74511284f, 0.35000968f, 0.3671043f, 0.38458547f, 0.43702894f, 0.1065788f, 2)]
+    public void Level_2_is_the_one_before_naves_13(bool wrap, int index, float x, float y, float z, float age, float life,
+        float radius, float opacity, float r, float g, float b, float rotation, int texture)
+    {
+        var smoke = new DamageSmoke(wrap ? DamageSmokeSettings.Default : Plume(), new Random(7));
+        int emitted = 0;
+        for (int i = 0; i < 90; i++)
+        {
+            emitted += smoke.Emit(0, 2, Foci, Pose, Forward(300f), 1f, 1f / 60f);
+            smoke.Update(1f / 60f);
+        }
+        Assert.Equal(9, emitted);
+        Assert.Equal(wrap ? 6 : 8, smoke.Count);
+        DamagePuff p = Enumerable.Range(0, smoke.Count).Select(i => smoke[i]).OrderByDescending(q => q.Age).ElementAt(index);
+        Vector3 at = DamageSmoke.WorldPosition(p, Pose), color = smoke.Color(p);
+        Assert.Equal(x, at.X, 3);
+        Assert.Equal(y, at.Y, 3);
+        Assert.Equal(z, at.Z, 3);
+        Assert.Equal(age, p.Age, 4);
+        Assert.Equal(life, p.Life, 4);
+        Assert.Equal(radius, smoke.Radius(p), 4);
+        Assert.Equal(opacity, smoke.Opacity(p), 4);
+        Assert.Equal(r, color.X, 4);
+        Assert.Equal(g, color.Y, 4);
+        Assert.Equal(b, color.Z, 4);
+        Assert.Equal(rotation, DamageSmoke.RotationOf(p), 4);
+        Assert.Equal(texture, p.Texture);
     }
 
     [Fact]
