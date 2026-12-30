@@ -270,6 +270,13 @@ public partial class RivalField : Node3D
 			ship.Car.Physics.UseHull = enabled;
 	}
 
+	// Los golpes giran la nave o son los de antes (CRASH del panel de pruebas)
+	public void SetCrashEnabled(bool enabled)
+	{
+		foreach (RivalShip ship in _ships)
+			ship.Car.Physics.UseCrash = enabled;
+	}
+
 	// Cambia el ajuste global de ritmo de todos los rivales al momento (panel de pruebas)
 	public void SetPace(float paceOffset)
 	{

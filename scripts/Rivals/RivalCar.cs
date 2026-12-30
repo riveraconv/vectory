@@ -148,7 +148,7 @@ public sealed class RivalCar : IContactShip
 		float speed = Vector2.Dot(velocity, new Vector2(f.PlanTangent.X, f.PlanTangent.Z));
 		float lateralSpeed = Vector2.Dot(velocity, new Vector2(f.PlanRight.X, f.PlanRight.Z));
 		return new TrafficShip(ship.Id, f.Distance, physics.Surface.Lateral, speed, ship.Shape.HalfWidth, ship.Shape.Front,
-			ship.Shape.Back, ship.Passable.Finished || !ship.CanCollide, lateralSpeed);
+			ship.Shape.Back, ship.Passable.Finished || !ship.CanCollide, lateralSpeed, physics.Spin.Stray);
 	}
 
 	// Primera parte del paso: conducir, mover (barrera incluida) y la carrera. Después van los contactos entre naves.
@@ -174,6 +174,7 @@ public sealed class RivalCar : IContactShip
 			Dynamics.Speed, _physics.Surface.Distance, _physics.Surface.Frame.Bank);
 		var status = new RivalStatus(Boost.Charges, _context.Physics.Boost.MaxCharges, Boost.IsImpulseActive,
 			Tracker.HasLapLimit && Tracker.CurrentLap >= Tracker.TotalLaps);
+		Driver.CrashAware = _physics.UseCrash;
 		RivalCommand command = Driver.Decide(phase, state, Boost.CanActivate, Traffic, traffic ?? System.Array.Empty<TrafficShip>(), status);
 		_physics.Move(ref _position, command.Input, command.Boost, canDrive, tuning, _halfWidth, _context.Physics, dt, Ship.Visual.CollisionShape);
 		LastInput = canDrive ? command.Input : default;

@@ -347,7 +347,7 @@ public class HullShapeTests
 
     // ---- Ayudas
 
-    // Nave tocando la barrera derecha (a 20 m), con el morro a angle grados contra ella y esa velocidad perpendicular
+    // Con CRASH apagado: los golpes cambian el rumbo en el paso (encendido, CrashTests). Nave tocando la barrera derecha (a 20 m), con el morro a angle grados contra ella y esa velocidad perpendicular
     private static BarrierContactInput Contact(ShipDefinition ship, float speed, float angle, float perpendicular)
     {
         HullShape shape = ship.Visual.CollisionShape;

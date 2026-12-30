@@ -172,6 +172,12 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export] public float UnhookBlend = ContactUnhookSettings.DefaultBlend;             // s en los que entra
 	[Export] public float UnhookSpeed = ContactUnhookSettings.DefaultSpeed;             // m/s hacia fuera, cada una (0 = sin desenganche)
 
+	// Los golpes giran la nave y el casco acusa el peso (spec docs/naves-12-choques.md): también los de los rivales
+	[ExportGroup("Choques")]
+	[Export(PropertyHint.Range, "0,2,0.01")] public float CrashSpinAmount = CrashSettings.DefaultSpinAmount;   // giro que deja un golpe
+	[Export(PropertyHint.Range, "0,2,0.01")] public float CrashWeight = CrashSettings.DefaultWeight;           // lo que se levanta, clava y salta el casco; no depende de RideAmount
+	[Export(PropertyHint.Range, "0,1,0.01")] public float WallBounce = CrashSettings.DefaultWallBounce;        // contra el muro, parte de MediumRestitution y StrongRestitution
+
 	// Rebufo de todas las naves (spec docs/rivales-4-personalidades.md, 4.1): los rivales usan estos mismos valores
 	[ExportGroup("Rebufo")]
 	[Export] public float SlipstreamMaxDistance = SlipstreamSettings.DefaultMaxDistance;    // m de tu morro a su cola: más lejos, nada
@@ -380,7 +386,8 @@ public partial class Player : CharacterBody3D, IContactShip
 		Pitch = RidePitch,
 		Boost = RideBoost,
 		Life = RideLife,
-		Suspension = RideSuspension
+		Suspension = RideSuspension,
+		CrashWeight = CrashWeight
 	};
 
 	[ExportGroup("Toberas")]   // llama de las toberas (spec docs/efectos-6-toberas.md, 10); también la de los rivales
@@ -1502,6 +1509,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	private ShipInput AutopilotInput()
 	{
 		Vector3 p = GlobalPosition;
+		_autopilot.CanTurnAround = _physics.UseCrash;
 		return _autopilot.Drive(new PilotState(new NVec2(p.X, p.Z), Dynamics.Velocity, Dynamics.Yaw, Dynamics.Steer,
 			Dynamics.Speed, _physics.Surface.Distance, _physics.Surface.Frame.Bank));
 	}
@@ -1525,6 +1533,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		if (visual == _ship.Visual)
 			return;
 		_ship.SetVisual(visual);
+		_physics.ClearCrash();
 		_idle.SetProfile(visual.Idle);
 		_lift = BuildLift();
 		_ride.SetShip(visual.Ride, visual.RideExtremes);
@@ -1841,8 +1850,10 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Movimiento del casco en marcha, con lo que ha hecho la nave en este paso
 	private void UpdateRide(in ShipInput input, float topSpeed, float dt)
 	{
+		RideSettings settings = BuildRideSettings();
+		_ride.TakeCrash(_physics, settings.CrashWeight);
 		_ride.Update(RideInput.From(_physics, RideInput.OrderOf(input), topSpeed, GlobalPosition.Y, ExteriorVisual.CollisionHalfWidth,
-			Track.ShipHover, Gravity), BuildRideSettings(), dt);
+			Track.ShipHover, Gravity), settings, dt);
 	}
 
 	private float SurfaceHeight() => RideInput.HeightOver(_physics, GlobalPosition.Y);
@@ -1854,12 +1865,12 @@ public partial class Player : CharacterBody3D, IContactShip
 	{
 		float drop = _compression.Offset(BuildLandingSettings());
 		float kerb = KerbShake.Hull(_kerbHit, _kerbTime, _kerbAmplitude);
-		RidePose pose = RidePose.Lerp(new RidePose(0f, -drop, 0f, bank, 0f, 0f), _ride.Pose, RideAmount);
-		_steadyRotation = new Vector3(pose.Pitch, pose.Yaw, bank + (_ride.SteadyRoll - bank) * RideAmount);
+		RidePose pose = _ride.Blend(new RidePose(0f, -drop, 0f, bank, 0f, 0f), RideAmount);
+		_steadyRotation = new Vector3(pose.Pitch, pose.Yaw, _ride.BlendSteadyRoll(bank, RideAmount));
 		// De una vez: mover el casco cuesta
 		_ship.Transform = new Transform3D(Basis.FromEuler(new Vector3(pose.Pitch, pose.Yaw, pose.Roll)),
 			new Vector3(pose.Lateral, kerb + pose.Rise, pose.Back));
-		Vector3 cockpit = new Vector3(_ride.Pose.Lateral, _ride.Pose.Rise, 0f) * (CockpitRide.BodyShare * ActiveSettings.CockpitShake);
+		Vector3 cockpit = new Vector3(_ride.CabinPose.Lateral, _ride.CabinPose.Rise, 0f) * (CockpitRide.BodyShare * ActiveSettings.CockpitShake);
 		_cockpit.Position = new Vector3(0f, -drop, 0f).Lerp(cockpit, RideAmount);
 		// En cabina, los chorros del retro van con ella y no con el casco
 		_ship.SetThrusterOffset(_chaseView ? Transform3D.Identity
@@ -2095,6 +2106,7 @@ public partial class Player : CharacterBody3D, IContactShip
 			},
 			Collision = BuildCollisionSettings(),
 			WallExit = BuildWallExitSettings(),
+			Crash = BuildCrashSettings(),
 			Vertical = new VerticalSettings
 			{
 				Gravity = Gravity,
@@ -2178,6 +2190,14 @@ public partial class Player : CharacterBody3D, IContactShip
 			FrontMediumLoss = FrontMediumLoss,
 			FrontStrongLoss = FrontStrongLoss
 		};
+	}
+
+	private CrashSettings BuildCrashSettings()
+	{
+		CrashSettings settings = CrashSettings.Default;
+		settings.SpinAmount = CrashSpinAmount;
+		settings.WallBounce = WallBounce;
+		return settings;
 	}
 
 	private WallExitSettings BuildWallExitSettings()
@@ -2290,7 +2310,7 @@ public partial class Player : CharacterBody3D, IContactShip
 			BoostAmount = _boostCamera.Eased,
 			FlightHeight = _physics.HasSurface && Vertical.Airborne ? SurfaceHeight() - Track.ShipHover : 0f
 		}, BuildChaseLifeSettings(), dt);
-		_cockpitRide.Update(_ride.Pose, ActiveSettings.CockpitShake * RideAmount, dt);
+		_cockpitRide.Update(_ride.CabinPose, ActiveSettings.CockpitShake * RideAmount, dt);
 		ApplyCameraEffects(s);
 
 		// Visión túnel (spec docs/efectos-9-vision-tunel.md): f con la punta base, b el de la cámara (0,25 s / 0,5 s)

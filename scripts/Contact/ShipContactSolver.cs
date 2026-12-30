@@ -123,7 +123,7 @@ public sealed class ShipContactSolver
 			return;
 		}
 
-		// Dónde se tocan, antes de separarlas (solo para los efectos: no cambia nada del choque)
+		// Dónde se tocan, antes de separarlas: para los efectos y para el giro del golpe
 		Vector2 point = ContactPoint.Between(Plan(a), a.Physics.Dynamics.Yaw, a.Shape, Plan(b), b.Physics.Dynamics.Yaw, b.Shape);
 		Respond(a, b, hit, point, ref state, dt);
 		_pairs[key] = state;
@@ -214,6 +214,17 @@ public sealed class ShipContactSolver
 		state.InContact = true;
 		if (r.IsNewImpact)
 			state.CooldownUntil = _time + s.PairCooldown;
+
+		// El giro de cada una, con las posiciones y las velocidades de antes del golpe
+		if (r.IsNewImpact)
+		{
+			CrashImpulse hitA = ContactResponse.Impulse(da, Plan(a), db.Velocity, point, hit.Normal, r.A.VelocityChange, r.ClosingSpeed,
+				r.Level, a.Physics.Crash);
+			CrashImpulse hitB = ContactResponse.Impulse(db, Plan(b), da.Velocity, point, hit.Normal, r.B.VelocityChange, r.ClosingSpeed,
+				r.Level, b.Physics.Crash);
+			a.Physics.Hit(hitA);
+			b.Physics.Hit(hitB);
+		}
 
 		Apply(a, r.A, s);
 		Apply(b, r.B, s);

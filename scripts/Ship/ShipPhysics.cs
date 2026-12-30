@@ -84,6 +84,7 @@ public struct ShipPhysicsSettings
 	public BankGripSettings BankGrip;
 	public BarrierCollisionSettings Collision;
 	public WallExitSettings WallExit;
+	public CrashSettings Crash;
 	public VerticalSettings Vertical;
 	public float AirTurn;            // giro en el aire respecto al normal
 	public float LandingSpeedLoss;   // fracción de velocidad que se pierde al aterrizar
@@ -130,6 +131,7 @@ public struct ShipPhysicsSettings
 		},
 		Collision = BarrierCollisionSettings.Default,
 		WallExit = WallExitSettings.Default,
+		Crash = CrashSettings.Default,
 		Vertical = new VerticalSettings
 		{
 			Gravity = ShipPhysicsDefaults.Gravity,
@@ -155,6 +157,7 @@ public sealed class ShipPhysics
 	public ShipBoost Boost { get; } = new();
 	public ImpactRecovery Recovery { get; } = new();
 	public ShipVertical Vertical { get; } = new();
+	public SpinState Spin { get; } = new();   // giro y agarre que dejan los golpes
 
 	private readonly BarrierCollision _collision = new();
 	private TrackFrame _frame;
@@ -183,6 +186,27 @@ public sealed class ShipPhysics
 	public bool UseHull { get; set; } = true;
 
 	private HullShape ActiveShape => UseHull ? _shape : null;
+
+	// Con false (panel de pruebas), los golpes son los de antes: el morro salta contra el muro y entre naves no gira
+	private bool _useCrash = true;
+	public bool UseCrash
+	{
+		get => _useCrash;
+		set
+		{
+			_useCrash = value;
+			if (!value)
+				ClearCrash();
+		}
+	}
+
+	private const float ForwardSpeed = 10f;   // m/s a lo largo de la pista desde los que ya va hacia delante tras un golpe
+
+	// Lo que los golpes le han hecho al casco dibujado y aún no ha recogido nadie
+	private HullKick _hullKick;
+
+	// Los ajustes de los choques del último paso
+	public CrashSettings Crash => _settings.Crash;
 
 	// Metros del casco a la barrera más cercana con el rumbo de ahora (0: tocándola) y de qué lado está (−1 izquierda, +1
 	// derecha). halfWidth: el semiancho, para una nave sin contorno. Sin circuito, lejos de todo.
@@ -225,7 +249,33 @@ public sealed class ShipPhysics
 		Boost.Reset(boost);
 		_collision.Reset();
 		Recovery.Cancel();
+		ClearCrash();
 		Settle(position);
+	}
+
+	// Sin nada de los golpes: ni giro, ni agarre perdido, ni impulso del casco
+	public void ClearCrash()
+	{
+		Spin.Reset();
+		_collision.ClearHeadOn();
+		_hullKick = default;
+	}
+
+	// Golpe medio o fuerte que cuenta, contra el muro o contra otra nave: el giro empieza en el paso siguiente
+	public void Hit(in CrashImpulse impulse)
+	{
+		if (!UseCrash)
+			return;
+		Spin.Hit(impulse, _settings.Crash);
+		_hullKick = _hullKick.With(HullKick.From(impulse));
+	}
+
+	// Lo que tiene que notar el casco dibujado desde la última vez. Una sola vez
+	public HullKick TakeHullKick()
+	{
+		HullKick kick = _hullKick;
+		_hullKick = default;
+		return kick;
 	}
 
 	private void Settle(Vector3 position)
@@ -276,14 +326,46 @@ public sealed class ShipPhysics
 		// Tras un impacto fuerte, el giro y la aceleración van reducidos un momento.
 		// En el suelo, la pendiente cambia la punta y la aceleración, y el peralte el agarre y el giro
 		// (en llano los factores son 1); en el aire, sin W/S ni agarre y con el giro reducido.
+		// Tras un golpe, además, resbala con menos agarre lateral y sigue girando sola (SpinState).
 		Recovery.Update(dt);
+		bool loose = false;
+		if (dt > 0f)
+		{
+			Spin.Begin(s.Crash);
+			loose = Spin.Loose;
+		}
+		if (loose)
+			Dynamics.SyncMotor();
 		float speedBefore = Dynamics.Speed;
+		float motorChange = 0f;
 		if (airborne)
 			Dynamics.StepAirborne(input, baseTuning, dt, boostGain, s.AirTurn, Recovery.Factor);
+		else if (loose)
+			motorChange = Dynamics.StepLoose(input, ApplyTrackSurface(baseTuning, s), s.Drift, dt, boostGain, Boost.IsImpulseActive,
+				Recovery.Factor, Spin.Grip, s.Crash);
 		else
 			Dynamics.Step(input, ApplyTrackSurface(baseTuning, s), s.Drift, dt, boostGain, Boost.IsImpulseActive, Recovery.Factor);
+		if (!loose)
+			motorChange = Dynamics.Speed - speedBefore;
+		if (dt > 0f)
+			StepSpin(input, s, dt);
+		if (Spin.Stray && !Spin.Loose && HasSurface && OnTrack(Dynamics.Velocity).Along > ForwardSpeed)
+			Spin.Settled();
 		LeaveWall(input, s.WallExit, dt);
-		MotorAcceleration = dt > 0f && !airborne ? (Dynamics.Speed - speedBefore) / dt : 0f;
+		MotorAcceleration = dt > 0f && !airborne ? motorChange / dt : 0f;
+	}
+
+	// El giro del golpe y lo que se endereza al empezar un roce, sin tocar la velocidad real, y el agarre que vuelve
+	private void StepSpin(in ShipInput input, in ShipPhysicsSettings s, float dt)
+	{
+		float turn = Spin.Turn((input.SteerLeft ? 1f : 0f) - (input.SteerRight ? 1f : 0f), s.Crash, dt);
+		if (turn != 0f)
+			Dynamics.TurnBy(turn);
+		if (!Spin.Loose)
+			return;
+		Spin.RecoverGrip(Dynamics.CanSettle(s.Drift), s.Crash, dt);
+		if (!Spin.Loose)
+			Dynamics.SyncMotor();
 	}
 
 	// Con gas y el morro contra el muro, resbala hasta quedar paralela. Con el rumbo ya cambiado, la barrera de este mismo
@@ -441,10 +523,12 @@ public sealed class ShipPhysics
 			VelocityAlong = Vector2.Dot(velocity, tangent),
 			VelocityLateral = Vector2.Dot(velocity, right),
 			HeadingAlong = Vector2.Dot(forward, tangent),
-			HeadingLateral = Vector2.Dot(forward, right)
+			HeadingLateral = Vector2.Dot(forward, right),
+			Crash = UseCrash,
+			Grip = Spin.Grip
 		};
 
-		BarrierContactResult r = _collision.Resolve(input, s.Collision, dt);
+		BarrierContactResult r = _collision.Resolve(input, s.Collision, s.Crash, dt);
 		if (!r.Contact)
 		{
 			LastBarrierTouch = new BarrierTouch(false, r.Side, r.Level, r.IsNewImpact, f.Distance, surface.Lateral);
@@ -471,6 +555,17 @@ public sealed class ShipPhysics
 		Vector2 newForward = tangent * r.HeadingAlong + right * r.HeadingLateral;
 		float yaw = MathF.Atan2(-newForward.X, -newForward.Y);
 		Dynamics.ApplyImpact(newVelocity, yaw, r.SpeedScale, r.SpeedLoss);
+
+		// El morro no salta: lo giran el golpe y el enderezado del roce en los pasos siguientes. Sin contorno no se sabe dónde
+		// toca, así que el golpe no gira la nave
+		if (r.Straighten != 0f)
+			Spin.Straighten(r.Straighten);
+		if (UseCrash && onHull && r.IsNewImpact)
+		{
+			Vector2 impulse = tangent * r.ImpulseAlong + right * r.ImpulseLateral;
+			Hit(new CrashImpulse(r.HullPoint, new Vector2(Vector2.Dot(impulse, Dynamics.Right), Vector2.Dot(impulse, forward)),
+				r.PerpendicularSpeed, r.Level, r.Front));
+		}
 
 		// Un impacto medio o fuerte corta el derrape (el roce no)
 		if (r.IsNewImpact && r.Level != ImpactLevel.Graze)

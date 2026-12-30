@@ -2072,6 +2072,26 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - No consta hecha la prueba manual 13 (TIME TRIAL con fantasma y un choque de frente).
 - **Trampa de las medidas**: al alternar un interruptor, no empezar siempre por el mismo estado ni activar nada en el primer bloque: los picos del arranque se le apuntan a él.
 
+## Choques espectaculares: etapas 0 y 1, inventario, giro y peso (0.52.0)
+
+(spec `docs/naves-12-choques.md` v1.0, rama `feature/crash-reactions`): hecha y validada por el usuario jugando. Los golpes giran la nave según dónde le dan y el casco acusa el peso; los fuertes solo cruzan. Quedan el trompo (etapa 2), el espectáculo (3) y el siniestro, el sonido y el cierre (4).
+
+- **Adelantado a esta etapa, con el sí del usuario**: la recuperación de los pilotos (11, `SpinRecovery`). Un fuerte ya puede girar la nave más de 90° y el piloto de antes no salía de ahí.
+- **Se aparta de la spec o la concreta**:
+  - El muro tiene sus propios rebotes y pérdidas: antes los compartía con los golpes entre naves, que no cambian.
+  - Con `gk` < 1, el motor va a la velocidad real hacia el morro y `gk` solo baja el agarre lateral (`ShipDynamics.StepLoose`). Al girar con el timón, el motor conserva su velocidad solo en proporción a `gk`.
+  - Varios golpes en un mismo paso se suman y se aplican una vez, al empezar el siguiente.
+  - De frente (4.2 dice que no cambia): el agarre se pierde solo en la proporción 1 − `front`, y durante los 2 s de la salida el roce endereza de una vez en la proporción `front`. Repartido en 0,1 s, la nave se despegaba del muro y BLADE tardaba 2,08 s en salir en vez de 1,47. Ahora es idéntico a `naves-9`.
+  - `ClearLine` esquiva a la que va hacia atrás y a la parada que viene de un golpe (`SpinState.Stray`). A la que se para sin más, la sigue como antes.
+  - Con `HULL` apagado, el muro no gira la nave: no se sabe dónde toca.
+  - La cabina y su cámara aún no siguen el peso del golpe (`RideMotion.CabinPose`): es de las cámaras.
+- **Aceptado por el usuario**: en un medio, VECTOR gira **hacia** el muro (toca primero con el ala trasera); a 12° y sin corregir baja de 288 a 58 km/h en 1 s. Con contravolante, sale como antes. Un medio sin corregir cruza de 36 a 39° (la spec habla de 15 a 30) y un fuerte de lado con gas pierde en 1 s un 45 % en VECTOR y BLADE y un 24 % en HAMMER.
+- `CRASH` en F9: apagado, física y órdenes idénticas a `naves-9`, bit a bit. Encendido, idénticas hasta el primer contacto.
+- **Medido** (64 carreras simuladas de `circuit_01`, antes → ahora): entre naves, 42 → 68 medios y 13 → 21 fuertes; contra el muro, 187 → 193 y 34 → 34; acaban todos y nadie se atasca. Golpe más fuerte, 172 km/h: siniestros habría 0. Último, de media, 130,8 → 131,3 s. `BalanceRunner`, idéntico. Rival girado a 180 o 90°, o contra el muro: hacia delante en 2,9 s como mucho.
+- **En el juego** (8 naves, 31 s, sin vsync): peor frame 26 ms, ninguno lento junto a un golpe, pero hubo solo 4. Sin comparar con la versión anterior.
+- **Sin probar por el agente**: fantasma con un golpe, cabina y sonido.
+- **Trampas de las pruebas**: una sonda que recorre la escena en cada paso da un tirón de 35 a 50 ms cada 2 s (la basura de `GetChildren`). Los tests de tiempos de audio fallan si a la vez corren simulaciones. Desde GDScript no se leen el giro ni la pose: hace falta una sonda en C#.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

@@ -105,26 +105,8 @@ public class ShipDynamics
 			t.TurnRate *= drift.TurnMultiplier;
 		}
 
-		// Velocidad del motor
 		float speedBefore = Speed;
-		if (Speed > t.MaxSpeed)
-			StepAboveMaxSpeed(input, t, dt, boosting);
-		else if (input.Accelerate)
-			Speed = MoveToward(Speed, t.MaxSpeed, t.Acceleration * AccelerationCurve.Factor(Speed, t.MaxSpeed, t.AccelCurve, t.MinThrust) * control * dt);
-		else if (input.Brake)
-			Speed = MoveToward(Speed, 0f, t.BrakeDeceleration * dt);
-		else if (!boosting)
-			Speed = MoveToward(Speed, 0f, t.Drag * dt);
-
-		// El impulso del boost no lo recorta la velocidad punta
-		Speed += MathF.Max(0f, boostGain);
-
-		// Pérdida por derrapar: fija más una parte proporcional al ángulo de deslizamiento
-		if (Drifting)
-		{
-			float slip = drift.MaxSlipAngle > 0f ? Math.Clamp(MathF.Abs(SlipAngle) / drift.MaxSlipAngle, 0f, 1f) : 0f;
-			Speed = MathF.Max(0f, Speed - (drift.FixedLoss + drift.SlipLoss * slip) * dt);
-		}
+		StepMotor(input, t, drift, dt, boostGain, boosting, control);
 
 		// En derrape (y mientras se recupera el agarre) lo que cambia el motor —W, S, boost y pérdidas—
 		// se aplica también a la velocidad real hacia el morro: con poco agarre, si no, no se notaría hasta salir
@@ -147,6 +129,82 @@ public class ShipDynamics
 		// del ángulo) no se recupera solo al salir
 		if (Drifting)
 			Speed = MathF.Min(Speed, RealSpeed);
+	}
+
+	// Paso resbalando tras un golpe (spec docs/naves-12-choques.md, 3.3), con el agarre lateral a grip (de 0 a 1). El motor va a
+	// la velocidad real hacia el morro y la cambia directamente; grip solo quita la de lado, sin tope de deslizamiento. Lo que
+	// va hacia atrás respecto al morro se pierde poco a poco. Devuelve lo que ha cambiado el motor (m/s).
+	public float StepLoose(in ShipInput input, in ShipTuning baseTuning, in DriftTuning drift, float dt, float boostGain, bool boosting,
+		float control, float grip, in CrashSettings crash)
+	{
+		boosting |= boostGain > 0f;
+		float steerInput = (input.SteerLeft ? 1f : 0f) - (input.SteerRight ? 1f : 0f);
+		UpdateDrift(input, drift, steerInput, dt);
+		ShipTuning t = baseTuning;
+		if (Drifting)
+		{
+			t.Acceleration *= drift.AccelerationFactor;
+			t.TurnRate *= drift.TurnMultiplier;
+		}
+
+		float before = Vector2.Dot(Velocity, Forward);
+		float along;
+		if (before < 0f)
+		{
+			along = MathF.Min(0f, before + (input.Accelerate ? crash.ReverseThrottle : crash.ReverseCoast) * dt) + MathF.Max(0f, boostGain);
+		}
+		else
+		{
+			Speed = before;
+			StepMotor(input, t, drift, dt, boostGain, boosting, control);
+			along = Speed;
+		}
+		Vector2 velocity = Forward * along + Right * Vector2.Dot(Velocity, Right);
+
+		// El timón sigue funcionando, también hacia atrás
+		Steer = MoveToward(Steer, steerInput, t.SteerResponse * dt);
+		TurnFactor = Math.Clamp(MathF.Abs(along) / 10f, 0f, 1f);
+		Yaw += Steer * t.TurnRate * TurnFactor * control * dt;
+
+		// Al girar, el morro se aparta de la velocidad: con agarre el motor mantiene la suya, como siempre; sin él, no
+		float nose = Vector2.Dot(velocity, Forward);
+		if (along > 0f && nose < along)
+			nose += (along - nose) * grip * GripFactor;
+		float lateral = Vector2.Dot(velocity, Right) * MathF.Exp(-t.LateralGrip * GripFactor * grip * dt);
+		Velocity = Forward * nose + Right * lateral;
+		SyncMotor();
+		return along - before;
+	}
+
+	// El motor, a la velocidad real hacia el morro
+	public void SyncMotor() => Speed = MathF.Max(0f, Vector2.Dot(Velocity, Forward));
+
+	// Tras resbalar, ya puede volver al paso de siempre sin ningún salto: no va hacia atrás, ni tan de lado que el tope del
+	// derrape (si le quedaba agarre por recuperar de él) la recorte
+	public bool CanSettle(in DriftTuning drift) => Vector2.Dot(Velocity, Forward) >= 0f
+		&& ((!Drifting && GripFactor >= 1f) || drift.MaxSlipAngle <= 0f || MathF.Abs(SlipAngle) <= drift.MaxSlipAngle);
+
+	// Velocidad del motor: gas, freno, boost y lo que se pierde derrapando
+	private void StepMotor(in ShipInput input, in ShipTuning t, in DriftTuning drift, float dt, float boostGain, bool boosting, float control)
+	{
+		if (Speed > t.MaxSpeed)
+			StepAboveMaxSpeed(input, t, dt, boosting);
+		else if (input.Accelerate)
+			Speed = MoveToward(Speed, t.MaxSpeed, t.Acceleration * AccelerationCurve.Factor(Speed, t.MaxSpeed, t.AccelCurve, t.MinThrust) * control * dt);
+		else if (input.Brake)
+			Speed = MoveToward(Speed, 0f, t.BrakeDeceleration * dt);
+		else if (!boosting)
+			Speed = MoveToward(Speed, 0f, t.Drag * dt);
+
+		// El impulso del boost no lo recorta la velocidad punta
+		Speed += MathF.Max(0f, boostGain);
+
+		// Pérdida por derrapar: fija más una parte proporcional al ángulo de deslizamiento
+		if (Drifting)
+		{
+			float slip = drift.MaxSlipAngle > 0f ? Math.Clamp(MathF.Abs(SlipAngle) / drift.MaxSlipAngle, 0f, 1f) : 0f;
+			Speed = MathF.Max(0f, Speed - (drift.FixedLoss + drift.SlipLoss * slip) * dt);
+		}
 	}
 
 	// Paso en el aire (spec docs/pista-3d.md, 3.3): W y S no hacen nada y no hay agarre lateral, así que
@@ -229,7 +287,8 @@ public class ShipDynamics
 
 	// Golpe con otra nave (spec docs/rivales-3-contacto.md, 3.3): el empujón se suma a la velocidad real y, su parte
 	// hacia el morro, también al motor (si no, el agarre lo deshace en unas décimas); luego la pérdida, a las dos
-	// (factor y m/s, sin bajar de 0). El morro no gira: lo que queda de lado lo corrige el agarre.
+	// (factor y m/s, sin bajar de 0). Lo que queda de lado lo corrige el agarre; el giro del
+	// golpe va aparte (SpinState).
 	public void ApplyContact(Vector2 velocityChange, float speedScale, float speedLoss)
 	{
 		float forwardGain = Vector2.Dot(velocityChange, Forward);

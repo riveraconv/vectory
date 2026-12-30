@@ -68,6 +68,9 @@ public sealed partial class RivalDriver
 	public AutopilotDriver Pilot => _pilot;
 	public ClearLine ClearLine { get; private set; }
 
+	// Sabe darse la vuelta y esquiva a las que están paradas o van hacia atrás tras un golpe. Con false (CRASH de F9), como antes
+	public bool CrashAware { get; set; } = true;
+
 	// Cargas de boost gastadas en esta carrera (depuración)
 	public int Boosts { get; private set; }
 
@@ -145,6 +148,8 @@ public sealed partial class RivalDriver
 		if (phase == RivalPhase.PreStart)
 			return default;
 
+		_pilot.CanTurnAround = CrashAware;
+		ClearLine.DodgeStopped = CrashAware;
 		bool finished = phase == RivalPhase.Finished;
 		_pilot.TargetScale = finished ? CooldownPace : 1f;
 		_pilot.HoldBrake = false;
@@ -177,8 +182,8 @@ public sealed partial class RivalDriver
 		ClearLine.Update(self, traffic, _stepTime, ahead);
 		_pilot.LateBraking = ClearLine.LateBraking;
 		float errorOffset = 0f;
-		if (ClearLine.GoingAround)
-			EndError();   // rodeando a una parada, sin errores: su desvío lo llevaría contra ella o contra el muro
+		if (ClearLine.GoingAround || _pilot.TurningAround)
+			EndError();   // rodeando a una parada o dándose la vuelta, sin errores: su desvío lo llevaría contra ella o contra el muro
 		else
 			errorOffset = UpdateError(state.Distance, ahead, self, traffic);
 
@@ -202,7 +207,7 @@ public sealed partial class RivalDriver
 			status.LastLap,
 			_boostedAt == ahead.BrakingIndex,
 			curveExit);
-		bool boost = RivalBoost.Wants(Traits.Boost, situation);
+		bool boost = !_pilot.TurningAround && RivalBoost.Wants(Traits.Boost, situation);
 		if (boost)
 		{
 			_boostedAt = ahead.BrakingIndex;

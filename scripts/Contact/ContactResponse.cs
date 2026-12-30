@@ -98,8 +98,8 @@ public struct ContactResult
 // Respuesta a un contacto entre dos naves que pesan lo mismo (spec docs/rivales-3-contacto.md, 3.3 y 3.4):
 // separación a medias por la normal (entera para la otra si una no puede moverse por la barrera), nivel por la velocidad
 // de cierre con los umbrales de la barrera, empujón de la mitad del cambio de velocidad para cada una con la restitución
-// del nivel, pérdidas según el papel y corrección para las dos en un fuerte. No gira el morro: el empujón deja velocidad
-// de lado y el agarre la corrige. El roce solo frena si es de lado: por detrás (v1.1), únicamente el empujón, así ir
+// del nivel, pérdidas según el papel y corrección para las dos en un fuerte. El empujón deja velocidad de lado y el agarre la
+// corrige; el giro del golpe sale de Impulse. El roce solo frena si es de lado: por detrás (v1.1), únicamente el empujón, así ir
 // pegado a otra nave no para a ninguna. Lógica pura: no depende de Godot.
 public static class ContactResponse
 {
@@ -175,6 +175,20 @@ public static class ContactResponse
 		result.A.EndDrift = result.B.EndDrift = true;
 		result.A.StartRecovery = result.B.StartRecovery = strong;
 		return result;
+	}
+
+	// El golpe visto por una de las dos (spec docs/naves-12-choques.md, 3.1 y 3.2): dónde le dan, en sus ejes, y el empujón con el
+	// rozamiento por la tangente, contra su velocidad respecto a la otra. Con lo de antes de aplicar el golpe.
+	public static CrashImpulse Impulse(ShipDynamics ship, Vector2 position, Vector2 otherVelocity, Vector2 point, Vector2 normal,
+		Vector2 velocityChange, float closing, ImpactLevel level, in CrashSettings s)
+	{
+		var tangent = new Vector2(-normal.Y, normal.X);
+		float slide = Vector2.Dot(ship.Velocity - otherVelocity, tangent);
+		float friction = MathF.Min(MathF.Abs(slide) * s.ShipFriction, velocityChange.Length() * s.ShipFrictionCap);
+		Vector2 force = velocityChange - tangent * (MathF.Sign(slide) * friction);
+		Vector2 arm = point - position;
+		return new CrashImpulse(new Vector2(Vector2.Dot(arm, ship.Right), Vector2.Dot(arm, ship.Forward)),
+			new Vector2(Vector2.Dot(force, ship.Right), Vector2.Dot(force, ship.Forward)), closing, level, 0f);
 	}
 
 	// Roce de lado si la normal se aparta de la dirección media de las dos naves más de sideAngle; si no (también justo

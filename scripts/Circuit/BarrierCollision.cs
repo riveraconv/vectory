@@ -62,6 +62,8 @@ public struct BarrierContactInput
 	public float VelocityLateral;
 	public float HeadingAlong;     // dirección hacia la que apunta la nave (vector unitario)
 	public float HeadingLateral;
+	public bool Crash;             // golpes que giran la nave (spec docs/naves-12-choques.md): el morro no salta. Con false, los de antes
+	public float Grip;             // con Crash, el agarre lateral que le queda tras un golpe (de 0 a 1)
 }
 
 // Resultado de un paso de colisión. Sin contacto, todo vale lo mismo que la entrada.
@@ -83,6 +85,12 @@ public struct BarrierContactResult
 	public float HeadingLateral;
 	public float SpeedScale;           // factor para la velocidad del motor (1 = sin cambios)
 	public float SpeedLoss;            // m/s que se restan además a la velocidad del motor (fricción del roce)
+
+	// Solo con Crash
+	public float Straighten;           // al empezar un roce, lo que tiene que girar el morro poco a poco (rad, positivo a la izquierda)
+	public float Front;                // en un golpe, cuánto es de frente (de 0 a 1)
+	public float ImpulseAlong;         // en un golpe, lo que recibe la nave con su rozamiento (m/s): solo cuenta para el giro
+	public float ImpulseLateral;
 }
 
 // Colisión de la nave con las barreras (specs docs/barreras-y-colisiones.md, 3 y 4, y docs/naves-9-colision.md, 3 y 4.1).
@@ -92,6 +100,9 @@ public struct BarrierContactResult
 // justo en el límite (solo cambia la parte lateral de la posición) y se aplica el roce o el rebote.
 // Como se mira la posición después de mover, una nave que en un paso pasaría de dentro a fuera
 // también hace contacto: no se puede saltar la barrera.
+//
+// Con Crash (spec docs/naves-12-choques.md, 4) el morro no salta: los golpes dan el impulso que recibe la nave y los roces,
+// lo que tiene que enderezarse poco a poco; quien lo usa lo reparte en los pasos siguientes.
 //
 // Guarda por lado la espera entre impactos y cuánto hace del último contacto. Con el contorno, al girar cambia lo que
 // sobresale el casco y el contacto parpadea: hasta ContactTolerance sin tocar sigue siendo el mismo roce. Si no, cada
@@ -103,6 +114,11 @@ public sealed class BarrierCollision
 	private readonly float[] _apart = { NoContact, NoContact };   // s desde el último contacto de cada lado
 	private const float NoContact = float.MaxValue;
 
+	// Con Crash: cuánto fue de frente el último golpe y lo que queda de su salida (s), en la que el roce endereza como antes
+	private const float HeadOnExitTime = 2f;
+	private float _headOn;
+	private float _headOnTime;
+
 	// Tocando ese muro, o hace menos de ContactTolerance (el contacto parpadea al girar)
 	public bool Touching(BarrierSide side) => _apart[(int)side] < NoContact;
 
@@ -111,12 +127,25 @@ public sealed class BarrierCollision
 	{
 		Array.Clear(_cooldown);
 		Array.Fill(_apart, NoContact);
+		ClearHeadOn();
 	}
 
-	public BarrierContactResult Resolve(in BarrierContactInput input, in BarrierCollisionSettings s, float dt)
+	// Olvida que venía de un golpe de frente
+	public void ClearHeadOn()
+	{
+		_headOn = 0f;
+		_headOnTime = 0f;
+	}
+
+	public BarrierContactResult Resolve(in BarrierContactInput input, in BarrierCollisionSettings s, float dt) =>
+		Resolve(input, s, default, dt);
+
+	// crash: solo hace falta con input.Crash
+	public BarrierContactResult Resolve(in BarrierContactInput input, in BarrierCollisionSettings s, in CrashSettings crash, float dt)
 	{
 		for (int i = 0; i < 2; i++)
 			_cooldown[i] = MathF.Max(0f, _cooldown[i] - dt);
+		_headOnTime = MathF.Max(0f, _headOnTime - dt);
 
 		var result = new BarrierContactResult
 		{
@@ -178,6 +207,16 @@ public sealed class BarrierCollision
 			if (outwardSpeed > 0f)
 				result.VelocityLateral = 0f;
 
+			// Resbalando tras un golpe, raspa: pierde velocidad dé donde dé el casco, también de cola, sin la pérdida de entrada
+			// ni enderezar. Al recuperar el agarre sigue siendo el mismo contacto, así que tampoco se cobran entonces
+			if (input.Crash && input.Grip < crash.LooseGrip)
+			{
+				result.IsGrazeStart = !continuing;
+				result.SpeedLoss = crash.ScrapeLoss * dt;
+				result.VelocityAlong = MoveTowardZero(result.VelocityAlong, result.SpeedLoss);
+				return result;
+			}
+
 			// La cola se apoya: ni pérdidas ni enderezar
 			if (input.Shape != null && angle < -s.TailAngle)
 			{
@@ -192,7 +231,15 @@ public sealed class BarrierCollision
 				result.SpeedScale = 1f - s.GrazeEntryLoss;
 				// De frente no se endereza: tras el golpe la nave rebota unos centímetros, vuelve a tocar y el morro saltaría
 				float straighten = s.GrazeStraighten * (1f - Front(angle, s));
-				if (angle > 0f && straighten > 0f)
+				if (angle > 0f && straighten > 0f && input.Crash)
+				{
+					// Saliendo de un golpe de frente, de una vez: poco a poco se despegaría del muro y perdería el apoyo que la saca
+					float now = _headOnTime > 0f ? _headOn : 0f;
+					result.Straighten = angle * straighten * (1f - now) * sign * (input.HeadingAlong < 0f ? -1f : 1f);
+					if (now > 0f)
+						Turn(ref result, input, angle * (1f - straighten * now), sign);
+				}
+				else if (angle > 0f && straighten > 0f)
 					Turn(ref result, input, angle * (1f - straighten), sign);
 			}
 			else
@@ -210,8 +257,15 @@ public sealed class BarrierCollision
 		float front = Front(angle, s);
 		bool strong = level == ImpactLevel.Strong;
 		float restitution = strong ? s.StrongRestitution : s.MediumRestitution;
-		restitution += (s.FrontRestitution - restitution) * front;
 		float loss = strong ? s.StrongSpeedLoss : s.MediumSpeedLoss;
+		if (input.Crash)
+		{
+			// De frente solo si la nave también va de frente: girando pegada al muro, un golpe de lado no la clava
+			front = MathF.Min(front, Front(MathF.Atan2(perpendicular, MathF.Abs(input.VelocityAlong)), s));
+			restitution *= crash.WallBounce;
+			loss = strong ? crash.StrongLoss : crash.MediumLoss;
+		}
+		restitution += (s.FrontRestitution - restitution) * front;
 		loss += ((strong ? s.FrontStrongLoss : s.FrontMediumLoss) - loss) * front;
 
 		result.IsNewImpact = true;
@@ -220,6 +274,18 @@ public sealed class BarrierCollision
 		result.VelocityLateral = -sign * perpendicular * restitution;
 		result.SpeedScale = 1f - loss;
 		result.VelocityAlong *= result.SpeedScale;
+
+		if (input.Crash)
+		{
+			// El morro no se toca: lo gira el golpe, con el rozamiento contra la marcha
+			float impulse = perpendicular * (1f + restitution);
+			result.Front = front;
+			_headOn = front;
+			_headOnTime = HeadOnExitTime;
+			result.ImpulseLateral = -sign * impulse;
+			result.ImpulseAlong = -MathF.Sign(input.VelocityAlong) * MathF.Min(crash.WallFriction * impulse, MathF.Abs(input.VelocityAlong));
+			return result;
+		}
 
 		if (angle > 0f && front < 1f)
 			Turn(ref result, input, -angle * 0.5f + angle * 1.5f * front, sign);

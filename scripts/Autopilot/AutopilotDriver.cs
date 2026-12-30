@@ -79,6 +79,11 @@ public sealed class AutopilotDriver
 	public bool HoldBrake { get; set; }
 	public bool ForceThrottle { get; set; }
 
+	// Darse la vuelta si se queda mirando hacia atrás (SpinRecovery). Con CanTurnAround a false (CRASH de F9), como antes
+	private readonly SpinRecovery _recovery = new();
+	public bool CanTurnAround { get; set; } = true;
+	public bool TurningAround => _recovery.Active;
+
 	private SpeedProfile Active => Boosting && BoostProfile != null ? BoostProfile
 		: LateBraking && LateProfile != null ? LateProfile : _profile;
 
@@ -115,6 +120,12 @@ public sealed class AutopilotDriver
 	// de los rivales; sin desplazamiento ni límite, es lo de siempre
 	public ShipInput Drive(in PilotState state, float lateralOffset, float speedCap, float lateralLimit = float.PositiveInfinity)
 	{
+		if (TurnAround(state, lateralOffset, lateralLimit))
+		{
+			_steerError = 0f;
+			return _recovery.Drive(state.MotorSpeed);
+		}
+
 		float steer = RequiredSteer(state, lateralOffset, lateralLimit);
 		int steerInput = SteerInput(steer, state.Steer);
 		bool brake = (!HoldBrake && MustBrake(state)) || state.MotorSpeed > speedCap + BrakeTolerance;
@@ -144,11 +155,31 @@ public sealed class AutopilotDriver
 	private float TargetAhead(in PilotState state) =>
 		Active.Target[_line.IndexAt(state.Distance + state.MotorSpeed * _lag)] * TargetScale;
 
-	// Giro de -1 a 1 (izquierda positivo) que hace falta para llegar al punto de delante
-	private float RequiredSteer(in PilotState state, float lateralOffset, float lateralLimit)
+	// Si tiene el punto de delante tan lejos del morro que hay que darse la vuelta
+	private bool TurnAround(in PilotState state, float lateralOffset, float lateralLimit)
 	{
-		float speed = state.Velocity.Length();
-		float lookahead = LookaheadBase + LookaheadPerSpeed * speed;
+		if (!CanTurnAround)
+		{
+			_recovery.Reset();
+			return false;
+		}
+		Vector2 toTarget = AimPoint(state, LookaheadBase + LookaheadPerSpeed * state.Velocity.Length(), lateralOffset, lateralLimit) - state.Position;
+		if (toTarget.Length() < 0.01f)
+			return false;
+		var heading = new Vector2(-MathF.Sin(state.Yaw), -MathF.Cos(state.Yaw));
+		var right = new Vector2(-heading.Y, heading.X);
+		float angle = MathF.Atan2(-Vector2.Dot(toTarget, right), Vector2.Dot(toTarget, heading));
+
+		// El centro de la pista, visto desde la nave
+		int here = _line.IndexAt(state.Distance);
+		float lateral = Vector2.Dot(state.Position - _line.Points[here], _line.Rights[here]) + _line.Lateral[here];
+		int centerSide = Vector2.Dot(_line.Rights[here], right) * lateral >= 0f ? 1 : -1;
+		return _recovery.Update(angle, centerSide);
+	}
+
+	// El punto de la trazada, con su desplazamiento, que está lookahead metros por delante
+	private Vector2 AimPoint(in PilotState state, float lookahead, float lateralOffset, float lateralLimit)
+	{
 		int index = _line.Wrap(_line.IndexAt(state.Distance) + (int)MathF.Ceiling(lookahead / _line.PointSpacing));
 		Vector2 target = _line.Points[index];
 		if (lateralOffset != 0f)
@@ -157,7 +188,15 @@ public sealed class AutopilotDriver
 			float displaced = Math.Clamp(lateral + lateralOffset, -lateralLimit, lateralLimit);
 			target += _line.Rights[index] * (displaced - lateral);
 		}
-		Vector2 toTarget = target - state.Position;
+		return target;
+	}
+
+	// Giro de -1 a 1 (izquierda positivo) que hace falta para llegar al punto de delante
+	private float RequiredSteer(in PilotState state, float lateralOffset, float lateralLimit)
+	{
+		float speed = state.Velocity.Length();
+		float lookahead = LookaheadBase + LookaheadPerSpeed * speed;
+		Vector2 toTarget = AimPoint(state, lookahead, lateralOffset, lateralLimit) - state.Position;
 		float distance = toTarget.Length();
 		if (distance < 0.01f)
 			return 0f;

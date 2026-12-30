@@ -4,6 +4,7 @@ using Xunit;
 
 namespace Vectory.Test.CircuitTest;
 
+// La respuesta de siempre, la de CRASH apagado (sin BarrierContactInput.Crash). Con él encendido, CrashTests
 public class BarrierCollisionTests
 {
     private const float Kmh = 1f / 3.6f;

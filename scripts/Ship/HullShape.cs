@@ -110,7 +110,8 @@ public static class HullReach
 		for (int i = 0; i < points.Length; i++)
 		{
 			float reach = points[i].X * c + points[i].Y * s;
-			if (reach > best)
+			// Con un costado justo paralelo empatan dos: el de delante, igual en los dos lados
+			if (reach > best || (reach == best && points[i].Y > point.Y))
 			{
 				best = reach;
 				point = points[i];

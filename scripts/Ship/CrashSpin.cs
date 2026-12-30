@@ -1,0 +1,59 @@
+using System;
+using System.Numerics;
+using Vectory.Circuit;
+
+namespace Vectory.Ship;
+
+// Lo que un golpe le hace a la nave que lo recibe (spec docs/naves-12-choques.md, 3): cuánto la gira según dónde le den, con
+// su tope, y cuánto agarre le deja. Todas pesan y giran igual: lo que cambia es la forma del casco. Lógica pura.
+public static class CrashSpin
+{
+	private const float MinCapAmount = 0.2f;   // con SpinAmount más bajo, el tope ya no baja más
+
+	// Tope del giro (rad/s)
+	public static float Cap(in CrashImpulse hit, in CrashSettings s)
+	{
+		float cap = s.MediumCap;
+		if (hit.Level == ImpactLevel.Strong)
+		{
+			float hard = Math.Clamp((hit.Closing - s.CapFromSpeed) / (s.CapFullSpeed - s.CapFromSpeed), 0f, 1f);
+			cap = s.StrongCap + (s.StrongCapFull - s.StrongCap) * hard;
+		}
+		return cap * MathF.Max(MinCapAmount, s.SpinAmount);
+	}
+
+	// Giro que da el golpe (rad/s, positivo a la izquierda), con el tope suave
+	public static float Turn(in CrashImpulse hit, in CrashSettings s)
+	{
+		float moment = hit.Point.Y * hit.Force.X - hit.Point.X * hit.Force.Y;
+		float turn = -moment / s.Inertia * (1f - hit.Front) * s.SpinAmount;
+		float cap = Cap(hit, s);
+		return cap * MathF.Tanh(turn / cap);
+	}
+
+	// Agarre lateral que queda, de 0 a 1. De frente no se pierde, igual que no hay giro: ese golpe y su salida son los de siempre
+	public static float Grip(in CrashImpulse hit, in CrashSettings s)
+	{
+		float grip = hit.Level == ImpactLevel.Strong ? s.StrongGrip : s.MediumGrip;
+		return grip + (1f - grip) * hit.Front;
+	}
+}
+
+// El golpe en el casco dibujado (spec 8): lo que recibe cada muelle de RideMotion. Rise en m/s; Pitch (positivo, morro
+// arriba) y Roll (positivo, se levanta el lado derecho) en rad/s
+public readonly record struct HullKick(float Rise, float Pitch, float Roll)
+{
+	private const float RollGain = 0.17f, MaxRoll = 4.6f;
+	private const float PitchGain = 0.09f, MaxPitch = 2.6f;
+	private const float MediumRise = 1.8f, StrongRise = 3.6f;
+
+	// El lado golpeado se levanta, el morro baja si el golpe frena y la nave salta
+	public static HullKick From(in CrashImpulse hit) => new HullKick(
+		hit.Level == ImpactLevel.Strong ? StrongRise : MediumRise, hit.Force.Y * PitchGain, -hit.Force.X * RollGain).Limited();
+
+	// Varios golpes antes de que el casco los note: se suman, sin pasar de los topes de uno; el salto, el mayor
+	public HullKick With(in HullKick other) =>
+		new HullKick(MathF.Max(Rise, other.Rise), Pitch + other.Pitch, Roll + other.Roll).Limited();
+
+	private HullKick Limited() => new(Rise, Math.Clamp(Pitch, -MaxPitch, MaxPitch), Math.Clamp(Roll, -MaxRoll, MaxRoll));
+}

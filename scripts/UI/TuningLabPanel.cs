@@ -61,6 +61,7 @@ public partial class TuningLabPanel : CanvasLayer
 	private static bool _contactEnabled = true;   // CONTACT: dura hasta cerrar el juego, no se guarda
 	private static bool _errorsEnabled = true;    // ERRORS (spec docs/rivales-4-personalidades.md, 8): ídem
 	private static bool _hullEnabled = true;      // HULL (spec docs/naves-9-colision.md, 7): ídem
+	private static bool _crashEnabled = true;     // CRASH (spec docs/naves-12-choques.md, 13): ídem
 	private CheckBox _contactCheck;
 	private Button _difficultyButton;
 	private CheckBox _statesCheck;
@@ -101,6 +102,7 @@ public partial class TuningLabPanel : CanvasLayer
 			Rivals.Contacts.Enabled = _contactEnabled;
 		Rivals?.SetErrorsEnabled(_errorsEnabled);
 		ApplyHull();
+		ApplyCrash();
 
 		Build();
 		_root.Visible = false;
@@ -236,6 +238,21 @@ public partial class TuningLabPanel : CanvasLayer
 		if (Player != null)
 			Player.Physics.UseHull = _hullEnabled;
 		Rivals?.SetHullEnabled(_hullEnabled);
+	}
+
+	// Los golpes de todas las naves: con giro y peso o, apagado, los de antes, para comparar
+	private void OnCrashToggled(bool enabled)
+	{
+		_crashEnabled = enabled;
+		ApplyCrash();
+		GD.Print($"[TuningLab] Crash reactions: {(enabled ? "ON" : "OFF")}");
+	}
+
+	private void ApplyCrash()
+	{
+		if (Player != null)
+			Player.Physics.UseCrash = _crashEnabled;
+		Rivals?.SetCrashEnabled(_crashEnabled);
 	}
 
 	// La dificultad de la carrera siguiente: la de esta no cambia
@@ -463,6 +480,7 @@ public partial class TuningLabPanel : CanvasLayer
 			return check;
 		}
 		HullCheck("HULL", _hullEnabled).Toggled += OnHullToggled;
+		HullCheck("CRASH", _crashEnabled).Toggled += OnCrashToggled;
 		HullCheck("HULL SHAPES", HullShapeView.Shown).Toggled += shown => HullShapeView.Shown = shown;
 
 		_testShipsLabel = new Label { LabelSettings = value };

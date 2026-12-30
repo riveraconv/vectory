@@ -20,7 +20,14 @@ public sealed partial class ClearLine
 	private const float AroundMinSpeed = 4f;     // m/s como mínimo: parado no gira
 
 	private float _stoppedTime;
-	private float _aroundLane;
+	private float _aroundLane = float.NaN;   // sin ninguno
+
+	// Una nave que va hacia atrás, o que se ha quedado parada tras un golpe (spec docs/naves-12-choques.md, 11). A la que se
+	// para sin más se la sigue como siempre
+	private const float StoppedSpeed = 1f;   // m/s a lo largo de la pista
+
+	// Las esquiva sin seguirlas ni esperarlas. Con false (CRASH de F9), como antes
+	public bool DodgeStopped { get; set; } = true;
 
 	// Rodeando a una nave parada
 	public bool GoingAround { get; private set; }
@@ -29,6 +36,7 @@ public sealed partial class ClearLine
 	{
 		_stoppedTime = 0f;
 		GoingAround = false;
+		_aroundLane = float.NaN;
 	}
 
 	// true si está rodeando: ya ha decidido el estado, el desplazamiento y la velocidad del paso
@@ -56,6 +64,31 @@ public sealed partial class ClearLine
 		_targetOffset = Offset;
 		SpeedCap = Math.Clamp(RoomAhead(self, others, self.Lateral), AroundMinSpeed, AroundFreeSpeed);
 		return true;
+	}
+
+	private bool IsStopped(in TrafficShip o) =>
+		DodgeStopped && (o.Speed < -StoppedSpeed || (o.Stray && o.Speed <= StoppedSpeed));
+
+	// Va a su lado por donde haya hueco y, si no lo hay, al carril con más sitio. Mientras la tenga delante frena según su
+	// velocidad de verdad, que puede ser hacia él, pero sin pararse
+	private void Dodge(in TrafficShip self, in TrafficShip b, IReadOnlyList<TrafficShip> others, float aimLine)
+	{
+		ClearLineSettings s = Settings;
+		int side = ChooseSide(self, b, others);
+		float lane;
+		if (side != 0)
+		{
+			lane = Math.Clamp(b.Lateral + side * (self.HalfWidth + b.HalfWidth + s.PassGap), -LateralLimit, LateralLimit);
+			State = side < 0 ? LineState.PassLeft : LineState.PassRight;
+		}
+		else
+		{
+			lane = _aroundLane = AroundLane(self, others);
+			State = lane < self.Lateral ? LineState.PassLeft : LineState.PassRight;
+		}
+		_targetOffset = lane - aimLine;
+		if (Overlaps(self.Lateral, self.HalfWidth, b))
+			SpeedCap = MathF.Max(s.PassMinSpeed, FollowCap(self, b) + MathF.Min(0f, b.Speed));
 	}
 
 	// El carril (lateral, m) con más sitio por delante, contando lo que cuesta llegar

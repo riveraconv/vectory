@@ -198,9 +198,11 @@ public partial class RivalShip : Node3D
 				physics.Vertical.VerticalSpeed, d.RealSpeed, _look.Attitude, (float)delta);
 		}
 		ShipInput input = _car.LastInput;
+		RideSettings rideSettings = Listener != null ? Listener.BuildRideSettings() : RideSettings.Default;
+		_ride.TakeCrash(physics, rideSettings.CrashWeight);
 		_ride.Update(RideInput.From(physics, RideInput.OrderOf(input), top, _car.Position.Y, _car.Ship.Visual.CollisionHalfWidth,
 			Circuit.Track.ShipHover, Listener?.Gravity ?? ShipPhysicsDefaults.Gravity),
-			Listener != null ? Listener.BuildRideSettings() : RideSettings.Default, (float)delta);
+			rideSettings, (float)delta);
 		ApplyTransform();
 		_ship.FeedThrusters(new ThrusterInput
 		{
@@ -372,13 +374,13 @@ public partial class RivalShip : Node3D
 	}
 
 	// Cuerpo con rumbo, cabeceo y ladeo (orden YXZ de Godot, como el del jugador) y, dentro, el casco con su movimiento en
-	// marcha; con RideAmount a 0, solo la inclinación de antes. De una vez cada uno: mover el casco cuesta
+	// marcha; con RideAmount a 0, solo la inclinación de antes y los choques. De una vez cada uno: mover el casco cuesta
 	private void ApplyTransform()
 	{
 		NVec3 p = _car.Position;
 		GlobalTransform = new Transform3D(Basis.FromEuler(new Vector3(_attitude.Pitch, _car.Dynamics.Yaw, _attitude.Roll)),
 			new Vector3(p.X, p.Y, p.Z));
-		RidePose pose = RidePose.Lerp(new RidePose(0f, 0f, 0f, _bank.Angle, 0f, 0f), _ride.Pose, Listener?.RideAmount ?? 1f);
+		RidePose pose = _ride.Blend(new RidePose(0f, 0f, 0f, _bank.Angle, 0f, 0f), Listener?.RideAmount ?? 1f);
 		float kerb = KerbShake.Hull(_kerbHit, _kerbTime, _kerbAmplitude);
 		_ship.Transform = new Transform3D(Basis.FromEuler(new Vector3(pose.Pitch, pose.Yaw, pose.Roll)),
 			new Vector3(pose.Lateral, kerb + pose.Rise, pose.Back));

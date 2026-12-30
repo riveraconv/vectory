@@ -51,6 +51,7 @@ public class WallExitTests
         }
     }
 
+    // Un golpe con CRASH apagado (el encendido, en CrashTests)
     private static BarrierContactResult Hit(float angle, float kmh, in BarrierCollisionSettings settings, float side = 1f)
     {
         HullShape shape = VectorShip.Definition.Visual.CollisionShape;
