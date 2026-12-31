@@ -30,6 +30,10 @@ public sealed class SmokeStyle
 	public float FadeIn;
 	public float HeightScale = 1f;    // alto / ancho
 	public float BarrierGap = -1f;    // m; negativo: sin tope
+	// Color propio (la chatarra); si no, el del humo de los choques. HotTime: s que tarda en irse HotColor, con el que nace
+	public bool HasColor;
+	public Vector3 Color, HotColor;
+	public float HotTime;
 }
 
 // Humo de los golpes medios y fuertes (spec docs/efectos-1-choques.md, 6): bocanadas con retraso aleatorio, radio que
@@ -168,6 +172,15 @@ public sealed class CrashSmoke
 
 	// Alto respecto al ancho (1: redonda)
 	public static float HeightScale(in SmokePuff p) => p.Style?.HeightScale ?? 1f;
+
+	public static Vector3 ColorOf(in SmokePuff p, Vector3 crash)
+	{
+		SmokeStyle s = p.Style;
+		if (s == null || !s.HasColor)
+			return crash;
+		float hot = 1f - p.Age / MathF.Max(s.HotTime, 1e-3f);
+		return hot > 0f && s.HotTime > 0f ? Vector3.Lerp(s.Color, s.HotColor, hot * MathF.Sqrt(hot)) : s.Color;
+	}
 
 	public static bool IsVisible(in SmokePuff p) => p.Age >= 0f && p.Age < p.Life;
 

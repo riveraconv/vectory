@@ -72,6 +72,20 @@ public sealed class SevereDamageSettings
 	public float HeatLift = 0.8f, HeatStep = 0.7f;          // el primer plano sobre los focos, y el segundo sobre el primero
 	public float HeatStrength = 0.036f, HeatNear = 6f;      // desplazamiento × 1 / distancia a la cámara, desde HeatNear
 
+	// --- Tu nave destruida (7): 4 focos, todo crece desde la mitad, y sin chispazos. El fuego, con las mismas proporciones y el
+	// mismo largo que el del daño 3
+	public float ScrapFire = 1f, ScrapSmoke = 1f;           // del Inspector, como Fire y Smoke
+	public int[] ScrapSheets = { 2, 2, 2, 1 };              // en cada foco
+	public float[] ScrapFocusSize = { 1.1f, 0.95f, 0.8f, 0.7f };
+	public float ScrapSize = 0.35f, ScrapSizeGrow = 0.42f;  // tamaño z: el fijo y el que gana al crecer
+	public float ScrapGrowFrom = 0.5f, ScrapGrowRate = 0.28f;   // por segundo, hasta 1
+	public float ScrapMovingRate = 30f, ScrapStillRate = 44f;
+	public float ScrapInherit = 0.55f;                      // de la velocidad de la chatarra
+	public float ScrapMovingOpacity = 0.5f, ScrapStillOpacity = 0.62f;
+	public float ScrapGray = 0.07f;
+	public float ScrapEmberRate = 18f;
+	public float ScrapGlow = 0.091f;
+
 	// --- Distancia a la cámara (3.4)
 	public float HalfDistance = 80f;                        // a más, la mitad de todo
 	public float SmokeOnlyDistance = 200f;                  // a más, sin brasas ni chispazos

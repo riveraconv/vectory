@@ -34,13 +34,29 @@ public sealed class CrashLights
 		if (!e.IsStart || !(amount > 0f))
 			return;
 		bool wall = e.Kind == CrashKind.Barrier;
+		int slot = Weakest();
+		_strength[slot] = (e.Wreck ? Wreck : e.Level == ImpactLevel.Strong ? Strong : Medium) * (wall ? WallShare : 1f) * amount;
+		// Contra el muro, hacia dentro de la pista; entre naves, hacia arriba: de lado quedaría dentro de un casco
+		_position[slot] = e.Point + (wall ? e.Normal : e.Up) * Distance;
+	}
+
+	// Una luz suelta (la nave destruida; spec docs/naves-13-destruccion.md, 7)
+	public void Add(Vector3 position, float strength)
+	{
+		if (!(strength > 0f))
+			return;
+		int slot = Weakest();
+		_strength[slot] = strength;
+		_position[slot] = position;
+	}
+
+	private int Weakest()
+	{
 		int slot = 0;
 		for (int i = 1; i < _strength.Length; i++)
 			if (_strength[i] < _strength[slot])
 				slot = i;
-		_strength[slot] = (e.Wreck ? Wreck : e.Level == ImpactLevel.Strong ? Strong : Medium) * (wall ? WallShare : 1f) * amount;
-		// Contra el muro, hacia dentro de la pista; entre naves, hacia arriba: de lado quedaría dentro de un casco
-		_position[slot] = e.Point + (wall ? e.Normal : e.Up) * Distance;
+		return slot;
 	}
 
 	public void Update(float dt)

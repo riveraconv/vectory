@@ -103,6 +103,14 @@ public sealed class EngineRecipe
 	public readonly WallAirSettings Wall = new();
 	public float SpinAirVolume = 1f;     // aire de ir de lado tras un golpe (naves-12-choques, 10.2)
 
+	// Tu nave destruida (spec docs/naves-13-destruccion.md, 9; subgrupo «Destrucción» del Inspector): × los volúmenes de la spec
+	public float BreakVolume = 1f;       // rotura
+	public float FallVolume = 1f;        // golpes de la caída
+	public float DragVolume = 1f;        // arrastre de chapa
+	public float DyingEngineVolume = 1f; // motor que se muere
+	public float ScrapFireVolume = 1f;   // fuego de la chatarra
+	public float CoolingVolume = 1f;     // metal enfriándose
+
 	// Pianos (spec docs/circuito-suelo-pianos-barrera.md, 15.2; subgrupo «Pianos» del Inspector)
 	public readonly KerbRumbleSettings Kerb = new();
 

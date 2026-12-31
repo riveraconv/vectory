@@ -76,6 +76,17 @@ public partial class Spaceship : Node3D
 	// Destruida: su casco roto en lugar del sano, sin llamas, luces ni estelas
 	public bool Destroyed { get; private set; }
 
+	// Los focos del fuego de la chatarra: los del casco roto o, si la nave no lo tiene, los del humo del sano, en su piel. Al montar
+	// la carrera, después de EnableDestroyedHull
+	public System.Numerics.Vector3[] DestroyedFire()
+	{
+		if (_destroyedHull != null && _destroyedHull.Fire.Count > 0)
+			return new System.Collections.Generic.List<System.Numerics.Vector3>(_destroyedHull.Fire).ToArray();
+		DamageSmokeFoci f = Visual.SmokeFoci;
+		return new[] { f.Smoke - System.Numerics.Vector3.UnitY * f.SkinGaps.X, f.Smoke2 - System.Numerics.Vector3.UnitY * f.SkinGaps.Y,
+			f.Smoke3 - System.Numerics.Vector3.UnitY * f.SkinGaps.Z };
+	}
+
 	// Los puntos extremos con los que choca la chatarra: los del casco roto o, si la nave no lo tiene, los del sano. Al montar la
 	// carrera, después de EnableDestroyedHull
 	public System.Collections.Generic.IReadOnlyList<System.Numerics.Vector3> DestroyedExtremes

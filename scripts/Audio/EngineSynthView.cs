@@ -63,6 +63,9 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	private FireVoice _fire;
 	private readonly float[] _fireMono = new float[Chunk];
 	private float _fireAmount;
+	// Tu nave destruida (naves-13-destruccion, 9): mono, sumado al soplido, con lo de fuera; solo en RACE
+	private DestroyedVoice _destroyed;
+	private readonly float[] _destroyedMono = new float[Chunk];
 	// Pianos (circuito-suelo-pianos-barrera 15.2.3): su voz, ya repartida en L y R, con el cuerpo de cabina (lowshelf por
 	// canal) y sumada al soplido, con lo de fuera; su hit y el lado del último piano pisado
 	private KerbRumbleVoice _kerb;
@@ -121,6 +124,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	// Otro núcleo (F10, panel de ajuste: otra nave en plena carrera), con la semilla de piano de esa nave
 	public void SetCore(ShipCore core, int kerbSeed)
 	{
+		_destroyed?.Reset();
 		_core = core;
 		_landing?.Cancel();
 		_hits?.CancelAll();
@@ -150,6 +154,20 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_spinSide = side;
 		_spinAmount = amount;
 	}
+
+	// La nave puede acabar destruida (RACE), ya en el árbol: sus sonidos se calculan ahora, en otro hilo
+	public void PrepareDestroyed()
+	{
+		if (_rate > 0)
+			_destroyed ??= new DestroyedVoice(_rate, _seed ^ 0x3D97, DestroyedSoundBank.For(_rate));
+	}
+
+	// Se acaba de romper, y cada golpe de la caída, con su fuerza (0–1)
+	public void TriggerBreak() => _destroyed?.Break(_synths[0].Recipe);
+	public void TriggerFall(bool wall, float strength) => _destroyed?.Hit(wall, strength, _synths[0].Recipe);
+
+	// Lo de este paso de la chatarra: m/s de arrastre, s parada y m a la cámara
+	public void SetDestroyed(float dragSpeed, float stopped, float distance) => _destroyed?.Set(dragSpeed, stopped, distance);
 
 	// Fuego de este paso: 1, el del daño 3; 0, nada
 	public void SetFire(float amount) => _fireAmount = amount;
@@ -342,6 +360,7 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	// Recolocación: gas, boost, bajón y frenada a 0 al momento; el aterrizaje, los golpes y el roce, sin sonido
 	public void ResetDrive()
 	{
+		_destroyed?.Reset();
 		_mouths?.Cancel();
 		_landing?.Cancel();
 		_hits?.CancelAll();
@@ -467,6 +486,16 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 				{
 					_wallL[i] += _fireMono[i];
 					_wallR[i] += _fireMono[i];
+				}
+				wall = true;
+			}
+			// Tu nave destruida: centrado
+			if (_destroyed != null && _destroyed.Mix(_destroyedMono, 0, Chunk, s0.Recipe))
+			{
+				for (int i = 0; i < Chunk; i++)
+				{
+					_wallL[i] += _destroyedMono[i];
+					_wallR[i] += _destroyedMono[i];
 				}
 				wall = true;
 			}

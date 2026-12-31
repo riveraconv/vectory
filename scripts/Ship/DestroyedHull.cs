@@ -31,6 +31,9 @@ public partial class DestroyedHull : Node3D
 	// Sus puntos extremos: con ellos choca la chatarra
 	public IReadOnlyList<System.Numerics.Vector3> Extremes => _manifest.Extremes;
 
+	// Los focos de su fuego. Una lista nueva cada vez: solo al cargar
+	public IReadOnlyList<System.Numerics.Vector3> Fire => _manifest.Fire;
+
 	// El roto de este casco, ya cargado; null si la nave no lo tiene o no se puede leer
 	public static DestroyedHull For(ShipHull3D hull)
 	{

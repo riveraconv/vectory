@@ -783,6 +783,14 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Aire al ir de lado en un trompo, un siniestro o cruzada tras un golpe (spec docs/naves-12-choques.md, 10.2), en todas las naves
 	[ExportSubgroup("Trompo")]
 	[Export(PropertyHint.Range, "0,3,0.01")] public float SpinAirVolume = RecipeDefaults.SpinAirVolume;
+	// Tu nave destruida (spec docs/naves-13-destruccion.md, 9): × los volúmenes de la spec
+	[ExportSubgroup("Destrucción (sonido)")]
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthBreakVolume = RecipeDefaults.BreakVolume;              // rotura
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthFallVolume = RecipeDefaults.FallVolume;                // golpes de la caída
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthDragVolume = RecipeDefaults.DragVolume;                // arrastre de chapa
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthDyingEngineVolume = RecipeDefaults.DyingEngineVolume;  // motor que se muere
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthScrapFireVolume = RecipeDefaults.ScrapFireVolume;      // fuego de la chatarra
+	[Export(PropertyHint.Range, "0,3,0.01")] public float SynthCoolingVolume = RecipeDefaults.CoolingVolume;          // metal enfriándose
 	// Pianos (spec docs/circuito-suelo-pianos-barrera.md, 15.2): el «brrrr» al pisarlos. Si queda fuerte o flojo, los dos
 	// volúmenes
 	[ExportSubgroup("Pianos")]
@@ -912,6 +920,12 @@ public partial class Player : CharacterBody3D, IContactShip
 		r.TunnelCabin = SynthTunnelCabin;
 		r.MouthVolume = SynthMouthVolume;
 		r.SpinAirVolume = SpinAirVolume;
+		r.BreakVolume = SynthBreakVolume;
+		r.FallVolume = SynthFallVolume;
+		r.DragVolume = SynthDragVolume;
+		r.DyingEngineVolume = SynthDyingEngineVolume;
+		r.ScrapFireVolume = SynthScrapFireVolume;
+		r.CoolingVolume = SynthCoolingVolume;
 		WallAirSettings w = r.Wall;
 		w.VolumeChase = SynthWallVolumeChase;
 		w.VolumeCabin = SynthWallVolumeCabin;
@@ -1712,6 +1726,10 @@ public partial class Player : CharacterBody3D, IContactShip
 
 	public bool Destroyed => _destroyedBody?.Active ?? false;
 
+	// La caída y los focos del fuego de la chatarra, para sus efectos
+	public DestroyedBody Wreckage => _destroyedBody;
+	public System.Numerics.Vector3[] DestroyedFire { get; private set; }
+
 	// s que lleva parada la chatarra; 0 si se mueve o si la nave está entera
 	public float DestroyedStoppedTime => _destroyedBody?.StoppedTime ?? 0f;
 
@@ -1722,6 +1740,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_destroyedTrack = new DestroyedTrack(track.Frame, track.BarrierOffset, track.VisualSurface);
 		_destroyedBarrier = track.BarrierOffset;
 		RebuildDestroyedBody();
+		_engineSound?.PrepareDestroyed();
 		// Lo que se llama por primera vez en el golpe, ya compilado
 		foreach (System.Type type in new[] { typeof(DestroyedBody), typeof(DestroyedTrack), typeof(DestroyedCamera), typeof(CrashSpin),
 			typeof(CameraKick), typeof(DestroyedHull) })
@@ -1735,8 +1754,10 @@ public partial class Player : CharacterBody3D, IContactShip
 
 	private void RebuildDestroyedBody()
 	{
-		if (_destroyedTrack != null)
-			_destroyedBody = new DestroyedBody(_destroyedTrack, _ship.DestroyedExtremes);
+		if (_destroyedTrack == null)
+			return;
+		_destroyedBody = new DestroyedBody(_destroyedTrack, _ship.DestroyedExtremes);
+		DestroyedFire = _ship.DestroyedFire();
 	}
 
 	// La nave queda destruida por el golpe fuerte de este paso, desde donde está dibujada y con la velocidad que le ha dejado.
@@ -1765,7 +1786,7 @@ public partial class Player : CharacterBody3D, IContactShip
 			new System.Numerics.Vector3(plan.X, vertical, plan.Y), CrashSpin.Turn(hit, crash, wreck), hit.Force.X, hit.Closing, hit.Front,
 			wreck), settings);
 
-		// Todo lo que hacía la nave se apaga; el motor, con un fundido
+		// Todo lo que hacía la nave se apaga; al motor lo sustituye el que se muere
 		_physics.Destroy();
 		_shownIdle = default;
 		_ship.SetIdle(_shownIdle);
@@ -1777,6 +1798,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_engineSound?.SetSource(0f, MaxSpeed * KmhPerMs, false, false, false, false);
 		_engineSound?.SetIdle(default);
 		_engineSound?.StopEngine();
+		_engineSound?.TriggerBreak();
 		PoseDestroyed();
 
 		// La cámara: fuera ya, desde donde estaba la de persecución
@@ -1850,6 +1872,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		_physics.FollowDestroyed(_destroyedBody.Position, _destroyedBody.Velocity);
 		UpdateAttitude(dt);
 		PoseDestroyed();
+		for (int i = 0; i < _destroyedBody.HitCount; i++)
+			_engineSound?.TriggerFall(_destroyedBody.Hit(i).Wall, _destroyedBody.Hit(i).Strength);
+		_engineSound?.SetDestroyed(_destroyedBody.DragSpeed, _destroyedBody.StoppedTime, _chaseCam.GlobalPosition.DistanceTo(GlobalPosition));
 
 		_boostCamera.Update(false, BuildCameraEffects(), dt);
 		TunnelVisionSettings tunnel = BuildTunnelSettings();
@@ -2664,7 +2689,13 @@ public partial class Player : CharacterBody3D, IContactShip
 		(float)SpinAirVoice.Amount(_physics.Spin.Spinning, _physics.Spin.Grip));
 
 	// Fuego de tu nave en nivel 3 (spec docs/naves-13-destruccion.md, 9): 1, el de la spec; 0, nada (lo dice Main)
-	public void FireSound(float amount) => _engineSound?.SetFire(amount);
+	public void FireSound(float amount)
+	{
+		if (Destroyed)
+			amount *= (float)(DestroyedVoice.FireVolume(_destroyedBody.Time + _destroyedBody.StoppedTime, DestroyedNoticeShown) / FireVoice.SevereVolume
+				* DestroyedVoice.DistanceGain(_chaseCam.GlobalPosition.DistanceTo(GlobalPosition))) * SynthScrapFireVolume;
+		_engineSound?.SetFire(amount);
+	}
 
 	// Desplazamiento lateral respecto al eje (positivo, derecha); 0 sin suelo debajo (HasTrackDistance)
 	public float TrackLateral => _physics.HasSurface ? _physics.Surface.Lateral : 0f;

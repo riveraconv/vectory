@@ -41,12 +41,12 @@ public partial class SevereDamageView : Node3D
 	public void Setup(SevereDamageFx fx)
 	{
 		_fx = fx;
-		_sheets = new SevereFlame[fx.SheetsPerShip];
+		_sheets = new SevereFlame[fx.MostSheets];
 		var flame = new ShaderMaterial { Shader = new Shader { Code = FlameShader }, RenderPriority = 1 };
 		flame.SetShaderParameter(SnEdge, Raw(Palette.SevereFireEdge));
 		flame.SetShaderParameter(SnMid, Raw(Palette.SevereFireMid));
 		flame.SetShaderParameter(SnCore, Raw(Palette.SevereFireCore));
-		(_flames, _flameBuffer) = AddMulti("SevereFlames", flame, SevereDamageFx.MaxShips * fx.SheetsPerShip);
+		(_flames, _flameBuffer) = AddMulti("SevereFlames", flame, SevereDamageFx.MaxShips * fx.MostSheets);
 		var ember = new ShaderMaterial { Shader = new Shader { Code = EmberShader }, RenderPriority = 1 };
 		ember.SetShaderParameter(SnHalf, 0.5f * fx.Settings.EmberSize);
 		(_embers, _emberBuffer) = AddMulti("SevereEmbers", ember, Math.Max(1, fx.Settings.MaxEmbers));

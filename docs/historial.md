@@ -2204,6 +2204,23 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Se deja así**: los rivales atraviesan la chatarra y pueden tapar la cámara un instante.
 - **Sin probar por el agente**: el sonido, de oído.
 
+## Destrucción de la nave: etapa 4, efectos y sonidos, y cierre (0.53.3)
+
+(misma spec y rama): hecha y validada por el usuario jugando. Fogonazo, chispas y polvo en la rotura y en cada golpe, surcos al rojo, mancha quemada, fuego y humo desde los focos de la chatarra, y sus sonidos: rotura, golpes, arrastre, motor que se muere, fuego y metal enfriándose. **Con esto se cierra la spec**; que se destruyan los rivales queda para otra.
+
+- **Se aparta de la spec o la concreta**:
+  - Llamas de la chatarra cortas, como las del nivel 3 (decisión del usuario).
+  - Junto al muro, la luz de la rotura baja al 20 %: se suma a la del golpe y quemaba la barrera.
+  - La sombra de contacto sigue siendo la de la nave sana, al 85 %. Una silueta rota pediría otra textura.
+  - Golpes contra el suelo: de 40 variantes, las 3 que menos resuenan en una nota (18, 33 y 39), para que no suenen a madera ni a botella.
+- **Inspector**: `DestroyedFire` y `DestroyedSmoke` en `CollisionEffects`, «Destrucción»; un volumen por sonido en `Player`, «Destrucción (sonido)».
+- **El tirón del primer golpe fuerte**: .NET compilaba de 200 a 265 métodos en ese frame (11–16 ms) y en el siguiente se compilaba un pipeline. `JitWarmup` compila ahora todo el código del juego al cargar, en un hilo de fondo, y las mallas de los efectos se dibujan a tamaño cero los 10 primeros frames.
+- **Medido** a 2560 × 1440, 4 tomas por versión: el frame del golpe, de 23,4–41,4 ms a 13,4–23,2. En la prueba final, con el código ya corregido, de 18 a 21 ms; el peor de toda la caída, 24,2 (HAMMER). GPU con la chatarra parada, igual que antes.
+- **Sin destruirse, nada cambia**: TIME TRIAL igual al píxel que el commit anterior (como mucho 2/255), salvo las llamaradas del escape, que salen al azar. El nivel 3 sin destruir no se ha comparado al píxel.
+- **Trampas**: la comparación al píxel tiene que fijar el suelo, que se sortea en cada carrera. En una sonda, el clic va con `Viewport.PushInput(evento, true)`: sin el `true`, con la ventana a 2560 × 1440 cae fuera del botón.
+- **Se deja así**: HAMMER tarda unos 8 s en pararse tras un siniestro y los rivales pueden tapar la cámara un instante.
+- **Sin probar por el agente**: una versión exportada y 3 naves ardiendo a la vez con la chatarra.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

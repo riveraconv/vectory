@@ -446,6 +446,13 @@ public partial class Main : Node3D
 			AddChild(_collisionFx);
 		}
 		_collisionFx.Setup(_track);
+		if (_damage != null)
+			_collisionFx.PrepareDestroyed();
+		// El primer golpe fuerte daba un tirón: todo lo suyo se compilaba en su frame
+		JitWarmup.PrepareAllInBackground(typeof(List<Spark>), typeof(List<SmokePuff>), typeof(List<ShipContactEvent>),
+			typeof(List<Vectory.Radar.RadarWarning>), typeof(Dictionary<int, float>), typeof(Dictionary<int, System.Numerics.Vector3>),
+			typeof(Dictionary<StringName, Transform3D>), typeof(CrashEvent?), typeof(CrashImpulse?), typeof(Span<System.Numerics.Vector2>),
+			typeof(ReadOnlySpan<System.Numerics.Vector2>));
 
 		// Vapor de las bocas de sustentación de todas las naves (spec docs/naves-7-idle.md, 5.4)
 		var vapor = new VaporView { Name = "Vapor" };
@@ -642,9 +649,13 @@ public partial class Main : Node3D
 		if (_player.JustLanded)
 			_collisionFx.Landing(_player.LandingSpeed, landing, _player.HullTransform, _player.PlanVelocity, _player.ExteriorProfile);
 		System.Numerics.Vector2 pv = _player.PlanVelocity;
-		_collisionFx.DamageShip(_player.Id, _damage?.Level ?? 0, _player.HullTransform,
-			new System.Numerics.Vector3(pv.X, _player.VerticalSpeed, pv.Y), _player.ExteriorProfile,
-			_player.Physics, true, _player.View != CameraView.Cockpit, delta);
+		if (_player.Destroyed)
+			_collisionFx.DestroyedShip(_player.Id, _player.Wreckage, _player.DestroyedFire, _player.HullTransform, _player.ExteriorProfile,
+				_player.View != CameraView.Cockpit, delta);
+		else
+			_collisionFx.DamageShip(_player.Id, _damage?.Level ?? 0, _player.HullTransform,
+				new System.Numerics.Vector3(pv.X, _player.VerticalSpeed, pv.Y), _player.ExteriorProfile,
+				_player.Physics, true, _player.View != CameraView.Cockpit, delta);
 		_collisionFx.LightSparks(_player.ShipView, new System.Numerics.Vector3(pv.X, _player.VerticalSpeed, pv.Y));
 		if (_rivals != null)
 		{

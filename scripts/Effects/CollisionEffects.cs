@@ -129,6 +129,8 @@ public partial class CollisionEffects : Node3D
 	[ExportGroup("Destrucción")]   // daño 3 (spec docs/naves-13-destruccion.md, 3): 1 = los valores de la spec
 	[Export(PropertyHint.Range, "0,2,0.05")] public float SevereFire { get; set; } = D.SevereDamage.Fire;     // llamas, brasas, luz y sonido
 	[Export(PropertyHint.Range, "0,2,0.05")] public float SevereSmoke { get; set; } = D.SevereDamage.Smoke;   // bocanadas
+	[Export(PropertyHint.Range, "0,2,0.05")] public float DestroyedFire { get; set; } = D.SevereDamage.ScrapFire;     // los de tu nave ya destruida (7)
+	[Export(PropertyHint.Range, "0,2,0.05")] public float DestroyedSmoke { get; set; } = D.SevereDamage.ScrapSmoke;
 	[Export(PropertyHint.Range, "0,1,0.05")] public float SevereSmokeClear { get; set; } = D.SevereDamage.SmokeClear;   // tu humo delante de la pista, desde fuera: 0, entero; 1, nada. Se lee al cargar
 
 	private const int Bucket = 256;       // las mallas de líneas usan arrays de tamaño múltiplo de esto, para no crearlos cada frame
@@ -160,6 +162,9 @@ public partial class CollisionEffects : Node3D
 	private TrackFrame _frame;
 	private CrashLightPool _crashLights;
 	private SpinMarks _spinMarks;
+	private DestroyedFx _destroyed;       // tu nave destruida; solo en RACE
+	private DestroyedMarks _destroyedMarks;
+	private int _warmFrames;
 	private float _barrierOffset;
 	private float _quality = -1f;
 	private NVector3 _reference;
@@ -217,6 +222,37 @@ public partial class CollisionEffects : Node3D
 		_spinMarks = new SpinMarks { Name = "SpinMarks" };
 		_spinMarks.Setup(_frame, _visual, _barrierOffset);
 		AddChild(_spinMarks);
+	}
+
+	// Tu nave puede acabar destruida (solo RACE): lo suyo, creado al montar la carrera
+	public void PrepareDestroyed()
+	{
+		DestroyedFxSettings s = DestroyedFxSettings.Default;
+		s.Smoke.Color = s.HotSmoke.Color = Raw(Palette.DestroyedSmoke);
+		s.HotSmoke.HotColor = Raw(Palette.DestroyedSmokeHot);
+		s.Dust.Color = Raw(Palette.DestroyedDust);
+		_destroyed = new DestroyedFx(s, new Random());
+		_destroyedMarks = new DestroyedMarks { Name = "DestroyedMarks" };
+		_destroyedMarks.Setup(_frame, _visual, _barrierOffset);
+		AddChild(_destroyedMarks);
+	}
+
+	// Tu nave destruida en este paso de física (spec docs/naves-13-destruccion.md, 7): la rotura, los golpes de la caída, el
+	// arrastre, los surcos, la mancha y su fuego. foci: los del casco roto
+	public void DestroyedShip(int shipId, DestroyedBody body, NVector3[] foci, Transform3D hull, ShipVisualProfile visual, bool showFire, float dt)
+	{
+		if (_destroyed == null || body == null || !body.Active)
+			return;
+		_destroyed.Step(body, _barrierOffset, _fx, _crashLights.Logic, CrashLight);
+		_destroyedMarks.Step(body);
+		Basis b = hull.Basis;
+		var pose = new ShipPose(N(hull.Origin), N(b.X.Normalized()), N(b.Y.Normalized()), N(b.Z.Normalized()));
+		_smokePoses[shipId] = pose;
+		var ship = new SevereShip(shipId, true, showFire, pose, visual.SmokeFoci, body.Velocity, body.Ground.Normal,
+			_hasEye ? _eye.DistanceTo(hull.Origin) : 0f, body.Ground.Distance, foci, body.Time + body.StoppedTime);
+		_severe.Step(ship, _fx.Quality, _damageSmoke.Count, null, dt);
+		if (_destroyed.DragLight > 0f)
+			_severe.Lit(shipId, _destroyed.DragLight * CrashLight);
 	}
 
 	// Velocidad de la nave del jugador (planta): los trazos se alargan con la velocidad relativa a ella
@@ -349,7 +385,8 @@ public partial class CollisionEffects : Node3D
 	public float FireSound(int shipId)
 	{
 		int slot = _severe?.SlotOf(shipId) ?? -1;
-		return slot >= 0 && _severe.Burning(slot) && (_severe.Ship(slot).Own || _severe.NearerRivals(slot) < FireVoices) ? SevereFire : 0f;
+		return slot >= 0 && _severe.Burning(slot) && (_severe.Ship(slot).Own || _severe.NearerRivals(slot) < FireVoices)
+			? (_severe.Ship(slot).Scrap != null ? DestroyedFire : SevereFire) : 0f;
 	}
 
 	public override void _Process(double delta)
@@ -379,6 +416,7 @@ public partial class CollisionEffects : Node3D
 		_severeView.Draw(_eye, (float)delta);
 		DrawEmbers();
 		DrawDriftFoci(right, up);
+		WarmViews();
 	}
 
 	private void ApplyQuality()
@@ -477,6 +515,8 @@ public partial class CollisionEffects : Node3D
 		s.SevereDamage.Fire = SevereFire;
 		s.SevereDamage.Smoke = SevereSmoke;
 		s.SevereDamage.SmokeClear = SevereSmokeClear;
+		s.SevereDamage.ScrapFire = DestroyedFire;
+		s.SevereDamage.ScrapSmoke = DestroyedSmoke;
 		return s;
 	}
 
@@ -889,13 +929,14 @@ void fragment() {
 			return;
 		(Vector3[] v, Color[] c, Vector2[] u) = Quads(count);
 		int q = 0;
-		NVector3 col = _settings.SmokeColor;
+		NVector3 crash = _settings.SmokeColor;
 		for (int i = 0; i < smoke.Count; i++)
 		{
 			SmokePuff p = smoke[i];
 			if (!CrashSmoke.IsVisible(p))
 				continue;
 			float r = CrashSmoke.Radius(p);
+			NVector3 col = CrashSmoke.ColorOf(p, crash);
 			Quad(v, c, u, q++, G(p.Position), right, up, r, r * CrashSmoke.HeightScale(p), new Color(col.X, col.Y, col.Z, smoke.Opacity(p)));
 		}
 		FillQuads(v, c, u, q);
@@ -1000,6 +1041,50 @@ void fragment() {
 		}
 		_emberMesh.SurfaceEnd();
 	}
+
+	private const int WarmFrames = 10;
+
+	// Los primeros frames, las mallas de los golpes se dibujan aunque no haya nada, con triángulos y líneas sin tamaño: así sus
+	// shaders se compilan al cargar y no en el primer choque
+	private void WarmViews()
+	{
+		if (_warmFrames > WarmFrames)
+			return;
+		_warmFrames++;
+		Warm(_sparkView, _sparkMesh, false);
+		Warm(_lineView, _lineMesh, false);
+		Warm(_glowView, _glowMesh, true);
+		Warm(_smokeView, _smokeMesh, true);
+		Warm(_markView, _markMesh, false);
+		Warm(_driftGlowView, _driftGlowMesh, true);
+	}
+
+	private void Warm(MeshInstance3D view, ArrayMesh mesh, bool quads)
+	{
+		if (_warmFrames > WarmFrames)
+		{
+			view.CustomAabb = default;
+			return;
+		}
+		view.CustomAabb = Everywhere;   // mire donde mire la cámara
+		if (view.Visible)
+			return;
+		view.Visible = true;
+		if (quads)
+		{
+			(Vector3[] v, Color[] c, Vector2[] u) = Quads(1);
+			FillQuads(v, c, u, 0);
+			Commit(mesh, Mesh.PrimitiveType.Triangles, v, c, u);
+		}
+		else
+		{
+			(Vector3[] v, Color[] c) = Lines(2);
+			FillLines(v, c, 0);
+			Commit(mesh, Mesh.PrimitiveType.Lines, v, c, null);
+		}
+	}
+
+	private static readonly Aabb Everywhere = new(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f));
 
 	// Sin nada que dibujar, la malla se vacía una vez y se oculta
 	private static bool Begin(MeshInstance3D view, ArrayMesh mesh, int count)
@@ -1116,5 +1201,6 @@ void fragment() {
 
 	private static Vector3 G(NVector3 v) => new(v.X, v.Y, v.Z);
 	private static NVector3 N(Vector3 v) => new(v.X, v.Y, v.Z);
+	private static NVector3 Raw(Color c) => new(c.R, c.G, c.B);
 	private static Color C(NVector3 v) => new(v.X, v.Y, v.Z);
 }

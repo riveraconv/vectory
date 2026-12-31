@@ -132,7 +132,7 @@ void fragment() {
 	}
 
 	// Lo que suma la marca según su edad, de 0 a Life. En coma flotante: al nacer pasa de 1
-	private static ImageTexture Ramp()
+	internal static ImageTexture Ramp()
 	{
 		Image image = Image.CreateEmpty(RampSteps, 1, false, Image.Format.Rgbah);
 		for (int i = 0; i < RampSteps; i++)

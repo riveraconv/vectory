@@ -11,6 +11,15 @@ namespace Vectory.Ship;
 public readonly record struct DestroyedStart(Vector3 Position, Quaternion Rotation, Vector3 Velocity, float Turn, float Push,
 	float Closing, float Front, bool Wreck);
 
+// Un golpe de la caída que se nota: dónde, hacia dónde mira lo que ha golpeado, a qué velocidad iba la nave, su fuerza (0–1) y
+// si ha sido contra un muro; Distance, sobre el eje
+public readonly record struct DestroyedHit(Vector3 Point, Vector3 Normal, Vector3 Velocity, float Strength, bool Wall, float Distance);
+
+// Lo que toca la chatarra en un paso fijo, para las chispas y los surcos: el punto más hundido y, si hay otro bastante lejos
+// (Far), ese también, los dos llevados a la superficie. Wall: solo toca un muro. Touching falso: en el aire
+public readonly record struct DestroyedContact(bool Touching, bool Wall, Vector3 Point, Vector3 Far, bool HasFar, Vector3 Normal,
+	Vector3 Velocity, float Distance);
+
 // La chatarra como sólido rígido (spec docs/naves-13-destruccion.md, 5): vuela, da tumbos, choca con el suelo y los muros con los
 // puntos extremos del casco roto, se arrastra y acaba parada de panza. Pasos fijos de 1/240 s, así sale lo mismo a cualquier
 // número de fps; lo que se dibuja se interpola entre los dos últimos. Sin basura por paso. Lógica pura.
@@ -28,6 +37,10 @@ public sealed class DestroyedBody
 	private const float RestFlat = 0.6f;
 	private const float RestGain = 4f;
 	private const float Epsilon = 1e-4f;
+	private const float FarFrom = 0.8f;                           // m entre los dos puntos que dejan surco
+	private const float Touch = 0.02f;                            // m: el segundo punto toca desde aquí
+	private const float DragTime = 0.045f;                        // s: suavizado de la velocidad de arrastre
+	private const int MaxHits = 8, MaxContacts = 64;              // de un Step: a 60 pasos por segundo son 1 y 4
 
 	private readonly DestroyedTrack _track;
 	private DestructionSettings _s = DestructionSettings.Default;
@@ -39,6 +52,8 @@ public sealed class DestroyedBody
 	private float _hint, _left, _wait, _rest;
 	private bool _stopped;
 	private CameraKick _kick;
+	private readonly DestroyedHit[] _hits = new DestroyedHit[MaxHits];
+	private readonly DestroyedContact[] _contacts = new DestroyedContact[MaxContacts];
 
 	// points: los extremos del casco, en los ejes de la nave
 	public DestroyedBody(DestroyedTrack track, IReadOnlyList<Vector3> points)
@@ -66,6 +81,14 @@ public sealed class DestroyedBody
 	public float StoppedTime { get; private set; }            // s parada
 	public float Tilt => MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Transform(Vector3.UnitY, _rotation), Ground.Normal), -1f, 1f));
 
+	public float DragSpeed { get; private set; }              // m/s a los que se arrastra, sin saltos; 0 si no toca
+
+	// Lo del último Step: sus golpes, y lo que tocaba en cada paso fijo
+	public int HitCount { get; private set; }
+	public ref readonly DestroyedHit Hit(int i) => ref _hits[i];
+	public int ContactCount { get; private set; }
+	public ref readonly DestroyedContact Contact(int i) => ref _contacts[i];
+
 	// Lo que tiene que notar la cámara por los golpes contra el suelo y los muros desde la última vez. Una sola vez
 	public CameraKick TakeKick()
 	{
@@ -82,7 +105,8 @@ public sealed class DestroyedBody
 		_hint = _track.DistanceAt(_position);
 		Ground = _track.Locate(_position, _hint);
 		_hint = Ground.Distance;
-		_left = _wait = _rest = Time = StoppedTime = 0f;
+		_left = _wait = _rest = Time = StoppedTime = DragSpeed = 0f;
+		HitCount = ContactCount = 0;
 		_stopped = TouchingFloor = false;
 		_kick = default;
 		Active = true;
@@ -108,6 +132,7 @@ public sealed class DestroyedBody
 	// Avanza dt segundos, en pasos fijos. Lo que sobra queda para la próxima vez
 	public void Step(float dt)
 	{
+		HitCount = ContactCount = 0;
 		if (!Active || !(dt > 0f))
 			return;
 		_left += dt;
@@ -126,6 +151,7 @@ public sealed class DestroyedBody
 		if (_stopped)
 		{
 			StoppedTime += dt;
+			DragSpeed = 0f;
 			return;
 		}
 		Time += dt;
@@ -147,6 +173,9 @@ public sealed class DestroyedBody
 		up = ground.Normal;
 		float floor = 0f, wall = 0f, limit = _track.BarrierOffset;
 		bool touching = false;
+		int deepest = -1, wallPoint = -1;
+		float depth = 0f, wallDepth = 0f;
+		Vector3 floorAt = default, wallAt = default, wallNormal = default;
 		for (int i = 0; i < _points.Length; i++)
 		{
 			ref readonly Vector3 p = ref _points[i];
@@ -161,13 +190,31 @@ public sealed class DestroyedBody
 			if (height < 0f)
 			{
 				touching = true;
+				if (-height > depth)
+				{
+					depth = -height;
+					deepest = i;
+					floorAt = _position + arm - up * height;
+				}
 				floor = MathF.Max(floor, Push(arm, up, -height, _s.FloorFriction));
 			}
 			float over = MathF.Abs(lateral) - limit;
 			if (over > 0f)
-				wall = MathF.Max(wall, Push(arm, ground.Right * -MathF.Sign(lateral), over, _s.WallFriction));
+			{
+				Vector3 inward = ground.Right * -MathF.Sign(lateral);
+				if (over > wallDepth)
+				{
+					wallDepth = over;
+					wallPoint = i;
+					wallNormal = inward;
+					wallAt = _position + arm + inward * over;
+				}
+				wall = MathF.Max(wall, Push(arm, inward, over, _s.WallFriction));
+			}
 		}
 		TouchingFloor = touching;
+		DragSpeed += ((touching ? _velocity.Length() : 0f) - DragSpeed) * DragBlend;
+		AddContact(deepest, floorAt, wallPoint, wallAt, wallNormal);
 
 		speed = _velocity.Length();
 		if (touching)
@@ -185,7 +232,12 @@ public sealed class DestroyedBody
 		if (rise > _s.MaxRise && Time > _s.MaxRiseFrom)
 			_velocity -= up * (rise - _s.MaxRise);
 
-		FeelHit(MathF.Max(floor, wall));
+		if (FeelHit(MathF.Max(floor, wall)) && HitCount < MaxHits)
+		{
+			bool onWall = wall > floor;
+			_hits[HitCount++] = new DestroyedHit(onWall ? wallAt : floorAt, onWall ? wallNormal : up, _velocity,
+				Math.Clamp(MathF.Max(floor, wall) / HitFull, 0f, 1f), onWall, ground.Distance);
+		}
 		Rest(touching, speed, up, dt);
 	}
 
@@ -238,14 +290,53 @@ public sealed class DestroyedBody
 		return hit;
 	}
 
-	private void FeelHit(float hit)
+	private static readonly float DragBlend = 1f - MathF.Exp(-StepTime / DragTime);
+
+	// Lo que toca en este paso. El segundo punto del suelo, el que más lejos quede del más hundido
+	private void AddContact(int deepest, Vector3 floorAt, int wallPoint, Vector3 wallAt, Vector3 wallNormal)
+	{
+		if (ContactCount >= MaxContacts)
+			return;
+		if (deepest < 0)
+		{
+			_contacts[ContactCount++] = new DestroyedContact(wallPoint >= 0, true, wallAt, default, false, wallNormal, _velocity, Ground.Distance);
+			return;
+		}
+		Vector3 up = Ground.Normal, far = default;
+		float best = FarFrom * FarFrom;
+		bool found = false;
+		for (int i = 0; i < _points.Length; i++)
+		{
+			ref readonly Vector3 p = ref _points[i];
+			Vector3 at = _position + _x * p.X + _y * p.Y + _z * p.Z;
+			float apart = Vector3.DistanceSquared(at, floorAt);
+			if (apart <= best)
+				continue;
+			Vector3 from = at - Ground.Origin;
+			float along = Vector3.Dot(from, Ground.Along);
+			from -= Ground.Bend * (0.5f * along * along);
+			float height = Vector3.Dot(from, up);
+			if (height < TrackVisualSurface.MaxHeight)
+				height -= _track.Extra(Ground.Distance + along, Ground.Lateral + Vector3.Dot(from, Ground.Right));
+			if (height >= Touch)
+				continue;
+			best = apart;
+			far = at - up * height;
+			found = true;
+		}
+		_contacts[ContactCount++] = new DestroyedContact(true, false, floorAt, far, found, up, _velocity, Ground.Distance);
+	}
+
+	// true si se nota: como mucho uno cada HitWait
+	private bool FeelHit(float hit)
 	{
 		if (hit <= HitFrom || _wait > 0f)
-			return;
+			return false;
 		_wait = HitWait;
 		float strength = Math.Clamp(hit / HitFull, 0f, 1f);
 		_kick = _kick.With(new CameraKick(new Vector3(0f, -(KickPush + KickPushHard * strength), 0f),
 			(Vector3.Dot(_spin, _z) >= 0f ? 1f : -1f) * KickRoll * strength));
+		return true;
 	}
 
 	private void Rest(bool touching, float speed, Vector3 normal, float dt)

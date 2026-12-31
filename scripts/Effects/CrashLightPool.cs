@@ -41,6 +41,8 @@ public partial class CrashLightPool : Node3D
 		}
 	}
 
+	public CrashLights Logic => _logic;
+
 	public void Hit(in CrashEvent e, float amount) => _logic.Hit(e, amount);
 
 	public override void _Process(double delta)

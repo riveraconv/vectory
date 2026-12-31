@@ -6,9 +6,9 @@ namespace Vectory.Effects;
 
 // Una nave en nivel 3 en un paso de física. Own: la tuya; ShowFire: se dibujan sus llamas (en cabina, las tuyas no); Pose: la
 // nave que se ve; Velocity: en el mundo; Normal: la de la pista; EyeDistance: a la cámara; AxisDistance: sobre el eje (el
-// suelo de sus chispas)
+// suelo de sus chispas). Scrap: si está destruida, los focos de su casco roto, y Age, los segundos que lleva así
 public readonly record struct SevereShip(int Id, bool Own, bool ShowFire, ShipPose Pose, DamageSmokeFoci Foci, Vector3 Velocity,
-	Vector3 Normal, float EyeDistance, float AxisDistance);
+	Vector3 Normal, float EyeDistance, float AxisDistance, Vector3[] Scrap = null, float Age = 0f);
 
 // Una lámina de fuego: su base, su eje hacia arriba, su ancho y su alto, su brillo y el tiempo y la semilla de su ruido
 public readonly record struct SevereFlame(Vector3 Base, Vector3 Axis, float Width, float Height, float Intensity, float Time, float Seed);
@@ -72,7 +72,7 @@ public sealed class SevereDamageFx
 	private readonly Fire[] _fires = new Fire[MaxShips];
 	private readonly SeverePuff[] _puffs;
 	private readonly SevereEmber[] _embers;
-	private readonly int _maxSheets;
+	private readonly int _maxSheets, _scrapSheets;
 	private float _time;
 
 	public SevereDamageFx(SevereDamageSettings settings, int maxPuffs, Random random)
@@ -85,6 +85,8 @@ public sealed class SevereDamageFx
 			_fires[i] = new Fire();
 		for (int f = 0; f < _s.SheetsPerFocus.Length; f++)
 			_maxSheets += _s.SheetsPerFocus[f];
+		for (int f = 0; f < _s.ScrapSheets.Length; f++)
+			_scrapSheets += _s.ScrapSheets[f];
 	}
 
 	public SevereDamageSettings Settings => _s;
@@ -92,6 +94,7 @@ public sealed class SevereDamageFx
 	public ICrashGround Ground { get; set; }          // la pista bajo el humo; sin ella, no se funde con el suelo
 	public int Ships { get; private set; }            // plazas ocupadas; cada nave conserva la suya
 	public int SheetsPerShip => _maxSheets;
+	public int MostSheets => Math.Max(_maxSheets, _scrapSheets);   // con la chatarra
 	public int PuffCount { get; private set; }
 	public int EmberCount { get; private set; }
 	public ref readonly SeverePuff Puff(int i) => ref _puffs[i];
@@ -142,6 +145,11 @@ public sealed class SevereDamageFx
 
 		float share = quality * (ship.EyeDistance > _s.HalfDistance ? 0.5f : 1f);
 		float speed = ship.Velocity.Length();
+		if (ship.Scrap != null)
+		{
+			StepScrap(slot, ship, share, speed, otherPuffs, dt);
+			return;
+		}
 		fire.Smoke += (speed > _s.MovingSpeed ? _s.MovingRate : _s.StillRate) * _s.Smoke * share * dt;
 		for (; fire.Smoke >= 1f; fire.Smoke -= 1f)
 			if (PuffCount < _puffs.Length && PuffCount + otherPuffs < _puffs.Length)
@@ -161,6 +169,34 @@ public sealed class SevereDamageFx
 		fire.Flash = _s.SparkLight * CrashLights.Medium;
 		if (sparks != null)
 			EmitSparks(ship, SparkEmitter.Scaled(_random.Next(_s.SparksMin, _s.SparksMax + 1), share), sparks);
+	}
+
+	// La chatarra: su humo y sus brasas, sin chispazos
+	private void StepScrap(int slot, in SevereShip ship, float share, float speed, int otherPuffs, float dt)
+	{
+		Fire fire = _fires[slot];
+		float grow = GrowOf(ship);
+		fire.Smoke += (speed > _s.MovingSpeed ? _s.ScrapMovingRate : _s.ScrapStillRate) * _s.ScrapSmoke * grow * share * dt;
+		for (; fire.Smoke >= 1f; fire.Smoke -= 1f)
+			if (PuffCount < _puffs.Length && PuffCount + otherPuffs < _puffs.Length)
+				_puffs[PuffCount++] = NewScrapPuff(slot, ship, speed);
+		if (ship.EyeDistance > _s.SmokeOnlyDistance)
+			return;
+		fire.Embers += _s.ScrapEmberRate * _s.ScrapFire * grow * share * dt;
+		for (; fire.Embers >= 1f; fire.Embers -= 1f)
+			if (EmberCount < _embers.Length)
+				_embers[EmberCount++] = NewEmber(ship);
+	}
+
+	// Lo que ha crecido el fuego de la chatarra: de la mitad a 1 en unos 2 s
+	public float GrowOf(in SevereShip ship) => Math.Clamp(_s.ScrapGrowFrom + _s.ScrapGrowRate * ship.Age, 0f, 1f);
+
+	// Una luz corta más en una nave que arde (el arrastre de la chatarra), en unidades de CrashLights
+	public void Lit(int shipId, float strength)
+	{
+		int slot = SlotOf(shipId);
+		if (slot >= 0)
+			_fires[slot].Flash = MathF.Max(_fires[slot].Flash, strength);
 	}
 
 	// Con dt 0 (pausa) no cambia nada
@@ -264,24 +300,29 @@ public sealed class SevereDamageFx
 	public int Flames(int slot, Span<SevereFlame> into)
 	{
 		Fire fire = _fires[slot];
-		if (!fire.Burning || _s.Fire <= 0f)
+		if (!fire.Burning || FireOf(slot) <= 0f)
 			return 0;
 		ref readonly SevereShip ship = ref fire.Ship;
+		bool scrap = ship.Scrap != null;
+		float amount = FireOf(slot), size = scrap ? _s.ScrapSize + _s.ScrapSizeGrow * GrowOf(ship) : _s.FlameSize;
+		int[] perFocus = scrap ? _s.ScrapSheets : _s.SheetsPerFocus;
+		float[] focusSize = scrap ? _s.ScrapFocusSize : _s.FocusSize;
 		ShipPose pose = ship.Pose;
-		float t = TimeOf(slot), scale = MathF.Sqrt(_s.Fire);
+		float t = TimeOf(slot), scale = MathF.Sqrt(amount);
 		float fast = MathF.Min(1f, ship.Velocity.Length() / _s.FullSpeed);
 		float shorten = 1f - _s.FlameShorten * fast, narrow = 1f - _s.FlameNarrow * fast;
-		float intensity = (Night ? _s.NightIntensity : _s.DayIntensity) * MathF.Min(1f, _s.Fire * _s.FireHeadroom);
+		float intensity = (Night ? _s.NightIntensity : _s.DayIntensity) * MathF.Min(1f, amount * _s.FireHeadroom);
 		Vector3 axis = FlameAxis(ship.Normal, ship.Velocity);
 		Vector3 lift = ship.Normal * (_s.LeanLift * (1f - Vector3.Dot(axis, ship.Normal)));
 		int k = 0;
-		for (int f = 0; f < _s.SheetsPerFocus.Length; f++)
+		int foci = scrap ? Math.Min(perFocus.Length, ship.Scrap.Length) : perFocus.Length;
+		for (int f = 0; f < foci; f++)
 		{
-			Vector3 at = pose.Point(FocusOf(ship.Foci, f) - Vector3.UnitY * SkinGapOf(ship.Foci, f)) + lift;
-			int sheets = f == 0 && ship.Foci.SingleFlame ? 1 : _s.SheetsPerFocus[f];
+			Vector3 at = (scrap ? pose.Point(ship.Scrap[f]) : pose.Point(FocusOf(ship.Foci, f) - Vector3.UnitY * SkinGapOf(ship.Foci, f))) + lift;
+			int sheets = !scrap && f == 0 && ship.Foci.SingleFlame ? 1 : perFocus[f];
 			for (int j = 0; j < sheets && k < into.Length; j++)
 			{
-				float z = _s.FlameSize * _s.FocusSize[f] * (j == 0 ? 1f : _s.SecondSheetSize);
+				float z = size * focusSize[f] * (j == 0 ? 1f : _s.SecondSheetSize);
 				float height = 1f - _s.FlameFlicker + _s.FlameFlicker * MathF.Sin(t * (9f + 3f * j) + 2f * f + j);
 				Vector3 from = j == 0 ? at : at + (pose.Right * _s.SecondSheetSide + pose.Back * _s.SecondSheetBack) * z;
 				into[k] = new SevereFlame(from, axis, _s.FlameWidth * z * narrow * scale, _s.FlameHeight * z * height * shorten * scale, intensity,
@@ -295,6 +336,13 @@ public sealed class SevereDamageFx
 	public Vector3 FireCenter(int slot)
 	{
 		ref readonly SevereShip ship = ref _fires[slot].Ship;
+		if (ship.Scrap != null)
+		{
+			Vector3 sum = Vector3.Zero;
+			for (int i = 0; i < ship.Scrap.Length; i++)
+				sum += ship.Scrap[i];
+			return ship.Pose.Point(sum / Math.Max(1, ship.Scrap.Length));
+		}
 		return ship.Pose.Point((ship.Foci.Smoke + ship.Foci.Smoke2 + ship.Foci.Smoke3) / 3f);
 	}
 
@@ -306,10 +354,15 @@ public sealed class SevereDamageFx
 	}
 
 	public Vector3 LightPosition(int slot) => FireCenter(slot) + _fires[slot].Ship.Normal * _s.LightLift;
-	public float LightStrength(int slot) => _fires[slot].Burning ? Flicker(slot) * _s.Fire * (Night ? 1f : _s.DayLight) : 0f;
+	public float LightStrength(int slot) => _fires[slot].Burning ? Flicker(slot) * FireOf(slot) * GrowthAt(slot) * (Night ? 1f : _s.DayLight) : 0f;
+
+	// Fire del Inspector, el de la nave o el de la chatarra, y lo que ha crecido (1 en la nave entera)
+	private float FireOf(int slot) => _fires[slot].Ship.Scrap != null ? _s.ScrapFire : _s.Fire;
+	private float GrowthAt(int slot) => _fires[slot].Ship.Scrap != null ? GrowOf(_fires[slot].Ship) : 1f;
 
 	// Lo que el fuego ilumina su humo, y desde dónde
-	public float GlowStrength(int slot) => _fires[slot].Burning ? _s.Glow * _s.Fire * Flicker(slot) : 0f;
+	public float GlowStrength(int slot) => _fires[slot].Burning
+		? (_fires[slot].Ship.Scrap != null ? _s.ScrapGlow : _s.Glow) * FireOf(slot) * GrowthAt(slot) * Flicker(slot) : 0f;
 	public Vector3 GlowPosition(int slot) => FireCenter(slot) + _fires[slot].Ship.Normal * _s.GlowLift;
 
 	// Aire caliente: el plano i sobre el fuego y cuánto desplaza a esa distancia de la cámara
@@ -320,7 +373,7 @@ public sealed class SevereDamageFx
 	}
 
 	public float HeatAt(int slot, float distance) =>
-		_fires[slot].Burning && _s.Fire > 0f ? _s.HeatStrength * Flicker(slot) / MathF.Max(_s.HeatNear, distance) : 0f;
+		_fires[slot].Burning && FireOf(slot) > 0f ? _s.HeatStrength * GrowthAt(slot) * Flicker(slot) / MathF.Max(_s.HeatNear, distance) : 0f;
 
 	public float TimeOf(int slot) => _time + slot * ShipPhase;
 
@@ -342,7 +395,8 @@ public sealed class SevereDamageFx
 
 	private static Vector3 FocusOf(in DamageSmokeFoci foci, int f) => f == 0 ? foci.Smoke : f == 1 ? foci.Smoke2 : foci.Smoke3;
 	private static float SkinGapOf(in DamageSmokeFoci foci, int f) => f == 0 ? foci.SkinGaps.X : f == 1 ? foci.SkinGaps.Y : foci.SkinGaps.Z;
-	private Vector3 AnyFocus(in SevereShip ship) => ship.Pose.Point(FocusOf(ship.Foci, _random.Next(3)));
+	private Vector3 AnyFocus(in SevereShip ship) => ship.Pose.Point(ship.Scrap != null ? ship.Scrap[_random.Next(ship.Scrap.Length)]
+		: FocusOf(ship.Foci, _random.Next(3)));
 
 	// La velocidad de la nave a lo largo de la pista (con su pendiente) y la de alejarse de ella o caer
 	private static Vector3 Along(in SevereShip ship, out float away)
@@ -391,6 +445,18 @@ public sealed class SevereDamageFx
 			Phase = Range(0f, MathF.Tau)
 		};
 		Locate(ref puff);
+		return puff;
+	}
+
+	// El humo de la chatarra: suelta casi la mitad de su velocidad al nacer y dura siempre lo mismo
+	private SeverePuff NewScrapPuff(int slot, in SevereShip ship, float speed)
+	{
+		SeverePuff puff = NewPuff(slot, ship, 0f);
+		Vector3 along = Along(ship, out float away);
+		puff.Velocity = along * _s.ScrapInherit + ship.Normal * MathF.Max(_s.NormalShare * away, -_s.RiseTo)
+			+ new Vector3(Range(-_s.PuffSideSpeed, _s.PuffSideSpeed), 0f, Range(-_s.PuffSideSpeed, _s.PuffSideSpeed));
+		puff.MaxOpacity = speed > _s.MovingSpeed ? _s.ScrapMovingOpacity : _s.ScrapStillOpacity;
+		puff.Gray = _s.ScrapGray * Range(_s.GrayMin, _s.GrayMax);
 		return puff;
 	}
 

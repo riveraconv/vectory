@@ -14,6 +14,8 @@ public partial class ContactShadows : Node3D
 	// Después de los charcos de los postes y antes de los haces, las llamas, el humo y las chispas (LightPosts)
 	private const float Sorting = -150000f;
 
+	private const float DestroyedScale = 0.85f;   // la chatarra, doblada, ocupa menos que su silueta sana (naves-13-destruccion)
+
 	private static readonly StringName SnOpacity = "opacity";
 	private static readonly StringName SnSilhouette = "silhouette";
 
@@ -90,7 +92,7 @@ public partial class ContactShadows : Node3D
 		Vector3 at = hull.Origin;
 		at.Y = ground.Y - ((at.X - ground.X) * normal.X + (at.Z - ground.Z) * normal.Z) / normal.Y;
 
-		float scale = rules.ScaleAt(h);
+		float scale = rules.ScaleAt(h) * (ship.Destroyed ? DestroyedScale : 1f);
 		float width = shape.Size[0] * scale, length = shape.Size[1] * scale;
 		at += (right * shape.Center[0] - forward * shape.Center[1]) * scale;
 		float lift = ContactShadow.KerbLift(_track.VisualSurface, frame.Distance, surface.Lateral, width, length,
