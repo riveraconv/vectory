@@ -52,8 +52,8 @@ public sealed class OvertakeCounter
 	}
 }
 
-// Una fila del informe de carrera. Para el jugador, lo que no se lleva queda en null y sale como —.
-public readonly record struct RaceReportRow(int Position, string Name, string Profile, string Ship, int Made, int Suffered,
+// Una fila del informe de carrera. Position: null si su nave quedó destruida (la última, sin puesto). Para el jugador, lo que no se lleva queda en null y sale como —.
+public readonly record struct RaceReportRow(int? Position, string Name, string Profile, string Ship, int Made, int Suffered,
 	int? Rams, int? Received, int? Mutual, int DamagePoints, int DamageLevel, int? Boosts, int? LateBrakings, int? WideExits,
 	int? BadStarts);
 
@@ -65,10 +65,10 @@ public static class RaceReport
 	{
 		var text = new StringBuilder();
 		text.AppendLine("[Race] Report: POS PILOT PROFILE SHIP · OVERTAKES MADE/SUFFERED · HITS RAMS/RECEIVED/MUTUAL · DAMAGE · BOOSTS · ERRORS LATE/WIDE/START");
-		foreach (RaceReportRow r in rows.OrderBy(r => r.Position))
+		foreach (RaceReportRow r in rows.OrderBy(r => r.Position ?? int.MaxValue))
 		{
 			text.AppendLine(string.Create(CultureInfo.InvariantCulture,
-				$"[Race]   {r.Position,2} {r.Name,-8} {r.Profile,-12} {r.Ship,-7} OVT {r.Made}/{r.Suffered}  HITS {N(r.Rams)}/{N(r.Received)}/{N(r.Mutual)}  "
+				$"[Race]   {N(r.Position),2} {r.Name,-8} {r.Profile,-12} {r.Ship,-7} OVT {r.Made}/{r.Suffered}  HITS {N(r.Rams)}/{N(r.Received)}/{N(r.Mutual)}  "
 				+ $"DMG {r.DamagePoints}P L{r.DamageLevel}  BST {N(r.Boosts)}  ERR {N(r.LateBrakings)}/{N(r.WideExits)}/{N(r.BadStarts)}"));
 		}
 		return text.ToString().TrimEnd();

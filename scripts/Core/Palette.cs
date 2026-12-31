@@ -215,6 +215,8 @@ public static class Palette
 	public static readonly Color PauseTitleGlow = new Color(Cyan, 0.5f);    // halo de PAUSED
 	public static readonly Color ConfirmTitle = Orange;             // RESTART RACE? / BACK TO MAIN MENU? (alerta)
 	public static readonly Color ConfirmTitleGlow = new Color(Orange, 0.45f); // halo del título de confirmación
+	public static readonly Color DestroyedTitle = Red;              // SHIP DESTROYED
+	public static readonly Color DestroyedTitleGlow = new Color(Red, 0.5f);   // halo de SHIP DESTROYED
 	public static readonly Color PauseHint = BlueGray;              // ESC · CONTINUE / CURRENT RACE PROGRESS WILL BE LOST
 	public static readonly Color MenuSeparator = new Color(Blue, 0.7f);     // separadores (pausa y resultados)
 

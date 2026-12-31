@@ -103,6 +103,11 @@ public partial class Main : Node3D
 	[Export] public int ContactWreckReceiver = ContactDamageSettings.DefaultWreckReceiver;
 	[Export] public int ContactWreckMutual = ContactDamageSettings.DefaultWreckMutual;
 
+	// Tu nave destruida (spec docs/naves-13-destruccion.md, 2 y 8); la caída y su golpe de cámara, en el Player
+	[ExportGroup("Destrucción")]
+	[Export(PropertyHint.Range, "0,10,0.1")] public float DestructionMargin = DestructionSettings.DefaultMargin;             // s en nivel 3 antes de que un golpe fuerte la destruya
+	[Export(PropertyHint.Range, "0,10,0.1")] public float DestructionNoticeDelay = DestructionSettings.DefaultNoticeDelay;   // s desde que se para la chatarra hasta el aviso
+
 	[ExportGroup("Radar")]
 	[Export] public float RadarRange = RadarSettings.DefaultRange;                                 // alcance (m)
 	[Export] public float RadarCloseDistance = RadarSettings.DefaultCloseDistance;                 // nave pegada por debajo (m)
@@ -171,6 +176,8 @@ public partial class Main : Node3D
 
 	// Daños (solo RACE; null en TIME TRIAL)
 	private DamageModel _damage;
+	private DestructionRule _destruction;   // cuándo se destruye tu nave; solo en RACE
+	private DestroyedMenu _destroyedMenu;
 
 	// Sonido de los golpes de choque (spec docs/sonido-8-choques.md, 5 y 8): la puerta sin metralleta de todas las naves,
 	// con el tiempo de física (no avanza en pausa)
@@ -453,7 +460,7 @@ public partial class Main : Node3D
 			AddChild(new HullShapeView { Name = "HullShapeView", Player = _player, Rivals = _rivals });
 			AddChild(new AutopilotToggle { Name = "AutopilotToggle", Player = _player });
 			AddChild(new CrashTrigger { Name = "CrashTrigger", Player = _player });
-			AddChild(new SevereDamageTrigger { Name = "SevereDamageTrigger", Force = ForceSevereDamage, ToggleDestroyed = ToggleDestroyed });
+			AddChild(new SevereDamageTrigger { Name = "SevereDamageTrigger", Force = ForceSevereDamage, ForceDestruction = ForceDestruction });
 			AddChild(new DebugOrbitCamera { Name = "DebugOrbitCamera", Player = _player });
 
 			var testShips = new TestShips { Name = "TestShips" };
@@ -466,6 +473,8 @@ public partial class Main : Node3D
 
 	private void ApplyViewRules()
 	{
+		if (_player.Destroyed)
+			return;   // el HUD se está yendo: al salir de la cabina no aparece nada
 		CockpitViewRules rules = _player.ViewRules;
 		_hud.SetDriveHudVisible(rules.ScreenDriveHud);
 		_hud.SetRadarVisible(rules.ScreenRadar);
@@ -492,7 +501,8 @@ public partial class Main : Node3D
 			var self = new System.Numerics.Vector2(_player.GlobalPosition.X, _player.GlobalPosition.Z);
 			_hud.SetMinimapPose(self, _player.PlanForward);
 			_player.SetCockpitMinimapPose(self, _player.PlanForward);
-			_pause.RaceFinished = _race.State == RaceState.Finished;
+			_pause.RaceFinished = _race.State is RaceState.Finished or RaceState.Destroyed;
+			UpdateDestroyedNotice();
 			UpdateResults((float)delta);
 			// Si una opción de los resultados ha cambiado de escena, esta ya no está en el árbol
 			if (!IsInsideTree())
@@ -508,7 +518,7 @@ public partial class Main : Node3D
 			return;
 		TrackVisualSurface kerbs = _track.VisualSurface;
 		KerbContact me = _kerbContacts[0];
-		if (_player.HasTrackDistance)
+		if (_player.HasTrackDistance && !_player.Destroyed)
 			me.Update(kerbs, _player.TrackDistance, _player.TrackLateral, _player.IsAirborne, dt);
 		else
 			me.Update(kerbs, 0f, 0f, true, dt);
@@ -584,6 +594,9 @@ public partial class Main : Node3D
 	{
 		if (_race == null)
 			return;
+
+		if (_damage != null)
+			_destruction.Step(_damage.Level, _race.State == RaceState.Running, (float)delta);
 
 		// Rivales y choques entre naves (solo RACE), antes de la barrera del jugador: un empujón contra ella también cuenta
 		if (_rivals != null)
@@ -959,7 +972,7 @@ public partial class Main : Node3D
 				_barrierFlash.Impact(touch.Side, touch.AxisDistance, touch.Level);
 				_player.ShakeFromHit(touch.Level, touch.OnHull);
 				// Daños: solo cuentan los impactos en carrera (ni en la previa ni con la carrera terminada)
-				if (_race.State == RaceState.Running)
+				if (_race.State == RaceState.Running && !DestroyedBy(touch.Level))
 					_damage?.AddImpact(touch.Level, touch.IsWreck);
 			}
 			else
@@ -983,7 +996,7 @@ public partial class Main : Node3D
 			bool first = e.A == _player.Id;
 			ContactRole role = first ? e.RoleA : e.RoleB;
 			_player.ShakeFromHit(e.Level, true);
-			if (_race.State == RaceState.Running)
+			if (_race.State == RaceState.Running && !DestroyedBy(e.Level))
 				_damage?.AddPoints(_rivals.ContactPoints(role, e.Level, first ? e.WreckA : e.WreckB));
 		}
 	}
@@ -1069,7 +1082,7 @@ public partial class Main : Node3D
 		string text = tracker.HasLapLimit ? $"LAP {lap}/{tracker.TotalLaps}" : $"LAP {lap}";
 		_hud.SetLapInfo(text, tracker.CurrentLapTime, tracker.BestLapTime);
 		_player.SetCockpitLap(text, lapFraction);
-		_track.SetKitPlayer(lap, tracker.HasLapLimit ? tracker.TotalLaps : 0, PlayerPosition(), tracker.LastLapTime,
+		_track.SetKitPlayer(lap, tracker.HasLapLimit ? tracker.TotalLaps : 0, _player.Destroyed ? 0 : PlayerPosition(), tracker.LastLapTime,
 			tracker.BestLapTime, tracker.State == RaceState.PreStart ? 0 : tracker.CurrentLapTime, TrackLapRecord());
 	}
 
@@ -1202,7 +1215,7 @@ public partial class Main : Node3D
 			}
 			return order.Count + 1;
 		}
-		rows.Add(new RaceReportRow(PositionOf(PlayerStandingsId), PilotCatalog.PlayerName, "—",
+		rows.Add(new RaceReportRow(_player.Destroyed ? null : PositionOf(PlayerStandingsId), PilotCatalog.PlayerName, "—",
 			_standingsShipNames.GetValueOrDefault(PlayerStandingsId, ""), _overtakes.Made(PlayerStandingsId),
 			_overtakes.Suffered(PlayerStandingsId), null, null, null, _damage?.Points ?? 0, _damage?.Level ?? 0, null, null, null, null));
 		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
@@ -1457,7 +1470,53 @@ public partial class Main : Node3D
 		_damage.LevelChanged += OnDamageLevelChanged;
 		_hud.ShowDamageIndicator();
 		_player.CockpitDamageEnabled = true;
-		_player.ShipView.EnableDestroyedHull();
+
+		// La nave destruida (spec docs/naves-13-destruccion.md): todo listo desde aquí, para que el golpe no dé un tirón
+		DestructionSettings destruction = DestructionSettings.Default;
+		destruction.Margin = DestructionMargin;
+		_destruction = new DestructionRule(destruction);
+		_player.PrepareDestruction(_track);
+		_destroyedMenu = new DestroyedMenu(ResultsOptions) { Name = "DestroyedMenu", Delay = DestructionNoticeDelay };
+		_destroyedMenu.Chosen += ExecuteResultsOption;
+		AddChild(_destroyedMenu);
+		JitWarmup.Prepare(typeof(DestroyedNotice));
+		JitWarmup.Prepare(typeof(Main), nameof(DestroyPlayer), nameof(UpdateDestroyedNotice));
+		JitWarmup.Prepare(typeof(RaceSession), nameof(RaceSession.Destroy));
+		JitWarmup.Prepare(typeof(RaceTracker), nameof(RaceTracker.Destroy));
+		JitWarmup.Prepare(typeof(DamageModel), nameof(DamageModel.Stop));
+		JitWarmup.Prepare(typeof(Hud), nameof(Hud.FadeOut));
+		JitWarmup.Prepare(typeof(ShipContactSolver), nameof(ShipContactSolver.ClearWreck));
+	}
+
+	private const float DestroyedHudFade = 0.3f;   // s
+
+	// Un golpe tuyo que cuenta, en carrera: true si con él la nave queda destruida, y entonces no suma puntos
+	private bool DestroyedBy(ImpactLevel level)
+	{
+		if (_destruction == null || !_destruction.Hit(level, true, _race.State == RaceState.Running))
+			return false;
+		DestroyPlayer(false);
+		return true;
+	}
+
+	// Tu carrera acaba aquí: sin puesto, resultados ni récords, y los rivales siguen y te atraviesan (Player.CanCollide)
+	private void DestroyPlayer(bool simulated)
+	{
+		_hud.FadeOut(DestroyedHudFade);
+		_player.Destroy(simulated);
+		_rivals?.Contacts.ClearWreck(_player.Id);
+		_damage.Stop();
+		_race.Destroy();
+	}
+
+	// SHIP DESTROYED, cuando la chatarra lleva un momento parada
+	private void UpdateDestroyedNotice()
+	{
+		if (_destroyedMenu == null || !_player.Destroyed)
+			return;
+		_destroyedMenu.StoppedTime = _player.DestroyedStoppedTime;
+		_player.DestroyedNoticeShown = _destroyedMenu.Shown;
+		_pause.Blocked = _destroyedMenu.Shown;
 	}
 
 	// Depuración (F2): los puntos que faltan para el nivel 3, por el camino de un golpe de verdad
@@ -1469,12 +1528,17 @@ public partial class Main : Node3D
 		return true;
 	}
 
-	// Depuración (Mayúsculas + F2): el casco de tu nave, sano o roto. Solo se ve: la nave se sigue conduciendo
-	private bool ToggleDestroyed()
+	// Depuración (Mayúsculas + F2): destruye tu nave, esté o no en nivel 3, con un golpe contra el muro más cercano
+	private bool ForceDestruction()
 	{
-		if (_damage == null)
+		if (_destruction == null || _destruction.Destroyed)
 			return false;
-		_player.ShipView.SetDestroyed(!_player.ShipView.Destroyed);
+		bool racing = _race.State == RaceState.Running;
+		if (racing)
+			ForceSevereDamage();   // la chatarra arde
+		if (!_destruction.Force(racing))
+			return false;
+		DestroyPlayer(true);
 		return true;
 	}
 

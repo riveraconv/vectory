@@ -3,7 +3,7 @@ using Godot;
 
 namespace Vectory.UI;
 
-// F2: tu nave, en nivel 3 de daños, para probarlo sin tener que chocar. Mayúsculas + F2: cambia entre su casco sano y el roto.
+// F2: tu nave, en nivel 3 de daños, para probarlo sin tener que chocar. Mayúsculas + F2: la destruye, esté o no en nivel 3.
 // Main solo lo crea en compilaciones de depuración. Con la pausa no actúa.
 public partial class SevereDamageTrigger : Node
 {
@@ -11,8 +11,8 @@ public partial class SevereDamageTrigger : Node
 
 	// Lo hace Main: false si no se puede (sin daños, carrera sin empezar o terminada, o ya en nivel 3)
 	public Func<bool> Force { get; set; }
-	// Lo hace Main: false si no se puede (solo en RACE)
-	public Func<bool> ToggleDestroyed { get; set; }
+	// Lo hace Main: false si no se puede (solo en RACE, con la carrera en marcha)
+	public Func<bool> ForceDestruction { get; set; }
 
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
@@ -20,8 +20,8 @@ public partial class SevereDamageTrigger : Node
 			return;
 		if (@event is InputEventWithModifiers { ShiftPressed: true })
 		{
-			if (ToggleDestroyed != null && !ToggleDestroyed())
-				GD.Print("[Race] No destroyed hull: only in RACE");
+			if (ForceDestruction != null && !ForceDestruction())
+				GD.Print("[Race] The ship cannot be destroyed: the race is not running or it is already destroyed");
 		}
 		else if (Force != null && !Force())
 			GD.Print("[Race] No severe damage: the race is not running or the ship is already at level 3");

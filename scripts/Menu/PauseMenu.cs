@@ -66,6 +66,9 @@ public partial class PauseMenu : CanvasLayer
 		set => _logic.RaceFinished = value;
 	}
 
+	// Con el aviso de nave destruida puesto, ESC no hace nada
+	public bool Blocked { get; set; }
+
 	public bool IsOpen => _logic.State != PauseState.Closed;
 
 	private PauseLogic _logic = new();
@@ -105,6 +108,9 @@ public partial class PauseMenu : CanvasLayer
 	{
 		// Con SETTINGS abierta, el teclado es suyo (también ESC, que vuelve aquí)
 		if (_logic.State == PauseState.Settings)
+			return;
+
+		if (Blocked && _logic.State == PauseState.Closed)
 			return;
 
 		if (Input.IsActionJustPressed(SnPause))

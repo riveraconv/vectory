@@ -11,7 +11,9 @@ namespace Vectory.Circuit
         /// <summary>Desde la salida hasta completar la última vuelta.</summary>
         Running,
         /// <summary>Última vuelta completada: cronómetro parado.</summary>
-        Finished
+        Finished,
+        /// <summary>La nave ha quedado destruida: cronómetro y vueltas parados, sin posición ni resultado.</summary>
+        Destroyed
     }
 
     /// <summary>
@@ -96,8 +98,10 @@ namespace Vectory.Circuit
 
         public bool IsRunning { get; private set; }
         public bool IsFinished { get; private set; }
+        public bool IsDestroyed { get; private set; }
 
-        public RaceState State => IsFinished ? RaceState.Finished : IsRunning ? RaceState.Running : RaceState.PreStart;
+        public RaceState State => IsDestroyed ? RaceState.Destroyed
+            : IsFinished ? RaceState.Finished : IsRunning ? RaceState.Running : RaceState.PreStart;
 
         /// <summary>Posición final (null hasta terminar).</summary>
         public int? FinalPosition { get; private set; }
@@ -162,7 +166,22 @@ namespace Vectory.Circuit
             FinalPosition = null;
             Result = null;
             IsFinished = false;
+            IsDestroyed = false;
             IsRunning = true;
+        }
+
+        /// <summary>
+        /// La nave ha quedado destruida: se acaba su carrera en este momento, como una abandonada.
+        /// False si no estaba en marcha (no cambia nada).
+        /// </summary>
+        public bool Destroy()
+        {
+            if (!IsRunning)
+                return false;
+
+            IsRunning = false;
+            IsDestroyed = true;
+            return true;
         }
 
         /// <summary>Avanza el cronómetro. Pasar el delta de tiempo de cada frame, en segundos.</summary>

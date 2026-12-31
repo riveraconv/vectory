@@ -28,7 +28,11 @@ public interface IContactShip
 // un siniestro en esa nave.
 public readonly record struct ShipContactEvent(int A, int B, ImpactLevel Level, bool IsNewImpact, ContactRole RoleA, ContactRole RoleB,
 	float ClosingSpeed, GrazeKind Graze = GrazeKind.None, float GrazeLossA = 0f, float GrazeLossB = 0f,
-	Vector2 Point = default, Vector2 Normal = default, GrazeKind Facing = GrazeKind.None, bool WreckA = false, bool WreckB = false);
+	Vector2 Point = default, Vector2 Normal = default, GrazeKind Facing = GrazeKind.None, bool WreckA = false, bool WreckB = false)
+{
+	// Sin el siniestro de la nave id
+	public ShipContactEvent Without(int id) => this with { WreckA = WreckA && A != id, WreckB = WreckB && B != id };
+}
 
 // Paso de contactos entre naves (spec docs/rivales-3-contacto.md, 3.2): después de mover todas (barrera incluida), recorre
 // las parejas por orden de id, descarta las lejanas, detecta, separa, aplica el golpe y vuelve a pasar la barrera de las
@@ -67,6 +71,13 @@ public sealed class ShipContactSolver
 
 	// Contactos del último paso
 	public IReadOnlyList<ShipContactEvent> Events => _events;
+
+	// La nave id ha quedado destruida en este paso: su golpe ya no empieza un siniestro (se ve y se oye como uno fuerte)
+	public void ClearWreck(int id)
+	{
+		for (int i = 0; i < _events.Count; i++)
+			_events[i] = _events[i].Without(id);
+	}
 
 	// Si la nave tocó a otra en el último paso, o sigue en la tolerancia del contacto (para el atasco)
 	public bool Touched(int id) => _touching.Contains(id);

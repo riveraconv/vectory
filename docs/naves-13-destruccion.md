@@ -1,6 +1,6 @@
 # VECTORY — Spec: Naves 13 · Destrucción de la nave y daño 3
 
-Versión 1.1 · 2026-12-30 · Estado: **etapas 1 (0.53.0) y 2 (0.53.1) hechas**; el usuario cambió las llamas (3.1) y el humo de tu nave (3.2), en el historial
+Versión 1.1 · 2026-12-30 · Estado: **etapas 1 (0.53.0), 2 (0.53.1) y 3 (0.53.2) hechas**; el usuario cambió las llamas (3.1) y el humo de tu nave (3.2), en el historial
 
 Dos cosas que comparten efectos:
 

@@ -124,6 +124,10 @@ public sealed class RaceSession
 		StartSequence?.Update(delta);
 		ReadySequence?.Update(delta);
 
+		// La chatarra no cruza nada: ni líneas, ni luces de la meta o de los pórticos
+		if (_tracker.State == RaceState.Destroyed)
+			return;
+
 		_detector.Update(_track.NearestIndex(position));
 
 		for (int i = 0; i < _track.CheckpointIndices.Count; i++)
@@ -152,6 +156,15 @@ public sealed class RaceSession
 			return;
 
 		_tracker.Advance(_detector, _track.CheckpointIndices, Track.FinishIndex, delta);
+	}
+
+	// Tu nave ha quedado destruida (spec docs/naves-13-destruccion.md, 8.1): tu carrera acaba aquí y la de los rivales sigue
+	public bool Destroy()
+	{
+		if (_tracker == null || !_tracker.Destroy())
+			return false;
+		GD.Print($"[Race] Ship destroyed on lap {_tracker.CurrentLap}");
+		return true;
 	}
 
 	private void OnStart()

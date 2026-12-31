@@ -2185,6 +2185,25 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Trampas**: los `.glb.import` van sin LOD automáticos, como los sanos. En una sonda, una tecla enviada desde un temporizador con `FlushBufferedEvents` no la ve quien usa `IsActionJustPressed` (la pausa): hay que dejar que llegue sola.
 - **Sin probar por el agente**: lluvia, atardecer y túnel, y el casco sano al píxel contra el commit anterior.
 
+## Destrucción de la nave: etapa 3, la destrucción (0.53.2)
+
+(misma spec y rama): hecha y validada por el usuario jugando. Con al menos 1 s en nivel 3, cualquier golpe fuerte destruye tu nave: muro, embestir, recibir, mutuo o siniestro. Cae dando tumbos, la cámara la sigue desde fuera y sale el aviso SHIP DESTROYED. Faltan los efectos y sonidos de la caída y el cierre.
+
+- **Decisión del usuario**: un fuerte que te da un rival en nivel 3 también destruye, como en la spec. Los puntos no cambian (un fuerte recibido sigue sumando 1).
+- **Se concreta**:
+  - RESTART pone a cero el reloj del nivel 3; F2 lo arranca; F10 lo conserva, y destruida no cambia la nave (el panel de ajuste sí cambia de nombre: solo depuración).
+  - Radar, minimapa y clasificación se van con el HUD. Las pantallas del circuito dejan de enseñar tu puesto. En el informe de consola sales la última, con «—».
+  - Los pianos cuentan como suelo. La cámara, al girar parada, da la vuelta si topa con el muro.
+  - Mientras cae y al pararse, arde con el fuego y el humo del nivel 3; el golpe suena y se ve como un fuerte normal.
+  - Aviso en la capa 9, bajo la pausa. Una nave sin casco roto cae con el sano apagado y avisa en consola.
+- **Tecla**: Mayúsculas + F2 destruye tu nave (la sube antes a nivel 3). Sustituye al cambio sano / roto de la etapa 2.
+- **Medido**: de lado, 3,8–4,2 s y 101–115 m; de frente, 2,1–2,2 s y 14 m; golpe de otra nave a 306 km/h, 6 s y 241 m; siniestro, VECTOR 4,4 s y HAMMER 8 s (se queda un rato de canto). Probado también en el túnel (`circuit_tunnel_test`) y en `test_hills`, porque `circuit_01` es llano y sin túnel.
+- **Sin destruirse, nada cambia**: en TIME TRIAL, VECTOR y HAMMER, 3000 frames con tres golpes fuertes, nave y cámara idénticas al bit que en el commit anterior.
+- **Frame del golpe**, 5 tomas: al destruirse, el peor de 20,8 a 31,3 ms (mediana 29,6); con un fuerte normal, de 18,6 a 36,2 (mediana 25). **El tirón del primer fuerte ya existía** (24,4–31,5 en el commit anterior): por mirar en la etapa 4.
+- **Trampa**: la primera vez que se ejecuta un método de C# hay que compilarlo, y eso costaba unos 4 ms más en el golpe. `JitWarmup` lo hace al cargar la carrera. En una versión exportada no está probado.
+- **Se deja así**: los rivales atraviesan la chatarra y pueden tapar la cámara un instante.
+- **Sin probar por el agente**: el sonido, de oído.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

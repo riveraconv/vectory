@@ -36,6 +36,8 @@ public partial class ChaseCamera : Camera3D
 	private CrashCamera _crash = new();
 	private TrackFrame _track;
 	private float _barrierOffset;
+	private Vector3 _basePosition, _baseLook;   // donde la pone la nave, sin topes, golpes ni sacudidas
+	private readonly DestroyedCamera _destroyed = new();
 
 	// Efectos de cámara (spec docs/camara.md): vibración (m, en el plano de la vista), empuje hacia
 	// atrás (m) y FOV extra (grados) del boost. Se aplican la próxima vez que se coloque.
@@ -81,6 +83,29 @@ public partial class ChaseCamera : Camera3D
 		Fov = _fov + _fovExtra + _life.Fov;
 	}
 
+	// La nave está destruida (spec docs/naves-13-destruccion.md, 6): desde donde está pasa a tres cuartos y ya no vuelve. forward:
+	// hacia dónde iba; cut: se viene de la cabina
+	public void StartDestroyed(in DestroyedCameraInput input, Vector3 forward, bool cut)
+	{
+		_crash.HoldLimits(cut);
+		_destroyed.Start(input, ToNumerics(_basePosition), ToNumerics(_baseLook), ToNumerics(_up), Fov, ToNumerics(forward));
+	}
+
+	// Un paso de esa cámara, con los mismos topes, golpes y sacudidas
+	public void UpdateDestroyed(in DestroyedCameraInput input, float dt)
+	{
+		_destroyed.Update(input, dt);
+		System.Numerics.Vector3 moved = _crash.Limit(_track, _barrierOffset, _destroyed.Position, dt);
+		GlobalPosition = ToGodot(_destroyed.Position + moved);
+		LookAt(ToGodot(_destroyed.Look), ToGodot(_destroyed.Up));
+		RotateObjectLocal(Vector3.Right, -_destroyed.Dip);
+		Shake();
+		Fov = _destroyed.Fov;
+	}
+
+	// Distancia de la nave a la cámara a velocidad máxima
+	public static float FullDistance(in ChaseCameraSettings s) => new Vector2(s.Height, s.Distance + s.ExtraDistance).Length();
+
 	// Sigue al objetivo con suavizado. speedFactor va de 0 a 1.
 	public void UpdateFollow(float dt, Vector3 targetPosition, float yaw, float speedFactor, in ChaseCameraSettings s, Vector3 up)
 	{
@@ -98,6 +123,7 @@ public partial class ChaseCamera : Camera3D
 	}
 
 	private static System.Numerics.Vector3 ToNumerics(Vector3 v) => new(v.X, v.Y, v.Z);
+	private static Vector3 ToGodot(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
 
 	private void Place(Vector3 targetPosition, float speedFactor, in ChaseCameraSettings s, float dt)
 	{
@@ -114,10 +140,16 @@ public partial class ChaseCamera : Camera3D
 		System.Numerics.Vector3 trim = _life.Trim(_track, _barrierOffset, ToNumerics(position), ToNumerics(camBasis.X), ToNumerics(camBasis.Y),
 			ToNumerics(camBasis.Z));
 		position += new Vector3(trim.X, trim.Y, trim.Z);
+		_basePosition = position;
+		_baseLook = targetPosition + camBasis * look;
 		System.Numerics.Vector3 moved = _crash.Limit(_track, _barrierOffset, ToNumerics(position), dt);
 		GlobalPosition = position + new Vector3(moved.X, moved.Y, moved.Z);
-		LookAt(targetPosition + camBasis * look, camBasis * Vector3.Up);
+		LookAt(_baseLook, camBasis * Vector3.Up);
+		Shake();
+	}
 
+	private void Shake()
+	{
 		Vector2 planeOffset = _shakeOffset + _vibration;
 		float roll = _shakeRoll + _crash.ShiftRoll;
 		if (planeOffset != Vector2.Zero || roll != 0f)

@@ -78,6 +78,12 @@ public sealed class EngineSynth
 	// rugido. A 0 no cambia nada (igual al bit)
 	public float IdleAmount;
 
+	// Motor apagado para siempre (nave destruida; spec docs/naves-13-destruccion.md, 5.1): todo lo que es motor se va en
+	// EngineOffTime; lo de fuera (golpes, roces, muros, fuego y túnel) sigue
+	public bool EngineOff;
+	public const double EngineOffTime = 0.25;   // s
+	private double _engineLevel = 1;
+
 	// Receta (capas y núcleo) y soltar gas y frenar (los del Inspector; el Player pasa siempre los mismos objetos)
 	public EngineRecipe Recipe = new();
 	public GasBrakeSettings GasBrake = new();
@@ -458,8 +464,12 @@ public sealed class EngineSynth
 		if (bw >= 0.001)
 			_bwBP.Set(BiquadType.BandPass, gb.BlowBandBase + gb.BlowBandRange * bw, 1.4, 0, sr);
 
+		double engineStep = EngineOff ? 1 / (EngineOffTime * sr) : 0;
 		for (int i = 0; i < n; i++)
 		{
+			if (engineStep > 0)
+				_engineLevel = Math.Max(0, _engineLevel - engineStep);
+			double engine = _engineLevel * _engineLevel;   // encendido, 1: no cambia ni un bit
 			double w = _rng.NextSigned();
 			_br = (_br + 0.02 * w) / 1.02;
 			double bn = _br * 3.5;
@@ -477,6 +487,13 @@ public sealed class EngineSynth
 
 			double pujj = _pujj.Sample(), valves = _valves.Sample(), kick = _kick.Sample(i), ag = _antiGrav.Sample(i);
 			double sig = _signature.Sample(i), tail = _tail.Sample(), land = outside ? _landing.Sample() : 0;
+			m *= engine;
+			pujj *= engine;
+			valves *= engine;
+			kick *= engine;
+			ag *= engine;
+			sig *= engine;
+			tail *= engine;
 			if (mouth)
 				land += _mouth.Sample();
 			if (hits)
@@ -491,7 +508,7 @@ public sealed class EngineSynth
 					m += land;
 			}
 			if (bw >= 0.001)
-				ext = _bwBP.Process(w) * bw * bwG;
+				ext = _bwBP.Process(w) * bw * bwG * engine;
 			if (wallIn != null)
 				ext += wallIn[offset + i];   // soplido de muros (sonido-10, 5): con lo de fuera, por la cabina
 			if (!filtered)
@@ -502,7 +519,7 @@ public sealed class EngineSynth
 			if (abrG > 0.0005)
 			{
 				double x = _abrBP.Process(w) * 0.8 + _abrLP.Process(bn) * 0.6;
-				double air = Math.Tanh(x * 1.5) * abrG * (0.8 + 6 * _fl);
+				double air = Math.Tanh(x * 1.5) * abrG * (0.8 + 6 * _fl) * engine;
 				if (filtered)
 					ext += air;
 				else
@@ -517,7 +534,7 @@ public sealed class EngineSynth
 				if (_mgPh >= 1)
 					_mgPh -= 1;
 				double x = Math.Sin(SynthMath.Tau * _mgPh) + 0.5 * Math.Sin(2 * SynthMath.Tau * _mgPh);
-				double magnetic = Math.Tanh(x * 3) * (1 - 0.5 * (0.5 + 0.5 * Math.Sin(SynthMath.Tau * mgT))) * mgG;
+				double magnetic = Math.Tanh(x * 3) * (1 - 0.5 * (0.5 + 0.5 * Math.Sin(SynthMath.Tau * mgT))) * mgG * engine;
 				if (filtered)
 					ext += magnetic;
 				else

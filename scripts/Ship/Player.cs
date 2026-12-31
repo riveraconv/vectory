@@ -3,6 +3,7 @@ using Vectory.Audio;
 using Vectory.Autopilot;
 using Vectory.Circuit;
 using Vectory.Contact;
+using Vectory.Core;
 using Vectory.Effects;
 using Vectory.Game;
 using Vectory.Settings;
@@ -34,6 +35,8 @@ namespace Vectory.Ship;
 // A,D / Flechas izq.-der.: girar
 // Espacio (acción "drift") + girar: derrapar    Shift (acción "boost"): gastar una carga de boost
 // C: alternar cabina / tercera persona
+//
+// Destruida (spec docs/naves-13-destruccion.md), deja de conducirse: la mueve DestroyedBody y se ve desde fuera (Destroy).
 public partial class Player : CharacterBody3D, IContactShip
 {
 	// Nombres de acciones y de parámetros de shader creados una vez: con un texto, cada llamada crea un StringName
@@ -181,6 +184,11 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,2,0.01")] public float CrashLight = 1f;        // luz de los golpes medios y fuertes, de todas las naves (0 = ninguna)
 	[Export] public bool CockpitSpinOutside = false;   // en cabina, el trompo se ve desde fuera, y 0,5 s más
 	[Export(PropertyHint.Range, "100,500,5")] public float WreckSpeed = CrashSettings.DefaultWreckSpeed;   // km/h de choque desde los que un fuerte acaba en siniestro, en todas las naves
+
+	// Tu nave destruida (spec docs/naves-13-destruccion.md); la espera del aviso y el margen del nivel 3 están en Main
+	[ExportGroup("Destrucción")]
+	[Export(PropertyHint.Range, "0,2,0.01")] public float DestructionTumble = DestructionSettings.DefaultTumble;         // vueltas y salto de la caída
+	[Export(PropertyHint.Range, "0,2,0.01")] public float DestructionCameraKick = DestructionSettings.DefaultCameraKick; // golpe de cámara de cada caída (el del choque, CrashCameraKick)
 
 	// Rebufo de todas las naves (spec docs/rivales-4-personalidades.md, 4.1): los rivales usan estos mismos valores
 	[ExportGroup("Rebufo")]
@@ -1176,7 +1184,10 @@ public partial class Player : CharacterBody3D, IContactShip
 	private readonly ChaseCameraLife _chaseLife = new();
 	private readonly CockpitRide _cockpitRide = new();
 	private readonly CrashCamera _crashCamera = new();
-	private bool _forcedOutside;   // CrashCamera.Outside: la vista exterior, sea cual sea la elegida
+	private bool _forcedOutside;   // CrashCamera.Outside, o destruida: la vista exterior, sea cual sea la elegida
+	private DestroyedBody _destroyedBody;   // null sin preparar (TIME TRIAL)
+	private float _destroyedBarrier;        // m del eje a la barrera
+	private CameraKick _destroyedKick;      // el del choque que la destruyó, hasta el paso siguiente
 	private RaceSession _race;
 
 	private bool _chaseView = true;
@@ -1263,7 +1274,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	public bool JustLanded => Vertical.Landed;
 	public float LandingSpeed => Vertical.LandingSpeed;
 	// m/s, positiva hacia arriba (con la planta, la velocidad en el mundo)
-	public float VerticalSpeed => Vertical.VerticalSpeed;
+	public float VerticalSpeed => Destroyed ? _destroyedBody.Velocity.Y : Vertical.VerticalSpeed;
 	// Umbrales del aterrizaje (spec docs/pista-3d.md, 3.4), también para los efectos de los rivales
 	public LandingSettings LandingThresholds => BuildLandingSettings();
 
@@ -1488,6 +1499,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	// regla de siempre. La caja física y la posición no cambian.
 	public void ApplyTuningLab(ShipTuning technical, ShipVisualProfile visual)
 	{
+		if (Destroyed)
+			return;   // ya es chatarra
 		_labTuning = technical;
 		_labVisual = visual;
 		if (AutopilotActive)
@@ -1496,6 +1509,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		if (visual == _ship.Visual)
 			return;
 		_ship.SetVisual(visual);
+		RebuildDestroyedBody();
 		_physics.ClearCrash();
 		_crashCamera.ResetKick();
 		_idle.SetProfile(visual.Idle);
@@ -1633,6 +1647,8 @@ public partial class Player : CharacterBody3D, IContactShip
 
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
+		if (Destroyed)
+			return;
 		if (@event.IsActionPressed(SnCamera))
 		{
 			_chaseView = !_chaseView;
@@ -1688,9 +1704,178 @@ public partial class Player : CharacterBody3D, IContactShip
 		return true;
 	}
 
+	// ---------------------------------------------------------------
+	// Destruida (spec docs/naves-13-destruccion.md, 5, 6 y 8)
+	// ---------------------------------------------------------------
+
+	private DestroyedTrack _destroyedTrack;
+
+	public bool Destroyed => _destroyedBody?.Active ?? false;
+
+	// s que lleva parada la chatarra; 0 si se mueve o si la nave está entera
+	public float DestroyedStoppedTime => _destroyedBody?.StoppedTime ?? 0f;
+
+	// Al montar la carrera (solo RACE), con el casco roto ya cargado: en el golpe no se crea nada
+	public void PrepareDestruction(Track track)
+	{
+		_ship.EnableDestroyedHull();
+		_destroyedTrack = new DestroyedTrack(track.Frame, track.BarrierOffset, track.VisualSurface);
+		_destroyedBarrier = track.BarrierOffset;
+		RebuildDestroyedBody();
+		// Lo que se llama por primera vez en el golpe, ya compilado
+		foreach (System.Type type in new[] { typeof(DestroyedBody), typeof(DestroyedTrack), typeof(DestroyedCamera), typeof(CrashSpin),
+			typeof(CameraKick), typeof(DestroyedHull) })
+			JitWarmup.Prepare(type);
+		JitWarmup.Prepare(typeof(Player), nameof(Destroy), nameof(SimulatedHit), nameof(StepDestroyed), nameof(PoseDestroyed),
+			nameof(DestroyedCameraView));
+		JitWarmup.Prepare(typeof(ChaseCamera), nameof(ChaseCamera.StartDestroyed), nameof(ChaseCamera.UpdateDestroyed));
+		JitWarmup.Prepare(typeof(Spaceship), nameof(Spaceship.SetDestroyed));
+		JitWarmup.Prepare(typeof(ShipPhysics), nameof(ShipPhysics.Destroy), nameof(ShipPhysics.FollowDestroyed));
+	}
+
+	private void RebuildDestroyedBody()
+	{
+		if (_destroyedTrack != null)
+			_destroyedBody = new DestroyedBody(_destroyedTrack, _ship.DestroyedExtremes);
+	}
+
+	// La nave queda destruida por el golpe fuerte de este paso, desde donde está dibujada y con la velocidad que le ha dejado.
+	// simulated (depuración): por uno contra el muro más cercano, según su velocidad. Una sola vez
+	public void Destroy(bool simulated)
+	{
+		if (_destroyedBody == null || Destroyed)
+			return;
+		Transform3D drawn = _ship.DrawnTransform.Orthonormalized();
+		bool cockpit = View == CameraView.Cockpit;
+		CrashSettings crash = _physics.Crash;
+		// Con CRASH o HULL apagados (F9) el golpe no dice dónde ha sido: el mismo simulado, sin tocar la velocidad
+		CrashImpulse hit = !simulated && _physics.LastStrongHit is CrashImpulse real ? real : SimulatedHit(simulated);
+		bool wreck = CrashSpin.IsWreck(hit, crash);
+		_destroyedKick = _physics.TakeCameraKick();
+		if (simulated)
+			_destroyedKick = _destroyedKick.With(CameraKick.From(hit, Dynamics.Right, Dynamics.Forward, wreck));
+
+		NVec2 plan = Dynamics.Velocity;
+		float vertical = Vertical.Airborne ? Vertical.VerticalSpeed
+			: ShipVertical.SurfaceVerticalSpeed(_physics.Surface.Frame.Normal, plan);
+		Quaternion q = drawn.Basis.GetRotationQuaternion();
+		DestructionSettings settings = DestructionSettings.Default;
+		settings.Tumble = DestructionTumble;
+		_destroyedBody.Start(new DestroyedStart(ToNumerics(drawn.Origin), new System.Numerics.Quaternion(q.X, q.Y, q.Z, q.W),
+			new System.Numerics.Vector3(plan.X, vertical, plan.Y), CrashSpin.Turn(hit, crash, wreck), hit.Force.X, hit.Closing, hit.Front,
+			wreck), settings);
+
+		// Todo lo que hacía la nave se apaga; el motor, con un fundido
+		_physics.Destroy();
+		_shownIdle = default;
+		_ship.SetIdle(_shownIdle);
+		_ship.SetDestroyed(true);
+		_gasBrake.Reset();
+		_gasKick.Reset();
+		_afterfire.Reset();
+		_afterfireView?.Show(_afterfire, false, AfterfireFloor(), _ship.IdleTransform);
+		_engineSound?.SetSource(0f, MaxSpeed * KmhPerMs, false, false, false, false);
+		_engineSound?.SetIdle(default);
+		_engineSound?.StopEngine();
+		PoseDestroyed();
+
+		// La cámara: fuera ya, desde donde estaba la de persecución
+		_forcedOutside = true;
+		_chaseCam.StartDestroyed(DestroyedCameraView(), new Vector3(Dynamics.Forward.X, 0f, Dynamics.Forward.Y), cockpit);
+		_chaseCam.SetEffects(Vector2.Zero, 0f, 0f);   // sin la vibración ni el empuje del boost, que se quedarían fijos
+		if (!cockpit)
+			return;
+		_chaseCam.UpdateDestroyed(DestroyedCameraView(), 0f);
+		ApplyView(_chaseCam.Current || _cockpit.Camera.Current);
+		ViewChanged?.Invoke(View);
+	}
+
+	// Contra el muro más cercano, con la esquina del morro de ese lado y como si fuera hacia él a 27 grados. moving: además, la
+	// velocidad que quedaría
+	private CrashImpulse SimulatedHit(bool moving)
+	{
+		_physics.WallDistance(CollisionHalfWidth, out int side);
+		float speed = Dynamics.RealSpeed, closing = Mathf.Max(SimulatedMinClosing, speed * SimulatedClosing);
+		float push = closing * (1f + 0.5f * WallBounce);
+		if (moving)
+		{
+			System.Numerics.Vector3 right = _physics.Surface.Frame.PlanRight;
+			Dynamics.SetVelocity(Dynamics.Velocity * (1f - _physics.Crash.StrongLoss) - new NVec2(right.X, right.Z) * (side * closing * SimulatedReturn));
+		}
+		// Los ejes de la nave, no los de la pista: si va al revés, el muro queda al otro lado
+		System.Numerics.Vector3 planRight = _physics.Surface.Frame.PlanRight;
+		float toWall = NVec2.Dot(Dynamics.Right, new NVec2(planRight.X, planRight.Z)) >= 0f ? side : -side;
+		return new CrashImpulse(new NVec2(toWall * CollisionHalfWidth * 0.6f, ExteriorVisual.CollisionFront * 0.7f),
+			new NVec2(-toWall * push, -push * 0.2f), closing, ImpactLevel.Strong, 0f);
+	}
+
+	private const float SimulatedClosing = 0.45f;            // parte de la velocidad que va contra el muro…
+	private const float SimulatedMinClosing = 100f / 3.6f;   // …y la mínima, la de un fuerte
+	private const float SimulatedReturn = 0.15f;             // lo que rebota
+
+	// La chatarra donde está dibujada. Este nodo va con ella pero no da vueltas: de él cuelgan las luces de los cascos rivales
+	private void PoseDestroyed()
+	{
+		System.Numerics.Vector3 p = _destroyedBody.Position;
+		System.Numerics.Quaternion q = _destroyedBody.Rotation;
+		var position = new Vector3(p.X, p.Y, p.Z);
+		GlobalPosition = position;
+		_ship.GlobalTransform = new Transform3D(new Basis(new Quaternion(q.X, q.Y, q.Z, q.W)), position);
+	}
+
+	private DestroyedCameraInput DestroyedCameraView()
+	{
+		ChaseCameraSettings camera = CameraSettings();
+		return new DestroyedCameraInput
+		{
+			Target = _destroyedBody.Position,
+			Velocity = _destroyedBody.Velocity,
+			Track = _physics.Surface.Frame,
+			Lateral = _destroyedBody.Ground.Lateral,
+			BarrierOffset = _destroyedBarrier,
+			Stopped = _destroyedBody.Stopped,
+			Notice = DestroyedNoticeShown,
+			Distance = ChaseCamera.FullDistance(camera),
+			BaseFov = camera.BaseFov
+		};
+	}
+
+	// El aviso está puesto: la cámara baja la vista (lo pone Main)
+	public bool DestroyedNoticeShown { get; set; }
+
+	// Un paso de la nave destruida: ni teclas, ni motor, ni barreras; la caída, la cámara y la visión túnel, que se va
+	private void StepDestroyed(float dt)
+	{
+		_destroyedBody.Step(dt);
+		_physics.FollowDestroyed(_destroyedBody.Position, _destroyedBody.Velocity);
+		UpdateAttitude(dt);
+		PoseDestroyed();
+
+		_boostCamera.Update(false, BuildCameraEffects(), dt);
+		TunnelVisionSettings tunnel = BuildTunnelSettings();
+		_tunnel.Update(0f, MaxSpeed, _boostCamera.Amount, tunnel, dt);
+		_tunnelView.SetSettings(tunnel);
+		PushTunnel();
+
+		CameraKick hit = _destroyedKick, fall = _destroyedBody.TakeKick();
+		_destroyedKick = default;
+		_crashCamera.Update(new CrashCameraInput
+		{
+			Kick = new CameraKick(hit.Velocity * CrashCameraKick + fall.Velocity * DestructionCameraKick,
+				hit.Roll * CrashCameraKick + fall.Roll * DestructionCameraKick),
+			Velocity = Dynamics.Velocity,
+			CockpitShake = ActiveSettings.CockpitShake
+		}, dt);
+		UpdateShake(dt);
+		_chaseCam.UpdateDestroyed(DestroyedCameraView(), dt);
+		_race?.Update(GlobalPosition, dt);
+	}
+
 	// HUD de cabina y parpadeo de las aristas dañadas (con la pausa no avanzan: quedan congelados)
 	public override void _Process(double delta)
 	{
+		if (Destroyed)
+			return;
 		float dt = (float)delta;
 		UpdateIdle(dt);
 		_cockpit.UpdateHud(BuildCockpitHudInput(), new CockpitLightSettings
@@ -1737,6 +1922,11 @@ public partial class Player : CharacterBody3D, IContactShip
 	{
 		float dt = (float)delta;
 		PreviousPosition = ToNumerics(GlobalPosition);
+		if (Destroyed)
+		{
+			StepDestroyed(dt);
+			return;
+		}
 
 		// Con los golpes del paso anterior ya aplicados se sabe si está en trompo: lo miran el piloto y, sin gas, las toberas,
 		// el sonido y el casco
@@ -2467,7 +2657,7 @@ public partial class Player : CharacterBody3D, IContactShip
 
 	// Lo de este frame de la escucha (TunnelHearing): u de dentro y, al cruzar una boca, su golpe de aire con la velocidad de ahora
 	// Soplido de muros (sonido-10, 3): metros hasta la barrera más cercana y su lado, de este paso (lo calcula Main)
-	public void WallSound(float gap, int side) => _engineSound?.SetWall(gap, side);
+	public void WallSound(float gap, int side) => _engineSound?.SetWall(Destroyed ? WallGap.Far : gap, side);   // la chatarra no sopla
 
 	// Aire del trompo de este paso (spec docs/naves-12-choques.md, 10.2)
 	public void SpinAirSound() => _engineSound?.SetSpinAir(Dynamics.RealSpeed, NVec2.Dot(Dynamics.Velocity, Dynamics.Right),
@@ -2482,7 +2672,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	public void TunnelSound(float inside, TunnelCrossing crossing)
 	{
 		_engineSound?.SetTunnelInside(inside);
-		if (crossing != TunnelCrossing.None)
+		if (crossing != TunnelCrossing.None && !Destroyed)
 			_engineSound?.TriggerMouth(crossing == TunnelCrossing.Entered, Speed);
 	}
 

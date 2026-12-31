@@ -76,6 +76,21 @@ public partial class Spaceship : Node3D
 	// Destruida: su casco roto en lugar del sano, sin llamas, luces ni estelas
 	public bool Destroyed { get; private set; }
 
+	// Los puntos extremos con los que choca la chatarra: los del casco roto o, si la nave no lo tiene, los del sano. Al montar la
+	// carrera, después de EnableDestroyedHull
+	public System.Collections.Generic.IReadOnlyList<System.Numerics.Vector3> DestroyedExtremes
+	{
+		get
+		{
+			if (_destroyedHull != null)
+				return _destroyedHull.Extremes;
+			var points = new System.Collections.Generic.List<System.Numerics.Vector3>(Visual.RideExtremes);
+			if (Visual.RolledExtremes != null)
+				points.AddRange(Visual.RolledExtremes);
+			return points;
+		}
+	}
+
 	// La y de la pista en los ejes de la nave: la altura de vuelo, hacia abajo (spec docs/efectos-8-luces.md, 7.4)
 	public float TrackY { get; set; } = -2f;
 
@@ -337,7 +352,7 @@ public partial class Spaceship : Node3D
 		ApplyIdle();
 	}
 
-	// Pone el casco roto en lugar del sano, o al revés; al volver, todo queda como estaba
+	// Pone el casco roto en lugar del sano, o al revés
 	public void SetDestroyed(bool destroyed)
 	{
 		if (destroyed == Destroyed)

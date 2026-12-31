@@ -2,6 +2,8 @@
 
 Versión 1.0 · 2026-12-30 · Estado: **cerrada (0.52.3)**. El umbral del siniestro quedó en **220 km/h**, no en 180 (decisión del usuario); lo demás que se aparta, en `docs/historial.md`
 
+> **En nivel 3 de daños, tu nave se destruye** con un golpe fuerte o un siniestro (`docs/naves-13-destruccion.md`, 2, desde la 0.53.2): ahí no hay trompo, siniestro ni puntos. Cambia lo que dicen 6 y 7.
+
 Bloque E de la **mejora de la nave**. Hoy un golpe aparta la nave y le quita velocidad, pero entre naves no la gira, y contra el muro el morro **salta en un solo paso**. Desde esta spec, cada golpe **gira la nave según dónde le den**, el casco **acusa el peso**, los golpes fuertes acaban en **trompo** y, muy de vez en cuando, hay un **siniestro**: salto, vuelta de campana y caída de panza.
 
 - **Maqueta**: `designs/naves-choques.html` («VECTORY · Choques espectaculares»), aprobada, con lo elegido puesto. Diez pruebas y conducción libre. Con **T** se compara HOY y NUEVO.

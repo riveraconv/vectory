@@ -71,6 +71,9 @@ public partial class Hud : CanvasLayer
 	public float StandingsFadeOne = 0.62f;
 	public float StandingsFadeTwo = 0.30f;
 
+	private Control _root;
+	private float _fadeTime, _fadeLeft = -1f;   // < 0: no se está yendo
+
 	private enum Corner { TopLeft, TopRight, BottomRight }
 
 	private StandingsPanelView _standings;
@@ -117,6 +120,7 @@ public partial class Hud : CanvasLayer
 			OffsetBottom = 0f
 		};
 		AddChild(root);
+		_root = root;
 
 		BuildPositionBlock(root);
 		BuildLapBlock(root);
@@ -235,9 +239,27 @@ public partial class Hud : CanvasLayer
 		UpdateSectorTime();
 	}
 
+	// Todo el HUD se va en "time" segundos y ya no vuelve (nave destruida)
+	public void FadeOut(float time)
+	{
+		if (_fadeLeft >= 0f)
+			return;
+		_fadeTime = _fadeLeft = Mathf.Max(0.001f, time);
+	}
+
+	private void UpdateFade(float delta)
+	{
+		if (_fadeLeft < 0f || !Visible)
+			return;
+		_fadeLeft = Mathf.Max(0f, _fadeLeft - delta);
+		_root.Modulate = new Color(Palette.White, _fadeLeft / _fadeTime);
+		Visible = _fadeLeft > 0f;
+	}
+
 	// Se congela con la pausa (el HUD no procesa con el árbol en pausa)
 	public override void _Process(double delta)
 	{
+		UpdateFade((float)delta);
 		if (_sectorElapsed < 0f)
 			return;
 		_sectorElapsed += (float)delta;

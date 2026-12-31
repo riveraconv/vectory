@@ -81,7 +81,9 @@ public partial class ContactShadows : Node3D
 		FramePoint frame = surface.Frame;
 		Vector3 normal = G(frame.Normal);
 		Vector3 forward = -hull.Basis.Z;
-		forward = (forward - normal * forward.Dot(normal)).Normalized();
+		forward -= normal * forward.Dot(normal);
+		// De punta (la nave destruida, dando tumbos) no hay rumbo: a lo largo de la pista
+		forward = forward.LengthSquared() > 1e-4f ? forward.Normalized() : G(frame.Tangent);
 		Vector3 right = forward.Cross(normal);
 		// El punto del suelo justo debajo de la nave, tal como está dibujada: el de la superficie puede ser del paso anterior
 		Vector3 ground = G(frame.PointAt(surface.Lateral, 0f));

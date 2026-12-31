@@ -110,6 +110,14 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		}
 	}
 
+	// La nave está destruida: el motor se apaga con un fundido corto y no vuelve (EngineSynth.EngineOff)
+	public void StopEngine()
+	{
+		for (int c = 0; c < 2; c++)
+			if (_synths[c] != null)
+				_synths[c].EngineOff = true;
+	}
+
 	// Otro núcleo (F10, panel de ajuste: otra nave en plena carrera), con la semilla de piano de esa nave
 	public void SetCore(ShipCore core, int kerbSeed)
 	{

@@ -28,6 +28,9 @@ public partial class DestroyedHull : Node3D
 	// El casco sano del que copia los materiales
 	public ShipHull3D Hull { get; private set; }
 
+	// Sus puntos extremos: con ellos choca la chatarra
+	public IReadOnlyList<System.Numerics.Vector3> Extremes => _manifest.Extremes;
+
 	// El roto de este casco, ya cargado; null si la nave no lo tiene o no se puede leer
 	public static DestroyedHull For(ShipHull3D hull)
 	{

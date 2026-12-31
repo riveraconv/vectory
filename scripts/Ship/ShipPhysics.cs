@@ -206,6 +206,10 @@ public sealed class ShipPhysics
 	private HullKick _hullKick;
 	private CameraKick _cameraKick;
 
+	// El golpe fuerte que ha recibido en este paso: el que destruye la nave (spec docs/naves-13-destruccion.md, 5.1). Con CRASH apagado o
+	// sin contorno (panel de pruebas) no lo hay
+	public CrashImpulse? LastStrongHit { get; private set; }
+
 	// Los ajustes de los choques del último paso
 	public CrashSettings Crash => _settings.Crash;
 
@@ -261,6 +265,7 @@ public sealed class ShipPhysics
 		_collision.ClearHeadOn();
 		_hullKick = default;
 		_cameraKick = default;
+		LastStrongHit = null;
 	}
 
 	// Golpe medio o fuerte que cuenta, contra el muro o contra otra nave: el giro empieza en el paso siguiente. Devuelve si
@@ -269,6 +274,8 @@ public sealed class ShipPhysics
 	{
 		if (!UseCrash)
 			return false;
+		if (impulse.Level == ImpactLevel.Strong)
+			LastStrongHit = impulse;
 		bool wreck = Spin.Hit(impulse, _settings.Crash, HasSurface);
 		_hullKick = _hullKick.With(HullKick.From(impulse, wreck));
 		_cameraKick = _cameraKick.With(CameraKick.From(impulse, Dynamics.Right, Dynamics.Forward, wreck));
@@ -304,6 +311,28 @@ public sealed class ShipPhysics
 		return kick;
 	}
 
+	// La nave acaba de ser destruida: nada de lo que hacía sigue (ni boost, ni derrape, ni el trompo o el siniestro que empezara).
+	// El golpe de este paso se sigue viendo y oyendo, como un fuerte de siempre
+	public void Destroy()
+	{
+		Boost.CancelImpulse();
+		Recovery.Cancel();
+		ClearCrash();
+		Vector2 velocity = Dynamics.Velocity;
+		Dynamics.Reset(Dynamics.Yaw);
+		Dynamics.SetVelocity(velocity);
+		MotorAcceleration = 0f;
+		LastBarrierTouch = LastBarrierTouch with { IsWreck = false };
+	}
+
+	// Un paso de la nave destruida, que mueve DestroyedBody: aquí solo queda dónde está y a qué velocidad va
+	public void FollowDestroyed(Vector3 position, Vector3 velocity)
+	{
+		Dynamics.SetVelocity(new Vector2(velocity.X, velocity.Z));
+		LastBarrierTouch = default;
+		Settle(position);
+	}
+
 	private void Settle(Vector3 position)
 	{
 		Vertical.Reset(position.Y);
@@ -326,6 +355,7 @@ public sealed class ShipPhysics
 	{
 		if (!canDrive)
 			input = default;
+		LastStrongHit = null;
 
 		// Los golpes del paso anterior. En trompo no hay gas, freno, derrape ni boost, y se corta el que hubiera en marcha
 		if (dt > 0f)

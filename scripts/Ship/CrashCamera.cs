@@ -51,6 +51,7 @@ public sealed class CrashCamera
 	private float _return, _returnBefore;       // 1 al acabar un trompo, 0 ya detrás del morro
 	private float _target = float.NaN;          // hacia dónde miraba el paso anterior
 	private float _outside, _wreckOutside;
+	private bool _held;
 	private float _wreck;                       // 0, la distancia de siempre; 1, la del siniestro
 	private readonly CameraLimit _barrier = new(), _ground = new();
 	private Spring _kickX, _kickY, _kickZ, _kickRoll;
@@ -77,6 +78,17 @@ public sealed class CrashCamera
 	// Forzar la vista exterior
 	public bool Outside => _outside > 0f || _wreckOutside > 0f;
 
+	// La nave está destruida (spec docs/naves-13-destruccion.md, 6): la cámara la coloca DestroyedCamera, y los topes de la barrera y
+	// de la pista ya no se sueltan. cut: se viene de otra cámara, así que entran enteros desde el primer momento
+	public void HoldLimits(bool cut)
+	{
+		_held = true;
+		if (!cut)
+			return;
+		_barrier.Close();
+		_ground.Close();
+	}
+
 	// Dónde va la cámara de persecución respecto a la nave, en sus ejes (arriba y hacia atrás), con lo del siniestro
 	public (float Up, float Back) Place(float up, float back)
 	{
@@ -89,7 +101,7 @@ public sealed class CrashCamera
 
 	public void Reset()
 	{
-		_spinning = false;
+		_spinning = _held = false;
 		_return = _returnBefore = _outside = _wreckOutside = _wreck = 0f;
 		_target = float.NaN;
 		HeadTurn = HeadPitch = HeadRoll = 0f;
@@ -181,7 +193,7 @@ public sealed class CrashCamera
 	public Vector3 Limit(TrackFrame track, float barrierOffset, Vector3 camera, float dt)
 	{
 		Vector3 shift = Shift;
-		bool active = Active || _wreck > 0f || shift != Vector3.Zero;
+		bool active = _held || Active || _wreck > 0f || shift != Vector3.Zero;
 		if (track == null || (!active && _barrier.Released && _ground.Released))
 			return shift;
 		Vector3 kicked = camera + shift;
@@ -212,6 +224,9 @@ public sealed class CameraLimit
 	public bool Released => float.IsPositiveInfinity(_slack);
 
 	public void Reset() => _slack = float.PositiveInfinity;
+
+	// Entero ya, sin dejar pasarse nada
+	public void Close() => _slack = 0f;
 
 	// over: m que se pasa; kick: cuántos de ellos son del golpe, que no se dejan pasar. Devuelve los que hay que quitar
 	public float Apply(float over, bool active, float dt, float kick = 0f)
