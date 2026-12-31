@@ -2167,6 +2167,24 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Trampa**: el ruido con `fract(sin())` da valores distintos a los dos lados de una celda y las llamas salían a cuadros. Con un hash de enteros, no.
 - **Sin probar por el agente**: el sonido de oído y el nivel 2 comparado al píxel.
 
+## Destrucción de la nave: etapa 2, cascos rotos (0.53.1)
+
+(misma spec y rama): hecha y validada por el usuario jugando. Las tres naves tienen su casco roto con el material quemado, sobre la pintura que lleven. Solo se ve: la nave se sigue conduciendo. Quedan la destrucción y el cierre.
+
+- **Modelos**: `hull_<nave>_wreck.glb` y su manifiesto, de `art/blender/hull_<nave>_wreck.py` con `art/blender/lib/wreck.py` en común. Triángulos: VECTOR 118.697, BLADE 115.642, HAMMER 128.586 (tope, 130.000). Los cascos sanos no cambian.
+- **Se aparta de la spec o la concreta**:
+  - **Tripas** de BLADE y HAMMER 2 cm más abajo que en la maqueta: allí asomaban por la chapa.
+  - **HAMMER aligerado** en tornillos, tubos, rejillas y bocas de la panza (salía en 160.583), con materiales oscuros juntados.
+  - **Vetas de lava**: a cero (la maqueta deja un 5 %). Las derivas de VECTOR con librea comparten malla con el fuselaje: el shader las distingue por su posición sana.
+  - Las clases son `Destroyed…`, porque `Wreck…` ya es el siniestro.
+- **Cómo va**: cada vértice guarda su posición en el casco sano (UV 3 y 4, en Godot `CUSTOM0.xyz`) y su desgarro (`COLOR.r`). Con eso el shader coloca hollín, rayones y agujeros. Los materiales se copian del casco sano por su nombre, al cargar y al cambiar de pintura. El calor de los bordes baja del 125 % al 42 %.
+- **Carga**: solo en RACE y solo tu nave. Los 10 primeros frames se dibuja encogido a un punto para compilar los shaders; sin eso, enseñarlo costaba 1,57 s. Sana, no cuesta nada por frame.
+- **Tecla**: Mayúsculas + F2 cambia entre sana y rota. En la etapa 3 destruirá de verdad.
+- **Medido** en carrera con 7 rivales, sin vsync: el peor frame al enseñarlo, 14,1 ms en VECTOR, 11,5 en BLADE y 16,5 en HAMMER (sin tocar nada, 9,9, 8,6 y 12,2). GPU, entre −0,1 y +0,3 ms a 2560 × 1440. Carga, de 60 a 80 ms más.
+- **Se deja así hasta las etapas 3 y 4**: de noche y desde detrás se ve casi negra (aún no lleva fuego); la sombra de contacto es la de la nave entera; el fuego de nivel 3 sale de los focos sanos; las rozaduras del casco sano no pasan al roto. En cabina no se ve, solo se apagan las luces.
+- **Trampas**: los `.glb.import` van sin LOD automáticos, como los sanos. En una sonda, una tecla enviada desde un temporizador con `FlushBufferedEvents` no la ve quien usa `IsActionJustPressed` (la pausa): hay que dejar que llegue sola.
+- **Sin probar por el agente**: lluvia, atardecer y túnel, y el casco sano al píxel contra el commit anterior.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

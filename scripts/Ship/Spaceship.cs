@@ -69,6 +69,13 @@ public partial class Spaceship : Node3D
 	private bool _liftEnabled;
 	private float _liftPhase;
 
+	// Casco roto (spec docs/naves-13-destruccion.md, 4): solo tu nave, y solo en RACE
+	private DestroyedHull _destroyedHull;
+	private bool _destroyedEnabled;
+
+	// Destruida: su casco roto en lugar del sano, sin llamas, luces ni estelas
+	public bool Destroyed { get; private set; }
+
 	// La y de la pista en los ejes de la nave: la altura de vuelo, hacia abajo (spec docs/efectos-8-luces.md, 7.4)
 	public float TrackY { get; set; } = -2f;
 
@@ -93,6 +100,8 @@ public partial class Spaceship : Node3D
 			_meshInstance.Transform = _idle;
 		if (_hull3D != null)
 			_hull3D.Transform = _idle;
+		if (_destroyedHull != null)
+			_destroyedHull.Transform = _idle;
 		if (_thrusters != null)
 			_thrusters.Transform = _thrusterOffset * _idle;
 		if (_liftThrusters != null)
@@ -212,7 +221,7 @@ public partial class Spaceship : Node3D
 	public void FeedLightContext(in ShipLightContext context) => _hull3D?.Lights?.SetContext(context);
 
 	// Chispas pendientes del parpadeo con daño de sus luces, en el mundo (las suelta Main)
-	public int LightSparkCount => _hull3D?.Lights?.SparkCount ?? 0;
+	public int LightSparkCount => Destroyed ? 0 : _hull3D?.Lights?.SparkCount ?? 0;
 	public Vector3 LightSparkAt(int i) => _hull3D.Lights.SparkAt(i);
 	public void ClearLightSparks() => _hull3D?.Lights?.ClearSparks();
 
@@ -319,6 +328,58 @@ public partial class Spaceship : Node3D
 		_hull3D?.SetBeacons(boost, damage);
 	}
 
+	// Carga el casco roto de la nave y compila sus shaders: enseñarlo luego no da un tirón. Al montar la carrera, después de
+	// _Ready
+	public void EnableDestroyedHull()
+	{
+		_destroyedEnabled = true;
+		RebuildDestroyedHull();
+		ApplyIdle();
+	}
+
+	// Pone el casco roto en lugar del sano, o al revés; al volver, todo queda como estaba
+	public void SetDestroyed(bool destroyed)
+	{
+		if (destroyed == Destroyed)
+			return;
+		Destroyed = destroyed;
+		_destroyedHull?.SetActive(destroyed);
+		_hull3D?.Lights?.ClearSparks();
+		ResetTrails();
+		ApplyDestroyed();
+		ApplyVisibility();
+	}
+
+	// El roto del casco actual (otro con F10)
+	private void RebuildDestroyedHull()
+	{
+		if (!_destroyedEnabled || (_destroyedHull != null && _destroyedHull.Hull == _hull3D))
+			return;
+		_destroyedHull?.QueueFree();
+		_destroyedHull = null;
+		if (_hull3D == null)
+			return;
+		_destroyedHull = DestroyedHull.For(_hull3D);
+		if (_destroyedHull == null)
+		{
+			GD.Print("[Race] This ship has no destroyed hull: it keeps the healthy one, unlit");
+			return;
+		}
+		AddChild(_destroyedHull);
+		if (Destroyed)
+			_destroyedHull.SetActive(true);
+	}
+
+	private void ApplyDestroyed()
+	{
+		// Las bocas de sustentación dejan sus gargantas en reposo antes de que el casco se apague
+		if (_liftThrusters != null && Destroyed)
+			_liftThrusters.Off = true;
+		_hull3D?.SetOff(Destroyed, Destroyed && _destroyedHull != null);
+		if (_liftThrusters != null && !Destroyed)
+			_liftThrusters.Off = false;
+	}
+
 	// Pone o quita el casco 3D según el perfil actual; el wireframe se oculta mientras haya uno
 	private void RebuildHull3D()
 	{
@@ -350,12 +411,15 @@ public partial class Spaceship : Node3D
 				_hull3D.EnableLights(_lightSettings, _thrusters);
 		}
 		RebuildLift();
-		ApplyIdle();
 		if (_lightSettings != null)
 			RebuildWorldLights();
 		_hull3D?.SetDamageShape(Visual.SmokeFoci, Visual.CollisionHalfWidth, Visual.CollisionFront, Visual.CollisionBack);
 		if (_thrusters != null)
 			_thrusters.Hull = _hull3D;
+		RebuildDestroyedHull();
+		if (Destroyed)
+			ApplyDestroyed();
+		ApplyIdle();
 		ApplyVisibility();
 	}
 
@@ -368,14 +432,19 @@ public partial class Spaceship : Node3D
 		{
 			// en cabina solo se ven los chorros del retro, y solo en carrera (spec docs/efectos-8-luces.md v1.2)
 			_thrusters.CockpitView = !_exteriorVisible;
-			_thrusters.Visible = _exteriorVisible || _thrusterFull;
+			_thrusters.Visible = (_exteriorVisible || _thrusterFull) && !Destroyed;
 		}
 		if (_liftThrusters != null)
 			_liftThrusters.Exterior = _exteriorVisible;
 		if (_trails != null)
-			_trails.Visible = _exteriorVisible;
+			_trails.Visible = _exteriorVisible && !Destroyed;
 		if (_worldLights != null)
+		{
 			_worldLights.CockpitView = !_exteriorVisible;
+			_worldLights.Visible = !Destroyed;
+			_worldLights.Beams.Visible = !Destroyed;
+		}
+		_destroyedHull?.SetShown(Destroyed && _exteriorVisible);
 	}
 
 	// Cambia la nave dibujada. Con el mismo perfil no rehace nada. El material sustituido sigue puesto; el de parpadeo

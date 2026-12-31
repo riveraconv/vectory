@@ -98,6 +98,12 @@ public readonly record struct RetroJetShape(float Width, float Height, ThrusterC
 public sealed record ShipHull3DProfile(string ModelPath, string ManifestPath, string EnvironmentPath, HullStyle Style)
 {
 	public HullContract Contract => HullContract.For(Style);
+
+	// Su casco roto (spec docs/naves-13-destruccion.md, 4): el modelo y su manifiesto. Sin él, al destruirse se queda el sano,
+	// apagado
+	public string DestroyedModelPath { get; init; }
+	public string DestroyedManifestPath { get; init; }
+	public bool HasDestroyedHull => !string.IsNullOrEmpty(DestroyedModelPath) && !string.IsNullOrEmpty(DestroyedManifestPath);
 }
 
 // Cómo es y cómo se ve una nave (spec docs/naves-1-definicion.md, 3). El casco es un constructor: devuelve sus líneas,

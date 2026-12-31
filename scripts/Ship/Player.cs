@@ -1008,7 +1008,7 @@ public partial class Player : CharacterBody3D, IContactShip
 			if (gi.Nozzles > 1)
 				_afterfire.Spawn(0.9f, 1, low);
 		}
-		_afterfireView?.Show(_afterfire, View == CameraView.Chase, AfterfireFloor(), _ship.IdleTransform);
+		_afterfireView?.Show(_afterfire, View == CameraView.Chase && !_ship.Destroyed, AfterfireFloor(), _ship.IdleTransform);
 	}
 
 	// La pista bajo la nave en los ejes del cuerpo: a la altura de vuelo, o más abajo en las crestas

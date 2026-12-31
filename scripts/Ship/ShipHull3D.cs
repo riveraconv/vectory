@@ -297,6 +297,112 @@ void fragment() {
 
 	public HullLights Lights => _hullLights;
 
+	// ---------------------------------------------------------------
+	// Nave destruida (spec docs/naves-13-destruccion.md, 4.4)
+	// ---------------------------------------------------------------
+
+	// Emisión de cada luz al apagarla, para dejarla igual al volver
+	private readonly List<(StandardMaterial3D Material, float Energy)> _offLights = new();
+
+	// Apagado: ninguna de sus luces brilla, y quien las mueve en cada frame no las toca
+	public bool IsOff { get; private set; }
+
+	// La pintura ha cambiado, o ha llegado el dibujo de una calca: el casco roto copia los materiales de este
+	public event System.Action PaintChanged;
+
+	// hidden: además no se ve (en su sitio va el casco roto). Las luces que iluminan el casco siguen: alumbran al roto. Solo
+	// cambia valores, nunca de shader
+	public void SetOff(bool off, bool hidden)
+	{
+		if (_modelRoot != null)
+			_modelRoot.Visible = !hidden;
+		if (off == IsOff)
+			return;
+		IsOff = off;
+		if (_hullLights != null)
+		{
+			_hullLights.Visible = !off;
+			_hullLights.ProcessMode = off ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
+		}
+		if (off)
+		{
+			foreach (MeshInstance3D mesh in _pieces.Values)
+			{
+				if (mesh.GetSurfaceOverrideMaterialCount() == 0
+					|| mesh.GetSurfaceOverrideMaterial(0) is not StandardMaterial3D { EmissionEnabled: true } material)
+					continue;
+				_offLights.Add((material, material.EmissionEnergyMultiplier));
+				material.EmissionEnergyMultiplier = 0f;
+			}
+			return;
+		}
+		foreach ((StandardMaterial3D material, float energy) in _offLights)
+			material.EmissionEnergyMultiplier = energy;
+		_offLights.Clear();
+	}
+
+	// Con marcas o librea: se ven las piezas que solo salen con ella
+	public bool LiveryVisible => _manifest.Livery.Count > 0 && _pieces.TryGetValue(_manifest.Livery[0], out MeshInstance3D mesh) && mesh.Visible;
+
+	// El material de una pieza con la pintura de ahora; null si no está
+	public StandardMaterial3D PieceMaterial(string piece) => MaterialOf(piece);
+
+	// El de un material del modelo, por su nombre: el de su pieza más grande. other: el de otras piezas del mismo material que
+	// ahora van pintadas de otra manera (las derivas de VECTOR con librea) y dónde están, en los ejes del casco con x sin signo;
+	// null si van todas igual. Las piezas que cambian de material según la pintura no cuentan
+	public StandardMaterial3D MaterialNamed(string name, out StandardMaterial3D other, out Aabb where)
+	{
+		StandardMaterial3D main = null;
+		other = null;
+		where = default;
+		float largest = -1f;
+		foreach ((string piece, MeshInstance3D mesh) in _pieces)
+		{
+			if (_tips.ContainsKey(piece) || _leadingEdges.ContainsKey(piece) || MaterialOf(piece) is not { } material
+				|| material.ResourceName != name)
+				continue;
+			float size = mesh.GetAabb().Size.LengthSquared();
+			if (size <= largest)
+				continue;
+			largest = size;
+			main = material;
+		}
+		if (main == null)
+			return null;
+		foreach ((string piece, MeshInstance3D mesh) in _pieces)
+		{
+			if (_tips.ContainsKey(piece) || _leadingEdges.ContainsKey(piece) || MaterialOf(piece) is not { } material
+				|| material.ResourceName != name || SameFinish(main, material) || (other != null && !SameFinish(other, material)))
+				continue;
+			Aabb box = Mirrored(ToModel(mesh) * mesh.GetAabb());
+			where = other == null ? box : where.Merge(box);
+			other = material;
+		}
+		return main;
+	}
+
+	private bool SameFinish(StandardMaterial3D a, StandardMaterial3D b) => a.AlbedoColor == b.AlbedoColor && a.Metallic == b.Metallic
+		&& a.Roughness == b.Roughness && a.Clearcoat == b.Clearcoat && a.ClearcoatEnabled == b.ClearcoatEnabled
+		&& IridescenceOf(a) == IridescenceOf(b);
+
+	// Fuerza del cambio de color con el ángulo que lleva un material; 0 sin él
+	public float IridescenceOf(StandardMaterial3D material) =>
+		material.NextPass is ShaderMaterial pass && _irisPasses.Contains(pass) ? (float)pass.GetShaderParameter(SnStrength) : 0f;
+
+	private Transform3D ToModel(Node3D node)
+	{
+		Transform3D t = Transform3D.Identity;
+		for (Node n = node; n is Node3D part && n != _modelRoot; n = n.GetParent())
+			t = part.Transform * t;
+		return t;
+	}
+
+	private static Aabb Mirrored(Aabb box)
+	{
+		float a = Mathf.Abs(box.Position.X), b = Mathf.Abs(box.End.X);
+		return new Aabb(new Vector3(Mathf.Min(a, b), box.Position.Y, box.Position.Z), new Vector3(Mathf.Abs(b - a), box.Size.Y, box.Size.Z));
+	}
+
 	// Holograma del selector (spec docs/efectos-8-luces.md, 11): las piezas con el realce, los faros encendidos y las bocas
 	// del retro en reposo, fijas; sin halos, luz en pista, focos ni daño. Antes de _Ready.
 	public bool StaticLights { get; set; }
@@ -400,6 +506,12 @@ void fragment() {
 	// Una de las 40 combinaciones del catálogo de su estilo (HullPaints); -1 = la de por defecto
 	public void SetPaint(int combination)
 	{
+		ApplyPaint(combination);
+		PaintChanged?.Invoke();
+	}
+
+	private void ApplyPaint(int combination)
+	{
 		int index = combination < 0 ? HullPaints.DefaultIndex(Profile.Style) : HullPaints.Step(Profile.Style, combination, 0);
 		_paintIndex = index;
 		if (Profile.Style == HullStyle.Military)
@@ -486,6 +598,7 @@ void fragment() {
 						material.AlbedoColor = Colors.White;
 					}
 				}
+				PaintChanged?.Invoke();
 			});
 		}
 	}
@@ -680,6 +793,8 @@ void fragment() {
 	// color medio de la llama y su emisión de siempre × factor (con potencia de crucero y sin boost, 1)
 	public void SetNozzleGlow(int side, Color color, float factor)
 	{
+		if (IsOff)
+			return;
 		string[] pieces = NozzlePieces[side];
 		for (int i = 0; i < pieces.Length; i++)
 		{
@@ -713,7 +828,7 @@ void fragment() {
 	// Nunca por debajo de su emisión en reposo
 	public void SetLiftGlow(int mouth, float energy)
 	{
-		if (mouth < _liftGlows.Length && _liftGlows[mouth] != null)
+		if (!IsOff && mouth < _liftGlows.Length && _liftGlows[mouth] != null)
 			_liftGlows[mouth].EmissionEnergyMultiplier = Mathf.Max(energy, _liftRest[mouth]);
 	}
 
@@ -721,7 +836,7 @@ void fragment() {
 	// titilan con el daño.
 	public void SetBeacons(float boost, float damage)
 	{
-		if (_manifest == null)
+		if (_manifest == null || IsOff)
 			return;
 		foreach (HullManifestBeacon beacon in _manifest.Beacons)
 		{
@@ -1133,7 +1248,7 @@ void fragment() {
 	public void ShowLightFlicker(EdgeFlicker flicker)
 	{
 		// con las luces de la nave, el parpadeo con daño es el suyo (spec docs/efectos-8-luces.md, 9): este ya no
-		if (_hullLights != null)
+		if (_hullLights != null || IsOff)
 			return;
 		int i = 0;
 		foreach (string name in Profile.Contract.FlickerLights)
@@ -1148,6 +1263,8 @@ void fragment() {
 	// Cada frame: anticolisión (time: el de la nave, que la pausa congela)
 	public void UpdateEffects(float time)
 	{
+		if (IsOff)
+			return;
 		IReadOnlyList<string> strobes = Profile.Contract.Strobes;
 		for (int i = 0; i < strobes.Count; i++)
 		{

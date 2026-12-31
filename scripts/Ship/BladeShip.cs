@@ -42,7 +42,11 @@ public static class BladeShip
 				"res://assets/ships/hull_blade.glb",
 				"res://assets/ships/hull_blade.manifest.json",
 				"res://assets/cockpits/cockpit_blade_env.png",
-				HullStyle.Military),
+				HullStyle.Military)
+			{
+				DestroyedModelPath = "res://assets/ships/hull_blade_wreck.glb",
+				DestroyedManifestPath = "res://assets/ships/hull_blade_wreck.manifest.json"
+			},
 			Cockpit3D = new Cockpit3DProfile(
 				"res://assets/cockpits/cockpit_blade.glb",
 				"res://assets/cockpits/cockpit_blade.manifest.json",

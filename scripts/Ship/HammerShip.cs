@@ -41,7 +41,11 @@ public static class HammerShip
 				"res://assets/ships/hull_hammer.glb",
 				"res://assets/ships/hull_hammer.manifest.json",
 				"res://assets/cockpits/cockpit_blade_env.png",
-				HullStyle.Industrial),
+				HullStyle.Industrial)
+			{
+				DestroyedModelPath = "res://assets/ships/hull_hammer_wreck.glb",
+				DestroyedManifestPath = "res://assets/ships/hull_hammer_wreck.manifest.json"
+			},
 			Cockpit3D = new Cockpit3DProfile(
 				"res://assets/cockpits/cockpit_hammer.glb",
 				"res://assets/cockpits/cockpit_hammer.manifest.json",

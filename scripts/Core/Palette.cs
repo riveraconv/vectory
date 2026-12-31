@@ -64,6 +64,17 @@ public static class Palette
 	public static readonly Color SevereSmokeTint = new Color(1.35f, 0.42f, 0.10f);   // humo recién salido del fuego
 	public static readonly Color SevereSmokeGlow = new Color(1f, 0.33f, 0.07f);  // humo alumbrado por el fuego
 	public static readonly Color SevereFireLight = new Color("FF7A24");          // luz del fuego
+	// Casco roto (spec docs/naves-13-destruccion.md, 4.4): lineales, como en la maqueta, menos el del cristal
+	public static readonly Color BurntSoot = new Color(0.006f, 0.0055f, 0.006f);      // hollín…
+	public static readonly Color BurntSootLight = new Color(0.030f, 0.026f, 0.023f);  // …donde clarea…
+	public static readonly Color BurntAsh = new Color(0.085f, 0.077f, 0.072f);        // …y ceniza
+	public static readonly Color BurntRust = new Color(0.16f, 0.062f, 0.024f);        // cerco de óxido del hollín
+	public static readonly Color BurntScratch = new Color(0.33f, 0.32f, 0.31f);       // rayones hasta el metal
+	public static readonly Color BurntEdge = new Color(0.34f, 0.31f, 0.29f);          // borde de los desgarros…
+	public static readonly Color BurntHot = new Color(1.9f, 0.42f, 0.055f);           // …y al rojo (emisión)
+	public static readonly Color BurntInside = new Color(0.022f, 0.020f, 0.019f);     // chapa por dentro
+	public static readonly Color BurntCrack = new Color(0.55f, 0.6f, 0.66f);          // grietas del cristal
+	public static readonly Color BurntGlass = new Color("0C0D10", 0.72f);             // cristal ahumado
 	public static readonly Color RivalStateClear = Cyan;            // depuración: estado y pasillo de un rival con la trazada clara
 	public static readonly Color RivalStatePass = Magenta;          // ídem apartándose para pasar
 	public static readonly Color RivalStateFollow = Orange;         // ídem siguiendo a la de delante

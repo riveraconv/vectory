@@ -1,6 +1,6 @@
 # VECTORY — Spec: Naves 13 · Destrucción de la nave y daño 3
 
-Versión 1.1 · 2026-12-30 · Estado: **etapa 1 hecha (0.53.0)**; el usuario cambió las llamas (3.1) y el humo de tu nave (3.2), en el historial
+Versión 1.1 · 2026-12-30 · Estado: **etapas 1 (0.53.0) y 2 (0.53.1) hechas**; el usuario cambió las llamas (3.1) y el humo de tu nave (3.2), en el historial
 
 Dos cosas que comparten efectos:
 
@@ -308,7 +308,7 @@ Generados por script, como los demás. Recetas en `mkDead`.
 | `DestructionRule` | Pura | Sección 2 |
 | `DestructionSettings`, `SevereDamageSettings` | Datos | Valores de 5 a 8 y de 3 |
 | `WreckBody` | Pura | Sólido rígido (5.2). Avisa de golpes, contacto y parada |
-| `WreckVisual` | Nodo | Casco roto, material quemado y cambio de casco |
+| `DestroyedHull` (antes `WreckVisual`) | Nodo | Casco roto, material quemado y cambio de casco |
 | `SevereDamageFx` | Pura + nodo que dibuja | Sección 3. La usan el daño 3 y la chatarra |
 | `WreckFx`, `WreckCamera` | Pura + nodo | 6 y 7 |
 | `DestroyedMenu` | Nodo + lógica pura | 8.2, con la franja y la lista de la pausa |

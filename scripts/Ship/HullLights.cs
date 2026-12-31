@@ -275,6 +275,8 @@ void fragment() {
 
 	private void Write()
 	{
+		if (_hull.IsOff)
+			return;   // nave destruida: las luces se quedan apagadas
 		for (int i = 0; i < _state.Count; i++)
 		{
 			StandardMaterial3D material = _materials[i];

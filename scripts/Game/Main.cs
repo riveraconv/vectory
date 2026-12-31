@@ -453,7 +453,7 @@ public partial class Main : Node3D
 			AddChild(new HullShapeView { Name = "HullShapeView", Player = _player, Rivals = _rivals });
 			AddChild(new AutopilotToggle { Name = "AutopilotToggle", Player = _player });
 			AddChild(new CrashTrigger { Name = "CrashTrigger", Player = _player });
-			AddChild(new SevereDamageTrigger { Name = "SevereDamageTrigger", Force = ForceSevereDamage });
+			AddChild(new SevereDamageTrigger { Name = "SevereDamageTrigger", Force = ForceSevereDamage, ToggleDestroyed = ToggleDestroyed });
 			AddChild(new DebugOrbitCamera { Name = "DebugOrbitCamera", Player = _player });
 
 			var testShips = new TestShips { Name = "TestShips" };
@@ -1457,6 +1457,7 @@ public partial class Main : Node3D
 		_damage.LevelChanged += OnDamageLevelChanged;
 		_hud.ShowDamageIndicator();
 		_player.CockpitDamageEnabled = true;
+		_player.ShipView.EnableDestroyedHull();
 	}
 
 	// Depuración (F2): los puntos que faltan para el nivel 3, por el camino de un golpe de verdad
@@ -1465,6 +1466,15 @@ public partial class Main : Node3D
 		if (_damage == null || _race.State != RaceState.Running || _damage.Level >= DamageModel.MaxLevel)
 			return false;
 		_damage.AddPoints(DamageLevel3Points - _damage.Points);
+		return true;
+	}
+
+	// Depuración (Mayúsculas + F2): el casco de tu nave, sano o roto. Solo se ve: la nave se sigue conduciendo
+	private bool ToggleDestroyed()
+	{
+		if (_damage == null)
+			return false;
+		_player.ShipView.SetDestroyed(!_player.ShipView.Destroyed);
 		return true;
 	}
 

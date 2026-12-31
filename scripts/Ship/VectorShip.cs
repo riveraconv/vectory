@@ -24,7 +24,11 @@ public static class VectorShip
 				"res://assets/ships/hull_vector.glb",
 				"res://assets/ships/hull_vector.manifest.json",
 				"res://assets/cockpits/cockpit_blade_env.png",
-				HullStyle.Racing),
+				HullStyle.Racing)
+			{
+				DestroyedModelPath = "res://assets/ships/hull_vector_wreck.glb",
+				DestroyedManifestPath = "res://assets/ships/hull_vector_wreck.manifest.json"
+			},
 			// El de la cabina 3D: FOV 70 y sin inclinar (encuadre B, decisión del usuario). Ojo en coordenadas del casco, donde
 			// la punta del morro de la copia del casco cae donde caía el morro de la cabina (spec docs/cabinas-3d-4-morros.md,
 			// 3.3): a 2,80 m de la pista. Antes, (0; 0,55; −1,2).

@@ -141,6 +141,26 @@ public partial class LiftThrusters : MultiMeshInstance3D
 		}
 	}
 
+	// Nave destruida (spec docs/naves-13-destruccion.md, 4.4): ni llamas, ni luz, ni calor
+	public bool Off
+	{
+		get => _off;
+		set
+		{
+			if (value == _off)
+				return;
+			_off = value;
+			_sinceWrite = float.PositiveInfinity;
+			if (!value)
+				return;
+			TurnOffFlames();
+			WriteLight(0f);
+			SetHeatVisible(false);
+		}
+	}
+
+	private bool _off;
+
 	// Casco nuevo (al montar la nave y con F10). Sin bocas, todo apagado
 	public void SetHull(ShipHull3D hull, IReadOnlyList<HullManifestLift> mouths, in IdleFlameColors colors)
 	{
@@ -181,7 +201,7 @@ public partial class LiftThrusters : MultiMeshInstance3D
 	// Cada frame, con la nave ya movida; en pausa no se llama.
 	public void Show(LiftState state, in LiftView view, float dt)
 	{
-		if (_mouths == 0 || state.Count < _mouths)
+		if (_off || _mouths == 0 || state.Count < _mouths)
 			return;
 		_time += dt;
 		_scroll = (_scroll + ScrollSpeed * dt) % ScrollPeriod;

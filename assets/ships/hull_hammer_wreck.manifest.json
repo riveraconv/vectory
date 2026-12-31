@@ -1,0 +1,757 @@
+{
+  "blender": "5.2.3 LTS",
+  "root": "HullHammerWreck",
+  "source": {
+    "file": "hull_hammer.glb",
+    "sha256": "5e14e582cd43df5bd1c19a145f307a50218495e83de9ec98fbf78fa4c1f9b652"
+  },
+  "sha256": "58281d0890af04bdc2aaee3d98dacb2d6aa008df9459ae02787cd770f4e6f5bd",
+  "triangles": 128586,
+  "bounds": {
+    "min": [
+      -2.4899,
+      -0.7055,
+      -3.0055
+    ],
+    "max": [
+      2.3733,
+      1.2006,
+      3.0943
+    ]
+  },
+  "channels": {
+    "sanePosition": [
+      "TEXCOORD_2.x",
+      "TEXCOORD_2.y",
+      "TEXCOORD_3.x"
+    ],
+    "tearWeight": "COLOR_0.r"
+  },
+  "meshes": [
+    {
+      "name": "Wreck_Lights",
+      "material": "M_WreckLights",
+      "kind": "lights",
+      "triangles": 2006
+    },
+    {
+      "name": "Wreck_BeaconBase",
+      "material": "M_BeaconBase",
+      "kind": "part",
+      "triangles": 600
+    },
+    {
+      "name": "Wreck_BeaconCage",
+      "material": "M_BeaconCage",
+      "kind": "part",
+      "triangles": 768
+    },
+    {
+      "name": "Wreck_PaintCab",
+      "material": "M_PaintCab",
+      "kind": "skin",
+      "triangles": 4896
+    },
+    {
+      "name": "Wreck_Dark",
+      "material": "M_Dark",
+      "kind": "part",
+      "triangles": 1868
+    },
+    {
+      "name": "Wreck_Hazard",
+      "material": "M_Hazard",
+      "kind": "part",
+      "triangles": 768
+    },
+    {
+      "name": "Wreck_Rubber",
+      "material": "M_Rubber",
+      "kind": "part",
+      "triangles": 2344
+    },
+    {
+      "name": "Wreck_Steel",
+      "material": "M_Steel",
+      "kind": "part",
+      "triangles": 15070
+    },
+    {
+      "name": "Wreck_CabGlass",
+      "material": "M_CabGlass",
+      "kind": "glass",
+      "triangles": 168
+    },
+    {
+      "name": "Wreck_BlackPaint",
+      "material": "M_BlackPaint",
+      "kind": "part",
+      "triangles": 9600
+    },
+    {
+      "name": "Wreck_Paint_Canard",
+      "material": "M_Paint_Canard",
+      "kind": "skin",
+      "triangles": 4208
+    },
+    {
+      "name": "Canard_LeadingEdge",
+      "material": "M_Hazard",
+      "kind": "part",
+      "triangles": 48
+    },
+    {
+      "name": "Wreck_PlateDark_Canard",
+      "material": "M_PlateDark_Canard",
+      "kind": "skin",
+      "triangles": 2098
+    },
+    {
+      "name": "Wreck_Titanium",
+      "material": "M_Titanium",
+      "kind": "part",
+      "triangles": 2560
+    },
+    {
+      "name": "Wreck_Paint_Bay",
+      "material": "M_Paint_Bay",
+      "kind": "skin",
+      "triangles": 3510
+    },
+    {
+      "name": "Wreck_PlateDark_Bay",
+      "material": "M_PlateDark_Bay",
+      "kind": "skin",
+      "triangles": 11432
+    },
+    {
+      "name": "Wreck_Copper",
+      "material": "M_Copper",
+      "kind": "part",
+      "triangles": 2112
+    },
+    {
+      "name": "Wreck_LampHousing",
+      "material": "M_LampHousing",
+      "kind": "part",
+      "triangles": 1428
+    },
+    {
+      "name": "Wreck_Chrome",
+      "material": "M_Chrome",
+      "kind": "part",
+      "triangles": 1360
+    },
+    {
+      "name": "Wreck_LampGlass",
+      "material": "M_LampGlass",
+      "kind": "glass",
+      "triangles": 56
+    },
+    {
+      "name": "Wreck_Paint_Fin",
+      "material": "M_Paint_Fin",
+      "kind": "skin",
+      "triangles": 5056
+    },
+    {
+      "name": "Wreck_PlateDark",
+      "material": "M_PlateDark",
+      "kind": "skin",
+      "triangles": 7332
+    },
+    {
+      "name": "Wreck_Tread",
+      "material": "M_Tread",
+      "kind": "part",
+      "triangles": 168
+    },
+    {
+      "name": "Wreck_Paint",
+      "material": "M_Paint",
+      "kind": "skin",
+      "triangles": 7338
+    },
+    {
+      "name": "Wreck_RetroTitanium",
+      "material": "M_RetroTitanium",
+      "kind": "part",
+      "triangles": 1232
+    },
+    {
+      "name": "Wreck_LiftBell",
+      "material": "M_LiftBell",
+      "kind": "part",
+      "triangles": 3404
+    },
+    {
+      "name": "Wreck_LiftHousing",
+      "material": "M_LiftHousing",
+      "kind": "part",
+      "triangles": 2910
+    },
+    {
+      "name": "Decal_Cab",
+      "material": "M_Decal_Stencil",
+      "kind": "decal",
+      "triangles": 234
+    },
+    {
+      "name": "Livery_Hazard",
+      "material": "M_Hazard",
+      "kind": "livery",
+      "triangles": 3078
+    },
+    {
+      "name": "Decal_Hot",
+      "material": "M_Decal_Hot",
+      "kind": "decal",
+      "triangles": 85
+    },
+    {
+      "name": "Decal_Logo",
+      "material": "M_Decal_Logo",
+      "kind": "decal",
+      "triangles": 384
+    },
+    {
+      "name": "Decal_NoStep",
+      "material": "M_Decal_NoStep",
+      "kind": "decal",
+      "triangles": 201
+    },
+    {
+      "name": "Decal_Unit",
+      "material": "M_Decal_Unit",
+      "kind": "decal",
+      "triangles": 240
+    },
+    {
+      "name": "Wreck_Skeleton",
+      "material": "M_WreckSkeleton",
+      "kind": "skeleton",
+      "triangles": 11546
+    },
+    {
+      "name": "Wreck_GutsSteel",
+      "material": "M_WreckSteel",
+      "kind": "guts",
+      "triangles": 6568
+    },
+    {
+      "name": "Wreck_GutsCopper",
+      "material": "M_WreckCopper",
+      "kind": "guts",
+      "triangles": 1920
+    },
+    {
+      "name": "Wreck_GutsRubber",
+      "material": "M_WreckRubber",
+      "kind": "guts",
+      "triangles": 7740
+    },
+    {
+      "name": "Wreck_Sheet",
+      "material": "M_WreckSheet",
+      "kind": "guts",
+      "triangles": 2250
+    }
+  ],
+  "materials": [
+    "M_BeaconBase",
+    "M_BeaconCage",
+    "M_BlackPaint",
+    "M_CabGlass",
+    "M_Chrome",
+    "M_Copper",
+    "M_Dark",
+    "M_Decal_Hot",
+    "M_Decal_Logo",
+    "M_Decal_NoStep",
+    "M_Decal_Stencil",
+    "M_Decal_Unit",
+    "M_Hazard",
+    "M_LampGlass",
+    "M_LampHousing",
+    "M_LiftBell",
+    "M_LiftHousing",
+    "M_Paint",
+    "M_PaintCab",
+    "M_Paint_Bay",
+    "M_Paint_Canard",
+    "M_Paint_Fin",
+    "M_PlateDark",
+    "M_PlateDark_Bay",
+    "M_PlateDark_Canard",
+    "M_RetroTitanium",
+    "M_Rubber",
+    "M_Steel",
+    "M_Titanium",
+    "M_Tread",
+    "M_WreckCopper",
+    "M_WreckLights",
+    "M_WreckRubber",
+    "M_WreckSheet",
+    "M_WreckSkeleton",
+    "M_WreckSteel"
+  ],
+  "hazards": [
+    "Livery_Hazard"
+  ],
+  "leadingEdges": [
+    "Canard_LeadingEdge"
+  ],
+  "decals": [
+    "Decal_Cab",
+    "Decal_Hot",
+    "Decal_Logo",
+    "Decal_NoStep",
+    "Decal_Unit"
+  ],
+  "tears": [
+    {
+      "center": [
+        1.2,
+        0.1,
+        -2.1
+      ],
+      "radius": 1.0
+    },
+    {
+      "center": [
+        0.2,
+        0.35,
+        -2.7
+      ],
+      "radius": 0.9
+    },
+    {
+      "center": [
+        0.75,
+        0.5,
+        1.4
+      ],
+      "radius": 0.9
+    },
+    {
+      "center": [
+        -1.4,
+        0.1,
+        -2.1
+      ],
+      "radius": 0.7
+    },
+    {
+      "center": [
+        -0.4,
+        0.9,
+        0.7
+      ],
+      "radius": 0.6
+    }
+  ],
+  "fire": [
+    [
+      1.0122,
+      0.6784,
+      1.9566
+    ],
+    [
+      0.0564,
+      0.8772,
+      0.8579
+    ],
+    [
+      -0.5412,
+      0.3885,
+      2.4203
+    ],
+    [
+      0.3326,
+      0.4402,
+      -1.8881
+    ]
+  ],
+  "extremes": [
+    [
+      1.4566,
+      1.1976,
+      2.0518
+    ],
+    [
+      0.0613,
+      0.6262,
+      -2.9976
+    ],
+    [
+      -0.7136,
+      0.8707,
+      -1.2072
+    ],
+    [
+      1.7443,
+      0.8082,
+      -2.0253
+    ],
+    [
+      -1.0107,
+      0.664,
+      2.6086
+    ],
+    [
+      -0.8157,
+      0.5139,
+      -3.003
+    ],
+    [
+      1.4847,
+      1.1854,
+      2.0437
+    ],
+    [
+      -1.0407,
+      0.6563,
+      2.5859
+    ],
+    [
+      1.4282,
+      1.1656,
+      2.1417
+    ],
+    [
+      -2.4848,
+      -0.0138,
+      -2.3082
+    ],
+    [
+      2.29,
+      0.6614,
+      -1.29
+    ],
+    [
+      -1.0422,
+      0.6462,
+      2.6105
+    ],
+    [
+      -0.0121,
+      0.6229,
+      -2.9963
+    ],
+    [
+      1.4696,
+      1.1618,
+      2.1327
+    ],
+    [
+      -0.1008,
+      0.5225,
+      3.0571
+    ],
+    [
+      -1.8351,
+      0.1381,
+      -2.7099
+    ],
+    [
+      2.3733,
+      0.6168,
+      -0.8373
+    ],
+    [
+      0.1374,
+      0.6143,
+      -2.9993
+    ],
+    [
+      0.9824,
+      0.6744,
+      2.8608
+    ],
+    [
+      -0.2623,
+      0.4251,
+      3.0857
+    ],
+    [
+      1.4739,
+      1.1599,
+      2.1296
+    ],
+    [
+      1.3818,
+      0.3998,
+      -2.6587
+    ],
+    [
+      0.7713,
+      0.7215,
+      2.9032
+    ],
+    [
+      0.0647,
+      0.6252,
+      -2.9982
+    ],
+    [
+      1.0752,
+      0.568,
+      2.8536
+    ],
+    [
+      2.1509,
+      0.5661,
+      -1.7193
+    ],
+    [
+      -0.2953,
+      0.3803,
+      3.0922
+    ],
+    [
+      1.497,
+      1.1772,
+      2.0388
+    ],
+    [
+      1.2995,
+      0.3777,
+      -2.709
+    ],
+    [
+      2.3479,
+      0.5812,
+      -1.1487
+    ],
+    [
+      -0.3443,
+      0.2777,
+      3.0943
+    ],
+    [
+      -0.8203,
+      0.51,
+      -3.0029
+    ],
+    [
+      1.1103,
+      0.4323,
+      2.8597
+    ],
+    [
+      -2.4408,
+      -0.126,
+      -1.3323
+    ],
+    [
+      0.1023,
+      0.0246,
+      -2.9964
+    ],
+    [
+      1.1006,
+      0.3471,
+      2.8662
+    ],
+    [
+      -0.359,
+      0.1776,
+      3.0906
+    ],
+    [
+      -1.9376,
+      0.0466,
+      -2.66
+    ],
+    [
+      0.8874,
+      0.1478,
+      2.9194
+    ],
+    [
+      -2.4172,
+      -0.1665,
+      -2.3699
+    ],
+    [
+      2.2416,
+      0.1903,
+      -1.363
+    ],
+    [
+      -0.3535,
+      0.1315,
+      3.0866
+    ],
+    [
+      -0.8535,
+      0.0225,
+      -2.9877
+    ],
+    [
+      1.086,
+      0.3081,
+      2.8705
+    ],
+    [
+      -2.4403,
+      -0.6912,
+      -1.961
+    ],
+    [
+      1.427,
+      0.1446,
+      -2.5282
+    ],
+    [
+      -0.2496,
+      -0.0043,
+      3.0685
+    ],
+    [
+      -2.3555,
+      -0.2168,
+      -2.4065
+    ],
+    [
+      2.2361,
+      0.1852,
+      -1.0935
+    ],
+    [
+      -1.0441,
+      0.6438,
+      2.6074
+    ],
+    [
+      0.1936,
+      -0.0148,
+      -2.97
+    ],
+    [
+      0.9288,
+      0.157,
+      2.9088
+    ],
+    [
+      -2.4387,
+      -0.6933,
+      -1.9631
+    ],
+    [
+      2.2401,
+      0.1877,
+      -1.3639
+    ],
+    [
+      -0.2867,
+      0.0211,
+      3.0732
+    ],
+    [
+      -2.2789,
+      -0.2328,
+      -2.4313
+    ],
+    [
+      1.0375,
+      0.2364,
+      2.882
+    ],
+    [
+      -2.4402,
+      -0.6731,
+      -1.6901
+    ],
+    [
+      1.37,
+      0.1454,
+      -2.5707
+    ],
+    [
+      -0.0371,
+      -0.0691,
+      3.0398
+    ],
+    [
+      -2.4354,
+      -0.694,
+      -1.9674
+    ],
+    [
+      0.9677,
+      0.1744,
+      2.8984
+    ],
+    [
+      -0.208,
+      -0.0252,
+      3.062
+    ],
+    [
+      -2.3839,
+      -0.7047,
+      -1.9842
+    ],
+    [
+      1.0529,
+      0.0252,
+      2.3771
+    ],
+    [
+      -2.4378,
+      -0.675,
+      -1.6897
+    ],
+    [
+      0.2328,
+      -0.0295,
+      -2.9461
+    ],
+    [
+      0.0071,
+      -0.0623,
+      3.0354
+    ],
+    [
+      -2.4367,
+      -0.6949,
+      -1.9643
+    ],
+    [
+      2.2383,
+      0.1864,
+      -1.366
+    ],
+    [
+      -0.2457,
+      -0.251,
+      2.5651
+    ],
+    [
+      0.9235,
+      -0.0442,
+      2.4004
+    ],
+    [
+      -2.4337,
+      -0.6963,
+      -1.9635
+    ],
+    [
+      0.5739,
+      -0.1281,
+      -2.4547
+    ],
+    [
+      -0.5077,
+      -0.4905,
+      1.7591
+    ],
+    [
+      -2.3864,
+      -0.7055,
+      -1.9802
+    ]
+  ]
+}

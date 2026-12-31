@@ -114,7 +114,7 @@ public partial class VaporView : MultiMeshInstance3D
 		Transform3D hull = ship.DrawnTransform;
 		Basis b = hull.Basis;
 		var pose = new ShipPose(N(hull.Origin), N(b.X.Normalized()), N(b.Y.Normalized()), N(b.Z.Normalized()));
-		float quality = settings.Vapor > 0f && ship.Visible ? ActiveSettings.Particles : 0f;
+		float quality = settings.Vapor > 0f && ship.Visible && !ship.Destroyed ? ActiveSettings.Particles : 0f;
 		_field.Emit(index, lift, ship.Visual.Idle, new VaporShip(pose, velocity, physics.Surface, distance, quality, settings.Flame), dt);
 	}
 
