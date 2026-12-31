@@ -1743,9 +1743,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		_engineSound?.PrepareDestroyed();
 		// Lo que se llama por primera vez en el golpe, ya compilado
 		foreach (System.Type type in new[] { typeof(DestroyedBody), typeof(DestroyedTrack), typeof(DestroyedCamera), typeof(CrashSpin),
-			typeof(CameraKick), typeof(DestroyedHull) })
+			typeof(CameraKick), typeof(DestroyedHull), typeof(DestroyedLaunch) })
 			JitWarmup.Prepare(type);
-		JitWarmup.Prepare(typeof(Player), nameof(Destroy), nameof(SimulatedHit), nameof(StepDestroyed), nameof(PoseDestroyed),
+		JitWarmup.Prepare(typeof(Player), nameof(Destroy), nameof(StepDestroyed), nameof(PoseDestroyed),
 			nameof(DestroyedCameraView));
 		JitWarmup.Prepare(typeof(ChaseCamera), nameof(ChaseCamera.StartDestroyed), nameof(ChaseCamera.UpdateDestroyed));
 		JitWarmup.Prepare(typeof(Spaceship), nameof(Spaceship.SetDestroyed));
@@ -1770,21 +1770,18 @@ public partial class Player : CharacterBody3D, IContactShip
 		bool cockpit = View == CameraView.Cockpit;
 		CrashSettings crash = _physics.Crash;
 		// Con CRASH o HULL apagados (F9) el golpe no dice dónde ha sido: el mismo simulado, sin tocar la velocidad
-		CrashImpulse hit = !simulated && _physics.LastStrongHit is CrashImpulse real ? real : SimulatedHit(simulated);
+		CrashImpulse hit = !simulated && _physics.LastStrongHit is CrashImpulse real ? real
+			: DestroyedLaunch.Simulated(_physics, CollisionHalfWidth, ExteriorVisual.CollisionFront, simulated);
 		bool wreck = CrashSpin.IsWreck(hit, crash);
 		_destroyedKick = _physics.TakeCameraKick();
 		if (simulated)
 			_destroyedKick = _destroyedKick.With(CameraKick.From(hit, Dynamics.Right, Dynamics.Forward, wreck));
 
-		NVec2 plan = Dynamics.Velocity;
-		float vertical = Vertical.Airborne ? Vertical.VerticalSpeed
-			: ShipVertical.SurfaceVerticalSpeed(_physics.Surface.Frame.Normal, plan);
 		Quaternion q = drawn.Basis.GetRotationQuaternion();
 		DestructionSettings settings = DestructionSettings.Default;
 		settings.Tumble = DestructionTumble;
-		_destroyedBody.Start(new DestroyedStart(ToNumerics(drawn.Origin), new System.Numerics.Quaternion(q.X, q.Y, q.Z, q.W),
-			new System.Numerics.Vector3(plan.X, vertical, plan.Y), CrashSpin.Turn(hit, crash, wreck), hit.Force.X, hit.Closing, hit.Front,
-			wreck), settings);
+		var pose = new DrawnPose(ToNumerics(drawn.Origin), new System.Numerics.Quaternion(q.X, q.Y, q.Z, q.W));
+		_destroyedBody.Start(DestroyedLaunch.From(_physics, pose, hit, wreck), settings);
 
 		// Todo lo que hacía la nave se apaga; al motor lo sustituye el que se muere
 		_physics.Destroy();
@@ -1811,29 +1808,6 @@ public partial class Player : CharacterBody3D, IContactShip
 		ApplyView(_chaseCam.Current || _cockpit.Camera.Current);
 		ViewChanged?.Invoke(View);
 	}
-
-	// Contra el muro más cercano, con la esquina del morro de ese lado y como si fuera hacia él a 27 grados. moving: además, la
-	// velocidad que quedaría
-	private CrashImpulse SimulatedHit(bool moving)
-	{
-		_physics.WallDistance(CollisionHalfWidth, out int side);
-		float speed = Dynamics.RealSpeed, closing = Mathf.Max(SimulatedMinClosing, speed * SimulatedClosing);
-		float push = closing * (1f + 0.5f * WallBounce);
-		if (moving)
-		{
-			System.Numerics.Vector3 right = _physics.Surface.Frame.PlanRight;
-			Dynamics.SetVelocity(Dynamics.Velocity * (1f - _physics.Crash.StrongLoss) - new NVec2(right.X, right.Z) * (side * closing * SimulatedReturn));
-		}
-		// Los ejes de la nave, no los de la pista: si va al revés, el muro queda al otro lado
-		System.Numerics.Vector3 planRight = _physics.Surface.Frame.PlanRight;
-		float toWall = NVec2.Dot(Dynamics.Right, new NVec2(planRight.X, planRight.Z)) >= 0f ? side : -side;
-		return new CrashImpulse(new NVec2(toWall * CollisionHalfWidth * 0.6f, ExteriorVisual.CollisionFront * 0.7f),
-			new NVec2(-toWall * push, -push * 0.2f), closing, ImpactLevel.Strong, 0f);
-	}
-
-	private const float SimulatedClosing = 0.45f;            // parte de la velocidad que va contra el muro…
-	private const float SimulatedMinClosing = 100f / 3.6f;   // …y la mínima, la de un fuerte
-	private const float SimulatedReturn = 0.15f;             // lo que rebota
 
 	// La chatarra donde está dibujada. Este nodo va con ella pero no da vueltas: de él cuelgan las luces de los cascos rivales
 	private void PoseDestroyed()

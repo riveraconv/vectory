@@ -1,6 +1,6 @@
 # VECTORY — Spec: Naves 13 · Destrucción de la nave y daño 3
 
-Versión 1.1 · 2026-12-30 · Estado: **cerrada** (etapas 1 a 4, de la 0.53.0 a la 0.53.3); el usuario cambió las llamas (3.1 y 7) y el humo de tu nave (3.2), en el historial
+Versión 1.2 · 2026-12-31 · Estado: **cerrada** (etapas 1 a 5, de la 0.53.0 a la 0.53.4; la 5, los rivales, en 17, la añadió el usuario); el usuario cambió las llamas (3.1 y 7) y el humo de tu nave (3.2), en el historial
 
 Dos cosas que comparten efectos:
 
@@ -32,7 +32,7 @@ Dos cosas que comparten efectos:
 | Final | **Humo y fuego**, sin explosión |
 | Sonido | Sí |
 | Aviso | Parecido al menú de pausa, con RESTART RACE y BACK TO MAIN MENU |
-| Rivales | Que se destruyan, en una **segunda parte** (16) |
+| Rivales | Que se destruyan **también, con el mismo sistema** y dentro de esta spec (17; antes era una segunda parte) |
 | Daño 3 | Con los efectos de la chatarra |
 | Valores de la maqueta | Validados. **Fuego al 70 %**; el resto, al 100 % y el aviso a los 1,2 s |
 
@@ -43,7 +43,7 @@ Dos cosas que comparten efectos:
 - El aviso va **abajo**, no centrado como la pausa: en el centro tapa la nave. Sale **1,2 s** después de pararse.
 - La carrera no guarda **ningún récord**, como al abandonarla.
 - Durante los tumbos, la cámara se pone a tres cuartos.
-- Los rivales **atraviesan** la chatarra.
+- Los rivales **atraviesan** la chatarra. Con la de un rival, tú también (17.3).
 
 ### 0.3 Lo que cambia de specs anteriores
 
@@ -333,7 +333,7 @@ Generados por script, como los demás. Recetas en `mkDead`.
 2. Nivel 2 y fuerte que sube a 3: **no**. Otro fuerte a los 0,9 s: no. A los 1,1 s: sí.
 3. Embistes, recibes o mutuo: los tres destruyen en nivel 3.
 4. Siniestro en nivel 3: destruida, sin sumar puntos. En nivel 2: siniestro normal, 6 puntos.
-5. TIME TRIAL, previa y carrera terminada: nunca. Un rival en nivel 3: nunca.
+5. TIME TRIAL, previa y carrera terminada: nunca. Un rival en nivel 3: nunca (desde la etapa 5, sí: 17.9).
 
 **Caída**
 6. Las tres naves, muro, frente, alcance y siniestro: se para en menos de **10 s**, de panza (inclinación < 35°) y dentro de la pista.
@@ -382,6 +382,7 @@ Cada una se valida con el usuario antes de su commit.
 | **2 · Cascos rotos** | 4. Primero VECTOR; con el visto bueno, BLADE y HAMMER | Tresde → Kody (4.4) → Quax |
 | **3 · Destrucción** | 2, 5, 6 y 8 | Kody → Texter → Quax |
 | **4 · Espectáculo y cierre** | 7, lo que queda de 9, 11 y valores definitivos | Kody → Texter → Quax |
+| **5 · Rivales** | 17 | Kody → Texter → Quax |
 
 ## 14. Cómo queda en números
 
@@ -397,9 +398,65 @@ Cada una se valida con el usuario antes de su commit.
 
 ## 16. Fuera de esta spec
 
-- **Que se destruyan los rivales** (segunda parte): abandonos en la clasificación, restos como obstáculo y cuántos caerían por carrera. El dato sale del inventario.
+- Restos como obstáculo: la chatarra se atraviesa, la tuya y la de los rivales.
 - Trozos sueltos y explosión (descartados).
 - Casco roto distinto según por dónde venga el golpe.
 - Repetición o cámara lenta: la de la maqueta es solo para mirar.
 - Reparación.
 - Corregir las caras al revés de los cascos sanos: si el inventario ve que se nota, va aparte.
+
+## 17. Etapa 5 · Los rivales también se destruyen (Kody)
+
+Pedida por el usuario el 2026-12-31: «mismo sistema». Lo que no se dice aquí es igual que en tu nave (2, 4, 5, 7 y 9). Lo de esta sección que no sea «mismo sistema» es propuesta y el usuario lo puede cambiar.
+
+### 17.1 Cuándo
+
+- La regla de 2, una por rival, con **su** nivel de daño y **su** carrera: en marcha, nivel 3 desde hace 1 s o más y un golpe fuerte que cuente, contra el muro o entre naves, sea cual sea su papel. También un siniestro. El golpe no suma puntos ni pasa por el trompo ni el siniestro.
+- Si dos naves en nivel 3 chocan fuerte, caen las dos.
+- Un rival que ya ha llegado a meta no se destruye. Si tú has terminado o estás destruido, los demás siguen con la misma regla.
+- No se toca ningún umbral. En las 64 carreras del inventario caería un rival cada **16 carreras**; contigo empujando serán más. Se vuelve a medir y se apunta.
+
+### 17.2 La caída
+
+El mismo sólido rígido, con los puntos extremos de su casco roto, y siempre dentro de la pista. Su piloto deja de conducir. Tu cámara no cambia: **no hay aviso ni texto**; solo la línea de consola.
+
+### 17.3 Los restos
+
+- Se quedan donde paran, ardiendo, **hasta el final de la carrera**. Siguen ahí en las vueltas siguientes.
+- **Se atraviesan**: ni tú ni los rivales chocáis con ellos, y no dan rebufo, ni cuentan para la trazada clara, ni para los avisos.
+- Salen del radar y del minimapa.
+
+### 17.4 Clasificación
+
+- Un destruido queda **fuera**: detrás de todos los que siguen en carrera. Entre destruidos, delante el que cayó más tarde.
+- En el panel del HUD y en los resultados, en lugar del intervalo o del tiempo pone **`OUT`**. Sin tiempo estimado.
+- Si cae después de llegar tú, su fila pasa también a `OUT` y baja al final. **Tu puesto ya fijado no cambia.**
+
+### 17.5 Cómo se ve
+
+- Su casco roto con **su pintura**, el calor de los bordes y todas sus luces, toberas y estelas apagadas.
+- Los mismos efectos de 7: rotura, golpes, arrastre, surcos, mancha y fuego. Valen los mismos ajustes del Inspector.
+- Los topes comunes no suben sin medir. Si falta sitio, manda lo que esté más cerca de la cámara, y tu chatarra siempre va primero.
+
+### 17.6 Cómo suena
+
+Las recetas de 9, desde fuera: con distancia, túnel, pausa y el filtro de cabina si vas dentro (`CabinFilter`). Rotura y golpes, en todos. Arrastre, fuego y metal, solo en los **3** más cercanos. El motor se le muere como a ti.
+
+### 17.7 Rendimiento
+
+- Los cascos rotos de las naves de la parrilla se cargan con la carrera, **una vez por modelo**, y se precalientan. Se mide lo que alarga la carga y la memoria que gasta.
+- **Sin tirón** al romperse un rival: el peor frame, no peor que el de tu nave.
+- Sana, una nave no cuesta más por frame que ahora. Con 3 restos ardiendo a la vista se mide y se apunta.
+
+### 17.8 Depuración
+
+**Ctrl + F2** destruye al rival más cercano (solo con `OS.IsDebugBuild()`, en RACE y en carrera).
+
+### 17.9 Pruebas
+
+1. Las de la regla (12, 1 a 4) con un rival. Terminado o en la previa: nunca. Dos en nivel 3: los dos.
+2. Destruido: no choca, no da rebufo, no tapa la trazada de nadie y no se le recoloca ni cuenta como atascado.
+3. Clasificación: va detrás de los que corren; dos destruidos, por orden de caída; `OUT` en panel y resultados; tu puesto final no cambia si cae después.
+4. 64 carreras simuladas: cuántos caen y de qué nave. Todos acaban la carrera o destruidos, ninguno se queda a medias.
+5. **Sin nadie destruido, la carrera es idéntica** a la de la 0.53.3, al bit.
+6. Sin basura por paso. RESTART y volver al menú: sin restos ni sonidos colgados, sin nodos de más.

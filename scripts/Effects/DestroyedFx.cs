@@ -5,7 +5,7 @@ using Vectory.Ship;
 
 namespace Vectory.Effects;
 
-// Efectos de tu nave destruida (spec docs/naves-13-destruccion.md, 7; boomS y deadStep de designs/naves-destruccion.html).
+// Efectos de una nave destruida (spec docs/naves-13-destruccion.md, 7; boomS y deadStep de designs/naves-destruccion.html).
 // Metros, m/s y segundos; las cantidades, con PARTICLES en HIGH. El fuego y el humo de la chatarra están en SevereDamageSettings
 public sealed class DestroyedFxSettings
 {
@@ -46,17 +46,25 @@ public sealed class DestroyedFxSettings
 	// Luz: junto al muro, la parte de CrashLights.WallShare, para no quemar la barrera; entera desde LightFull m
 	public float LightNear = 3f, LightFull = 9f, BreakWallShare = 0.2f;
 
+	// Un rival (17.5): a más de HalfDistance de la cámara suelta la mitad y a más de FarDistance, solo humo. Y no llena el sitio de
+	// los topes comunes: ese hueco queda para tu nave
+	public float HalfDistance = 80f, FarDistance = 200f;
+	public float SpareSparks = 0.3f, SparePuffs = 0.25f;            // de cada tope
+
 	public static DestroyedFxSettings Default => new();
 }
 
-// Lo que suelta tu nave al romperse, en cada golpe de la caída y al arrastrarse. Sale de lo que anota DestroyedBody en sus pasos
-// fijos, así que no depende de los fps. Se mete en las chispas, destellos, humo y luces de los choques. Lógica pura.
+// Lo que suelta una nave al romperse, en cada golpe de la caída y al arrastrarse. Sale de lo que anota DestroyedBody en sus pasos
+// fijos, así que no depende de los fps. Se mete en las chispas, destellos, humo y luces de los choques. Una por nave. Lógica pura.
 public sealed class DestroyedFx
 {
 	private readonly DestroyedFxSettings _s;
 	private readonly Random _random;
 	private float _sparks;        // acumulador del arrastre
 	private bool _broken;
+	private float _quality, _sparkQuality;   // de este paso: PARTICLES, por la distancia si es un rival
+	private bool _far, _own;
+	private int _spareSparks, _sparePuffs;
 
 	public DestroyedFx(DestroyedFxSettings settings, Random random)
 	{
@@ -74,12 +82,19 @@ public sealed class DestroyedFx
 	public int PuffsOut { get; private set; }
 
 	// Un paso de física de la nave destruida, después de DestroyedBody.Step. La primera vez, además, se rompe. lightAmount:
-	// CrashLight del Inspector
-	public void Step(DestroyedBody body, float barrierOffset, CollisionFx fx, CrashLights lights, float lightAmount)
+	// CrashLight del Inspector. own: tu nave; eyeDistance, m a la cámara, solo cuenta en un rival
+	public void Step(DestroyedBody body, float barrierOffset, CollisionFx fx, CrashLights lights, float lightAmount, bool own = true,
+		float eyeDistance = 0f)
 	{
 		DragLight = 0f;
 		if (body == null || !body.Active)
 			return;
+		_far = !own && eyeDistance > _s.FarDistance;
+		_quality = own || eyeDistance <= _s.HalfDistance ? fx.Quality : fx.Quality * 0.5f;
+		_sparkQuality = _far ? 0f : _quality;
+		_own = own;
+		_spareSparks = own ? 0 : (int)(_s.SpareSparks * fx.Sparks.Capacity);
+		_sparePuffs = own ? 0 : (int)(_s.SparePuffs * fx.Smoke.Capacity);
 		if (!_broken)
 		{
 			_broken = true;
@@ -99,10 +114,13 @@ public sealed class DestroyedFx
 		Vector3 at = body.Position, up = body.Ground.Normal, v = body.Velocity;
 		var e = new CrashEvent(CrashKind.Ships, ImpactLevel.Strong, Contact.GrazeKind.None, true, 0, at, body.Ground.Right, up,
 			-body.Ground.Along, v * 0.8f, body.Ground.Distance, false, true);
-		fx.Flashes.Add(e, ImpactLevel.Strong, 1f, true);
-		lights.Add(at + up * CrashLights.Distance, _s.BreakLight * lightAmount * BreakShare(body, at, barrierOffset));
-		Sparks(at, up * _s.BreakUp, v * 0.64f, SparkEmitter.Scaled(_s.BreakSparks, fx.Quality), _s.BreakSpeed, body.Ground.Distance, fx.Sparks);
-		int puffs = SparkEmitter.Scaled(_s.BreakPuffs, fx.Quality);
+		if (!_far)
+		{
+			fx.Flashes.Add(e, ImpactLevel.Strong, 1f, true);
+			lights.Add(at + up * CrashLights.Distance, _s.BreakLight * lightAmount * BreakShare(body, at, barrierOffset), _own);
+		}
+		Sparks(at, up * _s.BreakUp, v * 0.64f, SparkEmitter.Scaled(_s.BreakSparks, _sparkQuality), _s.BreakSpeed, body.Ground.Distance, fx.Sparks);
+		int puffs = SparkEmitter.Scaled(_s.BreakPuffs, _quality);
 		for (int i = 0; i < puffs; i++)
 		{
 			float radius = Range(_s.BreakRadiusMin, _s.BreakRadiusMax);
@@ -125,11 +143,12 @@ public sealed class DestroyedFx
 		Vector3 up = body.Ground.Normal, normal = hit.Wall ? hit.Normal + up * _s.WallHitUp : hit.Normal;
 		Vector3 at = hit.Point + hit.Normal * 0.08f;
 		int count = (int)MathF.Round(_s.HitSparks + (_s.HitSparksHard - _s.HitSparks) * a);
-		Sparks(at, normal, hit.Velocity * _s.HitInherit, SparkEmitter.Scaled(count, fx.Quality), _s.HitSpeed + (_s.HitSpeedHard - _s.HitSpeed) * a,
+		Sparks(at, normal, hit.Velocity * _s.HitInherit, SparkEmitter.Scaled(count, _sparkQuality), _s.HitSpeed + (_s.HitSpeedHard - _s.HitSpeed) * a,
 			hit.Distance, fx.Sparks);
-		lights.Add(at + hit.Normal * CrashLights.Distance,
-			(_s.HitLight + (_s.HitLightHard - _s.HitLight) * a) * lightAmount * (hit.Wall ? CrashLights.WallShare : WallShare(body, at, barrierOffset)));
-		int puffs = SparkEmitter.Scaled((int)MathF.Round(_s.HitPuffs + (_s.HitPuffsHard - _s.HitPuffs) * a), fx.Quality);
+		if (!_far)
+			lights.Add(at + hit.Normal * CrashLights.Distance,
+				(_s.HitLight + (_s.HitLightHard - _s.HitLight) * a) * lightAmount * (hit.Wall ? CrashLights.WallShare : WallShare(body, at, barrierOffset)), _own);
+		int puffs = SparkEmitter.Scaled((int)MathF.Round(_s.HitPuffs + (_s.HitPuffsHard - _s.HitPuffs) * a), _quality);
 		for (int i = 0; i < puffs; i++)
 		{
 			float radius = Range(_s.DustRadiusMin, _s.DustRadiusMax);
@@ -149,14 +168,14 @@ public sealed class DestroyedFx
 	// Lo de un paso fijo de la caída
 	private void Drag(in DestroyedContact c, CollisionFx fx)
 	{
-		if (!c.Touching)
+		if (!c.Touching || _far)
 			return;
 		float speed = c.Velocity.Length();
 		int rate = DragRate(speed, _s);
 		if (rate <= 0)
 			return;
 		DragLight = _s.DragLight;
-		_sparks += rate * fx.Quality * DestroyedBody.StepTime;
+		_sparks += rate * _sparkQuality * DestroyedBody.StepTime;
 		int count = (int)_sparks;
 		_sparks -= count;
 		Sparks(c.Point + c.Normal * 0.05f, c.Normal, c.Velocity * _s.DragInherit, count, _s.DragPower + _s.DragPowerSpeed * speed, c.Distance, fx.Sparks);
@@ -177,7 +196,7 @@ public sealed class DestroyedFx
 	private void Sparks(Vector3 at, Vector3 normal, Vector3 velocity, int count, float power, float distance, SparkField field)
 	{
 		SparksOut += count;
-		for (int i = 0; i < count; i++)
+		for (int i = 0; i < count && field.Count < field.Capacity - _spareSparks; i++)
 			field.Add(new Spark
 			{
 				Position = at + new Vector3(Either(0.1f), Either(0.15f), Either(0.1f)),
@@ -190,7 +209,8 @@ public sealed class DestroyedFx
 	private void Puff(CrashSmoke smoke, in SmokePuff puff)
 	{
 		PuffsOut++;
-		smoke.Add(puff);
+		if (smoke.Count < smoke.Capacity - _sparePuffs)
+			smoke.Add(puff);
 	}
 
 	private float Either(float size) => Range(-size, size);

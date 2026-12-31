@@ -129,6 +129,13 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 			_synth.FireAmount = amount;
 	}
 
+	// Destruida (naves-13-destruccion, 17.6): al montar la carrera, su voz; la rotura, con el motor que se muere; los golpes de la
+	// caída; y cada paso, lo que se arrastra y lo que lleva parada
+	public void PrepareDestroyed() => _synth?.PrepareDestroyed(_seed ^ 0x3D97, DestroyedSoundBank.For(_rate));
+	public void TriggerBreak() => _synth?.Break();
+	public void TriggerFall(bool wall, float strength) => _synth?.Fall(wall, strength);
+	public void SetDestroyed(float dragSpeed, float stopped) => _synth?.SetDestroyed(dragSpeed, stopped);
+
 	// Golpe de choque del rival (sonido-8, 6): lo pide con semilla nueva, los G y k de tu nave y tu vista (el fuerte entre
 	// naves, F2 en cabina y F3 fuera; 1.2); suena en cuanto está
 	// calculado (Fill). Lejos (a más de 400 m), ni se pide
@@ -291,10 +298,10 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 		}
 	}
 
-	// Lo fuerte que le llega este rival a la cámara, para el volumen de conjunto
+	// Lo fuerte que le llega este rival a la cámara, para el volumen de conjunto. Destruido, ya no tiene motor: no baja a los demás
 	private void ReportToGroup()
 	{
-		_group?.Report(_groupSlot, RivalVoiceGroup.Weight(_synth.Distance, _mix.RivalReach));
+		_group?.Report(_groupSlot, _synth.EngineOff ? 0f : RivalVoiceGroup.Weight(_synth.Distance, _mix.RivalReach));
 	}
 
 	// Volumen y alcance de la mezcla (SynthMix), solo cuando cambian

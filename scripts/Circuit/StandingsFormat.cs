@@ -18,10 +18,11 @@ namespace Vectory.Circuit
 		public const int SlotCount = SlotsAround * 2 + 1;
 
 		public const string NoData = "—";
+		public const string OutText = "OUT";
 		public const string AheadMark = "▲";
 		public const string BehindMark = "▼";
 
-		/// <summary>▲ 0.84 (delante), ▼ 1.20 (detrás), 1:02.31 desde 60 s, +1 LAP / −2 LAPS, — sin dato.</summary>
+		/// <summary>▲ 0.84 (delante), ▼ 1.20 (detrás), 1:02.31 desde 60 s, +1 LAP / −2 LAPS, OUT destruida, — sin dato.</summary>
 		public static string Interval(RaceInterval interval)
 		{
 			switch (interval.Kind)
@@ -34,6 +35,8 @@ namespace Vectory.Circuit
 					// + = le sacas tú la vuelta (va detrás); − = te la saca él
 					string sign = interval.Laps > 0 ? "−" : "+";
 					return $"{sign}{laps} {(laps == 1 ? "LAP" : "LAPS")}";
+				case RaceIntervalKind.Out:
+					return OutText;
 				default:
 					return NoData;
 			}

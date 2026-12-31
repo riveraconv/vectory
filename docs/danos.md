@@ -2,7 +2,7 @@
 
 Versión 1.1 · 2026-11-02 · Estado: **implementado y validado**
 
-> **Desde la 0.53.2 hay destrucción** (`docs/naves-13-destruccion.md`, 2): en nivel 3, un golpe fuerte acaba con tu nave y con tu carrera. Cambia lo que dicen 1 y 9.
+> **Desde la 0.53.2 hay destrucción** (`docs/naves-13-destruccion.md`, 2): en nivel 3, un golpe fuerte acaba con tu nave y con tu carrera; desde la 0.53.4, también con un rival. Cambia lo que dicen 1 y 9.
 
 **Cambios en v1.1**: valores del parpadeo de aristas ajustados por el usuario (intervalo 0,5–1 s en los tres niveles, duración 6–15 s, opacidad 0,1; secciones de parpadeo y parámetros). La tecla de boost es ahora Shift (spec de conducción avanzada).
 

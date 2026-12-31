@@ -162,8 +162,9 @@ public partial class CollisionEffects : Node3D
 	private TrackFrame _frame;
 	private CrashLightPool _crashLights;
 	private SpinMarks _spinMarks;
-	private DestroyedFx _destroyed;       // tu nave destruida; solo en RACE
-	private DestroyedMarks _destroyedMarks;
+	private sealed record Wreck(int ShipId, DestroyedFx Fx, DestroyedMarks Marks);
+	private readonly List<Wreck> _wrecks = new();   // una por nave que se puede destruir; solo en RACE
+	private DestroyedFxSettings _destroyedSettings;
 	private int _warmFrames;
 	private float _barrierOffset;
 	private float _quality = -1f;
@@ -224,35 +225,50 @@ public partial class CollisionEffects : Node3D
 		AddChild(_spinMarks);
 	}
 
-	// Tu nave puede acabar destruida (solo RACE): lo suyo, creado al montar la carrera
-	public void PrepareDestroyed()
+	// Una nave puede acabar destruida (solo RACE): lo suyo, creado al montar la carrera. La tuya, la primera
+	public void PrepareDestroyed(int shipId)
 	{
-		DestroyedFxSettings s = DestroyedFxSettings.Default;
-		s.Smoke.Color = s.HotSmoke.Color = Raw(Palette.DestroyedSmoke);
-		s.HotSmoke.HotColor = Raw(Palette.DestroyedSmokeHot);
-		s.Dust.Color = Raw(Palette.DestroyedDust);
-		_destroyed = new DestroyedFx(s, new Random());
-		_destroyedMarks = new DestroyedMarks { Name = "DestroyedMarks" };
-		_destroyedMarks.Setup(_frame, _visual, _barrierOffset);
-		AddChild(_destroyedMarks);
+		if (_destroyedSettings == null)
+		{
+			DestroyedFxSettings s = DestroyedFxSettings.Default;
+			s.Smoke.Color = s.HotSmoke.Color = Raw(Palette.DestroyedSmoke);
+			s.HotSmoke.HotColor = Raw(Palette.DestroyedSmokeHot);
+			s.Dust.Color = Raw(Palette.DestroyedDust);
+			_destroyedSettings = s;
+		}
+		var marks = new DestroyedMarks { Name = $"DestroyedMarks{shipId}" };
+		marks.Setup(_frame, _visual, _barrierOffset, _wrecks.Count == 0);
+		AddChild(marks);
+		_wrecks.Add(new Wreck(shipId, new DestroyedFx(_destroyedSettings, new Random()), marks));
 	}
 
-	// Tu nave destruida en este paso de física (spec docs/naves-13-destruccion.md, 7): la rotura, los golpes de la caída, el
-	// arrastre, los surcos, la mancha y su fuego. foci: los del casco roto
-	public void DestroyedShip(int shipId, DestroyedBody body, NVector3[] foci, Transform3D hull, ShipVisualProfile visual, bool showFire, float dt)
+	private Wreck WreckOf(int shipId)
 	{
-		if (_destroyed == null || body == null || !body.Active)
+		for (int i = 0; i < _wrecks.Count; i++)
+			if (_wrecks[i].ShipId == shipId)
+				return _wrecks[i];
+		return null;
+	}
+
+	// Una nave destruida en este paso de física (spec docs/naves-13-destruccion.md, 7 y 17.5): la rotura, los golpes de la caída, el
+	// arrastre, los surcos, la mancha y su fuego. foci: los del casco roto; own: es la tuya
+	public void DestroyedShip(int shipId, DestroyedBody body, NVector3[] foci, Transform3D hull, ShipVisualProfile visual, bool own,
+		bool showFire, float dt)
+	{
+		Wreck wreck = WreckOf(shipId);
+		if (wreck == null || body == null || !body.Active)
 			return;
-		_destroyed.Step(body, _barrierOffset, _fx, _crashLights.Logic, CrashLight);
-		_destroyedMarks.Step(body);
+		float eyeDistance = _hasEye ? _eye.DistanceTo(hull.Origin) : 0f;
+		wreck.Fx.Step(body, _barrierOffset, _fx, _crashLights.Logic, CrashLight, own, eyeDistance);
+		wreck.Marks.Step(body);
 		Basis b = hull.Basis;
 		var pose = new ShipPose(N(hull.Origin), N(b.X.Normalized()), N(b.Y.Normalized()), N(b.Z.Normalized()));
 		_smokePoses[shipId] = pose;
-		var ship = new SevereShip(shipId, true, showFire, pose, visual.SmokeFoci, body.Velocity, body.Ground.Normal,
-			_hasEye ? _eye.DistanceTo(hull.Origin) : 0f, body.Ground.Distance, foci, body.Time + body.StoppedTime);
+		var ship = new SevereShip(shipId, own, showFire, pose, visual.SmokeFoci, body.Velocity, body.Ground.Normal, eyeDistance,
+			body.Ground.Distance, foci, body.Time + body.StoppedTime);
 		_severe.Step(ship, _fx.Quality, _damageSmoke.Count, null, dt);
-		if (_destroyed.DragLight > 0f)
-			_severe.Lit(shipId, _destroyed.DragLight * CrashLight);
+		if (wreck.Fx.DragLight > 0f)
+			_severe.Lit(shipId, wreck.Fx.DragLight * CrashLight);
 	}
 
 	// Velocidad de la nave del jugador (planta): los trazos se alargan con la velocidad relativa a ella
@@ -381,11 +397,20 @@ public partial class CollisionEffects : Node3D
 
 	private const int FireVoices = 3;   // rivales que se oyen arder
 
+	private bool IsHeard(int slot) => _severe.Burning(slot) && (_severe.Ship(slot).Own || _severe.NearerRivals(slot) < FireVoices);
+
+	// Si la chatarra de una nave está entre las más cercanas, que además del fuego hacen sonar el arrastre y el metal (17.6)
+	public bool IsWreckHeard(int shipId)
+	{
+		int slot = _severe?.SlotOf(shipId) ?? -1;
+		return slot >= 0 && IsHeard(slot);
+	}
+
 	// Cuánto suena el fuego de una nave (spec docs/naves-13-destruccion.md, 9): el tuyo y el de los rivales en nivel 3 más cercanos
 	public float FireSound(int shipId)
 	{
 		int slot = _severe?.SlotOf(shipId) ?? -1;
-		return slot >= 0 && _severe.Burning(slot) && (_severe.Ship(slot).Own || _severe.NearerRivals(slot) < FireVoices)
+		return slot >= 0 && IsHeard(slot)
 			? (_severe.Ship(slot).Scrap != null ? DestroyedFire : SevereFire) : 0f;
 	}
 

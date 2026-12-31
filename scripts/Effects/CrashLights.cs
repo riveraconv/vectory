@@ -40,12 +40,14 @@ public sealed class CrashLights
 		_position[slot] = e.Point + (wall ? e.Normal : e.Up) * Distance;
 	}
 
-	// Una luz suelta (la nave destruida; spec docs/naves-13-destruccion.md, 7)
-	public void Add(Vector3 position, float strength)
+	// Una luz suelta (la nave destruida; spec docs/naves-13-destruccion.md, 7). La de un rival no quita otra más fuerte
+	public void Add(Vector3 position, float strength, bool own = true)
 	{
 		if (!(strength > 0f))
 			return;
 		int slot = Weakest();
+		if (!own && _strength[slot] >= strength)
+			return;
 		_strength[slot] = strength;
 		_position[slot] = position;
 	}

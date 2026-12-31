@@ -2,9 +2,9 @@ using Vectory.Circuit;
 
 namespace Vectory.Ship;
 
-// Cuándo se destruye tu nave (spec docs/naves-13-destruccion.md, 2): con la carrera en marcha, un golpe fuerte que cuenta, contra
+// Cuándo se destruye una nave, la tuya o un rival (spec docs/naves-13-destruccion.md, 2 y 17.1): con la carrera en marcha, un golpe fuerte que cuenta, contra
 // el muro o contra otra nave y sea cual sea tu papel, si ya llevaba en nivel 3 al menos Margin segundos. Una vez por carrera.
-// Solo la tiene la nave del jugador, y solo en RACE. Lógica pura.
+// Cada nave tiene la suya, y solo en RACE. Lógica pura.
 public sealed class DestructionRule
 {
 	private const double Rounding = 1e-4;   // s: la suma de los pasos no da justo el margen

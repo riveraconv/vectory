@@ -7,7 +7,8 @@ namespace Vectory.Ship;
 // Casco roto de una nave (spec docs/naves-13-destruccion.md, 4.4): carga su modelo y su manifiesto y le pone los shaders de
 // shaders/hull_destroyed/ con los materiales del casco sano, así lleva la misma pintura, con marcas o sin ellas. Lo coloca y
 // lo enseña Spaceship. Los primeros frames se dibuja encogido a un punto, para que sus shaders se compilen al cargar; después
-// queda oculto y no cuesta nada. Las luces que lo iluminan son las del casco sano.
+// queda oculto y no cuesta nada. Las luces que lo iluminan son las del casco sano. El modelo se lee una vez aunque lo lleven varias
+// naves de la carrera: comparten las mallas, y cada una tiene sus materiales, con su pintura.
 public partial class DestroyedHull : Node3D
 {
 	private const int WarmFrames = 10;
@@ -16,6 +17,9 @@ public partial class DestroyedHull : Node3D
 	private static readonly StringName SnHeat = "heat";
 	private static readonly Aabb Everywhere = new(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f));
 
+	// Los modelos de esta carrera, mientras se monta: solo el primero de cada uno compila sus shaders
+	private static readonly Dictionary<string, (PackedScene Scene, DestroyedHullManifest Manifest)> Models = new();
+
 	private sealed record Piece(MeshInstance3D Mesh, ShaderMaterial Material, DestroyedHullMesh Data, string Source);
 
 	private readonly List<Piece> _pieces = new();
@@ -23,7 +27,7 @@ public partial class DestroyedHull : Node3D
 	private DestroyedHullManifest _manifest;
 	private bool _active, _shown;
 	private int _warmed;
-	private float _age;
+	private float _age, _visibleTo;
 
 	// El casco sano del que copia los materiales
 	public ShipHull3D Hull { get; private set; }
@@ -34,21 +38,31 @@ public partial class DestroyedHull : Node3D
 	// Los focos de su fuego. Una lista nueva cada vez: solo al cargar
 	public IReadOnlyList<System.Numerics.Vector3> Fire => _manifest.Fire;
 
-	// El roto de este casco, ya cargado; null si la nave no lo tiene o no se puede leer
-	public static DestroyedHull For(ShipHull3D hull)
+	// Con la carrera ya montada: las naves guardan lo suyo
+	public static void ForgetModels() => Models.Clear();
+
+	// El roto de este casco, ya cargado; null si la nave no lo tiene o no se puede leer. visibleTo: m desde los que ya no se dibuja
+	// (0: siempre)
+	public static DestroyedHull For(ShipHull3D hull, float visibleTo = 0f)
 	{
 		ShipHull3DProfile profile = hull.Profile;
 		if (!profile.HasDestroyedHull || !hull.IsLoaded)
 			return null;
-		var scene = ResourceLoader.Exists(profile.DestroyedModelPath) ? GD.Load<PackedScene>(profile.DestroyedModelPath) : null;
-		DestroyedHullManifest manifest = DestroyedHullManifest.Parse(FileAccess.GetFileAsString(profile.DestroyedManifestPath));
-		if (scene == null || manifest == null)
+		bool first = !Models.TryGetValue(profile.DestroyedModelPath, out var model);
+		if (first)
 		{
-			GD.PushError($"[Hull3D] Cannot load {profile.DestroyedModelPath} or {profile.DestroyedManifestPath}");
-			return null;
+			model.Scene = ResourceLoader.Exists(profile.DestroyedModelPath) ? GD.Load<PackedScene>(profile.DestroyedModelPath) : null;
+			model.Manifest = DestroyedHullManifest.Parse(FileAccess.GetFileAsString(profile.DestroyedManifestPath));
+			if (model.Scene == null || model.Manifest == null)
+			{
+				GD.PushError($"[Hull3D] Cannot load {profile.DestroyedModelPath} or {profile.DestroyedManifestPath}");
+				return null;
+			}
+			Models[profile.DestroyedModelPath] = model;
 		}
-		var destroyed = new DestroyedHull { Name = "DestroyedHull", Hull = hull, _manifest = manifest };
-		destroyed.Build(scene.Instantiate());
+		var destroyed = new DestroyedHull { Name = "DestroyedHull", Hull = hull, _manifest = model.Manifest, _warmed = first ? 0 : WarmFrames,
+			_visibleTo = visibleTo };
+		destroyed.Build(model.Scene.Instantiate());
 		return destroyed;
 	}
 
@@ -73,7 +87,9 @@ public partial class DestroyedHull : Node3D
 			// Lo que va pegado encima de la chapa no añade sombra a la suya
 			mesh.CastShadow = data.Kind is DestroyedPieceKind.Glass or DestroyedPieceKind.Decal or DestroyedPieceKind.Livery
 				or DestroyedPieceKind.Overlay ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
-			mesh.CustomAabb = Everywhere;   // mientras se compila, se dibuja mire donde mire la cámara
+			mesh.VisibilityRangeEnd = _visibleTo;
+			if (_warmed < WarmFrames)
+				mesh.CustomAabb = Everywhere;   // mientras se compila, se dibuja mire donde mire la cámara
 			string source = data.HasOwnMaterial ? null : _manifest.SourcePiece(data.Name, Hull.Manifest);
 			var piece = new Piece(mesh, material, data, source);
 			if (data.HasOwnMaterial && mesh.Mesh.SurfaceGetMaterial(0) is StandardMaterial3D own)
@@ -94,6 +110,7 @@ public partial class DestroyedHull : Node3D
 		SetSize(0f);
 		CopyPaint();
 		Hull.PaintChanged += CopyPaint;
+		Visible = _warmed < WarmFrames;
 	}
 
 	private static void Collect(Node node, Dictionary<string, MeshInstance3D> meshes)
@@ -103,6 +120,9 @@ public partial class DestroyedHull : Node3D
 		foreach (Node child in node.GetChildren())
 			Collect(child, meshes);
 	}
+
+	// Ya compilado y entero: ningún proceso por frame
+	public override void _Ready() => SetProcess(_active || _warmed < WarmFrames);
 
 	public override void _ExitTree()
 	{

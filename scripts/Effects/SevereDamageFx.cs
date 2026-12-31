@@ -49,7 +49,7 @@ public struct SevereEmber
 // Daño 3 de todas las naves (spec docs/naves-13-destruccion.md, 3): llamas, humo, brasas y chispazos de las que están en
 // nivel 3, y lo que alumbra su fuego. Step, cada paso de física de cada nave que arde; Update, cada frame. Los movimientos van
 // con su solución exacta: dan lo mismo a cualquier fps. Todo con sitio reservado al crearlo: con el máximo lleno, lo nuevo no
-// sale. Lógica pura: dibujan SevereDamageView y, el humo, CollisionEffects (en orden con el del nivel 2).
+// sale, salvo el humo de una nave más importante (la tuya y, después, la más cercana a la cámara), que quita el de otra. Lógica pura: dibujan SevereDamageView y, el humo, CollisionEffects (en orden con el del nivel 2).
 public sealed class SevereDamageFx
 {
 	public const int Level = 3;
@@ -152,8 +152,8 @@ public sealed class SevereDamageFx
 		}
 		fire.Smoke += (speed > _s.MovingSpeed ? _s.MovingRate : _s.StillRate) * _s.Smoke * share * dt;
 		for (; fire.Smoke >= 1f; fire.Smoke -= 1f)
-			if (PuffCount < _puffs.Length && PuffCount + otherPuffs < _puffs.Length)
-				_puffs[PuffCount++] = NewPuff(slot, ship, speed);
+			if (PuffPlace(slot, otherPuffs) is int at and >= 0)
+				_puffs[at] = NewPuff(slot, ship, speed);
 
 		if (ship.EyeDistance > _s.SmokeOnlyDistance || _s.Fire <= 0f)
 			return;
@@ -174,18 +174,47 @@ public sealed class SevereDamageFx
 	// La chatarra: su humo y sus brasas, sin chispazos
 	private void StepScrap(int slot, in SevereShip ship, float share, float speed, int otherPuffs, float dt)
 	{
+		if (ship.EyeDistance > _s.ScrapHidden)
+			return;
 		Fire fire = _fires[slot];
 		float grow = GrowOf(ship);
 		fire.Smoke += (speed > _s.MovingSpeed ? _s.ScrapMovingRate : _s.ScrapStillRate) * _s.ScrapSmoke * grow * share * dt;
 		for (; fire.Smoke >= 1f; fire.Smoke -= 1f)
-			if (PuffCount < _puffs.Length && PuffCount + otherPuffs < _puffs.Length)
-				_puffs[PuffCount++] = NewScrapPuff(slot, ship, speed);
+			if (PuffPlace(slot, otherPuffs) is int at and >= 0)
+				_puffs[at] = NewScrapPuff(slot, ship, speed);
 		if (ship.EyeDistance > _s.SmokeOnlyDistance)
 			return;
 		fire.Embers += _s.ScrapEmberRate * _s.ScrapFire * grow * share * dt;
 		for (; fire.Embers >= 1f; fire.Embers -= 1f)
 			if (EmberCount < _embers.Length)
 				_embers[EmberCount++] = NewEmber(ship);
+	}
+
+	// Dónde va una bocanada nueva de una nave: un sitio libre o, sin ellos, el de la más vieja de la nave menos importante, si lo es
+	// menos que ella. Solo si una de las dos es chatarra: entre naves en nivel 3, sin sitio no sale. −1: no sale
+	private int PuffPlace(int slot, int otherPuffs)
+	{
+		if (PuffCount < _puffs.Length && PuffCount + otherPuffs < _puffs.Length)
+			return PuffCount++;
+		int worst = slot;
+		for (int i = 0; i < PuffCount; i++)
+			if (_puffs[i].Slot != worst && (_fires[slot].Ship.Scrap != null || _fires[_puffs[i].Slot].Ship.Scrap != null)
+				&& Before(worst, _puffs[i].Slot))
+				worst = _puffs[i].Slot;
+		if (worst == slot)
+			return -1;
+		int oldest = -1;
+		for (int i = 0; i < PuffCount; i++)
+			if (_puffs[i].Slot == worst && (oldest < 0 || _puffs[i].Age / _puffs[i].Life > _puffs[oldest].Age / _puffs[oldest].Life))
+				oldest = i;
+		return oldest;
+	}
+
+	// La nave de la plaza a va antes que la de la b: la tuya primero y, si no, la más cercana a la cámara
+	private bool Before(int a, int b)
+	{
+		ref readonly SevereShip x = ref _fires[a].Ship, y = ref _fires[b].Ship;
+		return x.Own != y.Own ? x.Own : x.EyeDistance < y.EyeDistance;
 	}
 
 	// Lo que ha crecido el fuego de la chatarra: de la mitad a 1 en unos 2 s
@@ -304,6 +333,8 @@ public sealed class SevereDamageFx
 			return 0;
 		ref readonly SevereShip ship = ref fire.Ship;
 		bool scrap = ship.Scrap != null;
+		if (scrap && ship.EyeDistance >= _s.ScrapHidden)
+			return 0;
 		float amount = FireOf(slot), size = scrap ? _s.ScrapSize + _s.ScrapSizeGrow * GrowOf(ship) : _s.FlameSize;
 		int[] perFocus = scrap ? _s.ScrapSheets : _s.SheetsPerFocus;
 		float[] focusSize = scrap ? _s.ScrapFocusSize : _s.FocusSize;
@@ -312,6 +343,7 @@ public sealed class SevereDamageFx
 		float fast = MathF.Min(1f, ship.Velocity.Length() / _s.FullSpeed);
 		float shorten = 1f - _s.FlameShorten * fast, narrow = 1f - _s.FlameNarrow * fast;
 		float intensity = (Night ? _s.NightIntensity : _s.DayIntensity) * MathF.Min(1f, amount * _s.FireHeadroom);
+		intensity *= SeenOf(ship);
 		Vector3 axis = FlameAxis(ship.Normal, ship.Velocity);
 		Vector3 lift = ship.Normal * (_s.LeanLift * (1f - Vector3.Dot(axis, ship.Normal)));
 		int k = 0;
@@ -354,11 +386,15 @@ public sealed class SevereDamageFx
 	}
 
 	public Vector3 LightPosition(int slot) => FireCenter(slot) + _fires[slot].Ship.Normal * _s.LightLift;
-	public float LightStrength(int slot) => _fires[slot].Burning ? Flicker(slot) * FireOf(slot) * GrowthAt(slot) * (Night ? 1f : _s.DayLight) : 0f;
+	public float LightStrength(int slot) => _fires[slot].Burning ? Flicker(slot) * FireOf(slot) * GrowthAt(slot) * SeenOf(_fires[slot].Ship) * (Night ? 1f : _s.DayLight) : 0f;
 
 	// Fire del Inspector, el de la nave o el de la chatarra, y lo que ha crecido (1 en la nave entera)
 	private float FireOf(int slot) => _fires[slot].Ship.Scrap != null ? _s.ScrapFire : _s.Fire;
 	private float GrowthAt(int slot) => _fires[slot].Ship.Scrap != null ? GrowOf(_fires[slot].Ship) : 1f;
+
+	// La chatarra de un rival se va apagando de lejos; la nave entera, 1
+	private float SeenOf(in SevereShip ship) => ship.Scrap == null ? 1f
+		: Math.Clamp((_s.ScrapHidden - ship.EyeDistance) / (_s.ScrapHidden - _s.ScrapFade), 0f, 1f);
 
 	// Lo que el fuego ilumina su humo, y desde dónde
 	public float GlowStrength(int slot) => _fires[slot].Burning

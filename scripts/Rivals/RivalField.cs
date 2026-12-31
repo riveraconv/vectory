@@ -77,7 +77,7 @@ public partial class RivalField : Node3D
 			ShipDefinition definition = definitions[i];
 			var car = new RivalCar(entry, definition, pilots, context, paceOffset);
 			car.Driver.CooldownPace = cooldownPace;
-			var ship = new RivalShip { SoundIndex = i };
+			var ship = new RivalShip { SoundIndex = i, OnDestroyed = OnShipDestroyed };
 			ship.Setup(car, race, raceShips, look, player.FlickerOpacity);
 			ship.Listener = player;
 			AddChild(ship);
@@ -88,6 +88,9 @@ public partial class RivalField : Node3D
 		}
 		GD.Print($"[Race] Rival pilots ready: {pilots.ComputedShips.Count} ships in {(Time.GetTicksUsec() - start) / 1000.0:0} ms, "
 			+ $"difficulty {DifficultyRules.ScreenName(context.Difficulty)}");
+		var destroyedTrack = new DestroyedTrack(track.Frame, track.BarrierOffset, track.VisualSurface);
+		foreach (RivalShip ship in _ships)
+			ship.PrepareDestruction(destroyedTrack);
 		Difficulty = context.Difficulty;
 
 		_nearest = new NearestShips(_ships.Count);
@@ -148,6 +151,40 @@ public partial class RivalField : Node3D
 
 		foreach (RivalShip ship in _ships)
 			ship.Car.AfterContacts(Contacts.Touched(ship.Car.Id));
+
+		// Los que han caído en este paso: su golpe ya no es un siniestro. Fuera del bucle de contactos, que no se pueden tocar en él
+		for (int i = 0; i < _fallen.Count; i++)
+			Contacts.ClearWreck(_fallen[i]);
+		_fallen.Clear();
+		for (int i = 0; i < _ships.Count; i++)
+			if (_ships[i].Car.Destroyed)
+				_ships[i].StepDestroyed();
+	}
+
+	// ---------------------------------------------------------------
+	// Destruidos (spec docs/naves-13-destruccion.md, 17)
+	// ---------------------------------------------------------------
+
+	private readonly List<int> _fallen = new(8);   // en este paso
+
+	// Un rival acaba de quedar destruido: ya está en su primer instante de caída
+	public event System.Action<RivalShip> ShipDestroyed;
+
+	// Depuración (Ctrl + F2): destruye al rival en carrera más cercano a un punto. False si no hay ninguno
+	public bool ForceDestruction(Vector3 near)
+	{
+		RivalShip nearest = null;
+		foreach (RivalShip ship in _ships)
+			if (ship.Car.Phase == RivalPhase.Running && (nearest == null
+				|| ship.GlobalPosition.DistanceSquaredTo(near) < nearest.GlobalPosition.DistanceSquaredTo(near)))
+				nearest = ship;
+		return nearest != null && nearest.Car.ForceDestruction();
+	}
+
+	private void OnShipDestroyed(RivalShip ship)
+	{
+		_fallen.Add(ship.Car.Id);
+		ShipDestroyed?.Invoke(ship);
 	}
 
 	// El rebufo de cada nave con las demás al empezar el paso (spec docs/rivales-4-personalidades.md, 4.1). Los rivales lo
@@ -210,7 +247,7 @@ public partial class RivalField : Node3D
 	private void OnImpact(int id, ContactRole role, ImpactLevel level, bool wreck)
 	{
 		RivalCar car = CarOf(id);
-		car?.OnShipImpact(role, ContactPoints(role, level, wreck));
+		car?.OnShipImpact(role, level, ContactPoints(role, level, wreck));
 	}
 
 	private RivalCar CarOf(int id)

@@ -402,6 +402,8 @@ public partial class Main : Node3D
 		}
 		else
 		{
+			// F10 en la carrera anterior pudo dejar alguno, y ese ya no se precalentaría
+			DestroyedHull.ForgetModels();
 			SetupDamage();
 		}
 
@@ -412,6 +414,7 @@ public partial class Main : Node3D
 			AddChild(_rivals);
 			_rivals.Setup(_lineup, _track, _player, _race, _raceShips, BuildRivalContext(), RivalPaceOffset / 100f, RivalCooldownPace,
 				BuildContactDamageSettings());
+			_rivals.ShipDestroyed += OnRivalDestroyed;
 			// Desde aquí, el ajuste en vivo de la ambientación también llega a sus cascos
 			_ambience.SetShips(_player, _rivals);
 		}
@@ -447,7 +450,12 @@ public partial class Main : Node3D
 		}
 		_collisionFx.Setup(_track);
 		if (_damage != null)
-			_collisionFx.PrepareDestroyed();
+		{
+			_collisionFx.PrepareDestroyed(_player.Id);
+			for (int ri = 0; ri < rivalCount; ri++)
+				_collisionFx.PrepareDestroyed(_rivals.Ships[ri].Car.Id);
+			DestroyedHull.ForgetModels();
+		}
 		// El primer golpe fuerte daba un tirón: todo lo suyo se compilaba en su frame
 		JitWarmup.PrepareAllInBackground(typeof(List<Spark>), typeof(List<SmokePuff>), typeof(List<ShipContactEvent>),
 			typeof(List<Vectory.Radar.RadarWarning>), typeof(Dictionary<int, float>), typeof(Dictionary<int, System.Numerics.Vector3>),
@@ -467,7 +475,8 @@ public partial class Main : Node3D
 			AddChild(new HullShapeView { Name = "HullShapeView", Player = _player, Rivals = _rivals });
 			AddChild(new AutopilotToggle { Name = "AutopilotToggle", Player = _player });
 			AddChild(new CrashTrigger { Name = "CrashTrigger", Player = _player });
-			AddChild(new SevereDamageTrigger { Name = "SevereDamageTrigger", Force = ForceSevereDamage, ForceDestruction = ForceDestruction });
+			AddChild(new SevereDamageTrigger { Name = "SevereDamageTrigger", Force = ForceSevereDamage, ForceDestruction = ForceDestruction,
+				ForceRivalDestruction = () => _rivals != null && _rivals.ForceDestruction(_player.GlobalPosition) });
 			AddChild(new DebugOrbitCamera { Name = "DebugOrbitCamera", Player = _player });
 
 			var testShips = new TestShips { Name = "TestShips" };
@@ -537,7 +546,7 @@ public partial class Main : Node3D
 			RivalShip ship = _rivals.Ships[ri];
 			ShipPhysics physics = ship.Car.Physics;
 			KerbContact k = _kerbContacts[1 + ri];
-			if (physics.HasSurface)
+			if (physics.HasSurface && !ship.Car.Destroyed)
 				k.Update(kerbs, physics.Surface.Frame.Distance, physics.Surface.Lateral, physics.Vertical.Airborne, dt);
 			else
 				k.Update(kerbs, 0f, 0f, true, dt);
@@ -650,7 +659,7 @@ public partial class Main : Node3D
 			_collisionFx.Landing(_player.LandingSpeed, landing, _player.HullTransform, _player.PlanVelocity, _player.ExteriorProfile);
 		System.Numerics.Vector2 pv = _player.PlanVelocity;
 		if (_player.Destroyed)
-			_collisionFx.DestroyedShip(_player.Id, _player.Wreckage, _player.DestroyedFire, _player.HullTransform, _player.ExteriorProfile,
+			_collisionFx.DestroyedShip(_player.Id, _player.Wreckage, _player.DestroyedFire, _player.HullTransform, _player.ExteriorProfile, true,
 				_player.View != CameraView.Cockpit, delta);
 		else
 			_collisionFx.DamageShip(_player.Id, _damage?.Level ?? 0, _player.HullTransform,
@@ -676,9 +685,12 @@ public partial class Main : Node3D
 					_collisionFx.Landing(car.Physics.Vertical.LandingSpeed, landing, ship.HullTransform, car.Dynamics.Velocity,
 						car.Ship.Visual);
 				System.Numerics.Vector2 rv = car.Dynamics.Velocity;
-				_collisionFx.DamageShip(car.Id, car.Damage.Level, ship.HullTransform,
-					new System.Numerics.Vector3(rv.X, car.Physics.Vertical.VerticalSpeed, rv.Y), car.Ship.Visual,
-					car.Physics, false, true, delta);
+				if (car.Destroyed)
+					_collisionFx.DestroyedShip(car.Id, car.Wreckage, ship.DestroyedFire, ship.HullTransform, car.Ship.Visual, false, true, delta);
+				else
+					_collisionFx.DamageShip(car.Id, car.Damage.Level, ship.HullTransform,
+						new System.Numerics.Vector3(rv.X, car.Physics.Vertical.VerticalSpeed, rv.Y), car.Ship.Visual,
+						car.Physics, false, true, delta);
 				_collisionFx.LightSparks(ship.ShipView, new System.Numerics.Vector3(rv.X, car.Physics.Vertical.VerticalSpeed, rv.Y));
 			}
 			for (int ci = 0; ci < _rivals.Contacts.Events.Count; ci++)
@@ -752,6 +764,8 @@ public partial class Main : Node3D
 			int nearer = 0;
 			for (int o = 0; o < _rivals.Ships.Count; o++)
 			{
+				if (_rivals.Ships[o].Car.Destroyed)
+					continue;   // la chatarra no sopla
 				float other = PlanDistanceSquared(_rivals.Ships[o].Car.Position, g);
 				if (other < mine || (other == mine && o < ri))
 					nearer++;
@@ -769,7 +783,10 @@ public partial class Main : Node3D
 		if (_rivals == null)
 			return;
 		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
-			_rivals.Ships[ri].FireSound(_collisionFx.FireSound(_rivals.Ships[ri].Car.Id));
+		{
+			int id = _rivals.Ships[ri].Car.Id;
+			_rivals.Ships[ri].FireSound(_collisionFx.FireSound(id), _collisionFx.IsWreckHeard(id));
+		}
 	}
 
 	private static float PlanDistanceSquared(System.Numerics.Vector3 p, Vector3 to) =>
@@ -1180,6 +1197,8 @@ public partial class Main : Node3D
 			}
 		}
 
+		if (_player.Destroyed)
+			return;   // el panel se va con el HUD tal como estaba
 		StandingsRow?[] rows = StandingsFormat.Slots(_standings.Order, PlayerStandingsId,
 			id => _standingsNames.TryGetValue(id, out string name) ? name : "",
 			id => _intervalTexts.TryGetValue(id, out string text) ? text : StandingsFormat.NoData);
@@ -1202,7 +1221,7 @@ public partial class Main : Node3D
 	}
 
 	// Informe de carrera (spec docs/rivales-4-personalidades.md, 8) en la consola, una vez, cuando han terminado todos
-	// los rivales; el puesto es el de la clasificación en ese momento
+	// los rivales o están destruidos; el puesto es el de la clasificación en ese momento
 	private void PrintReportWhenAllFinished()
 	{
 		if (_reportPrinted || _rivals == null || _rivals.Ships.Count == 0)
@@ -1210,7 +1229,7 @@ public partial class Main : Node3D
 		for (int ri = 0; ri < _rivals.Ships.Count; ri++)
 		{
 			RivalShip ship = _rivals.Ships[ri];
-			if (ship.Car.Phase != RivalPhase.Finished)
+			if (ship.Car.Phase is not (RivalPhase.Finished or RivalPhase.Destroyed))
 				return;
 		}
 		_reportPrinted = true;
@@ -1235,7 +1254,7 @@ public partial class Main : Node3D
 			RivalCar car = ship.Car;
 			int id = car.Entry.Number;
 			PilotErrors errors = car.Driver.Errors;
-			rows.Add(new RaceReportRow(PositionOf(id), car.Entry.Pilot.Nickname, PilotProfiles.ScreenName(car.Entry.Pilot.Profile),
+			rows.Add(new RaceReportRow(car.Destroyed ? null : PositionOf(id), car.Entry.Pilot.Nickname, PilotProfiles.ScreenName(car.Entry.Pilot.Profile),
 				_standingsShipNames.GetValueOrDefault(id, ""), _overtakes.Made(id), _overtakes.Suffered(id), car.Rams, car.Received,
 				car.Mutual, car.Damage.Points, car.Damage.Level, car.Driver.Boosts, errors.LateBrakings, errors.WideExits, errors.BadStarts));
 		}
@@ -1245,7 +1264,8 @@ public partial class Main : Node3D
 	private StandingsShip ToStandings(int id, int grid, RaceTracker tracker, float trackDistance) =>
 		new(id, grid, tracker.CurrentLap, tracker.NextCheckpointIndex, trackDistance,
 			tracker.State == RaceState.Running, tracker.State == RaceState.Finished, tracker.TotalTime,
-			tracker.LastLapTime, tracker.BestLapTime, _standingsNames.GetValueOrDefault(id, ""), _standingsShipNames.GetValueOrDefault(id, ""));
+			tracker.LastLapTime, tracker.BestLapTime, _standingsNames.GetValueOrDefault(id, ""), _standingsShipNames.GetValueOrDefault(id, ""),
+			tracker.State == RaceState.Destroyed);
 
 	// Clasificación final (spec docs/rivales-2-clasificacion.md, 4): en la consola al fijarla con tu llegada y con cada
 	// llegada de un rival, que pasa de estimado a real. Hasta la etapa 3 los resultados solo enseñan la posición.
@@ -1261,6 +1281,11 @@ public partial class Main : Node3D
 		foreach (ClassificationRow row in final.Rows)
 		{
 			string best = row.BestLapTime is double lap ? TimeFormat.Format(lap) : NoTimeText;
+			if (row.IsOut)
+			{
+				text.Append($"\n  {row.Position}  {row.Name,-8}{row.ShipName,-7}{StandingsFormat.OutText}  best {best}");
+				continue;
+			}
 			string gap = row.Position == 1 ? "" : $"  +{TimeFormat.Format(final.GapToLeader(row.Position))}";
 			text.Append('\n');
 			text.Append($"  {row.Position}  {row.Name,-8}{row.ShipName,-7}{TimeFormat.Format(row.TotalTime)}"
@@ -1501,6 +1526,9 @@ public partial class Main : Node3D
 
 	private const float DestroyedHudFade = 0.3f;   // s
 
+	// Un rival destruido (spec docs/naves-13-destruccion.md, 17.4): su OUT, en el panel al momento
+	private void OnRivalDestroyed(RivalShip ship) => _intervalRefreshLeft = 0f;
+
 	// Un golpe tuyo que cuenta, en carrera: true si con él la nave queda destruida, y entonces no suma puntos
 	private bool DestroyedBy(ImpactLevel level)
 	{
@@ -1602,10 +1630,20 @@ public partial class Main : Node3D
 			Hover = Track.ShipHover,
 			Physics = _player.BuildPhysicsSettings(),
 			Damage = BuildDamageSettings(),
+			Destruction = BuildRivalDestruction(),
 			Flash = _track.BarrierFlashSettings,
 			StepTime = 1f / Engine.PhysicsTicksPerSecond,
 			Difficulty = GameSession.Difficulty
 		};
+	}
+
+	// Los rivales se destruyen con los mismos ajustes que tu nave
+	private DestructionSettings BuildRivalDestruction()
+	{
+		DestructionSettings settings = DestructionSettings.Default;
+		settings.Margin = DestructionMargin;
+		settings.Tumble = _player.DestructionTumble;
+		return settings;
 	}
 
 	// Reparte el nivel nuevo: factores y boost a la nave, parpadeo de sus aristas e indicador del HUD

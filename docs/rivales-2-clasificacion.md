@@ -2,6 +2,8 @@
 
 Versión 1.0 · 2026-11-16 · Estado: **propuesta, pendiente de validar**
 
+> **Desde la 0.53.4 un rival puede quedar destruido** (`docs/naves-13-destruccion.md`, 17.4): va detrás de los que siguen en carrera y pone `OUT` en lugar del intervalo o del tiempo.
+
 Segunda spec de rivales. Da **nombre** a los pilotos de la IA y calcula la **clasificación**: la posición en directo, el intervalo con cada rival, el orden de llegada y la **estimación** de los que no han terminado cuando llegas tú. En el HUD, la posición `N / 8` se sustituye por un **panel de clasificación**, y el **minimapa** pasa a la derecha, debajo del cronómetro.
 
 Plan de las specs de rivales:

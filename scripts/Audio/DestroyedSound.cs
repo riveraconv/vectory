@@ -263,7 +263,7 @@ public sealed class DyingEngineVoice
 	private static double Beat(double t) => Level * (1 - (t - StutterFrom) / 3.3);
 }
 
-// Todo lo que suena de tu nave destruida menos el fuego, que es FireVoice (spec docs/naves-13-destruccion.md, 9): la rotura, los
+// Todo lo que suena de una nave destruida menos el fuego, que es FireVoice (spec docs/naves-13-destruccion.md, 9): la rotura, los
 // golpes de la caída, el arrastre, el motor que se muere y el metal enfriándose. Mono, con lo de fuera de la nave. Todo reservado
 // al crearla. Lógica pura.
 public sealed class DestroyedVoice
@@ -285,7 +285,7 @@ public sealed class DestroyedVoice
 	private readonly LandingVoice[] _hits = new LandingVoice[Hits];
 	private readonly DyingEngineVoice _engine;
 	private readonly Biquad _dragLow = new();
-	private double _speed, _stopped, _distance = 1;
+	private double _speed, _stopped, _distance = 1, _events = 1;   // _events: el de la rotura y los golpes
 	private double _dragGain, _dragRate = 0.62, _dragPosition, _creakWait;
 	private int _nextHit;
 	private bool _broken;
@@ -320,7 +320,7 @@ public sealed class DestroyedVoice
 		_broken = true;
 		_engine.Start();
 		if (_bank.Ready)
-			_break.Play(_bank.Break, _bank.Break.Length, BreakVolume * recipe.BreakVolume * _distance);
+			_break.Play(_bank.Break, _bank.Break.Length, BreakVolume * recipe.BreakVolume * _events);
 	}
 
 	// Un golpe de la caída, contra el suelo o un muro, con su fuerza (0–1)
@@ -330,7 +330,7 @@ public sealed class DestroyedVoice
 			return;
 		float[][] buffers = wall ? _bank.Wall : _bank.Floor;
 		int k = Math.Min(buffers.Length - 1, (int)(_rng.Next() * buffers.Length));
-		_hits[_nextHit].Play(buffers[k], buffers[k].Length, (HitVolumeFrom + HitVolumeRange * strength) * recipe.FallVolume * _distance,
+		_hits[_nextHit].Play(buffers[k], buffers[k].Length, (HitVolumeFrom + HitVolumeRange * strength) * recipe.FallVolume * _events,
 			HitRateFrom + HitRateRange * _rng.Next());
 		_nextHit = (_nextHit + 1) % Hits;
 		HitsOut++;
@@ -341,19 +341,36 @@ public sealed class DestroyedVoice
 	{
 		_speed = dragSpeed;
 		_stopped = stopped;
-		_distance = DistanceGain(distance);
+		_distance = _events = DistanceGain(distance);
+	}
+
+	// La de un rival: de lejos la baja su reproductor 3D. steady: volumen de lo que dura (arrastre, motor y metal), × el de la
+	// receta; la rotura y los golpes, enteros
+	public void SetRival(double dragSpeed, double stopped, double steady)
+	{
+		_speed = dragSpeed;
+		_stopped = stopped;
+		_distance = steady;
+		_events = 1;
 	}
 
 	// Callada desde ya (F10)
 	public void Reset()
 	{
 		_broken = false;
+		Silence();
+		_speed = _stopped = 0;
+	}
+
+	// Corta lo que suena; sigue rota (un rival demasiado lejos)
+	public void Silence()
+	{
 		_break.Stop();
 		_creak.Stop();
 		for (int i = 0; i < Hits; i++)
 			_hits[i].Stop();
 		_engine.Stop();
-		_speed = _stopped = _dragGain = 0;
+		_dragGain = 0;
 	}
 
 	// output[offset..offset+frames), con la voz o a ceros. Devuelve si ha sonado algo

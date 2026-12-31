@@ -64,7 +64,7 @@ public partial class ClassificationTableView : Control
 			}
 			foreach (ClassificationRow row in now)
 			{
-				if (!row.IsEstimated && wasEstimated.Contains(row.Id))
+				if (!row.IsEstimated && !row.IsOut && wasEstimated.Contains(row.Id))
 					_flashes[row.Id] = FlashTime;
 			}
 			_shown = now;
@@ -143,8 +143,9 @@ public partial class ClassificationTableView : Control
 		Text(row.Name, x + 30f, baseline, 15f, player ? Palette.Cyan : Palette.StandingsName, 1f, 0f, false, player);
 		Text(row.ShipName, x + 30f + 92f, baseline, 11f, Palette.BlueGray, 0.7f, 0.12f, false);
 
-		// Tiempo total: el primero en Orbitron; el del jugador y el primero en cian; los estimados atenuados y con EST
-		string time = TimeFormat.Format(row.TotalTime);
+		// Tiempo total: el primero en Orbitron; el del jugador y el primero en cian; los estimados atenuados y con EST;
+		// los destruidos, OUT
+		string time = row.IsOut ? StandingsFormat.OutText : TimeFormat.Format(row.TotalTime);
 		Color color = index == 0 || player ? Palette.Cyan : Palette.StandingsName;
 		float right = x + w - (row.IsEstimated ? 34f : 0f);
 		float opacity = row.IsEstimated ? 0.6f : 1f;

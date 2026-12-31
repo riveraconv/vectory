@@ -20,7 +20,8 @@ public sealed record RivalLook(Hull3DSettings Hull, BankSettings Bank, AttitudeS
 // Su casco 3D con su pintura, en la capa de los rivales (ShipHull3D.RivalLayer, iluminada por un juego de luces común),
 // con la inclinación al girar y la orientación con la pista del jugador, el daño visible (quemaduras, humo y luces que
 // titilan), el brillo de levitación, la anticolisión de BLADE y las balizas de HAMMER. Nada de lo que es solo del jugador:
-// ni cámaras, ni cabina, ni HUD, ni sacudida. Se apunta en la lista de naves en carrera en cada paso.
+// ni cámaras, ni cabina, ni HUD, ni sacudida. Se apunta en la lista de naves en carrera en cada paso. Destruida (spec
+// docs/naves-13-destruccion.md, 17), enseña su casco roto donde diga la caída y sale de esa lista.
 public partial class RivalShip : Node3D
 {
 	private const float KmhPerMs = 3.6f;
@@ -46,6 +47,7 @@ public partial class RivalShip : Node3D
 	private float _flickerOpacity;
 	private float _time;
 	private float _kerbHit;
+	private float _drawnYaw;   // el rumbo con el que está dibujada
 	private float _kerbAmplitude;
 	private float _kerbTime;   // reloj de la vibración del piano: avanza con los pasos de física
 	private int _damageLevel;
@@ -70,6 +72,9 @@ public partial class RivalShip : Node3D
 
 	public RivalCar Car => _car;
 
+	// Avisa cuando queda destruida (lo pone RivalField)
+	public System.Action<RivalShip> OnDestroyed { get; init; }
+
 	// Sus faros (spec docs/luces-faros.md, 3), siempre en automático: la noche y el túnel los pone Main
 	public Headlights Headlights { get; } = new();
 
@@ -77,8 +82,8 @@ public partial class RivalShip : Node3D
 	public void PlayHitSound(HitSoundKind kind, HitSoundLevel level, bool wreck) => _sound?.TriggerHit(kind, level, wreck);
 	public void CutHitSound(HitSoundKind kind) => _sound?.CutHit(kind);
 	public void ScrapeSound(ScrapeAction action, ScrapeSoundKind kind) => _sound?.Scraping(action, kind);
-	// Soplido de muros (sonido-10, 6): metros hasta la barrera más cercana (lo calcula Main)
-	public void WallSound(float gap) => _sound?.SetWall(gap);
+	// Soplido de muros (sonido-10, 6): metros hasta la barrera más cercana (lo calcula Main). La chatarra no sopla
+	public void WallSound(float gap) => _sound?.SetWall(_car.Destroyed ? WallGap.Far : gap);
 	// Aire del trompo (spec docs/naves-12-choques.md, 10.2). near: es de los más cercanos a tu nave (lo calcula Main)
 	public void SpinAirSound(bool near)
 	{
@@ -86,15 +91,26 @@ public partial class RivalShip : Node3D
 		_sound?.SetSpinAir(physics.Dynamics.RealSpeed, System.Numerics.Vector2.Dot(physics.Dynamics.Velocity, physics.Dynamics.Right),
 			near ? (float)SpinAirVoice.Amount(physics.Spin.Spinning, physics.Spin.Grip) : 0f);
 	}
-	// Su fuego en nivel 3 (spec docs/naves-13-destruccion.md, 9): 1, el de la spec; 0, nada (lo dice Main)
-	public void FireSound(float amount) => _sound?.SetFire(amount);
+	// Su fuego en nivel 3 o destruida (spec docs/naves-13-destruccion.md, 9): 1, el de la spec; 0, nada (lo dice Main). heard: es
+	// de las más cercanas, las que además hacen sonar el arrastre y el metal de su chatarra (17.6)
+	public void FireSound(float amount, bool heard)
+	{
+		if (_car.Destroyed)
+		{
+			DestroyedBody body = _car.Wreckage;
+			amount *= (float)(DestroyedVoice.FireVolume(body.Time + body.StoppedTime, false) / FireVoice.SevereVolume)
+				* (Listener?.SynthScrapFireVolume ?? 1f);
+			_sound?.SetDestroyed(heard ? body.DragSpeed : 0f, heard ? body.StoppedTime : 0f);
+		}
+		_sound?.SetFire(amount);
+	}
 	// Túnel (sonido-9): u de este rival y, si cruzó una boca, su golpe de aire, con su velocidad
 	public void TunnelSound(float inside, TunnelCrossing crossing)
 	{
 		if (_sound == null)
 			return;
 		_sound.SetTunnelInside(inside);
-		if (crossing != TunnelCrossing.None)
+		if (crossing != TunnelCrossing.None && !_car.Destroyed)
 			_sound.TriggerMouth(crossing == TunnelCrossing.Entered, _car.Dynamics.RealSpeed);
 	}
 
@@ -187,9 +203,87 @@ public partial class RivalShip : Node3D
 		Publish();
 	}
 
+	// ---------------------------------------------------------------
+	// Destruida (spec docs/naves-13-destruccion.md, 17)
+	// ---------------------------------------------------------------
+
+	private const float WreckVisibleTo = 1200f;   // m a la cámara: más lejos, sus restos son unos pocos píxeles
+
+	// Los focos del fuego de su chatarra
+	public NVec3[] DestroyedFire { get; private set; }
+
+	// Al montar la carrera, ya en el árbol: en el golpe no se crea nada. track: el de todos los rivales
+	public void PrepareDestruction(DestroyedTrack track)
+	{
+		_ship.EnableDestroyedHull(WreckVisibleTo);
+		DestroyedFire = _ship.DestroyedFire();
+		_car.PrepareDestruction(track, _ship.DestroyedExtremes);
+		_car.Drawn = DrawnNow;
+		_car.HasBeenDestroyed += OnCarDestroyed;
+		_sound?.PrepareDestroyed();
+	}
+
+	// El casco tal como se vería ahora mismo: el nodo va un paso por detrás de su carrera
+	private DrawnPose DrawnNow()
+	{
+		Transform3D hull = _ship.DrawnTransform.Orthonormalized();
+		var turned = new Basis(Vector3.Up, _car.Dynamics.Yaw - _drawnYaw);
+		Quaternion q = (turned * hull.Basis).GetRotationQuaternion();
+		return new DrawnPose(_car.Position + ToNumerics(turned * (hull.Origin - GlobalPosition)), new System.Numerics.Quaternion(q.X, q.Y, q.Z, q.W));
+	}
+
+	// Todo lo que hacía la nave se apaga; al motor lo sustituye el que se muere
+	private void OnCarDestroyed(RivalCar car)
+	{
+		_shownIdle = default;
+		_ship.SetIdle(_shownIdle);
+		_ship.SetDestroyed(true);
+		_kerbHit = 0f;
+		CameraDistance = float.PositiveInfinity;   // no ocupa plaza de las que llevan luz bajo la panza
+		_raceShips.Remove(_car.Entry.Number);
+		_sound?.SetIdle(default, false);
+		_sound?.TriggerBreak();
+		PoseDestroyed();
+		GD.Print($"[Race] {_car.Entry.Pilot.Nickname} destroyed on lap {_car.Tracker.CurrentLap}");
+		OnDestroyed?.Invoke(this);
+	}
+
+	// Un paso de la caída, ya dado por su RivalCar (lo llama RivalField, antes de los efectos)
+	public void StepDestroyed()
+	{
+		DestroyedBody body = _car.Wreckage;
+		for (int i = 0; i < body.HitCount; i++)
+			_sound?.TriggerFall(body.Hit(i).Wall, body.Hit(i).Strength);
+		if (!body.Stopped || !_wreckPlaced)
+			PoseDestroyed();
+		_wreckPlaced = body.Stopped;
+	}
+
+	private bool _wreckPlaced;   // parada y ya en su sitio: moverla cuesta
+
+	private void PoseDestroyed()
+	{
+		NVec3 p = _car.Wreckage.Position;
+		System.Numerics.Quaternion q = _car.Wreckage.Rotation;
+		var position = new Vector3(p.X, p.Y, p.Z);
+		GlobalPosition = position;
+		_ship.GlobalTransform = new Transform3D(new Basis(new Quaternion(q.X, q.Y, q.Z, q.W)), position);
+	}
+
+	private void SetWreckSource()
+	{
+		NVec3 v = _car.Wreckage.Velocity;
+		_sound?.SetSource(0f, _car.Ship.Technical.MaxSpeed * KmhPerMs, false, false, false, v, Listener != null && Listener.View == CameraView.Cockpit);
+	}
+
 	// Pinta el paso que acaba de dar su RivalCar (lo mueve RivalField, con los contactos entre naves)
 	public override void _PhysicsProcess(double delta)
 	{
+		if (_car.Destroyed)
+		{
+			SetWreckSource();
+			return;
+		}
 		ShipDynamics d = _car.Dynamics;
 		float top = _car.Ship.Technical.MaxSpeed * _car.Damage.TopSpeedFactor;
 		float speedRatio = top > 0f ? d.RealSpeed / top : 0f;
@@ -250,6 +344,11 @@ public partial class RivalShip : Node3D
 	// Efectos del casco: anticolisión, balizas y parpadeo. Con la pausa no avanzan.
 	public override void _Process(double delta)
 	{
+		if (_car.Destroyed)
+		{
+			UpdateLineStateDebug();   // para quitar su texto
+			return;
+		}
 		float dt = (float)delta;
 		_time += dt;
 		UpdateIdle(dt);
@@ -383,6 +482,7 @@ public partial class RivalShip : Node3D
 	private void ApplyTransform()
 	{
 		NVec3 p = _car.Position;
+		_drawnYaw = _car.Dynamics.Yaw;
 		GlobalTransform = new Transform3D(Basis.FromEuler(new Vector3(_attitude.Pitch, _car.Dynamics.Yaw, _attitude.Roll)),
 			new Vector3(p.X, p.Y, p.Z));
 		RidePose pose = _ride.Blend(new RidePose(0f, 0f, 0f, _bank.Angle, 0f, 0f), Listener?.RideAmount ?? 1f);

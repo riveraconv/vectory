@@ -11,7 +11,8 @@ public enum RivalPhase
 {
 	PreStart,   // en la parrilla, antes del GO: sin entrada
 	Running,    // en carrera
-	Finished    // ha completado la última vuelta: vuelta de enfriamiento
+	Finished,   // ha completado la última vuelta: vuelta de enfriamiento
+	Destroyed   // su nave ha quedado destruida: ya no conduce
 }
 
 // Lo que hace un rival en un paso: las teclas y si gasta una carga de boost

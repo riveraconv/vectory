@@ -24,12 +24,14 @@ public sealed class RivalRaceContext
 	public BarrierFlashSettings Flash { get; init; } = BarrierFlashSettings.Default;
 	public float StepTime { get; init; } = 1f / 60f;
 	public Difficulty Difficulty { get; init; } = DifficultyRules.Default;   // leída al montar la carrera
+	public DestructionSettings Destruction { get; init; } = DestructionSettings.Default;   // los de tu nave
 }
 
 // La carrera de un rival, sin nodos (spec docs/rivales-1-parrilla.md, 4): su nave en su marca, su conductor, la física
 // de siempre (ShipPhysics), su propio RaceTracker y las mismas reglas que el jugador para barreras, destello,
 // atasco y daño. Arranca con el GO de la carrera; al completar la última vuelta cancela el impulso del boost y
-// sigue en su vuelta de enfriamiento. Lógica pura: el nodo RivalShip solo la pinta.
+// sigue en su vuelta de enfriamiento. Si la nave queda destruida (spec docs/naves-13-destruccion.md, 17) su carrera acaba ahí:
+// deja de conducir, la mueve la caída y la atraviesan todas. Lógica pura: el nodo RivalShip solo la pinta.
 public sealed class RivalCar : IContactShip
 {
 	private readonly RivalRaceContext _context;
@@ -40,6 +42,7 @@ public sealed class RivalCar : IContactShip
 	private Vector3 _position;
 	private Vector3 _previousPosition;
 	private bool _canDrive;
+	private DestructionRule _destruction;   // null: esta nave no se destruye
 
 	// Sus errores salen de otra semilla que sus decisiones al defender, así no cambian cuando defiende
 	private const int ErrorSeedMask = 0x2545F491;
@@ -68,6 +71,14 @@ public sealed class RivalCar : IContactShip
 	public int Received { get; private set; }
 	public int Mutual { get; private set; }
 
+	// Destruida: su caída, y la vuelta en la que ha pasado. Sin PrepareDestruction no se destruye nunca
+	public bool Destroyed => Wreckage?.Active ?? false;
+	public DestroyedBody Wreckage { get; private set; }
+	public event System.Action<RivalCar> HasBeenDestroyed;
+
+	// Cómo está dibujada ahora mismo (lo pone su nodo); sin él, quieta sobre la pista
+	public System.Func<DrawnPose> Drawn { get; set; }
+
 	// Choque entre naves (IContactShip)
 	public int Id => Entry.Number;
 	public ShipShape Shape { get; }
@@ -91,6 +102,7 @@ public sealed class RivalCar : IContactShip
 	{
 		RaceState.Running => RivalPhase.Running,
 		RaceState.Finished => RivalPhase.Finished,
+		RaceState.Destroyed => RivalPhase.Destroyed,
 		_ => RivalPhase.PreStart
 	};
 
@@ -125,6 +137,13 @@ public sealed class RivalCar : IContactShip
 		_detector.Update(context.Frame.NearestIndex(_position.X, _position.Z));
 	}
 
+	// Al montar la carrera: la nave se puede destruir. points: los extremos de su casco roto
+	public void PrepareDestruction(DestroyedTrack track, IReadOnlyList<Vector3> points)
+	{
+		_destruction = new DestructionRule(_context.Destruction);
+		Wreckage = new DestroyedBody(track, points);
+	}
+
 	// Un paso de física entero, sin otras naves. raceStarted: la carrera ya ha dado el GO (el rival arranca su
 	// cronómetro en ese paso).
 	public void Step(bool raceStarted)
@@ -156,6 +175,13 @@ public sealed class RivalCar : IContactShip
 	public void Move(bool raceStarted, IReadOnlyList<TrafficShip> traffic = null)
 	{
 		float dt = _context.StepTime;
+		if (Destroyed)
+		{
+			Fall(dt);
+			return;
+		}
+		// Con el nivel con el que llega a los golpes de este paso
+		_destruction?.Step(Damage.Level, Tracker.State == RaceState.Running, dt);
 		if (raceStarted && Tracker.State == RaceState.PreStart)
 			Tracker.Start();
 
@@ -216,8 +242,8 @@ public sealed class RivalCar : IContactShip
 		_physics.AfterContactMove(ref _position);
 	}
 
-	// Golpe con otra nave que cuenta: estadística y daño (solo en carrera)
-	public void OnShipImpact(ContactRole role, int points)
+	// Golpe con otra nave que cuenta: estadística y daño (solo en carrera), o la destrucción, que no suma puntos
+	public void OnShipImpact(ContactRole role, ImpactLevel level, int points)
 	{
 		switch (role)
 		{
@@ -225,8 +251,60 @@ public sealed class RivalCar : IContactShip
 			case ContactRole.Receiver: Received++; break;
 			default: Mutual++; break;
 		}
-		if (Tracker.State == RaceState.Running)
+		if (Tracker.State == RaceState.Running && !DestroyedBy(level))
 			Damage.AddPoints(points);
+	}
+
+	// ---------------------------------------------------------------
+	// Destruida (spec docs/naves-13-destruccion.md, 17)
+	// ---------------------------------------------------------------
+
+	private bool DestroyedBy(ImpactLevel level)
+	{
+		if (_destruction == null || !_destruction.Hit(level, true, Tracker.State == RaceState.Running))
+			return false;
+		Destroy(false);
+		return true;
+	}
+
+	// Depuración (Ctrl + F2): en nivel 3 y destruida por un golpe contra el muro más cercano. False si no está en carrera
+	public bool ForceDestruction()
+	{
+		if (_destruction == null || !_destruction.Force(Tracker.State == RaceState.Running))
+			return false;
+		Damage.AddPoints(_context.Damage.Level3Points - Damage.Points);   // la chatarra arde
+		Destroy(true);
+		return true;
+	}
+
+	// Como Player.Destroy: desde donde está dibujada y con la velocidad que le ha dejado el golpe
+	private void Destroy(bool simulated)
+	{
+		CrashImpulse hit = !simulated && _physics.LastStrongHit is CrashImpulse real ? real
+			: DestroyedLaunch.Simulated(_physics, _halfWidth, Ship.Visual.CollisionFront, simulated);
+		DrawnPose drawn = Drawn != null ? Drawn() : OnTrackPose();
+		Wreckage.Start(DestroyedLaunch.From(_physics, drawn, hit, CrashSpin.IsWreck(hit, _physics.Crash)), _context.Destruction);
+		_physics.Destroy();
+		Damage.Stop();
+		Tracker.Destroy();
+		_canDrive = false;
+		LastInput = default;
+		HasBeenDestroyed?.Invoke(this);
+	}
+
+	private DrawnPose OnTrackPose()
+	{
+		ShipAttitude.SurfaceAngles(_physics.Surface.Frame.Normal, Dynamics.Yaw, out float pitch, out float roll);
+		return new DrawnPose(_position, Quaternion.CreateFromYawPitchRoll(Dynamics.Yaw, pitch, roll));
+	}
+
+	// Un paso de la caída: ni piloto, ni motor, ni barreras, ni vueltas
+	private void Fall(float dt)
+	{
+		_previousPosition = _position;
+		Wreckage.Step(dt);
+		_position = Wreckage.Position;
+		_physics.FollowDestroyed(_position, Wreckage.Velocity);
 	}
 
 	// Destello, daño (solo en carrera) y atasco, contra la barrera o contra otra nave (siempre que conduce)
@@ -241,7 +319,7 @@ public sealed class RivalCar : IContactShip
 			if (touch.IsNewImpact)
 			{
 				Flash.Impact(touch.Side, touch.AxisDistance, touch.Level);
-				if (Tracker.State == RaceState.Running)
+				if (Tracker.State == RaceState.Running && !DestroyedBy(touch.Level))
 					Damage.AddImpact(touch.Level, touch.IsWreck);
 			}
 			else
@@ -250,7 +328,7 @@ public sealed class RivalCar : IContactShip
 			}
 		}
 
-		if (canDrive)
+		if (canDrive && !Destroyed)
 			Stuck.Update(dt, touch.Contact || touchedShip, Dynamics.RealSpeed, _physics.Vertical.Airborne);
 	}
 }

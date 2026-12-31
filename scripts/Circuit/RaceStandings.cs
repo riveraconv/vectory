@@ -8,11 +8,11 @@ namespace Vectory.Circuit
 	/// Id: 0 el jugador, 1–7 los rivales (su número de la lista de naves). GridPosition: su marca (1 = la de delante).
 	/// Running / Finished: estado de su carrera. RaceTime: su cronómetro de carrera (TotalTime). LastLapTime y BestLapTime:
 	/// los de su RaceTracker (para la estimación y la clasificación final). Name y ShipName: piloto y nave, para la
-	/// clasificación final.
+	/// clasificación final. Destroyed: su nave ha quedado destruida (RaceTime, cuándo).
 	/// </summary>
 	public readonly record struct StandingsShip(int Id, int GridPosition, int Lap, int NextCheckpoint, float TrackDistance,
 		bool Running, bool Finished, double RaceTime, double? LastLapTime = null, double? BestLapTime = null,
-		string Name = "", string ShipName = "");
+		string Name = "", string ShipName = "", bool Destroyed = false);
 
 	/// <summary>
 	/// Distancia de carrera (spec docs/rivales-2-clasificacion.md, 3.2): vueltas completadas × largo + distancia desde la
@@ -176,13 +176,16 @@ namespace Vectory.Circuit
 		/// <summary>Segundos (positivo: el rival va delante).</summary>
 		Time,
 		/// <summary>Vueltas de diferencia (positivo: el rival va delante).</summary>
-		Laps
+		Laps,
+		/// <summary>Su nave está destruida: fuera de la carrera.</summary>
+		Out
 	}
 
 	/// <summary>Intervalo de un rival contigo (3.3). Positivo: va delante; negativo: detrás.</summary>
 	public readonly record struct RaceInterval(RaceIntervalKind Kind, double Seconds, int Laps)
 	{
 		public static RaceInterval None => new(RaceIntervalKind.None, 0, 0);
+		public static RaceInterval Out => new(RaceIntervalKind.Out, 0, 0);
 		public static RaceInterval Time(double seconds) => new(RaceIntervalKind.Time, seconds, 0);
 		public static RaceInterval LapsBehindOrAhead(int laps) => new(RaceIntervalKind.Laps, 0, laps);
 
@@ -217,7 +220,8 @@ namespace Vectory.Circuit
 	/// <summary>
 	/// Clasificación de la carrera en directo (spec docs/rivales-2-clasificacion.md, 3.2 y 3.3): con el estado de cada
 	/// nave da el orden —primero las terminadas, en orden de llegada; después, de más a menos distancia de carrera; con
-	/// empate, la que salió más adelante en la parrilla— y lleva las marcas de tiempo de cada una para los intervalos con
+	/// empate, la que salió más adelante en la parrilla; al final las destruidas, la última en caer delante (spec
+	/// docs/naves-13-destruccion.md, 17.4)— y lleva las marcas de tiempo de cada una para los intervalos con
 	/// el jugador. El intervalo de un rival queda fijo al llegar él, y todos al llegar el jugador. Al llegar el jugador fija
 	/// la clasificación final (Final, 4.2) con las estimaciones de los demás, y desde entonces el orden es el suyo; las
 	/// llegadas siguientes pasan sus tiempos a reales (4.3). La misma posición para el HUD y los resultados. Lógica pura:
@@ -240,6 +244,7 @@ namespace Vectory.Circuit
 			public string ShipName = "";
 			public bool Finished;
 			public int FinishIndex = -1;
+			public bool Destroyed;
 			public TimeMarks Marks;
 			public RaceInterval? FrozenInterval;
 		}
@@ -297,6 +302,7 @@ namespace Vectory.Circuit
 		{
 			ArgumentNullException.ThrowIfNull(ships);
 			var arrivals = new List<Entry>();
+			bool fallen = false;
 			foreach (StandingsShip ship in ships)
 			{
 				if (!_entries.TryGetValue(ship.Id, out Entry entry))
@@ -308,8 +314,8 @@ namespace Vectory.Circuit
 				entry.Grid = ship.GridPosition;
 				entry.Name = ship.Name ?? "";
 				entry.ShipName = ship.ShipName ?? "";
-				if (entry.Finished)
-					continue;   // terminada: distancia y tiempo quedan los de su llegada
+				if (entry.Finished || entry.Destroyed)
+					continue;   // terminada o destruida: distancia y tiempo quedan los de ese momento
 
 				entry.Distance = RaceDistance.Compute(ship.Lap, ship.NextCheckpoint, ship.TrackDistance, _checkpointDistances, _lapLength);
 				entry.Time = ship.RaceTime;
@@ -329,6 +335,11 @@ namespace Vectory.Circuit
 				{
 					entry.Finished = true;
 					arrivals.Add(entry);
+				}
+				else if (ship.Destroyed)
+				{
+					entry.Destroyed = true;
+					fallen = true;
 				}
 			}
 
@@ -351,7 +362,7 @@ namespace Vectory.Circuit
 			if (Final == null && playerArrived)
 				FixFinal();
 			else if (Final != null)
-				UpdateFinal(arrivals);
+				UpdateFinal(arrivals, fallen);
 
 			_order.Clear();
 			if (Final != null)
@@ -375,8 +386,8 @@ namespace Vectory.Circuit
 			var estimates = new Dictionary<int, double>();
 			foreach (Entry e in _ordered)
 			{
-				entries.Add(new ClassificationEntry(e.Id, e.Name, e.ShipName, e.Finished, e.Time, e.BestLapTime));
-				if (!e.Finished)
+				entries.Add(new ClassificationEntry(e.Id, e.Name, e.ShipName, e.Finished, e.Time, e.BestLapTime, e.Destroyed));
+				if (!e.Finished && !e.Destroyed)
 				{
 					estimates[e.Id] = RaceClassification.Estimate(player.Time, totalDistance - e.Distance, _lapLength, e.LastLapTime,
 						e.Started ? e.Distance - e.StartDistance : 0, e.Started ? e.Time - e.StartTime : 0);
@@ -386,9 +397,17 @@ namespace Vectory.Circuit
 			FinalChanged?.Invoke(Final, -1);
 		}
 
-		// Después de la llegada del jugador: llegadas reales y mejores vueltas de los que siguen en pista
-		private void UpdateFinal(List<Entry> arrivals)
+		// Después de la llegada del jugador: llegadas reales, las que caen y mejores vueltas de los que siguen en pista
+		private void UpdateFinal(List<Entry> arrivals, bool fallen)
 		{
+			if (fallen)
+			{
+				foreach (Entry e in _ordered)
+				{
+					if (e.Destroyed && Final.Retire(e.Id, e.Time, e.BestLapTime))
+						FinalChanged?.Invoke(Final, -1);
+				}
+			}
 			foreach (Entry arrival in arrivals)
 			{
 				int before = Final.Arrive(arrival.Id, arrival.Time, arrival.BestLapTime);
@@ -406,6 +425,8 @@ namespace Vectory.Circuit
 		{
 			if (id == PlayerId || !_entries.TryGetValue(id, out Entry entry))
 				return RaceInterval.None;
+			if (entry.Destroyed)
+				return RaceInterval.Out;
 			return entry.FrozenInterval ?? LiveInterval(entry);
 		}
 
@@ -422,6 +443,10 @@ namespace Vectory.Circuit
 				return a.Finished ? -1 : 1;
 			if (a.Finished)
 				return a.FinishIndex.CompareTo(b.FinishIndex);
+			if (a.Destroyed != b.Destroyed)
+				return a.Destroyed ? 1 : -1;
+			if (a.Destroyed && a.Time != b.Time)
+				return b.Time.CompareTo(a.Time);
 			if (a.Distance != b.Distance)
 				return b.Distance.CompareTo(a.Distance);
 			return a.Grid.CompareTo(b.Grid);

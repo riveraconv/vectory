@@ -69,9 +69,10 @@ public partial class Spaceship : Node3D
 	private bool _liftEnabled;
 	private float _liftPhase;
 
-	// Casco roto (spec docs/naves-13-destruccion.md, 4): solo tu nave, y solo en RACE
+	// Casco roto (spec docs/naves-13-destruccion.md, 4 y 17.5): solo en RACE
 	private DestroyedHull _destroyedHull;
 	private bool _destroyedEnabled;
+	private float _destroyedVisibleTo;
 
 	// Destruida: su casco roto en lugar del sano, sin llamas, luces ni estelas
 	public bool Destroyed { get; private set; }
@@ -355,9 +356,10 @@ public partial class Spaceship : Node3D
 	}
 
 	// Carga el casco roto de la nave y compila sus shaders: enseñarlo luego no da un tirón. Al montar la carrera, después de
-	// _Ready
-	public void EnableDestroyedHull()
+	// _Ready. visibleTo: m a la cámara desde los que no se dibuja (0: siempre)
+	public void EnableDestroyedHull(float visibleTo = 0f)
 	{
+		_destroyedVisibleTo = visibleTo;
 		_destroyedEnabled = true;
 		RebuildDestroyedHull();
 		ApplyIdle();
@@ -385,7 +387,7 @@ public partial class Spaceship : Node3D
 		_destroyedHull = null;
 		if (_hull3D == null)
 			return;
-		_destroyedHull = DestroyedHull.For(_hull3D);
+		_destroyedHull = DestroyedHull.For(_hull3D, _destroyedVisibleTo);
 		if (_destroyedHull == null)
 		{
 			GD.Print("[Race] This ship has no destroyed hull: it keeps the healthy one, unlit");

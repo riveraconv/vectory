@@ -60,6 +60,9 @@ public sealed class RivalEngineSynth
 	private readonly float[] _spinAirBlock = new float[EngineSynth.BlockSize];
 	private readonly FireVoice _fire;                      // fuego del daño 3 (naves-13-destruccion, 9), mono
 	private readonly float[] _fireBlock = new float[EngineSynth.BlockSize];
+	private DestroyedVoice _destroyed;                     // nave destruida (naves-13-destruccion, 17.6), mono; null hasta PrepareDestroyed
+	private readonly float[] _destroyedBlock = new float[EngineSynth.BlockSize];
+	private double _dragSpeed, _stoppedTime, _engineLevel = 1;
 	private bool _previousGas, _previousBrake;
 	private readonly Biquad _coreLP = new(), _thrBP = new(), _distLP = new(), _cabLP = new(), _whooshBP = new();
 	private double _coreGain;
@@ -126,6 +129,9 @@ public sealed class RivalEngineSynth
 	public float SpinAirSpeed, SpinAirSide, SpinAirAmount;
 	// Fuego del daño 3 (naves-13-destruccion, 9): 1, el de tu nave; 0 si no arde o no es de los más cercanos
 	public float FireAmount;
+	// Destruida: el motor y todo lo suyo se apagan con un fundido de EngineSynth.EngineOffTime y no vuelven; el fuego pasa a ser el
+	// de la chatarra (FireAmount, × DestroyedVoice.FireVolume)
+	public bool EngineOff { get; private set; }
 	// Idle (naves-7-idle 6.3): × sobre el de tu nave; a 0 no se calcula. El lado lo pone su reproductor 3D
 	public float HoverLayer = SynthMix.Default.RivalHover;
 
@@ -146,6 +152,7 @@ public sealed class RivalEngineSynth
 	public KerbRumbleVoice Kerb => _kerb;
 	public SpinAirVoice SpinAir => _spinAir;
 	public FireVoice Fire => _fire;
+	public DestroyedVoice Destroyed => _destroyed;
 	public IdleVoices Hover => _hover;
 	public double TunnelU => _tunnelU;
 	public double TunnelBassDb => _tunnelShelf.GainDb;
@@ -214,6 +221,36 @@ public sealed class RivalEngineSynth
 		if (Distance <= SilenceDistance)
 			_hover?.Set(frame, vapor);
 	}
+
+	// ---------- Destruida (naves-13-destruccion, 17.6) ----------
+
+	// Al montar la carrera: en el golpe no se crea nada
+	public void PrepareDestroyed(int seed, DestroyedSoundBank bank) => _destroyed = new DestroyedVoice(_sr, seed, bank);
+
+	public void Break()
+	{
+		EngineOff = true;
+		_destroyed?.Break(Recipe);
+	}
+
+	// Un golpe de la caída, con su fuerza (0–1). Lejos (a más de 400 m) no empieza
+	public void Fall(bool wall, double strength)
+	{
+		if (Distance <= SilenceDistance)
+			_destroyed?.Hit(wall, strength, Recipe);
+	}
+
+	// Cada paso: m/s de arrastre y s que lleva parada (0 los dos si no es de las más cercanas)
+	public void SetDestroyed(double dragSpeed, double stopped)
+	{
+		_dragSpeed = dragSpeed;
+		_stoppedTime = stopped;
+	}
+
+	// Lo que falta por aplicar para que lo que dura (arrastre, motor, metal y fuego) se oiga con la distancia de la receta: aquí
+	// detrás van la ley de lejos de los golpes y la atenuación del reproductor 3D
+	public static double SteadyGain(double distance, double reach, double far) => DestroyedVoice.DistanceGain(distance)
+		/ Math.Max(1e-6, LandingDistanceGain(distance, reach, far) * RivalSoundMath.PlayerAttenuation(distance, reach));
 
 	// Volumen por ralentí: IdleLevel parado, 1 desde IdleSpeed (fracción de la punta), smoothstep entre medias
 	public static double IdleGain(double speedRatio, double idleLevel, double idleSpeed) =>
@@ -448,6 +485,11 @@ public sealed class RivalEngineSynth
 				_spinAir.Reset();   // ni aire del trompo
 			if (_fire.Active)
 				_fire.Reset();   // ni fuego
+			if (EngineOff)
+			{
+				_engineLevel = 0;
+				_destroyed?.Silence();   // ni la chatarra
+			}
 			if (_kerb.Active || _kerb.L > 0)
 				_kerb.Reset();   // ni pianos (15.2.4)
 			if (_hover != null && _hover.Active)
@@ -501,8 +543,15 @@ public sealed class RivalEngineSynth
 		_spinAir.Update(SpinAirSpeed, SpinAirSide, SpinAirAmount, fac, r.SpinAirVolume);
 		bool spinning = _spinAir.Mix(_spinAirBlock, 0, n);
 		// Fuego del daño 3 (naves-13-destruccion, 9): con su Doppler, por el mismo camino
-		_fire.Update(FireAmount, fac);
+		double steady = EngineOff ? SteadyGain(Distance, Reach, LandingFar) : 1;
+		_fire.Update(FireAmount * steady, fac);
 		bool burning = _fire.Mix(_fireBlock, 0, n);
+		bool scrap = false;
+		if (EngineOff && _destroyed != null)
+		{
+			_destroyed.SetRival(_dragSpeed, _stoppedTime, steady);
+			scrap = _destroyed.Mix(_destroyedBlock, 0, n, r);
+		}
 		// Pianos (15.2.4): su hit, su punta, su Doppler y el volumen de tu cámara × rkerb; mono, por el mismo camino
 		bool kerbing = false;
 		if (KerbLayer > 0)
@@ -563,7 +612,7 @@ public sealed class RivalEngineSynth
 			MixScrape(n, r);
 		double scrapeVolume = r.ScrapeVolume * CollisionFactor;
 		bool mouth = _mouth.Active;
-		bool landing = _landing.Active || hits || scraping || mouth;
+		bool landing = _landing.Active || hits || scraping || mouth || scrap;
 		// El aterrizaje va aparte del tanh (decisión del usuario: con él, subirlo apenas se oía, el tanh se comía la ganancia):
 		// por su propia copia del filtro de distancia y de la cabina, × la ganancia de lejos, y se suma a la salida
 		double landingGain = landing ? LandingDistanceGain(Distance, Reach, LandingFar) * Master : 0;
@@ -595,6 +644,7 @@ public sealed class RivalEngineSynth
 		if (sendGain > 0)
 			TunnelSent = true;
 		double landSend = master > 0 ? sendGain / master : 0;
+		double engineStep = EngineOff ? 1 / (EngineSynth.EngineOffTime * sr) : 0;
 
 		for (int i = 0; i < n; i++)
 		{
@@ -611,21 +661,28 @@ public sealed class RivalEngineSynth
 				x += (_kick.Sample(i) + _pujj.Sample()) * kickGain;
 			if (tailing)
 				x += _tail.Sample();
+			if (engineStep > 0)
+			{
+				_engineLevel = Math.Max(0, _engineLevel - engineStep);
+				x *= _engineLevel * _engineLevel;
+			}
 			if (walling)
 				x += _wallBlock[i];
 			if (spinning)
 				x += _spinAirBlock[i];
-			if (burning)
+			if (burning && !scrap)
 				x += _fireBlock[i];
 			if (kerbing)
 				x += _kerbBlock[i];
 			if (hovering)
-				x += _hoverBlock[i];
+				x += engineStep > 0 ? _hoverBlock[i] * _engineLevel * _engineLevel : _hoverBlock[i];
 			x = _tunnelShelf.Process(x);
 			double m = _distLP.Process(x);
 			if (whoosh > 0.0005)
 			{
 				double wh = _whooshBP.Process(_rng.NextSigned()) * whoosh;
+				if (engineStep > 0)
+					wh *= _engineLevel * _engineLevel;
 				m += wh;
 				x += wh;   // el soplido también va al eco (x ya no se usa para lo de siempre)
 			}
@@ -641,6 +698,8 @@ public sealed class RivalEngineSynth
 					land += _scrapeBlock[i] * scrapeVolume;
 				if (mouth)
 					land += _mouth.Sample();
+				if (scrap)
+					land += _destroyedBlock[i] + (burning ? _fireBlock[i] : 0);
 				double lg = _tunnelLandShelf.Process(land * landingGain);
 				y += _landCabLP.Process(_landDistLP.Process(lg)) * cabinGain;
 				sent += lg * landSend;

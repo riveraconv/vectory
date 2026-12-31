@@ -2206,7 +2206,7 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 
 ## Destrucción de la nave: etapa 4, efectos y sonidos, y cierre (0.53.3)
 
-(misma spec y rama): hecha y validada por el usuario jugando. Fogonazo, chispas y polvo en la rotura y en cada golpe, surcos al rojo, mancha quemada, fuego y humo desde los focos de la chatarra, y sus sonidos: rotura, golpes, arrastre, motor que se muere, fuego y metal enfriándose. **Con esto se cierra la spec**; que se destruyan los rivales queda para otra.
+(misma spec y rama): hecha y validada por el usuario jugando. Fogonazo, chispas y polvo en la rotura y en cada golpe, surcos al rojo, mancha quemada, fuego y humo desde los focos de la chatarra, y sus sonidos: rotura, golpes, arrastre, motor que se muere, fuego y metal enfriándose. **Con esto se cierra la spec**; que se destruyan los rivales, en la etapa 5.
 
 - **Se aparta de la spec o la concreta**:
   - Llamas de la chatarra cortas, como las del nivel 3 (decisión del usuario).
@@ -2220,6 +2220,24 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Trampas**: la comparación al píxel tiene que fijar el suelo, que se sortea en cada carrera. En una sonda, el clic va con `Viewport.PushInput(evento, true)`: sin el `true`, con la ventana a 2560 × 1440 cae fuera del botón.
 - **Se deja así**: HAMMER tarda unos 8 s en pararse tras un siniestro y los rivales pueden tapar la cámara un instante.
 - **Sin probar por el agente**: una versión exportada y 3 naves ardiendo a la vez con la chatarra.
+
+## Destrucción de la nave: etapa 5, los rivales, y cierre (0.53.4)
+
+(misma spec, sección 17, y rama): pedida por el usuario tras la etapa 4 («mismo sistema»), hecha y validada por él jugando. Un rival con 1 s o más en nivel 3 se destruye con cualquier golpe fuerte, con la misma regla, caída, efectos y sonidos que tu nave y con su pintura. **Con esto se cierra la spec.**
+
+- **Decisiones**: los restos arden donde paran hasta el final de la carrera y se atraviesan (ni chocan, ni dan rebufo, ni cuentan para la trazada de nadie); salen del radar y del minimapa. El rival baja al final de la clasificación con `OUT`, en el panel y en los resultados; entre destruidos, delante el que cayó más tarde. Sin aviso en pantalla: solo la consola. Los umbrales no se tocan.
+- **Se concreta**:
+  - `DestructionMargin` y `DestructionTumble` del Inspector valen también para los rivales.
+  - Arrastre, fuego y metal suenan en los 3 más cercanos, con tope común con los rivales en nivel 3. Rotura y golpes, en todos, y bajan con la distancia.
+  - Restos lejanos: sin llamas ni humo desde 600 m y sin casco desde 1200 m. Efectos de la caída a la mitad desde 80 m; desde 200 m, solo humo. Los surcos se ocultan a los 90 s.
+  - Si falta sitio en los topes, manda tu chatarra y luego lo más cercano a la cámara. Entre naves en nivel 3 sin chatarra, como antes.
+  - En el informe de consola, los destruidos salen con «—».
+- **Tecla**: Ctrl + F2 destruye al rival más cercano.
+- **Cuántos caen**, en 64 carreras simuladas de 8 naves sin jugador: 4 en una tanda (3 HAMMER y 1 BLADE) y 1 en otra con distinta parrilla. Los demás acaban siempre.
+- **Sin nadie destruido, nada cambia**: en la simulación pura, 64 de 64 carreras idénticas al bit a la 0.53.3.
+- **Medido** a 2560 × 1440: con un golpe real contra el muro, 3 tomas, el peor frame de la caída entre 18,6 y 20,0 ms (antes del golpe, 16,5–19,3). Con 3 restos a la vista, +1,3 ms de GPU y el mismo frame medio. Carga, de 67 a 82 ms más; memoria de vídeo, +47 MB como mucho.
+- **Trampa**: la memoria de vídeo sube unos 10 MB en cada RESTART y luego se frena. Ya pasaba en la 0.53.3.
+- **Sin probar por el agente**: el sonido de oído y las 8 naves destruidas a la vez.
 
 ## Pendiente
 

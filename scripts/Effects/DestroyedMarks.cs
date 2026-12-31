@@ -7,9 +7,10 @@ using NVector3 = System.Numerics.Vector3;
 
 namespace Vectory.Effects;
 
-// Lo que deja en el suelo tu nave destruida (spec docs/naves-13-destruccion.md, 7), hijo de CollisionEffects: los surcos, en un
+// Lo que deja en el suelo una nave destruida (spec docs/naves-13-destruccion.md, 7), hijo de CollisionEffects: los surcos, en un
 // MultiMesh de cuadrados, y la mancha quemada, una malla fija que se amolda a la pista con una textura de alturas. Las reglas son
-// de DestroyedGrooves y DestroyedScorch. Creado al cargar y siempre puesto hasta que se compila; sin nada que enseñar, oculto.
+// de DestroyedGrooves y DestroyedScorch. Uno por nave, creado al cargar; el primero está puesto hasta que se compila, y
+// los demás, ocultos hasta que hay algo que enseñar. Con la chatarra parada, su caja es la de lo que ocupa: lejos o detrás no cuesta.
 public partial class DestroyedMarks : Node3D
 {
 	private const int Stride = 16;            // transformación (12) e INSTANCE_CUSTOM (4): cuándo nació
@@ -45,7 +46,9 @@ public partial class DestroyedMarks : Node3D
 	private ImageTexture _heightsTexture;
 	private float _now, _shown;
 	private int _drawn, _warm;
-	private bool _placed;
+	private bool _placed, _boxed;
+	private Aabb _box;
+	private static Shader _grooveShader, _scorchShader;
 
 	// Con alfa premultiplicado: a la vez oscurece (la cicatriz) y suma (el rojo). Se acerca un poco a la cámara para ganarle la
 	// profundidad al suelo
@@ -113,8 +116,10 @@ void fragment() {
 }
 ";
 
-	public void Setup(TrackFrame frame, TrackVisualSurface visual, float barrierOffset)
+	// warm: compila sus shaders, que son los mismos para todas
+	public void Setup(TrackFrame frame, TrackVisualSurface visual, float barrierOffset, bool warm)
 	{
+		_warm = warm ? 0 : WarmFrames;
 		_frame = frame;
 		_visual = visual;
 		_barrierOffset = barrierOffset;
@@ -129,7 +134,7 @@ void fragment() {
 			CustomAabb = Everywhere
 		};
 		RenderingServer.MultimeshSetBuffer(_multi.GetRid(), new ReadOnlySpan<float>(_buffer));
-		_grooveMaterial = new ShaderMaterial { Shader = new Shader { Code = GrooveShader } };
+		_grooveMaterial = new ShaderMaterial { Shader = _grooveShader ??= new Shader { Code = GrooveShader } };
 		_grooveMaterial.SetShaderParameter(SnRamp, SpinMarks.Ramp());
 		_grooveMaterial.SetShaderParameter(SnScar, Raw(Palette.DestroyedScar));
 		_grooveMaterial.SetShaderParameter(SnHotLife, SpinMarkField.Life);
@@ -140,7 +145,7 @@ void fragment() {
 
 		_heights = Image.CreateFromData(DestroyedScorch.Points, DestroyedScorch.Points, false, Image.Format.Rgbaf, _pointBytes);
 		_heightsTexture = ImageTexture.CreateFromImage(_heights);
-		_scorchMaterial = new ShaderMaterial { Shader = new Shader { Code = ScorchShader } };
+		_scorchMaterial = new ShaderMaterial { Shader = _scorchShader ??= new Shader { Code = ScorchShader } };
 		_scorchMaterial.SetShaderParameter(SnHeights, _heightsTexture);
 		_scorchMaterial.SetShaderParameter(SnColor, Raw(Palette.DestroyedScorch));
 		_scorchMaterial.SetShaderParameter(SnSize, DestroyedScorch.Size);
@@ -165,6 +170,7 @@ void fragment() {
 		node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
 		node.Layers = RaceWeather.Layer;   // fuera de las sondas de reflejo
 		node.CustomAabb = Everywhere;
+		node.Visible = _warm < WarmFrames;
 		AddChild(node);
 	}
 
@@ -190,6 +196,7 @@ void fragment() {
 		_heights.SetData(DestroyedScorch.Points, DestroyedScorch.Points, false, Image.Format.Rgbaf, _pointBytes);
 		_heightsTexture.Update(_heights);
 		_scorch.GlobalPosition = new Vector3(origin.X, origin.Y, origin.Z);
+		_scorch.CustomAabb = new Aabb(Vector3.One * -DestroyedScorch.Size, Vector3.One * (2f * DestroyedScorch.Size));
 	}
 
 	public override void _Process(double delta)
@@ -206,10 +213,16 @@ void fragment() {
 			RenderingServer.MultimeshSetBuffer(_multi.GetRid(), new ReadOnlySpan<float>(_buffer));
 			_multi.VisibleInstanceCount = Math.Min(_drawn, MaxPieces);
 		}
+		else if (_placed && !_boxed)
+		{
+			_boxed = true;   // ya no crece
+			_grooves.CustomAabb = _box.Grow(0.5f);
+		}
 		_now += (float)delta;
-		Show(_grooves, _drawn > 0);
+		bool grooves = _drawn > 0 && _now - _field[(_drawn - 1) % MaxPieces].Time < DestroyedGrooves.Life;
+		Show(_grooves, grooves);
 		Show(_scorch, _shown > 0f);
-		if (_drawn > 0)
+		if (grooves)
 			_grooveMaterial.SetShaderParameter(SnNow, _now);
 		if (_shown > 0f)
 			_scorchMaterial.SetShaderParameter(SnShown, _shown);
@@ -229,6 +242,8 @@ void fragment() {
 		NVector3 along = g.To - g.From;
 		NVector3 across = NVector3.Normalize(NVector3.Cross(along, g.Up)) * (2f * g.HalfWidth);
 		NVector3 center = (g.From + g.To) * 0.5f;
+		var at = new Vector3(center.X, center.Y, center.Z);
+		_box = slot == 0 && _drawn == 0 ? new Aabb(at, Vector3.Zero) : _box.Expand(at);
 		int o = slot * Stride;
 		Row(o, across.X, g.Up.X, along.X, center.X);
 		Row(o + 4, across.Y, g.Up.Y, along.Y, center.Y);

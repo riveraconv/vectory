@@ -5,14 +5,15 @@ namespace Vectory.Circuit
 {
 	/// <summary>
 	/// Una fila de la clasificación final: puesto, id de la nave en la carrera (0 = jugador), piloto (PLAYER o apodo),
-	/// nave, tiempo total (real o estimado) y mejor vuelta (null si no ha completado ninguna).
+	/// nave, tiempo total (real o estimado) y mejor vuelta (null si no ha completado ninguna). IsOut: su nave quedó
+	/// destruida, y su tiempo es el de ese momento (no se enseña).
 	/// </summary>
 	public readonly record struct ClassificationRow(int Position, int Id, string Name, string ShipName, double TotalTime,
-		bool IsEstimated, double? BestLapTime);
+		bool IsEstimated, double? BestLapTime, bool IsOut = false);
 
 	/// <summary>Lo que se sabe de una nave en el momento de fijar la clasificación (al llegar el jugador).</summary>
 	public readonly record struct ClassificationEntry(int Id, string Name, string ShipName, bool Finished, double TotalTime,
-		double? BestLapTime);
+		double? BestLapTime, bool Destroyed = false);
 
 	/// <summary>
 	/// Clasificación final de RACE (spec docs/rivales-2-clasificacion.md, 4): al llegar el jugador quedan fijos su puesto y
@@ -20,7 +21,8 @@ namespace Vectory.Circuit
 	/// estimado, en el orden de pista de ese momento. Al cruzar la meta, el tiempo de una pasa a real y las de detrás del
 	/// jugador se reordenan: primero las llegadas, por su tiempo real; después las que siguen en pista, en su orden. Así la
 	/// tabla final nunca se contradice (decisión del usuario, cambia la 4.3). Ningún tiempo estimado contradice el orden:
-	/// si saliera igual o más bajo que el de delante, queda en ese + 0,001 s. Lógica pura: sin nodos.
+	/// si saliera igual o más bajo que el de delante, queda en ese + 0,001 s. Las destruidas, las últimas y sin estimación
+	/// (spec docs/naves-13-destruccion.md, 17.4). Lógica pura: sin nodos.
 	/// </summary>
 	public sealed class RaceClassification
 	{
@@ -40,10 +42,10 @@ namespace Vectory.Circuit
 			for (int i = 0; i < entries.Count; i++)
 			{
 				ClassificationEntry e = entries[i];
-				double time = e.Finished ? e.TotalTime : estimates.TryGetValue(e.Id, out double t) ? t : e.TotalTime;
-				_rows[i] = new ClassificationRow(i + 1, e.Id, e.Name, e.ShipName, time, !e.Finished, e.BestLapTime);
+				double time = e.Finished || e.Destroyed ? e.TotalTime : estimates.TryGetValue(e.Id, out double t) ? t : e.TotalTime;
+				_rows[i] = new ClassificationRow(i + 1, e.Id, e.Name, e.ShipName, time, !e.Finished && !e.Destroyed, e.BestLapTime, e.Destroyed);
 			}
-			while (_fixedCount < _rows.Length && !_rows[_fixedCount].IsEstimated)
+			while (_fixedCount < _rows.Length && !_rows[_fixedCount].IsEstimated && !_rows[_fixedCount].IsOut)
 				_fixedCount++;
 			KeepEstimatesInOrder();
 		}
@@ -91,7 +93,22 @@ namespace Vectory.Circuit
 			return index + 1;
 		}
 
-		// Detrás de las filas fijas: llegadas por tiempo (con empate, su orden de antes) y luego las estimadas, en su orden
+		/// <summary>
+		/// La nave de una fila estimada queda destruida a los time s de carrera: baja al final, delante de las que cayeron
+		/// antes. False si no estaba estimada (no cambia nada).
+		/// </summary>
+		public bool Retire(int id, double time, double? bestLapTime)
+		{
+			int index = IndexOf(id);
+			if (index < 0 || !_rows[index].IsEstimated)
+				return false;
+			_rows[index] = _rows[index] with { TotalTime = time, IsEstimated = false, IsOut = true, BestLapTime = bestLapTime };
+			Reorder();
+			return true;
+		}
+
+		// Detrás de las filas fijas: llegadas por tiempo (con empate, su orden de antes), luego las estimadas, en su orden, y las
+		// destruidas, la última en caer delante
 		private void Reorder()
 		{
 			var tail = new List<(ClassificationRow Row, int Index)>();
@@ -99,6 +116,10 @@ namespace Vectory.Circuit
 				tail.Add((_rows[i], i));
 			tail.Sort((a, b) =>
 			{
+				if (a.Row.IsOut != b.Row.IsOut)
+					return a.Row.IsOut ? 1 : -1;
+				if (a.Row.IsOut && a.Row.TotalTime != b.Row.TotalTime)
+					return b.Row.TotalTime.CompareTo(a.Row.TotalTime);
 				if (a.Row.IsEstimated != b.Row.IsEstimated)
 					return a.Row.IsEstimated ? 1 : -1;
 				if (!a.Row.IsEstimated && a.Row.TotalTime != b.Row.TotalTime)

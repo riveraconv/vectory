@@ -249,4 +249,77 @@ public class DestroyedFxTests
         Assert.Equal(0.5f, light / fx.LightStrength(0), 3);
         Assert.All(sheets, s => Assert.InRange(s.Height, 0.2f, 0.9f));
     }
+
+    // 17.5: un rival suelta la mitad desde 80 m, solo humo desde 200 m, y deja sitio a tu nave
+    [Theory]
+    [InlineData(50f, 520, 20)]
+    [InlineData(120f, 260, 10)]
+    [InlineData(300f, 0, 10)]
+    public void A_rival_gives_less_from_afar(float distance, int sparks, int puffs)
+    {
+        Fall f = Start(DestroyedBodyTests.Crash.Wall);
+        f.Destroyed.Step(f.Body, Barrier, f.Fx, f.Lights, 1f, false, distance);
+        Assert.Equal(sparks, f.Destroyed.SparksOut);
+        Assert.Equal(puffs, f.Destroyed.PuffsOut);
+        Assert.Equal(distance > 200f, f.Lights.StrengthOf(0) == 0f && f.Lights.StrengthOf(1) == 0f);
+    }
+
+    [Fact]
+    public void Rivals_falling_never_take_the_room_of_your_ship()
+    {
+        Fall f = Start(DestroyedBodyTests.Crash.Wall);
+        for (int i = 0; i < 10; i++)
+            new DestroyedFx(S, new Random(i)).Step(f.Body, Barrier, f.Fx, f.Lights, 1f, false, 10f);
+        Assert.Equal(2100, f.Fx.Sparks.Count);
+        int puffs = f.Fx.Smoke.Count;
+        f.Destroyed.Step(f.Body, Barrier, f.Fx, f.Lights, 1f);
+        Assert.Equal(2620, f.Fx.Sparks.Count);
+        Assert.Equal(puffs + 20, f.Fx.Smoke.Count);
+    }
+
+    private static SevereShip Rest(int id, bool own, float eye) => new(id, own, true, ShipPose.Flat(Vector3.Zero), default, Vector3.Zero,
+        Vector3.UnitY, eye, 0f, new[] { Vector3.Zero, Vector3.UnitX }, 5f);
+
+    // 17.5: sin sitio, el humo de tu chatarra quita el del rival más lejano, y el de los rivales nunca el tuyo ni el de uno más cerca
+    [Fact]
+    public void With_no_room_the_smoke_goes_to_your_ship_and_then_to_the_nearest()
+    {
+        var fx = new SevereDamageFx(SevereDamageSettings.Default, 200, new Random(1));
+        int Of(int id)
+        {
+            int count = 0;
+            for (int i = 0; i < fx.PuffCount; i++)
+                if (fx.Puff(i).Slot == fx.SlotOf(id))
+                    count++;
+            return count;
+        }
+        for (int i = 0; i < 600; i++)
+        {
+            fx.Step(Rest(2, false, 60f), 1f, 0, null, 1f / 60f);
+            fx.Step(Rest(1, false, 30f), 1f, 0, null, 1f / 60f);
+        }
+        Assert.Equal(200, fx.PuffCount);
+        Assert.Equal(0, Of(2));
+        for (int i = 0; i < 120; i++)
+        {
+            fx.Step(Rest(1, false, 30f), 1f, 0, null, 1f / 60f);
+            fx.Step(Rest(0, true, 90f), 1f, 0, null, 1f / 60f);
+        }
+        Assert.Equal(200, fx.PuffCount);
+        Assert.InRange(Of(0), 40, 90);
+    }
+
+    [Fact]
+    public void Remains_out_of_sight_cost_nothing()
+    {
+        var fx = new SevereDamageFx(SevereDamageSettings.Default, 1500, new Random(1));
+        var sheets = new SevereFlame[fx.MostSheets];
+        for (int i = 0; i < 60; i++)
+            fx.Step(Rest(1, false, 700f), 1f, 0, null, 1f / 60f);
+        Assert.Equal(0, fx.PuffCount + fx.EmberCount + fx.Flames(0, sheets));
+        Assert.Equal(0f, fx.LightStrength(0));
+        fx.Step(Rest(1, false, 300f), 1f, 0, null, 1f / 60f);
+        Assert.True(fx.Flames(0, sheets) > 0);
+        Assert.True(fx.LightStrength(0) > 0f);
+    }
 }
