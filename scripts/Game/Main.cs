@@ -467,6 +467,11 @@ public partial class Main : Node3D
 		vapor.Setup(_track, _player, _rivals, _collisionFx.Clouds);
 		AddChild(vapor);
 
+		// Agua o polvo que levantan todas las naves (spec docs/naves-10-rastro.md)
+		var wake = new WakeView { Name = "Wake" };
+		wake.Setup(_track, _player, _rivals, _collisionFx.Puff);
+		AddChild(wake);
+
 		// Panel de ajuste para pruebas: no existe en una exportación de release
 		if (OS.IsDebugBuild())
 		{

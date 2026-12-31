@@ -74,6 +74,10 @@ public partial class TrackAmbience : Resource
 	[Export] public Color DustColor = new(1f, 1f, 1f);
 	[Export(PropertyHint.Range, "0,1,0.01")] public float DustOpacity = 0f;
 
+	[ExportGroup("Rastro")]
+	// Polvo que levantan las naves en Wipeout HD (spec docs/naves-10-rastro.md, 6.4). Con lluvia no sale
+	[Export] public Color DustTrailColor = new(0.556863f, 0.596078f, 0.682353f);
+
 	[ExportGroup("Clima")]
 	[Export] public bool Stars = false;
 	[Export] public bool Rain = false;

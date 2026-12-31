@@ -584,6 +584,23 @@ public partial class Player : CharacterBody3D, IContactShip
 		};
 	}
 
+	[ExportGroup("Rastro")]   // agua o polvo que levanta la nave (spec docs/naves-10-rastro.md, 3); también el de los rivales
+	[Export(PropertyHint.Range, "0,3,0.01")] public float WakeAmount = WakeDefaults.Amount;             // cantidad de nube, gotas y granos
+	[Export(PropertyHint.Range, "0,2,0.01")] public float WakeOpacity = WakeDefaults.Opacity;           // opacidad de la nube
+	[Export(PropertyHint.Range, "1,3,0.01")] public float WakeCloudSplit = WakeDefaults.CloudSplit;     // nubes × esto y opacidad ÷ esto
+	[Export(PropertyHint.Range, "0,3,0.01")] public float WakeMarkOpacity = WakeDefaults.MarkOpacity;   // marca en la pista
+
+	private static readonly WakeSettings WakeDefaults = new();
+
+	// Se leen al montar la carrera
+	public WakeSettings BuildWakeSettings() => new()
+	{
+		Amount = WakeAmount,
+		Opacity = WakeOpacity,
+		CloudSplit = WakeCloudSplit,
+		MarkOpacity = WakeMarkOpacity
+	};
+
 	[ExportGroup("Visión túnel")]   // spec docs/efectos-9-vision-tunel.md, 9
 	[Export(PropertyHint.Range, "0,1,0.01")] public float TunnelSpeedStart = TunnelDefaults.SpeedStart;   // fracción de la punta base desde la que entra
 	[Export] public float TunnelSpeedWeight = TunnelDefaults.SpeedWeight;

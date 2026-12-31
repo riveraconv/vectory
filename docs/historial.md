@@ -2249,6 +2249,24 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Trampa**: la carrera empieza sin cargas de boost; una sonda que quiera verlo tiene que bajar `BoostRechargeTime` solo en ejecución.
 - **Sin probar por el agente**: el boost azul en el juego (solo lo cubren los tests), la lluvia y el rendimiento. De día lo ha mirado el usuario.
 
+## Rastro en pista: etapas 0 y 1 (0.55.0)
+
+(`docs/naves-10-rastro.md`, rama `feature/track-wake`): hecha y validada por el usuario jugando. Cada nave levanta agua o polvo y deja una marca en la pista, tu nave y los rivales. Faltan las explosiones (2), el aterrizaje (3) y el sonido y cierre (4).
+
+- **Decisión del usuario** (prueba de 3.3): el doble de nubes con la mitad de opacidad, `WakeCloudSplit` 2. Solo afecta al polvo.
+- **Se aparta de la spec**:
+  - La nube usa `PuffTexture`, la de la maqueta, y no `CloudTexture`: su canal de ruido es el que la deshace con la edad.
+  - La luz de la ambientación sobre el rastro es más fuerte que en `fxLight` (`WakeLighting`): con la de la maqueta, el polvo de HAZE casi no se veía.
+- **Se concreta**:
+  - Partículas sin estado: se escriben una vez al nacer y el shader las mueve. Nacen en el paso de física.
+  - Nada pasa de la barrera: el camino de cada partícula se corrige también a un cuarto y a la mitad (por dentro de una curva, la recta cortaba la esquina) y la marca se corta en el shader.
+  - Agua o polvo se decide al montar la carrera. Los ajustes del grupo «Rastro» del `Player` se leen también ahí.
+- **Medido** a 1600 × 900, sin vsync y con 8 naves, rastro puesto y quitado en la misma carrera: 0,2 ms de GPU como mucho y ningún pico nuevo. Con todo a tope y boost, 1080 nubes, 1949 gotas y 612 marcas (límites 1500, 4000 y 1200).
+- **Trampas**:
+  - Pasar un array a `SetShaderParameter` crea otro nuevo en cada llamada. Las llamas de las 8 naves van en matrices (`Projection`).
+  - En la suite, `The_longest_hit_takes_less_than_25_ms` y `Mix_does_not_allocate`, de audio, fallan a ratos y pasan al repetirlas. La primera falla igual en la 0.54.0.
+- **Se deja así**: sobre un piano la marca puede flotar hasta unos 19 cm, y un rival dentro de un túnel, visto desde fuera, lleva el rastro con luz de sol.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

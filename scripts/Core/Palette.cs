@@ -354,6 +354,16 @@ public static class Palette
 	public static readonly Color AmbienceStar = BlueGray;                          // estrellas (#A6B8D8)
 	public static readonly Color AmbienceRain = new Color("9FB4D8");               // trazos de lluvia (en suma, con su opacidad)
 
+	// --- Rastro en pista (spec docs/naves-10-rastro.md, 6), los de la maqueta. El polvo, el de la ambientación (DustTrailColor) ---
+	public static readonly Color WakeWater = new Color(0.86f, 0.93f, 1f);          // agua: blanco frío, lineal
+	public static readonly Color WakeDust = new Color("8E98AE");                   // polvo sin ambientación
+	public static readonly Color WakeNightSky = new Color("A3B3D6");               // luz de la pista de noche y en el túnel: de arriba…
+	public static readonly Color WakeNightGround = new Color("6A7690");            // …y de abajo
+	public static readonly Color WakeBarrierBlue = new Color("8FB0FF");            // luz de la barrera…
+	public static readonly Color WakeBarrierOrange = new Color("FFBE80");          // …y en los tramos de curva
+	public static readonly Color WakePostLight = new Color("EEF6FF");              // postes de luz
+	public static readonly Color WakeBoostFlame = new Color("FF9A48");             // llama con boost
+
 	// --- Escenografía de las ambientaciones (spec docs/circuito-luz-ambiente.md, 5.1 a 5.3), los de la maqueta ---
 	// Tonos de las ventanas encendidas: en la maqueta son números del shader (lineales), así que van al shader tal cual,
 	// sin pasar de sRGB a lineal

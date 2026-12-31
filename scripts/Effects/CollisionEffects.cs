@@ -194,6 +194,7 @@ public partial class CollisionEffects : Node3D
 	public float CrashLight { get; set; }
 	// Las 4 nubes del humo de daños, también para el vapor (VaporView)
 	public Texture2D Clouds { get; private set; }
+	public Texture2D Puff { get; private set; }   // también la nube del rastro en pista
 
 	public void Setup(Track track)
 	{
@@ -685,7 +686,8 @@ void fragment() {
 		var material = new ShaderMaterial { Shader = new Shader { Code = DamageSmokeShader } };
 		Clouds = CloudAtlas();
 		material.SetShaderParameter(SnAtlas, Clouds);
-		material.SetShaderParameter(SnPuff, PuffImage());
+		Puff = PuffImage();
+		material.SetShaderParameter(SnPuff, Puff);
 		material.SetShaderParameter(SnFireTint, new Vector3(Palette.SevereSmokeTint.R, Palette.SevereSmokeTint.G, Palette.SevereSmokeTint.B));
 		material.SetShaderParameter(SnClearView, _settings.SevereDamage.SmokeClear);
 		material.SetShaderParameter(SnFireGlow, new Vector3(Palette.SevereSmokeGlow.R, Palette.SevereSmokeGlow.G, Palette.SevereSmokeGlow.B));

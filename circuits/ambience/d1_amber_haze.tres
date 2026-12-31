@@ -39,6 +39,7 @@ HullSun = 1.15
 HullLights = 0.8
 DustColor = Color(1.0, 0.784313725, 0.564705882, 1)
 DustOpacity = 0.7
+DustTrailColor = Color(0.866666667, 0.733333333, 0.549019608, 1)
 Stars = false
 Rain = false
 Wet = false
