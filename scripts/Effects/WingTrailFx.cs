@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Vectory.Ship;
 
 namespace Vectory.Effects;
 
@@ -30,7 +31,10 @@ public sealed class WingTrailSettings
 	// Visibilidad e intensidad (4.2)
 	public float VisibleFrom = 0.37f, VisibleFull = 0.82f, VisibleLoad = 0.8f;
 	public float IntensityBase = 1.4f, IntensityBoost = 1.2f, IntensityLoad = 0.8f;
-	public float BoostMix = 0.6f;
+
+	// Color (spec docs/naves-11-estela-color.md, 4)
+	public float BoostMix = 1f;                  // con boost, el color de boost entero
+	public float ColorEvenness = 0.55f;          // cuánto se iguala el brillo entre colores: 0 nada, 1 del todo
 
 	// Shader (4.3)
 	public float AlongPower = 1.5f, AlongFadeIn = 0.04f;
@@ -47,17 +51,56 @@ public sealed class WingTrailSettings
 	public static WingTrailSettings Default => new();
 }
 
-// Pareja de colores de la estela de una nave (7): normal y con boost, tal cual los da la maqueta (el shader no los convierte)
-public readonly record struct WingTrailColors(Vector3 Normal, Vector3 Boost)
-{
-	public static readonly WingTrailColors CyanOrange = new(new(0.21f, 0.90f, 1f), new(1f, 0.62f, 0.20f));
-}
+// Pareja de colores de la estela de una nave: normal y con boost, en lineal y con el brillo ya igualado (los canales
+// pueden pasar de 1). El shader los usa tal cual.
+public readonly record struct WingTrailColors(Vector3 Normal, Vector3 Boost);
 
-// Proveedor de los colores de la estela (7): (nave, pintura) → pareja. Hoy, cian y naranja para todas; un día saldrá de
-// la pintura.
+// Proveedor de los colores de la estela (spec docs/naves-11-estela-color.md, 4.1): (nave, pintura) → pareja. Se calcula
+// una vez al montar la nave o al cambiarle la pintura, no en cada frame.
 public static class WingTrailPalette
 {
-	public static WingTrailColors For(string shipId, int paint) => WingTrailColors.CyanOrange;
+	// Colores de boost: naranja con las estelas frías, rojas y blancas; azul eléctrico con las cálidas
+	public const uint OrangeBoost = 0xFF9D32;
+	public const uint BlueBoost = 0x2E7BFF;
+
+	// Brillo igualado: con la misma intensidad, un rojo da casi tres veces menos luz que el cian de referencia (#36E7FF)
+	private const float ReferenceLuminance = 0.6516f;
+	private const float MinGain = 0.6f, MaxGain = 3.4f;
+
+	// paint: combinación 0–39, o -1 para la pintura por defecto. Una nave sin casco 3D no tiene pinturas: las de VECTOR.
+	public static WingTrailColors For(string shipId, int paint, WingTrailSettings s) =>
+		For(HullPaints.StyleOf(shipId) ?? HullStyle.Racing, paint, s);
+
+	public static WingTrailColors For(HullStyle style, int paint, WingTrailSettings s)
+	{
+		TrailPaint trail = HullPaints.TrailOf(style, paint);
+		return new WingTrailColors(Convert(trail.Color, s), Convert(trail.BlueBoost ? BlueBoost : OrangeBoost, s));
+	}
+
+	// De 0xRRGGBB (sRGB) a lo que recibe el shader: lineal × ganancia
+	public static Vector3 Convert(uint rgb, WingTrailSettings s)
+	{
+		Vector3 linear = ToLinear(rgb);
+		return linear * Gain(linear, s);
+	}
+
+	// k: cuánto se sube o se baja un color lineal para igualar su brillo
+	public static float Gain(Vector3 linear, WingTrailSettings s)
+	{
+		float luminance = 0.2126f * linear.X + 0.7152f * linear.Y + 0.0722f * linear.Z;
+		if (luminance <= 0f)
+			return MaxGain;
+		return Math.Clamp(MathF.Pow(ReferenceLuminance / luminance, s.ColorEvenness), MinGain, MaxGain);
+	}
+
+	public static Vector3 ToLinear(uint rgb) =>
+		new(ToLinear((byte)(rgb >> 16)), ToLinear((byte)(rgb >> 8)), ToLinear((byte)rgb));
+
+	private static float ToLinear(byte channel)
+	{
+		float c = channel / 255f;
+		return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+	}
 }
 
 // Movimiento de la nave en un paso de física (3.1): de aquí sale la carga

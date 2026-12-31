@@ -146,6 +146,8 @@ Cada lado gira en un sentido, como los vórtices reales de punta de ala. La dist
 
 ## 7. Color de la estela y pintura (preparado)
 
+> **Nota (0.54.0)**: el color de la estela lo define ahora `docs/naves-11-estela-color.md`: sale de la pintura, en tu nave y en los rivales. Lo de abajo queda como estaba antes.
+
 - Cada nave tiene una **pareja de colores de estela**: normal y boost. La estela **no la decide**: se la pasan al montar la nave.
 - **Ahora**: cian y naranja para todas (tú y los rivales).
 - **Más adelante** (spec aparte, no ahora): la pareja saldrá de la **pintura** de cada nave, también la de los rivales con su pintura aleatoria:

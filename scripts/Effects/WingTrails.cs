@@ -19,7 +19,7 @@ public partial class WingTrails : Node3D
 	private static Shader _shader;
 
 	private WingTrailSettings _settings = WingTrailSettings.Default;
-	private WingTrailColors _colors = WingTrailColors.CyanOrange;
+	private WingTrailColors _colors;
 	private WingTrailState _state;
 	private NVector3 _tip;
 
@@ -44,7 +44,7 @@ public partial class WingTrails : Node3D
 	// La nave a la que siguen las puntas
 	public Node3D Ship { get; set; }
 
-	// Antes de _Ready: ajustes, pareja de colores (7) y punta derecha del ala (la izquierda, con x cambiada de signo)
+	// Antes de _Ready: ajustes, pareja de colores (spec naves-11-estela-color) y punta derecha del ala (la izquierda, con x cambiada de signo)
 	public void Setup(WingTrailSettings settings, WingTrailColors colors, NVector3 tip)
 	{
 		_settings = settings ?? WingTrailSettings.Default;
@@ -58,6 +58,9 @@ public partial class WingTrails : Node3D
 		_tip = tip;
 		_state?.Reset();
 	}
+
+	// Otra pintura: toda la estela, también la ya dejada, cambia de color al momento
+	public void SetColors(WingTrailColors colors) => _colors = colors;
 
 	// Un paso de física de la nave
 	public void Move(float dt, in WingTrailMotion motion) => _state?.Move(dt, motion, _settings);

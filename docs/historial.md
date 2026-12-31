@@ -2239,6 +2239,16 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Trampa**: la memoria de vídeo sube unos 10 MB en cada RESTART y luego se frena. Ya pasaba en la 0.53.3.
 - **Sin probar por el agente**: el sonido de oído y las 8 naves destruidas a la vez.
 
+## Color de la estela según la pintura, y cierre (0.54.0)
+
+(`docs/naves-11-estela-color.md`, rama `feature/trail-paint-colors`): hecha y validada por el usuario jugando. La estela sale del color de la pintura, en tu nave y en los rivales, y con boost pasa entera a naranja o, en las 20 pinturas cálidas, a azul eléctrico. Forma, largo, ancho y shader, sin tocar. **Con esto se cierra la spec**: la etapa 2 (cuerpo de día) no se hace, porque el usuario ve bien el color de día.
+
+- **Sin apartarse de la spec**: `TrailBoostMix` 1 y `TrailColorEvenness` 0,55, en el grupo Estelas del `Player`; valen también para los rivales.
+- **Se concreta**: la pareja se calcula al montar la nave o al cambiar la pintura (también con F5 y F10), no en cada frame. Al cambiarla, la estela ya dejada cambia entera al momento.
+- **Comprobado en el juego**, de noche: los 7 rivales con el color de su pintura, F5, F10, otra carga de la carrera y el boost de VECTOR, de rojo a naranja. Sin errores.
+- **Trampa**: la carrera empieza sin cargas de boost; una sonda que quiera verlo tiene que bajar `BoostRechargeTime` solo en ejecución.
+- **Sin probar por el agente**: el boost azul en el juego (solo lo cubren los tests), la lluvia y el rendimiento. De día lo ha mirado el usuario.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

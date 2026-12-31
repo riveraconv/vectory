@@ -92,7 +92,7 @@ public static class IndustrialHullPaint
 
 // Una pintura del MINERO en 0xRRGGBB: el casco (Body) y, en las bicolor, la cabina de otro color (Cab). Name es el
 // nombre interno y ScreenName, el que se ve en pantalla.
-public sealed record IndustrialPaint(string Id, string Name, string ScreenName, uint Body, uint? Cab = null)
+public sealed record IndustrialPaint(string Id, string Name, string ScreenName, uint Body, TrailPaint Trail, uint? Cab = null)
 {
 	public bool IsTwoTone => Cab.HasValue;
 
@@ -113,28 +113,31 @@ public static class IndustrialPaintCatalog
 {
 	private static uint C(int r, int g, int b) => (uint)((r << 16) | (g << 8) | b);
 
+	// Color de la estela y, si es cálido, boost azul (spec docs/naves-11-estela-color.md, 3)
+	private static TrailPaint T(uint color, bool blueBoost = false) => new(color, blueBoost);
+
 	public static readonly IReadOnlyList<IndustrialPaint> Paints = new IndustrialPaint[]
 	{
-		new("site_yellow", "AMARILLO OBRA", "SITE YELLOW", C(170, 132, 40)),
-		new("bright_yellow", "AMARILLO VIVO", "BRIGHT YELLOW", C(196, 156, 30)),
-		new("orange", "NARANJA", "ORANGE", C(196, 98, 30)),
-		new("terracotta", "TEJA", "TERRACOTTA", C(160, 70, 40)),
-		new("tractor_green", "VERDE TRACTOR", "TRACTOR GREEN", C(52, 98, 48)),
-		new("crane_red", "ROJO GRÚA", "CRANE RED", C(150, 36, 30)),
-		new("fleet_white", "BLANCO FLOTA", "FLEET WHITE", C(206, 204, 196)),
-		new("site_blue", "AZUL OBRA", "SITE BLUE", C(40, 74, 128)),
-		new("plant_grey", "GRIS PLANTA", "PLANT GREY", C(112, 114, 110)),
-		new("coal_black", "NEGRO CARBÓN", "COAL BLACK", C(36, 36, 38)),
-		new("khaki", "CAQUI", "KHAKI", C(140, 128, 90)),
-		new("safety_green", "VERDE SEGURIDAD", "SAFETY GREEN", C(150, 170, 40)),
-		new("cream", "CREMA", "CREAM", C(196, 182, 140)),
-		new("maroon", "GRANATE", "MAROON", C(104, 34, 36)),
-		new("petrol_blue", "AZUL PETRÓLEO", "PETROL BLUE", C(30, 78, 86)),
-		new("yellow_black", "AMARILLO · CABINA NEGRA", "YELLOW · BLACK CAB", C(170, 132, 40), C(36, 36, 38)),
-		new("orange_white", "NARANJA · CABINA BLANCA", "ORANGE · WHITE CAB", C(196, 98, 30), C(206, 204, 196)),
-		new("white_red", "BLANCO · CABINA ROJA", "WHITE · RED CAB", C(206, 204, 196), C(150, 36, 30)),
-		new("green_white", "VERDE · CABINA BLANCA", "GREEN · WHITE CAB", C(52, 98, 48), C(206, 204, 196)),
-		new("grey_orange", "GRIS · CABINA NARANJA", "GREY · ORANGE CAB", C(112, 114, 110), C(196, 98, 30))
+		new("site_yellow", "AMARILLO OBRA", "SITE YELLOW", C(170, 132, 40), T(0xFFC21F, blueBoost: true)),
+		new("bright_yellow", "AMARILLO VIVO", "BRIGHT YELLOW", C(196, 156, 30), T(0xFFE01F, blueBoost: true)),
+		new("orange", "NARANJA", "ORANGE", C(196, 98, 30), T(0xFF7A14, blueBoost: true)),
+		new("terracotta", "TEJA", "TERRACOTTA", C(160, 70, 40), T(0xFF5F1F, blueBoost: true)),
+		new("tractor_green", "VERDE TRACTOR", "TRACTOR GREEN", C(52, 98, 48), T(0x35FF4A)),
+		new("crane_red", "ROJO GRÚA", "CRANE RED", C(150, 36, 30), T(0xFF2A1E)),
+		new("fleet_white", "BLANCO FLOTA", "FLEET WHITE", C(206, 204, 196), T(0xE8F1FF)),
+		new("site_blue", "AZUL OBRA", "SITE BLUE", C(40, 74, 128), T(0x2F7BFF)),
+		new("plant_grey", "GRIS PLANTA", "PLANT GREY", C(112, 114, 110), T(0xCFE0F5)),
+		new("coal_black", "NEGRO CARBÓN", "COAL BLACK", C(36, 36, 38), T(0xFF6A14, blueBoost: true)),
+		new("khaki", "CAQUI", "KHAKI", C(140, 128, 90), T(0xFFD06A, blueBoost: true)),
+		new("safety_green", "VERDE SEGURIDAD", "SAFETY GREEN", C(150, 170, 40), T(0xC6FF1F)),
+		new("cream", "CREMA", "CREAM", C(196, 182, 140), T(0xFFD98A, blueBoost: true)),
+		new("maroon", "GRANATE", "MAROON", C(104, 34, 36), T(0xFF1F3A)),
+		new("petrol_blue", "AZUL PETRÓLEO", "PETROL BLUE", C(30, 78, 86), T(0x1FE0D0)),
+		new("yellow_black", "AMARILLO · CABINA NEGRA", "YELLOW · BLACK CAB", C(170, 132, 40), T(0xFFC21F, blueBoost: true), C(36, 36, 38)),
+		new("orange_white", "NARANJA · CABINA BLANCA", "ORANGE · WHITE CAB", C(196, 98, 30), T(0xFF7A14, blueBoost: true), C(206, 204, 196)),
+		new("white_red", "BLANCO · CABINA ROJA", "WHITE · RED CAB", C(206, 204, 196), T(0xFF2A1E), C(150, 36, 30)),
+		new("green_white", "VERDE · CABINA BLANCA", "GREEN · WHITE CAB", C(52, 98, 48), T(0x35FF4A), C(206, 204, 196)),
+		new("grey_orange", "GRIS · CABINA NARANJA", "GREY · ORANGE CAB", C(112, 114, 110), T(0xFF7A14, blueBoost: true), C(196, 98, 30))
 	};
 
 	// Las 20 sin marcas y luego las 20 con marcas

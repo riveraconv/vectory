@@ -12,9 +12,14 @@ public sealed record HullFinish(string Name, string ScreenName, float Metal, flo
 // Datos de la librea de una pintura: franjas, fondo y color del número del dorsal, y el número
 public sealed record HullLivery(uint Stripe, uint NumberBackground, uint NumberColor, string Number);
 
+// Estela de las alas de una pintura (spec docs/naves-11-estela-color.md, 3): color en 0xRRGGBB y si con boost pasa a azul
+// eléctrico; si no, a naranja. Es un dato: no se calcula a partir del tono.
+public readonly record struct TrailPaint(uint Color, bool BlueBoost);
+
 // Una pintura del catálogo: color en 0xRRGGBB, acabado, color de acento y su librea. Name es el nombre interno (el de
 // las specs de los cascos) y ScreenName, el que se ve en pantalla.
-public sealed record HullPaint(string Id, string Name, string ScreenName, uint Color, HullFinish Finish, uint Accent, HullLivery Livery);
+public sealed record HullPaint(string Id, string Name, string ScreenName, uint Color, HullFinish Finish, uint Accent, HullLivery Livery,
+	TrailPaint Trail);
 
 // Una de las 40 combinaciones: una pintura, lisa o con librea de carreras
 public readonly record struct HullPaintChoice(HullPaint Paint, bool WithLivery)
@@ -36,32 +41,35 @@ public static class HullPaintCatalog
 
 	public static readonly IReadOnlyList<HullFinish> Finishes = new[] { Gloss, Metallic, Satin, Matte, Chrome, Pearl, Chameleon };
 
+	// Color de la estela y, si es cálido, boost azul (spec docs/naves-11-estela-color.md, 3)
+	private static TrailPaint T(uint color, bool blueBoost = false) => new(color, blueBoost);
+
 	private static HullPaint P(string id, string name, string screenName, uint color, HullFinish finish, uint accent,
-		uint stripe, uint numberBackground, uint numberColor, string number)
-		=> new(id, name, screenName, color, finish, accent, new HullLivery(stripe, numberBackground, numberColor, number));
+		uint stripe, uint numberBackground, uint numberColor, string number, TrailPaint trail)
+		=> new(id, name, screenName, color, finish, accent, new HullLivery(stripe, numberBackground, numberColor, number), trail);
 
 	public static readonly IReadOnlyList<HullPaint> Paints = new[]
 	{
-		P("graphite_red", "GRAFITO", "GRAPHITE", 0x222429, Satin, 0xFF2D2D, 0xFF2D2D, 0xF2F2F2, 0x111111, "07"),
-		P("piano_cyan", "NEGRO PIANO", "PIANO BLACK", 0x0A0B0D, Gloss, 0x36E7FF, 0x36E7FF, 0x36E7FF, 0x050505, "21"),
-		P("black_chrome", "CROMO NEGRO", "BLACK CHROME", 0x2A2C31, Chrome, 0xFF9D32, 0xFF9D32, 0x111111, 0xFF9D32, "88"),
-		P("stealth_matte", "SIGILO", "STEALTH", 0x2B2E33, Matte, 0xFF2D2D, 0xFF2D2D, 0xFF2D2D, 0x111111, "00"),
-		P("pearl_white", "BLANCO PERLA", "PEARL WHITE", 0xE4E6EA, Pearl, 0xFF2D2D, 0x1A42B0, 0xFFFFFF, 0x1A42B0, "14"),
-		P("liquid_silver", "PLATA LÍQUIDA", "LIQUID SILVER", 0xC3C8CF, Chrome, 0x3D7BFF, 0xB5121B, 0xFFFFFF, 0xB5121B, "3"),
-		P("titanium", "TITANIO", "TITANIUM", 0x6A6E75, Metallic, 0xFFB000, 0xFFB000, 0x111111, 0xFFB000, "42"),
-		P("racing_red", "ROJO CARRERAS", "RACING RED", 0xB5121B, Gloss, 0xFFF4E6, 0xF2F2F2, 0xF2F2F2, 0xB5121B, "1"),
-		P("lava", "LAVA", "LAVA", 0x5A0A0C, Metallic, 0xFF9D32, 0xFF9D32, 0xFF9D32, 0x1A0505, "66"),
-		P("amber", "ÁMBAR", "AMBER", 0xE0701A, Gloss, 0xFFFFFF, 0x111111, 0x111111, 0xFFFFFF, "27"),
-		P("taxi", "AMARILLO TAXI", "TAXI YELLOW", 0xE8B414, Gloss, 0xFF2D2D, 0x111111, 0x111111, 0xE8B414, "99"),
-		P("gold", "ORO", "GOLD", 0xC8963A, Chrome, 0xFFF4E6, 0x111111, 0x111111, 0xC8963A, "24"),
-		P("acid_green", "VERDE ÁCIDO", "ACID GREEN", 0x7CC81A, Gloss, 0xFFFFFF, 0x111111, 0xFFFFFF, 0x111111, "55"),
-		P("british_green", "VERDE INGLÉS", "BRITISH GREEN", 0x0F3A28, Metallic, 0x3DFF8A, 0xE8D9A8, 0xE8D9A8, 0x0F3A28, "9"),
-		P("cobalt", "COBALTO", "COBALT", 0x1A42B0, Metallic, 0x36E7FF, 0xF2F2F2, 0xF2F2F2, 0x1A42B0, "12"),
-		P("midnight", "MEDIANOCHE", "MIDNIGHT", 0x0E1634, Metallic, 0x6F9BFF, 0xC8963A, 0xC8963A, 0x0E1634, "33"),
-		P("ice", "HIELO", "ICE", 0x9FD8E8, Pearl, 0x36E7FF, 0x1A42B0, 0xFFFFFF, 0x1A42B0, "71"),
-		P("violet", "VIOLETA", "VIOLET", 0x4B1A82, Metallic, 0xFF43D0, 0xE8B414, 0xE8B414, 0x4B1A82, "18"),
-		P("neon_pink", "ROSA NEÓN", "NEON PINK", 0xD42E7C, Gloss, 0x36E7FF, 0x111111, 0x36E7FF, 0x111111, "23"),
-		P("chameleon", "CAMALEÓN", "CHAMELEON", 0x1C1630, Chameleon, 0xFF43D0, 0xE4E6EA, 0xE4E6EA, 0x1C1630, "13")
+		P("graphite_red", "GRAFITO", "GRAPHITE", 0x222429, Satin, 0xFF2D2D, 0xFF2D2D, 0xF2F2F2, 0x111111, "07", T(0xFF2D2D)),
+		P("piano_cyan", "NEGRO PIANO", "PIANO BLACK", 0x0A0B0D, Gloss, 0x36E7FF, 0x36E7FF, 0x36E7FF, 0x050505, "21", T(0x36E7FF)),
+		P("black_chrome", "CROMO NEGRO", "BLACK CHROME", 0x2A2C31, Chrome, 0xFF9D32, 0xFF9D32, 0x111111, 0xFF9D32, "88", T(0xFF9D32, blueBoost: true)),
+		P("stealth_matte", "SIGILO", "STEALTH", 0x2B2E33, Matte, 0xFF2D2D, 0xFF2D2D, 0xFF2D2D, 0x111111, "00", T(0xFF2D2D)),
+		P("pearl_white", "BLANCO PERLA", "PEARL WHITE", 0xE4E6EA, Pearl, 0xFF2D2D, 0x1A42B0, 0xFFFFFF, 0x1A42B0, "14", T(0xFF2D2D)),
+		P("liquid_silver", "PLATA LÍQUIDA", "LIQUID SILVER", 0xC3C8CF, Chrome, 0x3D7BFF, 0xB5121B, 0xFFFFFF, 0xB5121B, "3", T(0x3D7BFF)),
+		P("titanium", "TITANIO", "TITANIUM", 0x6A6E75, Metallic, 0xFFB000, 0xFFB000, 0x111111, 0xFFB000, "42", T(0xFFB000, blueBoost: true)),
+		P("racing_red", "ROJO CARRERAS", "RACING RED", 0xB5121B, Gloss, 0xFFF4E6, 0xF2F2F2, 0xF2F2F2, 0xB5121B, "1", T(0xFF2A1E)),
+		P("lava", "LAVA", "LAVA", 0x5A0A0C, Metallic, 0xFF9D32, 0xFF9D32, 0xFF9D32, 0x1A0505, "66", T(0xFF9D32, blueBoost: true)),
+		P("amber", "ÁMBAR", "AMBER", 0xE0701A, Gloss, 0xFFFFFF, 0x111111, 0x111111, 0xFFFFFF, "27", T(0xFF7A1A, blueBoost: true)),
+		P("taxi", "AMARILLO TAXI", "TAXI YELLOW", 0xE8B414, Gloss, 0xFF2D2D, 0x111111, 0x111111, 0xE8B414, "99", T(0xFF2D2D)),
+		P("gold", "ORO", "GOLD", 0xC8963A, Chrome, 0xFFF4E6, 0x111111, 0x111111, 0xC8963A, "24", T(0xFFC23D, blueBoost: true)),
+		P("acid_green", "VERDE ÁCIDO", "ACID GREEN", 0x7CC81A, Gloss, 0xFFFFFF, 0x111111, 0xFFFFFF, 0x111111, "55", T(0x9DFF1F)),
+		P("british_green", "VERDE INGLÉS", "BRITISH GREEN", 0x0F3A28, Metallic, 0x3DFF8A, 0xE8D9A8, 0xE8D9A8, 0x0F3A28, "9", T(0x3DFF8A)),
+		P("cobalt", "COBALTO", "COBALT", 0x1A42B0, Metallic, 0x36E7FF, 0xF2F2F2, 0xF2F2F2, 0x1A42B0, "12", T(0x36E7FF)),
+		P("midnight", "MEDIANOCHE", "MIDNIGHT", 0x0E1634, Metallic, 0x6F9BFF, 0xC8963A, 0xC8963A, 0x0E1634, "33", T(0x4A62FF)),
+		P("ice", "HIELO", "ICE", 0x9FD8E8, Pearl, 0x36E7FF, 0x1A42B0, 0xFFFFFF, 0x1A42B0, "71", T(0x36E7FF)),
+		P("violet", "VIOLETA", "VIOLET", 0x4B1A82, Metallic, 0xFF43D0, 0xE8B414, 0xE8B414, 0x4B1A82, "18", T(0xFF43D0)),
+		P("neon_pink", "ROSA NEÓN", "NEON PINK", 0xD42E7C, Gloss, 0x36E7FF, 0x111111, 0x36E7FF, 0x111111, "23", T(0x36E7FF)),
+		P("chameleon", "CAMALEÓN", "CHAMELEON", 0x1C1630, Chameleon, 0xFF43D0, 0xE4E6EA, 0xE4E6EA, 0x1C1630, "13", T(0xFF43D0))
 	};
 
 	// Las 20 lisas y luego las 20 con librea

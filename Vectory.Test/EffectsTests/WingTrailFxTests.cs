@@ -15,6 +15,7 @@ public class WingTrailFxTests
     // Los de la spec, sin los ajustes del usuario (la mitad de larga, el 80 % de ancha)
     private static readonly WingTrailSettings Spec = new() { LifeScale = 1f, WidthScale = 1f };
     private const float Dt = 1f / 60f;
+    private static readonly WingTrailColors Colors = WingTrailPalette.For(ShipCatalog.Ship01, 1, S);
 
     // Una nave que avanza hacia −Z a speed m/s girando a omega rad/s, durante seconds; las puntas van con ella
     private static void Run(WingTrailState state, float seconds, float speed, float omega = 0f, bool drift = false,
@@ -107,17 +108,15 @@ public class WingTrailFxTests
         Assert.Equal(0.192f, WingTrailState.Width(1f, 0f, 0f, 0f, S), 4);
     }
 
-    // 5
+    // 5 (spec docs/naves-11-estela-color.md, prueba 7: con boost, el color de boost entero)
     [Fact]
-    public void Color_is_the_normal_one_without_boost_and_60_percent_to_boost_with_it()
+    public void Color_is_the_normal_one_without_boost_and_the_boost_one_with_it()
     {
-        WingTrailColors c = WingTrailColors.CyanOrange;
-        Assert.Equal(c.Normal, WingTrailState.Color(0f, c, S));
-        Vector3 boosted = WingTrailState.Color(1f, c, S);
-        Vector3 expected = c.Normal + (c.Boost - c.Normal) * 0.6f;
-        Assert.Equal(expected.X, boosted.X, 4);
-        Assert.Equal(expected.Y, boosted.Y, 4);
-        Assert.Equal(expected.Z, boosted.Z, 4);
+        Assert.Equal(Colors.Normal, WingTrailState.Color(0f, Colors, S));
+        Vector3 boosted = WingTrailState.Color(1f, Colors, S);
+        Assert.Equal(Colors.Boost.X, boosted.X, 5);
+        Assert.Equal(Colors.Boost.Y, boosted.Y, 5);
+        Assert.Equal(Colors.Boost.Z, boosted.Z, 5);
     }
 
     // 6
@@ -152,7 +151,7 @@ public class WingTrailFxTests
         Assert.InRange(live, 20, 23);
         Assert.True(live < tip.Count);
         var output = new WingTrailVertex[800];
-        int vertices = WingTrailRibbon.Build(tip, slow.Time, new Vector3(0f, 5f, 20f), WingTrailColors.CyanOrange, S, output);
+        int vertices = WingTrailRibbon.Build(tip, slow.Time, new Vector3(0f, 5f, 20f), Colors, S, output);
         Assert.Equal(2 * live, vertices);
         Assert.All(output.Take(vertices), v => Assert.InRange(v.U, 0f, 1f));
     }
@@ -163,7 +162,7 @@ public class WingTrailFxTests
         var state = new WingTrailState(S);
         Run(state, 1f, 100f);
         var output = new WingTrailVertex[800];
-        int n = WingTrailRibbon.Build(state.Tip(1), state.Time, new Vector3(0f, 50f, 0f), WingTrailColors.CyanOrange, S, output);
+        int n = WingTrailRibbon.Build(state.Tip(1), state.Time, new Vector3(0f, 50f, 0f), Colors, S, output);
         Assert.True(n >= 4);
         // Cámara encima de una estela que va a lo largo de Z: los dos lados, en X
         Vector3 across = output[1].Position - output[0].Position;
@@ -214,21 +213,6 @@ public class WingTrailFxTests
         Assert.Equal(0f, state.LoadTarget);
     }
 
-    // 9
-    [Fact]
-    public void Color_provider_gives_cyan_and_orange_for_every_ship_and_paint()
-    {
-        foreach (string id in new[] { ShipCatalog.Ship01, ShipCatalog.Ship02, ShipCatalog.Ship03 })
-        {
-            for (int paint = -1; paint < 6; paint++)
-            {
-                WingTrailColors c = WingTrailPalette.For(id, paint);
-                Assert.Equal(new Vector3(0.21f, 0.90f, 1f), c.Normal);
-                Assert.Equal(new Vector3(1f, 0.62f, 0.20f), c.Boost);
-            }
-        }
-    }
-
     [Fact]
     public void Trail_tips_match_the_hull_manifests()
     {
@@ -257,7 +241,7 @@ public class WingTrailFxTests
         var state = new WingTrailState(S);
         Run(state, 1f, 100f);
         var output = new WingTrailVertex[800];
-        int n = WingTrailRibbon.Build(state.Tip(0), state.Time, new Vector3(0f, 30f, 0f), WingTrailColors.CyanOrange, S, output);
+        int n = WingTrailRibbon.Build(state.Tip(0), state.Time, new Vector3(0f, 30f, 0f), Colors, S, output);
         Assert.True(n > 0);
         float phase = WingTrailRibbon.PulsePhase(state.Time, S);
         for (int i = 0; i < n; i++)

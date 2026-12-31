@@ -559,8 +559,10 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export] public float TrailLength = TrailDefaults.LifeScale;                      // largo: la vida × esto
 	[Export] public float TrailWidth = TrailDefaults.WidthScale;                      // el ancho × esto
 	[Export] public float TrailBoostMix = TrailDefaults.BoostMix;                     // mezcla al color de boost
+	[Export(PropertyHint.Range, "0,1,0.01")] public float TrailColorEvenness = TrailDefaults.ColorEvenness;   // brillo igualado entre colores
 
 	private static readonly WingTrailSettings TrailDefaults = new();
+	private WingTrailSettings _trailSettings;   // los puestos al montar la nave
 
 	// Ajustes de las estelas (grupo Estelas): también los de los rivales
 	public WingTrailSettings BuildTrailSettings()
@@ -577,7 +579,8 @@ public partial class Player : CharacterBody3D, IContactShip
 			LifeMax = TrailLifeMax,
 			LifeScale = TrailLength,
 			WidthScale = TrailWidth,
-			BoostMix = TrailBoostMix
+			BoostMix = TrailBoostMix,
+			ColorEvenness = TrailColorEvenness
 		};
 	}
 
@@ -1403,8 +1406,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		_ship.EnableThrusters(BuildThrusterSettings(), 0f);
 		_ship.EnableLift(0f);
 		_ship.EnableLights(BuildLightSettings(), highBeams: true);
-		// La pintura aún no decide el color de la estela (spec docs/efectos-7-estelas.md, 7)
-		_ship.EnableTrails(BuildTrailSettings(), WingTrailPalette.For(Definition.Id, -1));
+		// Con la pintura por defecto; la guardada llega después (SetHullPaint)
+		_trailSettings = BuildTrailSettings();
+		_ship.EnableTrails(_trailSettings, WingTrailPalette.For(Definition.Id, -1, _trailSettings));
 		// Los faros alumbran como si el casco no se moviera
 		var lightMount = new Node3D { Name = "LightMount" };
 		_ship.LightMount = lightMount;
@@ -1523,6 +1527,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		if (visual == _ship.Visual)
 			return;
 		_ship.SetVisual(visual);
+		RefreshTrailColors();
 		RebuildDestroyedBody();
 		_physics.ClearCrash();
 		_crashCamera.ResetKick();
@@ -2119,6 +2124,15 @@ public partial class Player : CharacterBody3D, IContactShip
 	public void SetHullPaint(HullStyle style, int combination)
 	{
 		_ship.SetHullPaint(style, combination);
+		if (_ship.Visual.Hull3D?.Style == style)
+			RefreshTrailColors();
+	}
+
+	// La estela, del color de la pintura que lleva la nave que se ve (spec docs/naves-11-estela-color.md, 4.3)
+	private void RefreshTrailColors()
+	{
+		if (_ship.Visual.Hull3D?.Style is HullStyle style)
+			_ship.SetTrailColors(WingTrailPalette.For(style, _ship.HullPaint(style), _trailSettings));
 	}
 
 	// Combinación de pintura que lleva el casco 3D de un estilo

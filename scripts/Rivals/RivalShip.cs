@@ -177,7 +177,7 @@ public partial class RivalShip : Node3D
 		_ship.EnableThrusters(_look.Thrusters, 1.7f * _car.Entry.Number);
 		_ship.EnableLift(1.7f * _car.Entry.Number);
 		_ship.EnableLights(_look.Lights, _car.Entry.Number + 1);
-		_ship.EnableTrails(_look.Trails, WingTrailPalette.For(definition.Id, _car.Entry.PaintIndex));
+		_ship.EnableTrails(_look.Trails, WingTrailPalette.For(definition.Id, _car.Entry.PaintIndex, _look.Trails));
 		if (definition.Visual.Hull3D != null)
 			_ship.SetHullPaint(definition.Visual.Hull3D.Style, _car.Entry.PaintIndex);
 		AddChild(lightMount);

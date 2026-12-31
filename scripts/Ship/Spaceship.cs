@@ -259,6 +259,13 @@ public partial class Spaceship : Node3D
 		_trailColors = colors;
 	}
 
+	// Otra pareja de colores, con la estela ya puesta o antes de montarla
+	public void SetTrailColors(WingTrailColors colors)
+	{
+		_trailColors = colors;
+		_trails?.SetColors(colors);
+	}
+
 	private void CreateTrails()
 	{
 		_trails = new WingTrails { Name = "WingTrails", Ship = this, Thrusters = _thrusters };

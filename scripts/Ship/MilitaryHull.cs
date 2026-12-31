@@ -48,7 +48,8 @@ public static class MilitaryHullPieces
 
 // Una pintura de camuflaje de tres tonos (base, claro y oscuro) en 0xRRGGBB. Las lisas llevan los tres iguales.
 // Satin: acabado SATINADO; si no, MATE. Name es el nombre interno y ScreenName, el que se ve en pantalla.
-public sealed record MilitaryPaint(string Id, string Name, string ScreenName, uint Base, uint Light, uint Dark, bool Satin = false)
+public sealed record MilitaryPaint(string Id, string Name, string ScreenName, uint Base, uint Light, uint Dark, TrailPaint Trail,
+	bool Satin = false)
 {
 	public bool IsCamo => Base != Light || Base != Dark;
 }
@@ -66,37 +67,41 @@ public static class MilitaryPaintCatalog
 {
 	private static uint C(int r, int g, int b) => (uint)((r << 16) | (g << 8) | b);
 
-	private static MilitaryPaint Camo(string id, string name, string screenName, (int, int, int) c0, (int, int, int) c1, (int, int, int) c2) =>
-		new(id, name, screenName, C(c0.Item1, c0.Item2, c0.Item3), C(c1.Item1, c1.Item2, c1.Item3), C(c2.Item1, c2.Item2, c2.Item3));
+	// Color de la estela y, si es cálido, boost azul (spec docs/naves-11-estela-color.md, 3)
+	private static TrailPaint T(uint color, bool blueBoost = false) => new(color, blueBoost);
 
-	private static MilitaryPaint Plain(string id, string name, string screenName, (int, int, int) c, bool satin = false)
+	private static MilitaryPaint Camo(string id, string name, string screenName, (int, int, int) c0, (int, int, int) c1, (int, int, int) c2,
+		TrailPaint trail) =>
+		new(id, name, screenName, C(c0.Item1, c0.Item2, c0.Item3), C(c1.Item1, c1.Item2, c1.Item3), C(c2.Item1, c2.Item2, c2.Item3), trail);
+
+	private static MilitaryPaint Plain(string id, string name, string screenName, (int, int, int) c, TrailPaint trail, bool satin = false)
 	{
 		uint color = C(c.Item1, c.Item2, c.Item3);
-		return new MilitaryPaint(id, name, screenName, color, color, color, satin);
+		return new MilitaryPaint(id, name, screenName, color, color, color, trail, satin);
 	}
 
 	public static readonly IReadOnlyList<MilitaryPaint> Paints = new[]
 	{
-		Camo("woodland", "BOSQUE", "WOODLAND", (86, 96, 64), (118, 122, 96), (44, 51, 38)),
-		Camo("desert", "DESIERTO", "DESERT", (196, 170, 122), (160, 128, 88), (112, 92, 64)),
-		Camo("arctic", "ÁRTICO", "ARCTIC", (222, 224, 222), (176, 182, 186), (96, 102, 108)),
-		Camo("urban", "URBANO", "URBAN", (128, 130, 132), (92, 94, 98), (52, 54, 58)),
-		Camo("night", "NOCHE", "NIGHT", (40, 44, 52), (62, 66, 76), (24, 26, 30)),
-		Camo("jungle", "SELVA", "JUNGLE", (58, 82, 46), (92, 104, 60), (32, 48, 30)),
-		Camo("tundra", "TUNDRA", "TUNDRA", (150, 148, 128), (184, 182, 166), (74, 78, 68)),
-		Camo("naval_split", "MARINO", "NAVAL", (92, 110, 130), (150, 160, 170), (56, 70, 88)),
-		Camo("autumn", "OTOÑO", "AUTUMN", (120, 92, 56), (146, 132, 90), (56, 46, 34)),
-		Camo("ash", "CENIZA", "ASH", (100, 96, 90), (140, 136, 128), (62, 60, 58)),
-		Plain("olive", "OLIVA", "OLIVE", (86, 94, 62)),
-		Plain("sand", "ARENA", "SAND", (194, 170, 124)),
-		Plain("field_grey", "GRIS CAMPAÑA", "FIELD GREY", (104, 110, 104)),
-		Plain("ops_black", "NEGRO OPERACIONES", "OPS BLACK", (30, 32, 34), true),
-		Plain("nato_green", "VERDE OTAN", "NATO GREEN", (64, 74, 56)),
-		Plain("earth", "MARRÓN TIERRA", "EARTH BROWN", (110, 86, 60)),
-		Plain("navy_grey", "GRIS NAVAL", "NAVY GREY", (118, 126, 134), true),
-		Plain("winter_white", "BLANCO INVIERNO", "WINTER WHITE", (214, 216, 212)),
-		Plain("slate_blue", "AZUL PIZARRA", "SLATE BLUE", (58, 70, 84)),
-		Plain("khaki", "CAQUI", "KHAKI", (150, 138, 100))
+		Camo("woodland", "BOSQUE", "WOODLAND", (86, 96, 64), (118, 122, 96), (44, 51, 38), T(0x8CFF4A)),
+		Camo("desert", "DESIERTO", "DESERT", (196, 170, 122), (160, 128, 88), (112, 92, 64), T(0xFFB84D, blueBoost: true)),
+		Camo("arctic", "ÁRTICO", "ARCTIC", (222, 224, 222), (176, 182, 186), (96, 102, 108), T(0xDCEBFF)),
+		Camo("urban", "URBANO", "URBAN", (128, 130, 132), (92, 94, 98), (52, 54, 58), T(0xFF3A2A)),
+		Camo("night", "NOCHE", "NIGHT", (40, 44, 52), (62, 66, 76), (24, 26, 30), T(0x3D7BFF)),
+		Camo("jungle", "SELVA", "JUNGLE", (58, 82, 46), (92, 104, 60), (32, 48, 30), T(0x3DFF5A)),
+		Camo("tundra", "TUNDRA", "TUNDRA", (150, 148, 128), (184, 182, 166), (74, 78, 68), T(0xE6F2E6)),
+		Camo("naval_split", "MARINO", "NAVAL", (92, 110, 130), (150, 160, 170), (56, 70, 88), T(0x4FA3FF)),
+		Camo("autumn", "OTOÑO", "AUTUMN", (120, 92, 56), (146, 132, 90), (56, 46, 34), T(0xFF8A1F, blueBoost: true)),
+		Camo("ash", "CENIZA", "ASH", (100, 96, 90), (140, 136, 128), (62, 60, 58), T(0xFF3A2A)),
+		Plain("olive", "OLIVA", "OLIVE", (86, 94, 62), T(0xA8FF3D)),
+		Plain("sand", "ARENA", "SAND", (194, 170, 124), T(0xFFC561, blueBoost: true)),
+		Plain("field_grey", "GRIS CAMPAÑA", "FIELD GREY", (104, 110, 104), T(0x7DFFA0)),
+		Plain("ops_black", "NEGRO OPERACIONES", "OPS BLACK", (30, 32, 34), T(0xFF2020), true),
+		Plain("nato_green", "VERDE OTAN", "NATO GREEN", (64, 74, 56), T(0x5BFF5B)),
+		Plain("earth", "MARRÓN TIERRA", "EARTH BROWN", (110, 86, 60), T(0xFF9A3D, blueBoost: true)),
+		Plain("navy_grey", "GRIS NAVAL", "NAVY GREY", (118, 126, 134), T(0x58A0FF), true),
+		Plain("winter_white", "BLANCO INVIERNO", "WINTER WHITE", (214, 216, 212), T(0xE2EEFF)),
+		Plain("slate_blue", "AZUL PIZARRA", "SLATE BLUE", (58, 70, 84), T(0x4F86FF)),
+		Plain("khaki", "CAQUI", "KHAKI", (150, 138, 100), T(0xFFD36A, blueBoost: true))
 	};
 
 	// Las 20 sin marcas y luego las 20 con marcas
@@ -352,6 +357,18 @@ public static class HullPaints
 	}
 
 	public static PaintChoice Default(HullStyle style) => ChoiceAt(style, DefaultIndex(style));
+
+	// Estela de una de las 40 combinaciones (con vuelta), la misma con marcas y sin ellas; con -1, la de la pintura por defecto
+	public static TrailPaint TrailOf(HullStyle style, int index)
+	{
+		int i = index < 0 ? DefaultIndex(style) : Wrap(style, index);
+		return style switch
+		{
+			HullStyle.Military => MilitaryPaintCatalog.Combinations[i].Paint.Trail,
+			HullStyle.Industrial => IndustrialPaintCatalog.Combinations[i].Paint.Trail,
+			_ => HullPaintCatalog.Combinations[i].Paint.Trail
+		};
+	}
 
 	// Estilo del casco 3D de una nave; null si la nave no existe o no tiene casco 3D
 	public static HullStyle? StyleOf(string shipId) => ShipDefinitions.Find(shipId)?.Visual.Hull3D?.Style;
