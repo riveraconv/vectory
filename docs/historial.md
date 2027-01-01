@@ -2281,6 +2281,19 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Medido** a 1600 × 900, sin vsync y con 8 naves, forzando una cada 0,6 s: +0,46 ms por frame como mucho, y la primera explosión, sin pico (12,3 ms el peor de sus 20 frames). En seco, un solo frame de 16,7 ms frente a 13,1 sin explosiones. El toque baja el casco de 40 a 53 cm a los 0,17 s.
 - **Trampa**: `_UnhandledKeyInput` no recibe un `InputEventAction`; una sonda tiene que mandar la tecla (`InputEventKey`).
 
+## Rastro en pista: etapa 3, aterrizaje (0.55.2)
+
+(misma spec y rama): hecha y validada por el usuario jugando. Al caer de un salto, agua o polvo del suelo en vez de las nubes grises de `efectos-3-aterrizaje` 4, en tu nave y en los rivales. Falta el sonido y el cierre (4).
+
+- **Se concreta**:
+  - Lo lanza `WakeView` con `BurstEmitter.Land`, antes del paso de las explosiones. No cuenta en F9 y, mientras dura la espera normal, no salta ninguna zona.
+  - En cabina nace 7 m por delante, como las explosiones. En HAZE, una caída fuerte pone un velo un momento también en el centro; la pista se sigue viendo.
+  - La fuerza, 0,3 y 0,8, en `BurstLandingMedium` y `BurstLandingStrong`, grupo «Rastro» del `Player`.
+  - Se quita el polvo de `LandingFx` con sus ajustes, y de `SmokeStyle` lo que solo usaba él (alto y tope en la barrera).
+- **Medido** en TEST HILLS sin vsync, con 8 naves: el peor frame tras la caída, a 1–4 ms del peor de justo antes. Los frames sueltos de 26–27 ms del circuito salen igual con el efecto a cero.
+- **Trampa**: las pruebas `It_makes_no_garbage` fallaban a ratos al correr con otras, sin basura de verdad: miden la tanda más limpia de varias.
+- **Sin ver por el agente**: una caída media en el juego; el piloto cae siempre fuerte (11–12 m/s).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

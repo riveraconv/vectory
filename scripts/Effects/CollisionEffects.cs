@@ -15,8 +15,8 @@ namespace Vectory.Effects;
 // destellos en cuadrados de cara a la cámara en suma, y sus rayos y ondas en otra malla de líneas; humo en cuadrados de
 // cara a la cámara con mezcla normal. También los efectos del derrape (spec docs/efectos-2-derrape.md): sus marcas en
 // otra malla de líneas en suma, sus chispas con las de los choques y su foco (núcleo y halo de cara a la cámara) en
-// cuadrados en suma. Y los del aterrizaje (spec docs/efectos-3-aterrizaje.md): sus chispas con las de los choques y su
-// polvo con el humo, más ancho que alto. Y el humo de daños: el del nivel 2 y el del 3 en un solo MultiMesh, ordenado; lo
+// cuadrados en suma. Y los del aterrizaje (spec docs/efectos-3-aterrizaje.md): sus chispas con las de los choques
+// (el agua o el polvo, en WakeView). Y el humo de daños: el del nivel 2 y el del 3 en un solo MultiMesh, ordenado; lo
 // demás del nivel 3 (llamas, brasas, luz y calor) lo dibuja SevereDamageView. Las mallas se rehacen cada frame en _Process, así la pausa lo congela todo.
 // Sin reglas propias.
 public partial class CollisionEffects : Node3D
@@ -109,11 +109,6 @@ public partial class CollisionEffects : Node3D
 	[Export] public int LandingStrongEmbers { get; set; } = D.Landing.Strong.Embers;
 	[Export] public float LandingSparkBellyDrop { get; set; } = D.Landing.SparkBellyDrop;   // m por debajo de la panza
 	[Export] public float LandingSparkInherit { get; set; } = D.Landing.SparkInherit;
-	[Export] public int LandingMediumPuffs { get; set; } = D.Landing.Medium.Puffs;
-	[Export] public int LandingStrongPuffs { get; set; } = D.Landing.Strong.Puffs;
-	[Export] public float LandingDustLift { get; set; } = D.Landing.DustLift;               // m sobre la superficie
-	[Export] public float LandingDustInherit { get; set; } = D.Landing.DustInherit;
-	[Export] public float LandingDustOpacity { get; set; } = D.Landing.Dust.Opacity;
 
 	[ExportGroup("Humo de daños")]
 	[Export] public float DamageSmokeMediumRate { get; set; } = D.DamageSmoke.Medium.Rate;         // por segundo en Smoke
@@ -353,7 +348,7 @@ public partial class CollisionEffects : Node3D
 			return;
 		Basis b = hull.Basis;
 		var pose = new ShipPose(N(hull.Origin), N(b.X.Normalized()), N(b.Y.Normalized()), N(b.Z.Normalized()));
-		_fx.Land(level, _frame, pose, velocity, visual.CollisionHalfWidth, visual.CollisionBack, visual.BellyY, _visual);
+		_fx.Land(level, _frame, pose, velocity, visual.CollisionHalfWidth, visual.CollisionBack, visual.BellyY);
 	}
 
 	// Chispas del parpadeo con daño de las luces de una nave (spec docs/efectos-8-luces.md, 9.3): las que ha juntado
@@ -524,11 +519,6 @@ public partial class CollisionEffects : Node3D
 		s.Landing.Strong.Embers = LandingStrongEmbers;
 		s.Landing.SparkBellyDrop = LandingSparkBellyDrop;
 		s.Landing.SparkInherit = LandingSparkInherit;
-		s.Landing.Medium.Puffs = LandingMediumPuffs;
-		s.Landing.Strong.Puffs = LandingStrongPuffs;
-		s.Landing.DustLift = LandingDustLift;
-		s.Landing.DustInherit = LandingDustInherit;
-		s.Landing.Dust.Opacity = LandingDustOpacity;
 		s.DamageSmoke.Medium.Rate = DamageSmokeMediumRate;
 		s.DamageSmoke.Medium.Opacity = DamageSmokeMediumOpacity;
 		s.DamageSmoke.LagFraction = DamageSmokeLagFraction;
@@ -964,7 +954,7 @@ void fragment() {
 				continue;
 			float r = CrashSmoke.Radius(p);
 			NVector3 col = CrashSmoke.ColorOf(p, crash);
-			Quad(v, c, u, q++, G(p.Position), right, up, r, r * CrashSmoke.HeightScale(p), new Color(col.X, col.Y, col.Z, smoke.Opacity(p)));
+			Quad(v, c, u, q++, G(p.Position), right, up, r, new Color(col.X, col.Y, col.Z, smoke.Opacity(p)));
 		}
 		FillQuads(v, c, u, q);
 		Commit(_smokeMesh, Mesh.PrimitiveType.Triangles, v, c, u);
@@ -1179,15 +1169,10 @@ void fragment() {
 		}
 	}
 
-	private static void Quad(Vector3[] v, Color[] c, Vector2[] u, int q, Vector3 center, Vector3 right, Vector3 up, float half, Color color) =>
-		Quad(v, c, u, q, center, right, up, half, half, color);
-
-	// Con alto y ancho distintos (el polvo del aterrizaje, más ancho que alto)
-	private static void Quad(Vector3[] v, Color[] c, Vector2[] u, int q, Vector3 center, Vector3 right, Vector3 up, float halfWidth,
-		float halfHeight, Color color)
+	private static void Quad(Vector3[] v, Color[] c, Vector2[] u, int q, Vector3 center, Vector3 right, Vector3 up, float half, Color color)
 	{
-		Vector3 r = right * halfWidth;
-		Vector3 t = up * halfHeight;
+		Vector3 r = right * half;
+		Vector3 t = up * half;
 		int o = q * 6;
 		Vector3 a = center - r - t, b = center + r - t, cc = center + r + t, d = center - r + t;
 		v[o] = a; u[o] = new Vector2(0f, 1f);

@@ -597,6 +597,8 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,2,0.01")] public float BurstOpacity = BurstDefaults.Opacity;   // opacidad de sus nubes
 	[Export(PropertyHint.Range, "0,2,0.01")] public float BurstTouch = BurstDefaults.Touch;   // toque del casco con las chispas
 	[Export(PropertyHint.Range, "0,3,0.01")] public float BurstLight = BurstDefaults.Light;   // luz de las chispas de tu nave
+	[Export(PropertyHint.Range, "0,1.3,0.01")] public float BurstLandingMedium = BurstDefaults.LandingMedium;   // fuerza al aterrizar, media…
+	[Export(PropertyHint.Range, "0,1.3,0.01")] public float BurstLandingStrong = BurstDefaults.LandingStrong;   // …y fuerte
 
 	private static readonly WakeSettings WakeDefaults = new();
 	private static readonly BurstSettings BurstDefaults = new();
@@ -617,7 +619,9 @@ public partial class Player : CharacterBody3D, IContactShip
 		Amount = BurstAmount,
 		Opacity = BurstOpacity,
 		Touch = BurstTouch,
-		Light = BurstLight
+		Light = BurstLight,
+		LandingMedium = BurstLandingMedium,
+		LandingStrong = BurstLandingStrong
 	};
 
 	// El casco toca el suelo en una explosión de chispas

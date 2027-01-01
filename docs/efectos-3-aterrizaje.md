@@ -88,6 +88,8 @@ Las medidas de la panza son de la maqueta. En cada nave se ajustan con su semian
 
 ## 4. Polvo
 
+> **Sustituido** por `naves-10-rastro.md`, sección 5 (0.55.2): ahora sale agua o polvo del suelo. Lo de abajo queda como historia.
+
 Es el **humo en nube** de `efectos-1-choques` (sprites suaves, mezcla normal), con otros valores:
 
 | Parámetro | Medio | Fuerte |

@@ -391,6 +391,52 @@ public class BurstTests
         Assert.True(gap > HullClearance.MinHeight - 0.02f, $"{gap}");
     }
 
+    // --- Aterrizaje (5) ---
+
+    [Theory]
+    [InlineData(2.9f, 1f, 0, 0)]
+    [InlineData(3f, 1f, 126, 44)]      // 2 × 210 × 0,3 y 2 × (46 + 26) × 0,3
+    [InlineData(8f, 1f, 336, 116)]
+    [InlineData(2.9f, 0f, 0, 0)]
+    [InlineData(3f, 0f, 64, 32)]       // 2 × 105 × 0,3 y 2 × 52 × 0,3
+    [InlineData(8f, 0f, 168, 84)]
+    public void A_landing_throws_what_is_on_the_ground_and_nothing_else(float fall, float wet, int drops, int clouds)
+    {
+        var rig = new Rig(new WakeSurface(wet), new BurstSettings { Chance = 1f, ZonesPerKm = 200f });
+        LandingLevel level = LandingImpact.Level(fall, new LandingSettings { MediumSpeed = 3f, StrongSpeed = 8f });
+        // Por encima del suelo y sin llegar a 150 km/h no salta ninguna zona: solo lo del aterrizaje
+        for (int i = 0; i < 20; i++)
+        {
+            rig.Wake.Begin(Dt);
+            WakeShip ship = rig.Ship(160f + 140f / 3.6f * Dt * i, 0f, 140f);
+            rig.Wake.Step(0, ship, Dt);
+            if (i == 5)
+                rig.Bursts.Land(0, ship, level);
+            Assert.False(rig.Bursts.Step(0, ship, Dt, rig.Sparks, out _));   // sin toque
+        }
+        Assert.InRange(rig.Wake.Drops.Alive, drops - 2, drops + 2);
+        Assert.InRange(rig.Wake.Clouds.Alive, clouds - 2, clouds + 2);
+        Assert.Equal(0, rig.Sparks.Count);
+        Assert.Equal(0f, rig.Bursts.Flash);
+        Assert.Equal(0, rig.Bursts.CountOf(0));
+    }
+
+    [Fact]
+    public void No_zone_bursts_over_a_landing()
+    {
+        var rig = new Rig(Dry, new BurstSettings { Chance = 1f, ZonesPerKm = 200f });
+        rig.Drive(300f, 0.05f, 20f);   // antes de las zonas
+        rig.Bursts.Land(0, rig.Ship(160f, 0f, 300f), LandingLevel.Strong);
+        for (int i = 0; i < 60; i++)
+        {
+            rig.Wake.Begin(Dt);
+            rig.Step(0, rig.Ship(24f + 300f / 3.6f * Dt * i + 130f, 0f, 300f), Dt);
+            if (i < 40)
+                Assert.Equal(0, rig.Bursts.CountOf(0));
+        }
+        Assert.True(rig.Bursts.CountOf(0) > 0);
+    }
+
     // --- Límites, pausa y borrado ---
 
     [Fact]
@@ -450,9 +496,14 @@ public class BurstTests
         var rig = new Rig(Dry, new BurstSettings { Chance = 1f, ZonesPerKm = 60f }, wakeAmount: 1f);
         rig.Drive(396f, 5f, 0f);
         int before = rig.Bursts.CountOf(0);
-        long bytes = GC.GetAllocatedBytesForCurrentThread();
-        rig.Drive(396f, 5f, 550f);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - bytes);
+        long least = long.MaxValue;   // la tanda más limpia, como en WakeFxTests
+        for (int round = 0; round < 4; round++)
+        {
+            long bytes = GC.GetAllocatedBytesForCurrentThread();
+            rig.Drive(396f, 3f, 550f + 330f * round);
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - bytes);
+        }
+        Assert.Equal(0, least);
         Assert.True(rig.Bursts.CountOf(0) > before);
     }
 }

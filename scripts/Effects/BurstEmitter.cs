@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Vectory.Circuit;
+using Vectory.Ship;
 
 namespace Vectory.Effects;
 
@@ -16,7 +17,7 @@ public struct BurstGrain
 	public float Start, End, Opacity, Stretch;
 }
 
-// Las explosiones (spec docs/naves-10-rastro.md, 4.2 a 4.5) de todas las naves. Nubes, gotas y marcas salen en las capas del
+// Las explosiones (spec docs/naves-10-rastro.md, 4.2 a 4.5) y el agua o el polvo de los aterrizajes (5) de todas las naves. Nubes, gotas y marcas salen en las capas del
 // rastro y las chispas, en las de los choques. Lo que nace durante unas décimas sale paso a paso, donde está la nave en cada
 // uno: la cortina queda a lo largo de su camino. Lógica pura.
 public sealed class BurstEmitter
@@ -142,16 +143,7 @@ public sealed class BurstEmitter
 		s.Bursts++;
 		s.Wait = kind == BurstKind.Water ? Settings.WaterWait : Settings.DryWait;
 		if (kind != BurstKind.Sparks)
-		{
-			s.Throwing = true;
-			s.Water = kind == BurstKind.Water;
-			s.K = k;
-			s.Age = 0f;
-			s.Scale = s.Water ? 0.6f + 0.4f * _wake.Surface.Wet : kind == BurstKind.DustAndSparks ? 0.6f : 1f;
-			// Un lado salta más que el otro
-			s.GainLeft = Range(s.Random, 0.7f, 1.25f);
-			s.GainRight = Range(s.Random, 0.7f, 1.25f);
-		}
+			StartThrow(s, k, kind == BurstKind.DustAndSparks ? 0.6f : 1f);
 		if (kind is not (BurstKind.Sparks or BurstKind.DustAndSparks))
 			return false;
 		s.Scraping = true;
@@ -164,7 +156,31 @@ public sealed class BurstEmitter
 		return true;
 	}
 
+	// Una nave aterriza (5): agua o polvo, sin toque y sin contar como explosión. Las chispas son las de LandingEmitter. Mientras
+	// dura no salta ninguna zona. Se llama antes del Step de ese paso
+	public void Land(int index, in WakeShip ship, LandingLevel level)
+	{
+		if (level == LandingLevel.None || ship.BurstAmount <= 0f)
+			return;
+		State s = _ships[index];
+		s.Wait = _wake.Surface.Water ? Settings.WaterWait : Settings.DryWait;
+		StartThrow(s, level == LandingLevel.Strong ? Settings.LandingStrong : Settings.LandingMedium, 1f);
+	}
+
 	// --- Agua y polvo ---
+
+	// dust: parte del polvo que sale; el agua va con lo mojada que esté la pista
+	private void StartThrow(State s, float k, float dust)
+	{
+		s.Throwing = true;
+		s.Water = _wake.Surface.Water;
+		s.K = k;
+		s.Age = 0f;
+		s.Scale = s.Water ? 0.6f + 0.4f * _wake.Surface.Wet : dust;
+		// Un lado salta más que el otro
+		s.GainLeft = Range(s.Random, 0.7f, 1.25f);
+		s.GainRight = Range(s.Random, 0.7f, 1.25f);
+	}
 
 	private enum Layer
 	{

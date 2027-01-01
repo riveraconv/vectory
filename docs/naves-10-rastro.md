@@ -1,6 +1,6 @@
 # VECTORY — Spec: Naves 10 · Rastro en pista
 
-Versión 1.0 · 2026-12-30 · Estado: **etapas 1 y 2 hechas (0.55.1)**; lo que se aparta, en `docs/historial.md`
+Versión 1.0 · 2026-12-30 · Estado: **etapas 1 a 3 hechas (0.55.2)**; lo que se aparta, en `docs/historial.md`
 
 Además de las estelas y las toberas, cada nave **levanta lo que hay en la pista**: agua en mojado y polvo en seco, más cuanto más rápido va. Y a ratos, al pasar por **zonas ocultas** sorteadas en cada carrera, salta una **explosión** de agua, de polvo o de chispas, como si la nave hubiera tocado el suelo.
 

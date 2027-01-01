@@ -66,10 +66,10 @@ public sealed class CollisionFx
 		Smoke.Emit(e, Quality);
 	}
 
-	// Un aterrizaje (spec docs/efectos-3-aterrizaje.md): chispas desde la panza y polvo a ras de suelo
+	// Un aterrizaje (spec docs/efectos-3-aterrizaje.md): chispas desde la panza. El agua o el polvo, en BurstEmitter
 	public LandingBurst Land(LandingLevel level, TrackFrame frame, in ShipPose pose, System.Numerics.Vector2 velocity,
-		float halfWidth, float back, float bellyY, TrackVisualSurface visual = null) =>
-		Landing.Emit(level, frame, pose, velocity, halfWidth, back, bellyY, Quality, Sparks, Smoke, visual);
+		float halfWidth, float back, float bellyY) =>
+		Landing.Emit(level, frame, pose, velocity, halfWidth, back, bellyY, Quality, Sparks);
 
 	// Una nave en este paso de física: el humo y las chispas de su siniestro, si está en uno
 	public void Wreck(int id, ShipPhysics physics, Vector3 position, float halfWidth, float dt) =>
@@ -79,7 +79,7 @@ public sealed class CollisionFx
 	{
 		Sparks.Update(dt, ground);
 		Flashes.Update(dt);
-		Smoke.Update(dt, ground);
+		Smoke.Update(dt);
 	}
 
 	public void Clear()

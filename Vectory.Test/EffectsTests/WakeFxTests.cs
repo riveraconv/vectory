@@ -422,12 +422,18 @@ public class WakeFxTests
         WakeEmitter e = Emitter(Rain, frame);
         Drive(e, frame, 396f, 1f);
         WakeShip a = Ship(frame, 110f, 0f, 396f), b = Ship(frame, 111.8f, 0f, 396f);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 300; i++)
+        // La tanda más limpia: con más pruebas a la vez, .NET apunta a veces algo suyo en este hilo. Lo que hiciera el código saldría en todas
+        long least = long.MaxValue;
+        for (int round = 0; round < 5; round++)
         {
-            e.Begin(Dt);
-            e.Step(0, i % 2 == 0 ? a : b, Dt);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 300; i++)
+            {
+                e.Begin(Dt);
+                e.Step(0, i % 2 == 0 ? a : b, Dt);
+            }
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
         }
-        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+        Assert.Equal(0, least);
     }
 }

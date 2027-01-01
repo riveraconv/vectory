@@ -23,6 +23,7 @@ public sealed class BurstSettings
 	public float Opacity = 1f;        // opacidad de las nubes
 	public float Touch = 1f;          // toque de la nave con las chispas
 	public float Light = 1f;          // luz de las chispas
+	public float LandingMedium = 0.3f, LandingStrong = 0.8f;   // fuerza de la explosión al aterrizar (5)
 
 	// Zonas (4.1)
 	public WakeRange Radius = new(2.4f, 3.8f);     // m

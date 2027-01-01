@@ -202,6 +202,8 @@ public partial class WakeView : Node3D
 			_emitter.Clear();
 		if (index == 0)
 			_mine = ship;
+		if (physics.Vertical.Landed)
+			_bursts.Land(index, ship, LandingImpact.Level(physics.Vertical.LandingSpeed, _player.LandingThresholds));
 		if (!_bursts.Step(index, ship, dt, _sparks, out BurstTouch touch))
 			return;
 		if (index == 0)

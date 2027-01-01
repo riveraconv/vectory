@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Vectory.Test.EffectsTests;
 
-// Efectos del aterrizaje: chispas desde la panza y polvo (spec docs/efectos-3-aterrizaje.md, pruebas 1–8)
+// Efectos del aterrizaje: chispas desde la panza (spec docs/efectos-3-aterrizaje.md). El agua y el polvo, en BurstTests
 public class LandingFxTests
 {
     private static readonly LandingSettings Thresholds = new() { MediumSpeed = 3f, StrongSpeed = 8f };
@@ -39,24 +39,22 @@ public class LandingFxTests
     [Fact]
     public void High_counts_by_level()
     {
-        Assert.Equal(new LandingBurst(20, 0, 4), Land(Fx(), LandingLevel.Medium));
-        Assert.Equal(new LandingBurst(70, 12, 12), Land(Fx(), LandingLevel.Strong));
+        Assert.Equal(new LandingBurst(20, 0), Land(Fx(), LandingLevel.Medium));
+        Assert.Equal(new LandingBurst(70, 12), Land(Fx(), LandingLevel.Strong));
     }
 
     [Fact]
     public void Low_counts_with_their_minimums()
     {
         var emitter = new LandingEmitter(LandingFxSettings.Default, new Random(1));
-        Assert.Equal(new LandingBurst(5, 0, 1), emitter.CountFor(LandingLevel.Medium, 0.25f));
-        Assert.Equal(new LandingBurst(18, 3, 3), emitter.CountFor(LandingLevel.Strong, 0.25f));
-        Assert.Equal(new LandingBurst(18, 3, 3), Land(Fx(quality: 0.25f), LandingLevel.Strong));
+        Assert.Equal(new LandingBurst(5, 0), emitter.CountFor(LandingLevel.Medium, 0.25f));
+        Assert.Equal(new LandingBurst(18, 3), emitter.CountFor(LandingLevel.Strong, 0.25f));
+        Assert.Equal(new LandingBurst(18, 3), Land(Fx(quality: 0.25f), LandingLevel.Strong));
 
         var few = LandingFxSettings.Default;
         few.Medium.Sparks = 1;
-        few.Strong.Puffs = 4;
         var low = new LandingEmitter(few, new Random(1));
         Assert.Equal(1, low.CountFor(LandingLevel.Medium, 0.25f).Sparks);
-        Assert.Equal(2, low.CountFor(LandingLevel.Strong, 0.25f).Puffs);
     }
 
     [Fact]
@@ -66,6 +64,7 @@ public class LandingFxTests
         Land(fx, LandingLevel.Strong);
         LandingFxSettings s = LandingFxSettings.Default;
         Assert.Equal(82, fx.Sparks.Count);
+        Assert.Equal(0, fx.Smoke.Count);   // el polvo ya no es humo de los choques
         for (int i = 0; i < fx.Sparks.Count; i++)
         {
             Spark p = fx.Sparks[i];
@@ -105,68 +104,6 @@ public class LandingFxTests
     }
 
     [Fact]
-    public void Puffs_alternate_sides_and_go_out()
-    {
-        var fx = Fx();
-        Land(fx, LandingLevel.Strong);
-        LandingFxSettings s = LandingFxSettings.Default;
-        float scale = HalfWidth / s.DustReferenceHalfWidth;
-        Assert.Equal(12, fx.Smoke.Count);
-        for (int i = 0; i < fx.Smoke.Count; i++)
-        {
-            SmokePuff p = fx.Smoke[i];
-            float side = i % 2 == 1 ? 1f : -1f;
-            Assert.Equal(side, MathF.Sign(p.Position.X));
-            Assert.Equal(side, MathF.Sign(p.Velocity.X));
-            Assert.InRange(MathF.Abs(p.Position.X), s.DustSideMin * scale, s.DustSideMax * scale);
-            Assert.InRange(p.Position.Z, -s.DustAhead, s.DustBehind);
-            Assert.Equal(s.DustLift, p.Position.Y, 4);
-            Assert.InRange(p.Age, -s.DustWindow, 0f);
-            Assert.Equal(0.7f, CrashSmoke.HeightScale(p));
-        }
-    }
-
-    [Fact]
-    public void Dust_has_its_own_opacity_and_crash_smoke_is_unchanged()
-    {
-        var fx = Fx();
-        Land(fx, LandingLevel.Medium);
-        SmokePuff dust = fx.Smoke[0];
-        dust.Age = 0.08f;
-        float u = dust.Age / dust.Life;
-        Assert.Equal(0.38f * MathF.Pow(1f - u, 1.3f), fx.Smoke.Opacity(dust), 4);
-
-        var crash = new SmokePuff { Age = 0.1f, Life = 1f, StartRadius = 0.4f, EndRadius = 1.6f };
-        Assert.Equal(0.42f * MathF.Pow(0.9f, 1.3f), fx.Smoke.Opacity(crash), 4);
-        Assert.Equal(1f, CrashSmoke.HeightScale(crash));
-    }
-
-    [Fact]
-    public void A_puff_stops_half_a_metre_from_the_barrier()
-    {
-        var fx = Fx();
-        var ground = new FlatCrashGround(11.5f);
-        fx.Smoke.Add(new SmokePuff
-        {
-            Position = new Vector3(10f, 0.3f, 0f), Velocity = new Vector3(6f, 0f, -30f), Life = 1.5f,
-            StartRadius = 0.6f, EndRadius = 2.4f, Style = LandingFxSettings.Default.Dust
-        });
-        for (int i = 0; i < 30; i++)
-            fx.Smoke.Update(1f / 60f, ground);
-        SmokePuff p = fx.Smoke[0];
-        Assert.Equal(11f, p.Position.X, 4);
-        Assert.Equal(0f, p.Velocity.X);
-        Assert.True(p.Velocity.Z < 0f);
-
-        // El humo de los choques no tiene tope
-        var crash = Fx();
-        crash.Smoke.Add(new SmokePuff { Position = new Vector3(10f, 0.3f, 0f), Velocity = new Vector3(6f, 0f, 0f), Life = 1.5f });
-        for (int i = 0; i < 30; i++)
-            crash.Smoke.Update(1f / 60f, ground);
-        Assert.True(crash.Smoke[0].Position.X > 11f);
-    }
-
-    [Fact]
     public void Same_seed_same_effects()
     {
         var a = Fx(7);
@@ -179,8 +116,6 @@ public class LandingFxTests
             Assert.Equal(a.Sparks[i].Position, b.Sparks[i].Position);
             Assert.Equal(a.Sparks[i].Velocity, b.Sparks[i].Velocity);
         }
-        for (int i = 0; i < a.Smoke.Count; i++)
-            Assert.Equal(a.Smoke[i].Position, b.Smoke[i].Position);
     }
 
     [Fact]
@@ -190,12 +125,9 @@ public class LandingFxTests
         Land(fx, LandingLevel.Strong);
         var ground = new FlatCrashGround(11.5f);
         Spark spark = fx.Sparks[0];
-        SmokePuff puff = fx.Smoke[0];
         fx.Update(0f, ground);
         Assert.Equal(spark.Position, fx.Sparks[0].Position);
         Assert.Equal(spark.Age, fx.Sparks[0].Age);
-        Assert.Equal(puff.Position, fx.Smoke[0].Position);
-        Assert.Equal(puff.Age, fx.Smoke[0].Age);
     }
 
     [Fact]
