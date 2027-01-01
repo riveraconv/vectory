@@ -38,6 +38,9 @@ public partial class RivalShip : Node3D
 	// Metros a la cámara, y si está entre los más cercanos, que llevan luz y calor bajo la panza (los elige RivalField)
 	public float CameraDistance { get; private set; } = float.PositiveInfinity;
 	public bool NearCamera { get; set; }
+	// El casco toca el suelo en una explosión de chispas
+	public void TouchGround(in Effects.BurstTouch touch) => _ride.Touch(touch.Height, touch.Pitch, touch.Roll);
+
 	private RideMotion _ride;   // movimiento en marcha (spec docs/naves-8-movimiento.md, 5.1), con los ajustes de tu nave
 	private RivalCar _car;
 	private RaceSession _race;

@@ -51,6 +51,9 @@ public partial class TuningLabPanel : CanvasLayer
 	// Los rivales de la carrera (null en TIME TRIAL: sin bloque RIVALS)
 	public RivalField Rivals { get; set; }
 
+	// Explosiones de la pista, para contarlas
+	public Vectory.Effects.BurstEmitter Bursts { get; set; }
+
 	// La atmósfera de la carrera: F11 vuelca también su línea [Atmosphere] (spec docs/circuito-atmosfera.md, 3)
 	public Vectory.Circuit.RaceAmbience Ambience { get; set; }
 
@@ -67,6 +70,7 @@ public partial class TuningLabPanel : CanvasLayer
 	private CheckBox _statesCheck;
 	private Row _rivalPaceRow;
 	private Label _rivalsLabel;
+	private Label _burstsLabel;
 	private float _rivalsRefresh;
 
 	private const float SecondSpeedKmh = 300f;   // la segunda velocidad de la fila ACCEL CURVE
@@ -183,13 +187,26 @@ public partial class TuningLabPanel : CanvasLayer
 	// Filas de los rivales, unas veces por segundo con el panel abierto (también con la pausa: no cambian)
 	public override void _Process(double delta)
 	{
-		if (Rivals == null || !_root.Visible)
+		if (!_root.Visible)
 			return;
 		_rivalsRefresh -= (float)delta;
 		if (_rivalsRefresh > 0f)
 			return;
 		_rivalsRefresh = RivalsRefreshTime;
-		RefreshRivals();
+		RefreshBursts();
+		if (Rivals != null)
+			RefreshRivals();
+	}
+
+	// Explosiones de la pista desde que empezó la carrera: tu nave y cada rival, en su orden
+	private void RefreshBursts()
+	{
+		if (Bursts == null)
+			return;
+		var text = new System.Text.StringBuilder($"BURSTS YOU {Bursts.CountOf(0)}");
+		for (int i = 1; i <= (Rivals?.Ships.Count ?? 0); i++)
+			text.Append(i == 1 ? " · " : " ").Append(Bursts.CountOf(i));
+		_burstsLabel.Text = text.Append(" · F1").ToString();
 	}
 
 	private void OnRivalPaceChanged(double value)
@@ -483,6 +500,9 @@ public partial class TuningLabPanel : CanvasLayer
 		HullCheck("HULL", _hullEnabled).Toggled += OnHullToggled;
 		HullCheck("CRASH", _crashEnabled).Toggled += OnCrashToggled;
 		HullCheck("HULL SHAPES", HullShapeView.Shown).Toggled += shown => HullShapeView.Shown = shown;
+		HullCheck("WAKE ZONES", Vectory.Effects.BurstZoneView.Shown).Toggled += shown => Vectory.Effects.BurstZoneView.Shown = shown;
+		_burstsLabel = new Label { LabelSettings = value };
+		column.AddChild(_burstsLabel);
 
 		_testShipsLabel = new Label { LabelSettings = value };
 		column.AddChild(_testShipsLabel);

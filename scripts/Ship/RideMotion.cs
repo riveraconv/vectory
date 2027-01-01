@@ -309,6 +309,15 @@ public sealed class RideMotion
 		_crashRoll.Velocity += roll;
 	}
 
+	// Toca el suelo (spec docs/naves-10-rastro.md, 4.4). A los muelles de la marcha y no a los de los choques: así baja lo que
+	// pide y a la cabina le llega su parte
+	public void Touch(float height, float pitch, float roll)
+	{
+		_height.Velocity += height;
+		_pitch.Velocity += pitch;
+		_roll.Velocity += roll;
+	}
+
 	// Los golpes que la física de la nave tuviera pendientes para el casco. weight: RideSettings.CrashWeight
 	public void TakeCrash(ShipPhysics physics, float weight)
 	{

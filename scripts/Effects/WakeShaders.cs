@@ -30,6 +30,11 @@ uniform mat4 flame_at_a;
 uniform mat4 flame_at_b;
 uniform mat4 flame_color_a;
 uniform mat4 flame_color_b;
+uniform vec4 spark_at = vec4(0.0);    // las chispas de tu nave: sitio y fuerza
+uniform vec3 spark_color = vec3(0.0);
+uniform vec3 scratch_white = vec3(0.0);   // arañazo al rojo, según se enfría
+uniform vec3 scratch_orange = vec3(0.0);
+uniform vec3 scratch_red = vec3(0.0);
 vec3 barrier_light(float packed) { return mix(barrier_blue, barrier_orange, floor(packed) / 63.0); }
 vec3 lamps(vec3 world, float packed) {
 	vec3 sum = post_light * fract(packed) / 0.99;
@@ -38,7 +43,8 @@ vec3 lamps(vec3 world, float packed) {
 		sum += flame_color_a[i].rgb * (flame_at_a[i].w / (1.0 + 0.55 * dot(a, a)));
 		sum += flame_color_b[i].rgb * (flame_at_b[i].w / (1.0 + 0.55 * dot(b, b)));
 	}
-	return sum;
+	vec3 s = spark_at.xyz - world;
+	return sum + spark_color * (spark_at.w / (1.0 + 0.55 * dot(s, s)));
 }
 vec3 up_of(vec4 column) { return vec3(column.x, sqrt(max(0.0, 1.0 - column.x * column.x - column.y * column.y)), column.y); }
 ";
@@ -188,6 +194,8 @@ varying float opacity;
 varying float worn;
 varying vec2 metres;
 varying float across;
+varying float along;
+varying flat int kind;                // WakeMarkKind
 varying vec3 lamp;
 varying vec3 side_light;
 void vertex() {
@@ -200,7 +208,9 @@ void vertex() {
 		vec3 to = MODEL_MATRIX[0].xyz;
 		vec3 up = up_of(MODEL_MATRIX[1]);
 		vec3 side = normalize(cross(to - from, up));
-		float half_width = MODEL_MATRIX[1].z * (1.0 + (water ? 0.35 : 0.9) * u);
+		kind = int(MODEL_MATRIX[2].z + 0.5);
+		along = y * 2.0 - 1.0;
+		float half_width = MODEL_MATRIX[1].z * (kind == 0 ? 1.0 + (water ? 0.35 : 0.9) * u : 1.0);
 		across = clamp(VERTEX.x * 2.0 * half_width, -COLOR.z, COLOR.w) / half_width;   // sin pasar del muro
 		vec3 world = mix(from, to, y) + side * across * half_width + up * 0.06;
 		metres = vec2(across * half_width, MODEL_MATRIX[2].x + y * MODEL_MATRIX[2].y);
@@ -230,7 +240,23 @@ float noise(vec2 p) {
 void fragment() {
 	float x = abs(across), k = 1.0 - worn, a;
 	vec3 light = sky_light + sun_light * 0.8 + side_light * 1.3 + lamp;
-	if (water) {
+	vec3 color = tint;
+	if (kind == 1) {
+		// Arañazo: de blanco cálido a rojo, con luz propia
+		vec3 hot = worn < 0.25 ? mix(scratch_white, scratch_orange, worn / 0.25)
+			: mix(scratch_orange, scratch_red, (worn - 0.25) / 0.75);
+		color = vec3(1.0);
+		light = hot * 3.75;
+		a = (1.0 - x * x) * (0.6 + 0.7 * noise(metres * vec2(14.0, 5.0))) * pow(k, 2.2) * opacity / 0.75;
+	} else if (kind == 2) {
+		// Onda de charco: un anillo que se abre, con otro dentro
+		float r = length(vec2(across, along));
+		float ring = 0.2 + 0.72 * pow(worn, 0.6);
+		float outer = (r - ring) / 0.07, inner = (r - ring * 0.66) / 0.06;
+		a = (exp(-outer * outer) + 0.5 * exp(-inner * inner) + 0.22 * (1.0 - smoothstep(0.0, ring, r)) * k)
+			* (0.55 + 0.75 * noise(metres * 3.1)) * k * k * opacity * (1.0 - smoothstep(0.97, 1.0, r));
+		light *= 1.3;
+	} else if (water) {
 		vec2 q = metres + vec2(noise(metres * 1.3) - 0.5, 0.0) * 0.14;
 		float n = noise(q * vec2(4.6, 0.9)) * 0.45 + noise(q * vec2(13.0, 2.6)) * 0.33 + noise(q * vec2(31.0, 7.0)) * 0.22;
 		float outer = (x - 0.72) / 0.15, inner = (x - 0.42) / 0.2;
@@ -241,7 +267,7 @@ void fragment() {
 		float n = noise(metres * vec2(0.9, 0.32)) * 0.65 + noise(metres * vec2(2.7, 1.1)) * 0.35;
 		a = (1.0 - smoothstep(0.2, 1.0, x)) * smoothstep(0.25, 0.85, n + 0.15) * smoothstep(0.0, 0.12, worn) * k * k * opacity;
 	}
-	ALBEDO = tint * light / 0.75;
+	ALBEDO = color * light / 0.75;
 	ALPHA = clamp(a * 0.75, 0.0, 1.0);
 }
 ";

@@ -16,6 +16,7 @@ public struct Spark
 	public float Life;
 	public bool Ember;
 	public float Hint;
+	public float Gravity, Drag, Bounce;   // las suyas, si no son 0; si no, las de todas (CollisionFxSettings)
 }
 
 // Chispas vivas de todas las naves (spec docs/efectos-1-choques.md, 4.3 y 4.4): gravedad, aire, rebotes en el suelo
@@ -72,8 +73,8 @@ public sealed class SparkField
 				_sparks.RemoveAt(last);
 				continue;
 			}
-			p.Velocity.Y -= _s.Gravity * dt;
-			p.Velocity *= damping;
+			p.Velocity.Y -= (p.Gravity > 0f ? p.Gravity : _s.Gravity) * dt;
+			p.Velocity *= p.Drag > 0f ? MathF.Max(0f, 1f - p.Drag * dt) : damping;
 			p.Position += p.Velocity * dt;
 			if (ground != null)
 				Collide(ref p, ground);
@@ -97,7 +98,8 @@ public sealed class SparkField
 			{
 				p.Position += g.Up * (_s.GroundClearance - height);
 				Vector3 tangential = p.Velocity - g.Up * vn;
-				p.Velocity = tangential * _s.GroundBounceHorizontal - g.Up * (vn * _s.GroundBounceVertical);
+				p.Velocity = p.Bounce > 0f ? tangential - g.Up * (vn * p.Bounce)
+					: tangential * _s.GroundBounceHorizontal - g.Up * (vn * _s.GroundBounceVertical);
 			}
 		}
 		float limit = ground.BarrierOffset;

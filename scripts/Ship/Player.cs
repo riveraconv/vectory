@@ -590,7 +590,16 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "1,3,0.01")] public float WakeCloudSplit = WakeDefaults.CloudSplit;     // nubes × esto y opacidad ÷ esto
 	[Export(PropertyHint.Range, "0,3,0.01")] public float WakeMarkOpacity = WakeDefaults.MarkOpacity;   // marca en la pista
 
+	// Explosiones (4)
+	[Export(PropertyHint.Range, "0,30,0.5")] public float BurstZonesPerKm = BurstDefaults.ZonesPerKm;   // zonas ocultas por km
+	[Export(PropertyHint.Range, "0,1,0.01")] public float BurstChance = BurstDefaults.Chance;   // veces que saltan al pasar
+	[Export(PropertyHint.Range, "0,3,0.01")] public float BurstAmount = BurstDefaults.Amount;   // cantidad
+	[Export(PropertyHint.Range, "0,2,0.01")] public float BurstOpacity = BurstDefaults.Opacity;   // opacidad de sus nubes
+	[Export(PropertyHint.Range, "0,2,0.01")] public float BurstTouch = BurstDefaults.Touch;   // toque del casco con las chispas
+	[Export(PropertyHint.Range, "0,3,0.01")] public float BurstLight = BurstDefaults.Light;   // luz de las chispas de tu nave
+
 	private static readonly WakeSettings WakeDefaults = new();
+	private static readonly BurstSettings BurstDefaults = new();
 
 	// Se leen al montar la carrera
 	public WakeSettings BuildWakeSettings() => new()
@@ -600,6 +609,19 @@ public partial class Player : CharacterBody3D, IContactShip
 		CloudSplit = WakeCloudSplit,
 		MarkOpacity = WakeMarkOpacity
 	};
+
+	public BurstSettings BuildBurstSettings() => new()
+	{
+		ZonesPerKm = BurstZonesPerKm,
+		Chance = BurstChance,
+		Amount = BurstAmount,
+		Opacity = BurstOpacity,
+		Touch = BurstTouch,
+		Light = BurstLight
+	};
+
+	// El casco toca el suelo en una explosión de chispas
+	public void TouchGround(in BurstTouch touch) => _ride.Touch(touch.Height, touch.Pitch, touch.Roll);
 
 	[ExportGroup("Visión túnel")]   // spec docs/efectos-9-vision-tunel.md, 9
 	[Export(PropertyHint.Range, "0,1,0.01")] public float TunnelSpeedStart = TunnelDefaults.SpeedStart;   // fracción de la punta base desde la que entra

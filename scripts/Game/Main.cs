@@ -469,16 +469,18 @@ public partial class Main : Node3D
 
 		// Agua o polvo que levantan todas las naves (spec docs/naves-10-rastro.md)
 		var wake = new WakeView { Name = "Wake" };
-		wake.Setup(_track, _player, _rivals, _collisionFx.Puff);
+		wake.Setup(_track, _player, _rivals, _collisionFx.Puff, _collisionFx.Fx.Sparks);
 		AddChild(wake);
 
 		// Panel de ajuste para pruebas: no existe en una exportación de release
 		if (OS.IsDebugBuild())
 		{
-			var tuningPanel = new TuningLabPanel { Name = "TuningLabPanel", Player = _player, Rivals = _rivals, Ambience = _ambience };
+			var tuningPanel = new TuningLabPanel { Name = "TuningLabPanel", Player = _player, Rivals = _rivals, Ambience = _ambience, Bursts = wake.Bursts };
 			AddChild(tuningPanel);
 			AddChild(new HullShapeView { Name = "HullShapeView", Player = _player, Rivals = _rivals });
 			AddChild(new AutopilotToggle { Name = "AutopilotToggle", Player = _player });
+			AddChild(new BurstZoneView { Name = "BurstZoneView", Track = _track, Zones = wake.Bursts.Zones });
+			AddChild(new BurstTrigger { Name = "BurstTrigger", Wake = wake });
 			AddChild(new CrashTrigger { Name = "CrashTrigger", Player = _player });
 			AddChild(new SevereDamageTrigger { Name = "SevereDamageTrigger", Force = ForceSevereDamage, ForceDestruction = ForceDestruction,
 				ForceRivalDestruction = () => _rivals != null && _rivals.ForceDestruction(_player.GlobalPosition) });

@@ -36,6 +36,14 @@ public partial class WakeView : Node3D
 	private static readonly StringName SnPostLight = "post_light";
 	private static readonly StringName[] SnFlameAt = { "flame_at_a", "flame_at_b" };
 	private static readonly StringName[] SnFlameColor = { "flame_color_a", "flame_color_b" };
+	private static readonly StringName SnSparkAt = "spark_at";
+	private static readonly StringName SnSparkColor = "spark_color";
+	private static readonly StringName SnScratchWhite = "scratch_white";
+	private static readonly StringName SnScratchOrange = "scratch_orange";
+	private static readonly StringName SnScratchRed = "scratch_red";
+	private const float FlashEnergy = 62f, FlashEnergyDay = 0.8f, FlashRange = 26f, FlashAttenuation = 1.7f;
+	private const float FlashOnCloud = 7f;   // de la luz de las chispas, lo que alumbra la nube
+
 	private static readonly Aabb Everywhere = new(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f));
 
 	private Track _track;
@@ -43,6 +51,12 @@ public partial class WakeView : Node3D
 	private RivalField _rivals;
 	private WakeEmitter _emitter;
 	private WakeLighting _light;
+	private BurstEmitter _bursts;
+	private SparkField _sparks;
+	private OmniLight3D _flash;
+	private float _flashShown = -1f;
+	private WakeShip _mine;          // tu nave en el último paso, para la explosión forzada
+	private int _forced = -1;
 	private WakePostMap _posts;
 	private readonly MultiMesh[] _multis = new MultiMesh[3];
 	private readonly WakePool[] _pools = new WakePool[3];
@@ -57,12 +71,14 @@ public partial class WakeView : Node3D
 
 	// Las reglas y lo que hay vivo, para las pruebas
 	public WakeEmitter Emitter => _emitter;
+	public BurstEmitter Bursts => _bursts;
 
-	public void Setup(Track track, Player player, RivalField rivals, Texture2D puff)
+	public void Setup(Track track, Player player, RivalField rivals, Texture2D puff, SparkField sparks)
 	{
 		_track = track;
 		_player = player;
 		_rivals = rivals;
+		_sparks = sparks;
 		ProcessPhysicsPriority = StepPriority;
 		ProcessPriority = 1;   // después de las naves y de las cámaras
 
@@ -71,7 +87,22 @@ public partial class WakeView : Node3D
 		_ships = Math.Min(WakeShaders.MaxShips, 1 + (rivals?.Ships.Count ?? 0));
 		_emitter = new WakeEmitter(_ships, System.Environment.TickCount, surface, track.Frame, track.VisualSurface, track.BarrierOffset,
 			player.BuildWakeSettings());
+		BurstSettings burst = player.BuildBurstSettings();
+		int seed = System.Environment.TickCount;
+		_bursts = new BurstEmitter(_emitter, new BurstZones(track.LapLength, seed * 31 + 13, track.CrestWarnings, burst), _ships, seed + 1, burst);
 		_light = WakeLighting.For(ambience, surface);
+		_flash = new OmniLight3D
+		{
+			Name = "BurstLight",
+			Layers = RaceWeather.Layer,
+			LightCullMask = TrackKitBuilder.KitLayers | ShipHull3D.HullLayer | ShipHull3D.RivalLayer,
+			LightColor = Palette.BurstSpark,
+			LightEnergy = 0f,
+			OmniRange = FlashRange,
+			OmniAttenuation = FlashAttenuation,
+			ShadowEnabled = false
+		};
+		AddChild(_flash);
 		_posts = new WakePostMap(track.LightPostPool?.Points, track.LapLength);
 
 		Color tint = surface.Water ? Palette.WakeWater : (ambience?.DustTrailColor ?? Palette.WakeDust).SrgbToLinear();
@@ -98,6 +129,10 @@ public partial class WakeView : Node3D
 		var material = new ShaderMaterial { Shader = new Shader { Code = code } };
 		material.SetShaderParameter(SnWater, surface.Water);
 		material.SetShaderParameter(SnTint, V(tint));
+		material.SetShaderParameter(SnSparkColor, V(Palette.BurstSpark.SrgbToLinear()));
+		material.SetShaderParameter(SnScratchWhite, V(Palette.BurstScratchWhite));
+		material.SetShaderParameter(SnScratchOrange, V(Palette.BurstScratchOrange));
+		material.SetShaderParameter(SnScratchRed, V(Palette.BurstScratchRed));
 		material.SetShaderParameter(SnSunDirection, G(_light.SunDirection));
 		material.SetShaderParameter(SnBarrierBlue, G(_light.BarrierBlue));
 		material.SetShaderParameter(SnBarrierOrange, G(_light.BarrierOrange));
@@ -124,6 +159,7 @@ public partial class WakeView : Node3D
 		float dt = (float)delta;
 		_step = delta;
 		_emitter.Begin(dt);
+		_bursts.Begin(dt);
 		Physics(0, _player.Physics, _player.GlobalPosition.Y, _player.ContactHull?.HalfWidth ?? _player.CollisionHalfWidth, !_player.Destroyed, 0f, dt);
 		for (int i = 1; i < _ships; i++)
 		{
@@ -138,10 +174,12 @@ public partial class WakeView : Node3D
 		if (!racing || !physics.HasSurface)
 		{
 			_emitter.Forget(index);
+			_bursts.Forget(index);
 			return;
 		}
 		FramePoint frame = physics.Surface.Frame;
 		float post = _light.UsesPosts ? _posts.At(frame.Distance) : 0f;
+		float near = index == 0 ? 1f : _emitter.Settings.DistanceFactor(distance);
 		var ship = new WakeShip
 		{
 			Frame = frame,
@@ -152,7 +190,9 @@ public partial class WakeView : Node3D
 			HalfWidth = halfWidth,
 			Boosting = physics.Boost.IsImpulseActive,
 			Drifting = physics.Dynamics.Drifting,
-			Amount = WakeSettings.Quality(ActiveSettings.Particles) * (index == 0 ? 1f : _emitter.Settings.DistanceFactor(distance)),
+			Amount = WakeSettings.Quality(ActiveSettings.Particles) * near,
+			BurstAmount = ActiveSettings.Particles * near,
+			Cockpit = index == 0 && _player.View == CameraView.Cockpit,
 			Rank = index == 0 ? 0 : Rank(index),
 			LightLeft = WakeLight.Pack(_track.CurveOrange.Factor(frame.Distance, KitSide.Left), post),
 			LightRight = WakeLight.Pack(_track.CurveOrange.Factor(frame.Distance, KitSide.Right), post)
@@ -160,6 +200,26 @@ public partial class WakeView : Node3D
 		// Tu nave recolocada (PlaceAt): fuera todo lo que había en el aire
 		if (!_emitter.Step(index, ship, dt) && index == 0)
 			_emitter.Clear();
+		if (index == 0)
+			_mine = ship;
+		if (!_bursts.Step(index, ship, dt, _sparks, out BurstTouch touch))
+			return;
+		if (index == 0)
+			_player.TouchGround(touch);
+		else
+			_rivals.Ships[index - 1].TouchGround(touch);
+	}
+
+	// Depuración (F1): una explosión en tu nave. En seco, polvo, chispas y las dos, por turno
+	public BurstKind? ForceBurst()
+	{
+		if (_emitter == null || _player.Destroyed || !_emitter.TryBody(0, out _) || _mine.Velocity.Length() < 8f)
+			return null;
+		_forced = (_forced + 1) % 3;
+		BurstKind kind = _emitter.Surface.Water ? BurstKind.Water : BurstKind.Dust + _forced;
+		if (_bursts.Burst(0, _mine, kind, out BurstTouch touch))
+			_player.TouchGround(touch);
+		return kind;
 	}
 
 	// Puesto de un rival por su distancia a la cámara: 1, el más cercano
@@ -183,6 +243,7 @@ public partial class WakeView : Node3D
 		// Las naves se ven donde las dejó el último paso; las partículas siguen entre paso y paso
 		float now = _emitter.Now + (float)(Engine.GetPhysicsInterpolationFraction() * _step);
 		Flames((float)delta);
+		Flash();
 		for (int i = 0; i < _materials.Length; i++)
 		{
 			_materials[i].SetShaderParameter(SnNow, now);
@@ -202,6 +263,20 @@ public partial class WakeView : Node3D
 		NVector2 v = _player.PlanVelocity;
 		_materials[2].SetShaderParameter(SnCameraVelocity, new Vector3(v.X, _player.VerticalSpeed, v.Y));
 		ApplyLight();
+	}
+
+	// La luz de las chispas, siempre puesta y a 0 cuando no hay
+	private void Flash()
+	{
+		float strength = _bursts.Flash;
+		if (strength == _flashShown)
+			return;
+		_flashShown = strength;
+		NVector3 at = _bursts.FlashAt;
+		_flash.LightEnergy = strength * FlashEnergy * (_light.UsesPosts ? 1f : FlashEnergyDay);
+		_flash.GlobalPosition = G(at);
+		for (int i = 0; i < _materials.Length; i++)
+			_materials[i].SetShaderParameter(SnSparkAt, new Vector4(at.X, at.Y, at.Z, strength * FlashOnCloud));
 	}
 
 	private void Upload(int index)

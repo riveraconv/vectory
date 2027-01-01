@@ -2267,6 +2267,20 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - En la suite, `The_longest_hit_takes_less_than_25_ms` y `Mix_does_not_allocate`, de audio, fallan a ratos y pasan al repetirlas. La primera falla igual en la 0.54.0.
 - **Se deja así**: sobre un piano la marca puede flotar hasta unos 19 cm, y un rival dentro de un túnel, visto desde fuera, lleva el rastro con luz de sol.
 
+## Rastro en pista: etapa 2, explosiones (0.55.1)
+
+(misma spec y rama): hecha y validada por el usuario jugando. Explosiones de agua, polvo y chispas al pasar por zonas ocultas sorteadas en cada carrera, en tu nave y en los rivales. Faltan el aterrizaje (3) y el sonido y cierre (4).
+
+- **Se concreta**:
+  - La explosión sale paso a paso durante sus 0,12–0,16 s desde donde está la nave, no de golpe.
+  - Sus partículas se llevan casi toda la velocidad de la nave y pasan de los 100 m: van rectas y se acaban al llegar a la barrera. Por fuera de una curva queda más pobre.
+  - El toque va a los muelles de la marcha (`RideMotion.Touch`) y no a los de los choques (`AddImpulse`), que no llegan a la cabina.
+  - Un rival a más de 150 m suelta la mitad y a más de 300 m no explota ni cuenta, como el rastro.
+  - Gravedad, freno y rebote de las chispas van por chispa (`Spark.Gravity`, `Drag`, `Bounce`); a 0, los de los choques, que no cambian.
+- **Depuración**: F1 fuerza una explosión en tu nave (en seco, por turno, polvo, chispas y las dos). En F9, `WAKE ZONES` dibuja las zonas y `BURSTS` las cuenta por nave.
+- **Medido** a 1600 × 900, sin vsync y con 8 naves, forzando una cada 0,6 s: +0,46 ms por frame como mucho, y la primera explosión, sin pico (12,3 ms el peor de sus 20 frames). En seco, un solo frame de 16,7 ms frente a 13,1 sin explosiones. El toque baja el casco de 40 a 53 cm a los 0,17 s.
+- **Trampa**: `_UnhandledKeyInput` no recibe un `InputEventAction`; una sonda tiene que mandar la tecla (`InputEventKey`).
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

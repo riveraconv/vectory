@@ -362,6 +362,11 @@ public static class Palette
 	public static readonly Color WakeBarrierBlue = new Color("8FB0FF");            // luz de la barrera…
 	public static readonly Color WakeBarrierOrange = new Color("FFBE80");          // …y en los tramos de curva
 	public static readonly Color WakePostLight = new Color("EEF6FF");              // postes de luz
+	public static readonly Color BurstSpark = new Color("FF8A30");                 // luz de las chispas de una explosión
+	public static readonly Color BurstScratchWhite = new Color(1f, 0.8f, 0.5f);    // arañazo al rojo, lineal: recién hecho…
+	public static readonly Color BurstScratchOrange = new Color(1f, 0.42f, 0.1f);  // …al enfriarse…
+	public static readonly Color BurstScratchRed = new Color(0.5f, 0.05f, 0.01f);  // …y al final
+	public static readonly Color BurstZone = Magenta;                              // zonas ocultas (depuración, F9)
 	public static readonly Color WakeBoostFlame = new Color("FF9A48");             // llama con boost
 
 	// --- Escenografía de las ambientaciones (spec docs/circuito-luz-ambiente.md, 5.1 a 5.3), los de la maqueta ---

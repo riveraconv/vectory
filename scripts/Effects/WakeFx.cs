@@ -213,6 +213,26 @@ public struct WakeShip
 	public float Amount;            // PARTICLES × distancia; 0, nada
 	public int Rank;                // 0 tu nave; las demás, por distancia a la cámara
 	public float LightLeft, LightRight;   // luz del sitio a cada lado (WakeLight.Pack)
+	public float BurstAmount;       // como Amount, para las explosiones
+	public bool Cockpit;            // tu nave, vista desde su cabina
+}
+
+// Por dónde ha pasado una nave en un paso, sobre la superficie de la pista
+public struct WakeBody
+{
+	public Vector3 From, To, Forward, Right, Velocity;
+	public float FromLateral, ToLateral;
+	public float Turn, Lean;        // de lado sobre la pista: con la nave girada, su lado no es el de la pista
+	public float Step;              // m
+	public FramePoint Frame;        // donde acaba
+}
+
+// Qué es una marca en la pista, para el shader
+public enum WakeMarkKind
+{
+	Wake,      // la del rastro: espuma o velo de polvo
+	Scratch,   // arañazo al rojo
+	Ring       // onda de charco
 }
 
 // Luz del sitio donde nace una partícula, en un solo número para el shader: cuánto es naranja la barrera de ese lado y
@@ -247,6 +267,8 @@ public sealed class WakeEmitter
 		public Vector3 MarkBase;
 		public float MarkTime, MarkMeters, MarkLateral;
 		public float Intensity;
+		public WakeBody Body;         // el del último paso, si HasBody
+		public bool HasBody;
 	}
 
 	private const float CornerReach = 6f;   // m de la barrera desde los que se mira si el camino corta una curva
@@ -305,6 +327,7 @@ public sealed class WakeEmitter
 	{
 		State s = _ships[ship];
 		s.HasLast = false;
+		s.HasBody = false;
 		s.HasMark = false;
 		s.Boost = s.Drift = s.Clouds = s.Drops = s.Intensity = 0f;
 		s.Ground = 1f;
@@ -330,12 +353,24 @@ public sealed class WakeEmitter
 		s.Base = at;
 		s.Lateral = ship.Lateral;
 		s.HasLast = true;
-		if (!had || jumped)
+		s.HasBody = had && !jumped;
+		if (!s.HasBody)
 		{
 			s.HasMark = false;
 			s.Intensity = 0f;
 			return !jumped;
 		}
+
+		var body = new WakeBody
+		{
+			From = from, To = at, FromLateral = fromLateral, ToLateral = ship.Lateral,
+			Forward = OnSurface(ship.Forward, f), Velocity = OnSurface(ship.Velocity, f), Frame = f,
+			Step = (at - from).Length()
+		};
+		body.Right = Vector3.Normalize(Vector3.Cross(body.Forward, f.Normal));
+		body.Turn = Vector3.Dot(body.Right, f.Right);
+		body.Lean = Vector3.Dot(body.Forward, f.Right);
+		s.Body = body;
 
 		float speed = ship.Velocity.Length();
 		float intensity = k.SpeedAmount(speed * 3.6f) * (1f + k.BoostGain * s.Boost) * s.Ground * (1f + k.DriftGain * s.Drift);
@@ -345,17 +380,6 @@ public sealed class WakeEmitter
 			s.HasMark = false;
 			return true;
 		}
-
-		var body = new Body
-		{
-			From = from, To = at, FromLateral = fromLateral, ToLateral = ship.Lateral,
-			Forward = OnSurface(ship.Forward, f), Velocity = OnSurface(ship.Velocity, f), Frame = f,
-			Step = (at - from).Length()
-		};
-		body.Right = Vector3.Normalize(Vector3.Cross(body.Forward, f.Normal));
-		// De lado sobre la pista: con la nave girada, su lado no es el de la pista
-		body.Turn = Vector3.Dot(body.Right, f.Right);
-		body.Lean = Vector3.Dot(body.Forward, f.Right);
 
 		float amount = ship.Amount * k.Amount;
 		WakeLayer cloud = k.Cloud(Surface, intensity);
@@ -368,14 +392,14 @@ public sealed class WakeEmitter
 		return true;
 	}
 
-	private struct Body
+	// Por dónde ha pasado la nave en su último paso. false si no se sabe: recién colocada o fuera de la carrera
+	public bool TryBody(int ship, out WakeBody body)
 	{
-		public Vector3 From, To, Forward, Right, Velocity;
-		public float FromLateral, ToLateral, Turn, Lean, Step;
-		public FramePoint Frame;
+		body = _ships[ship].Body;
+		return _ships[ship].HasBody;
 	}
 
-	private float Emit(WakePool pool, State s, in WakeLayer layer, float pending, float amount, in WakeShip ship, in Body body, float dt)
+	private float Emit(WakePool pool, State s, in WakeLayer layer, float pending, float amount, in WakeShip ship, in WakeBody body, float dt)
 	{
 		pending += layer.Rate * amount * dt;
 		while (pending >= 1f)
@@ -386,7 +410,7 @@ public sealed class WakeEmitter
 		return pending;
 	}
 
-	private void Spawn(WakePool pool, Random random, in WakeLayer layer, in WakeShip ship, in Body body, float dt)
+	private void Spawn(WakePool pool, Random random, in WakeLayer layer, in WakeShip ship, in WakeBody body, float dt)
 	{
 		float u = random.NextSingle();
 		float side = random.NextSingle() < 0.5f ? -1f : 1f;
@@ -401,16 +425,7 @@ public sealed class WakeEmitter
 		float seed = random.NextSingle();
 		float born = Now - (1f - u) * dt;
 
-		FramePoint f = body.Frame;
-		// Dónde nace: sobre la superficie que se ve, pianos incluidos, y dentro de la barrera
-		float lateral = Math.Clamp(body.FromLateral + (body.ToLateral - body.FromLateral) * u + x * body.Turn + z * body.Lean, -_limit, _limit);
-		Vector3 ground = body.From + (body.To - body.From) * u;
-		float ahead = Vector3.Dot(body.Right * x + body.Forward * z, f.Tangent) - (1f - u) * body.Step;
-		FramePoint here = _frame.At(f.Distance + ahead);
-		// El sitio exacto a lo largo: el del marco, corregido con lo que le falte
-		Vector3 want = ground + body.Right * x + body.Forward * z;
-		here = _frame.At(here.Distance + Vector3.Dot(want - here.Position, here.Tangent));
-		Vector3 position = here.PointAt(lateral, _visual.Extra(here.Distance, lateral));
+		Vector3 position = Place(body, u, x, z, out FramePoint here, out float lateral);
 
 		// Dónde acaba: el freno del aire le deja recorrer su velocidad × travel. Se lleva a la superficie de allí y dentro de
 		// la barrera, así que en curva y en peralte sigue la pista y no atraviesa nada
@@ -431,14 +446,125 @@ public sealed class WakeEmitter
 		int o = pool.Take(ship.Rank, born + life);
 		if (o < 0)
 			return;
-		float[] b = pool.Buffer;
-		Vector3 n = here.Normal;
+		Write(pool.Buffer, o, position, velocity, here.Normal, layer.Height, up, layer.Drag, layer.Gravity, layer.Opacity, life, start, end,
+			born, seed, layer.Stretch, side < 0f ? ship.LightLeft : ship.LightRight);
+	}
+
+	// Dónde nace: a x y z m del centro de la nave, que en ese momento (u, de 0 a 1 en el paso) estaba entre From y To. Sobre la
+	// superficie que se ve, pianos incluidos, y dentro de la barrera
+	private Vector3 Place(in WakeBody body, float u, float x, float z, out FramePoint here, out float lateral)
+	{
+		FramePoint f = body.Frame;
+		lateral = Math.Clamp(body.FromLateral + (body.ToLateral - body.FromLateral) * u + x * body.Turn + z * body.Lean, -_limit, _limit);
+		Vector3 ground = body.From + (body.To - body.From) * u;
+		float ahead = Vector3.Dot(body.Right * x + body.Forward * z, f.Tangent) - (1f - u) * body.Step;
+		here = _frame.At(f.Distance + ahead);
+		// El sitio exacto a lo largo: el del marco, corregido con lo que le falte
+		Vector3 want = ground + body.Right * x + body.Forward * z;
+		here = _frame.At(here.Distance + Vector3.Dot(want - here.Position, here.Tangent));
+		return here.PointAt(lateral, _visual.Extra(here.Distance, lateral));
+	}
+
+	private static void Write(float[] b, int o, Vector3 position, Vector3 velocity, Vector3 n, float height, float up, float drag, float gravity,
+		float opacity, float life, float start, float end, float born, float seed, float stretch, float light)
+	{
 		b[o] = velocity.X; b[o + 1] = n.X; b[o + 2] = up; b[o + 3] = position.X;
-		b[o + 4] = velocity.Y; b[o + 5] = n.Z; b[o + 6] = layer.Drag; b[o + 7] = position.Y;
-		b[o + 8] = velocity.Z; b[o + 9] = layer.Height; b[o + 10] = layer.Gravity; b[o + 11] = position.Z;
-		b[o + 12] = layer.Opacity; b[o + 13] = life; b[o + 14] = start; b[o + 15] = end;
-		b[o + 16] = born; b[o + 17] = seed; b[o + 18] = layer.Stretch;
-		b[o + 19] = side < 0f ? ship.LightLeft : ship.LightRight;
+		b[o + 4] = velocity.Y; b[o + 5] = n.Z; b[o + 6] = drag; b[o + 7] = position.Y;
+		b[o + 8] = velocity.Z; b[o + 9] = height; b[o + 10] = gravity; b[o + 11] = position.Z;
+		b[o + 12] = opacity; b[o + 13] = life; b[o + 14] = start; b[o + 15] = end;
+		b[o + 16] = born; b[o + 17] = seed; b[o + 18] = stretch; b[o + 19] = light;
+	}
+
+	// Una partícula de explosión (4). Se lleva casi toda la velocidad de la nave y llega a más de 100 m: no se guía por la pista
+	// como el rastro, sale recta y se acaba al llegar a la barrera
+	public void PutBurst(WakePool pool, Random random, in WakeShip ship, in WakeBody body, in BurstGrain g, float dt)
+	{
+		float u = random.NextSingle();
+		float born = Now - (1f - u) * dt;
+		Vector3 position = Place(body, u, g.X, g.Z, out FramePoint here, out float lateral);
+
+		// Hasta que caiga, si cae antes de acabar su vida
+		float life = g.Life;
+		if (pool == Drops)
+			life = MathF.Min(life, (g.Up + MathF.Sqrt(g.Up * g.Up + 2f * g.Gravity * g.Height)) / g.Gravity);
+		// De lado, sin pasar en recto de la barrera
+		float room = MathF.Max(0f, _limit - MathF.Sign(g.Out) * lateral) / Travel(g.Drag, life);
+		Vector3 velocity = body.Velocity * g.Inherit + body.Right * Math.Clamp(g.Out, -room, room);
+		// A mitad de camino, sobre la superficie: en una cuesta la sigue
+		float half = Travel(g.Drag, life * 0.5f);
+		Vector3 path = velocity * half;
+		FramePoint there = _frame.At(here.Distance + Vector3.Dot(path, here.Tangent));
+		there = _frame.At(there.Distance + Vector3.Dot(position + path - there.Position, there.Tangent));
+		float lift = Vector3.Dot(position + path - there.Position, there.Normal);
+		velocity -= there.Normal * (lift / half);
+
+		// En una curva puede llegar a la barrera antes: ahí se acaba
+		FramePoint f = here;
+		float before = MathF.Abs(lateral);
+		for (int i = 1; i <= WallSteps; i++)
+		{
+			Vector3 at = position + velocity * Travel(g.Drag, life * i / WallSteps);
+			f = _frame.At(f.Distance + Vector3.Dot(at - f.Position, f.Tangent));
+			float now = MathF.Abs(Vector3.Dot(at - f.Position, f.Right));
+			if (now > _limit + 0.01f)
+			{
+				float part = now > before ? Math.Clamp((_limit - before) / (now - before), 0f, 1f) : 0f;
+				life *= (i - 1 + part) / WallSteps;
+				break;
+			}
+			before = now;
+		}
+		if (life < MinBurstLife)
+			return;
+		int o = pool.Take(ship.Rank, born + life);
+		if (o >= 0)
+			Write(pool.Buffer, o, position, velocity, here.Normal, g.Height, g.Up, g.Drag, g.Gravity, g.Opacity, life, g.Start, g.End, born,
+				random.NextSingle(), g.Stretch, g.X < 0f ? ship.LightLeft : ship.LightRight);
+	}
+
+	private const int WallSteps = 6;
+	private const float MinBurstLife = 0.05f;   // s
+
+	// Lo que avanza en t segundos, por cada m/s, con el freno del aire
+	private static float Travel(float drag, float t) => (1f - MathF.Exp(-drag * t)) / drag;
+
+	// Un punto de la superficie bajo la nave, a x m de su centro
+	public Vector3 OnTrack(in WakeBody body, float x) => Place(body, 1f, x, 0f, out _, out _);
+
+	// Una onda de charco: un anillo que se abre hasta radius y se apaga
+	public void PutRing(in WakeShip ship, in WakeBody body, float x, float z, float radius, float opacity, float life)
+	{
+		Place(body, 1f, x, z, out FramePoint f, out float lateral);
+		Vector3 center = f.PointAt(lateral, _visual.MaxExtra(f.Distance, radius, lateral - radius, lateral + radius));
+		PutMark(WakeMarkKind.Ring, ship, f.Normal, center - f.Tangent * radius, center + f.Tangent * radius, radius, opacity, life, Now, 0f,
+			radius * 2f, lateral, lateral);
+	}
+
+	// Un trozo de arañazo al rojo
+	public void PutScratch(in WakeShip ship, in WakeBody body, Vector3 from, Vector3 to, float half, float opacity, float born, float life,
+		float metres)
+	{
+		float length = (to - from).Length();
+		if (length > 0.01f)
+			PutMark(WakeMarkKind.Scratch, ship, body.Frame.Normal, from, to, half, opacity, life, born, metres, length, 0f, 0f);
+	}
+
+	// Una marca de a a end, que nació en a a la hora born y en end, ahora. lateralA y lateralB: a lo ancho, para cortarla en el muro
+	private void PutMark(WakeMarkKind kind, in WakeShip ship, Vector3 n, Vector3 a, Vector3 end, float half, float opacity, float life,
+		float born, float metres, float length, float lateralA, float lateralB)
+	{
+		int o = Marks.Take(ship.Rank, Now + life);
+		if (o < 0)
+			return;
+		float[] b = Marks.Buffer;
+		b[o] = end.X; b[o + 1] = n.X; b[o + 2] = metres; b[o + 3] = a.X;
+		b[o + 4] = end.Y; b[o + 5] = n.Z; b[o + 6] = length; b[o + 7] = a.Y;
+		b[o + 8] = end.Z; b[o + 9] = half; b[o + 10] = (float)kind; b[o + 11] = a.Z;
+		b[o + 12] = opacity; b[o + 13] = life;
+		// Lo que le queda hasta el muro a cada lado: la cinta se ensancha en el shader y ahí se corta
+		b[o + 14] = MathF.Max(0f, _limit + MathF.Min(lateralA, lateralB));
+		b[o + 15] = MathF.Max(0f, _limit - MathF.Max(lateralA, lateralB));
+		b[o + 16] = born; b[o + 17] = Now; b[o + 18] = 0f; b[o + 19] = MathF.Max(ship.LightLeft, ship.LightRight);
 	}
 
 	private float StayInside(Vector3 position, in FramePoint here, in FramePoint there, float endLateral, float part)
@@ -450,7 +576,7 @@ public sealed class WakeEmitter
 	}
 
 	// Un trozo de cinta cada MarkStep metros, que empieza por detrás del centro de la nave
-	private void Mark(State s, in WakeShip ship, in Body body, float intensity)
+	private void Mark(State s, in WakeShip ship, in WakeBody body, float intensity)
 	{
 		WakeSettings k = Settings;
 		bool water = Surface.Water;
@@ -470,20 +596,9 @@ public sealed class WakeEmitter
 		float life = water ? k.WaterMarkLife : k.DustMarkLife;
 		float opacity = (water ? k.WaterMarkOpacity * (0.5f + 0.5f * Surface.Wet) : k.DustMarkOpacity) * MathF.Min(1f, 1.4f * intensity)
 			* k.MarkOpacity;
-		int o = length > 0.01f && opacity > 0f ? Marks.Take(ship.Rank, Now + life) : -1;
-		if (o >= 0)
-		{
-			float[] b = Marks.Buffer;
-			Vector3 a = s.MarkEnd, n = body.Frame.Normal;
-			b[o] = end.X; b[o + 1] = n.X; b[o + 2] = s.MarkMeters; b[o + 3] = a.X;
-			b[o + 4] = end.Y; b[o + 5] = n.Z; b[o + 6] = length; b[o + 7] = a.Y;
-			b[o + 8] = end.Z; b[o + 9] = half; b[o + 10] = 0f; b[o + 11] = a.Z;
-			b[o + 12] = opacity; b[o + 13] = life;
-			// Lo que le queda hasta el muro a cada lado: la cinta se ensancha en el shader y ahí se corta
-			b[o + 14] = MathF.Max(0f, _limit + MathF.Min(lateral, s.MarkLateral));
-			b[o + 15] = MathF.Max(0f, _limit - MathF.Max(lateral, s.MarkLateral));
-			b[o + 16] = s.MarkTime; b[o + 17] = Now; b[o + 18] = 0f; b[o + 19] = MathF.Max(ship.LightLeft, ship.LightRight);
-		}
+		if (length > 0.01f && opacity > 0f)
+			PutMark(WakeMarkKind.Wake, ship, body.Frame.Normal, s.MarkEnd, end, half, opacity, life, s.MarkTime, s.MarkMeters, length, lateral,
+				s.MarkLateral);
 		s.MarkMeters = (s.MarkMeters + length) % 4000f;
 		s.MarkBase = body.To;
 		s.MarkEnd = end;
@@ -492,7 +607,7 @@ public sealed class WakeEmitter
 	}
 
 	// Detrás de la nave, a la altura de lo más alto que pisa la cinta: un piano no la atraviesa
-	private Vector3 MarkPoint(in WakeShip ship, in Body body, float half, out float lateral)
+	private Vector3 MarkPoint(in WakeShip ship, in WakeBody body, float half, out float lateral)
 	{
 		Vector3 behind = body.To - body.Forward * Settings.MarkBehind;
 		FramePoint f = _frame.At(body.Frame.Distance + Vector3.Dot(behind - body.To, body.Frame.Tangent));
