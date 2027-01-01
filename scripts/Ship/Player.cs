@@ -600,6 +600,12 @@ public partial class Player : CharacterBody3D, IContactShip
 	[Export(PropertyHint.Range, "0,1.3,0.01")] public float BurstLandingMedium = BurstDefaults.LandingMedium;   // fuerza al aterrizar, media…
 	[Export(PropertyHint.Range, "0,1.3,0.01")] public float BurstLandingStrong = BurstDefaults.LandingStrong;   // …y fuerte
 
+	// Sonido (8.3), también el de los rivales. Los de cabina compensan su filtro: lo de fuera, × esto oído desde dentro
+	[Export(PropertyHint.Range, "0,3,0.01")] public float WakeVolume = RecipeDefaults.Wake.WakeVolume;     // rastro
+	[Export(PropertyHint.Range, "0,3,0.01")] public float BurstVolume = RecipeDefaults.Wake.BurstVolume;   // explosiones
+	[Export(PropertyHint.Range, "0,4,0.01")] public float WakeCabin = RecipeDefaults.Wake.WakeCabin;
+	[Export(PropertyHint.Range, "0,4,0.01")] public float BurstCabin = RecipeDefaults.Wake.BurstCabin;
+
 	private static readonly WakeSettings WakeDefaults = new();
 	private static readonly BurstSettings BurstDefaults = new();
 
@@ -986,6 +992,10 @@ public partial class Player : CharacterBody3D, IContactShip
 		k.CabinBodyDb = SynthKerbCabinBody;
 		k.MinKmh = SynthKerbMinSpeed;
 		k.FullKmh = SynthKerbFullSpeed;
+		r.Wake.WakeVolume = WakeVolume;
+		r.Wake.BurstVolume = BurstVolume;
+		r.Wake.WakeCabin = WakeCabin;
+		r.Wake.BurstCabin = BurstCabin;
 		r.Idle.Hum = SynthIdleHum;
 		r.Idle.Jet = SynthIdleJet;
 		r.Idle.Vapor = SynthIdleVapor;
@@ -2718,6 +2728,10 @@ public partial class Player : CharacterBody3D, IContactShip
 	// Aire del trompo de este paso (spec docs/naves-12-choques.md, 10.2)
 	public void SpinAirSound() => _engineSound?.SetSpinAir(Dynamics.RealSpeed, NVec2.Dot(Dynamics.Velocity, Dynamics.Right),
 		(float)SpinAirVoice.Amount(_physics.Spin.Spinning, _physics.Spin.Grip));
+
+	// Rastro y sus explosiones (spec docs/naves-10-rastro.md, 8): los da WakeView
+	public void WakeSound(float intensity, bool water, float wet) => _engineSound?.SetWake(intensity, water, wet);
+	public void BurstSound(BurstSoundKind kind, float k) => _engineSound?.TriggerBurst(kind, k);
 
 	// Fuego de tu nave en nivel 3 (spec docs/naves-13-destruccion.md, 9): 1, el de la spec; 0, nada (lo dice Main)
 	public void FireSound(float amount)

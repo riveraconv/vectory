@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Vectory.Audio;
 using Vectory.Circuit;
 using Vectory.Core;
 using Vectory.Rivals;
@@ -57,6 +58,7 @@ public partial class WakeView : Node3D
 	private float _flashShown = -1f;
 	private WakeShip _mine;          // tu nave en el último paso, para la explosión forzada
 	private int _forced = -1;
+	private readonly BurstSoundLimit _heard = new();
 	private WakePostMap _posts;
 	private readonly MultiMesh[] _multis = new MultiMesh[3];
 	private readonly WakePool[] _pools = new WakePool[3];
@@ -160,6 +162,7 @@ public partial class WakeView : Node3D
 		_step = delta;
 		_emitter.Begin(dt);
 		_bursts.Begin(dt);
+		_heard.Step(dt);
 		Physics(0, _player.Physics, _player.GlobalPosition.Y, _player.ContactHull?.HalfWidth ?? _player.CollisionHalfWidth, !_player.Destroyed, 0f, dt);
 		for (int i = 1; i < _ships; i++)
 		{
@@ -175,6 +178,7 @@ public partial class WakeView : Node3D
 		{
 			_emitter.Forget(index);
 			_bursts.Forget(index);
+			WakeSound(index, 0f);
 			return;
 		}
 		FramePoint frame = physics.Surface.Frame;
@@ -204,12 +208,48 @@ public partial class WakeView : Node3D
 			_mine = ship;
 		if (physics.Vertical.Landed)
 			_bursts.Land(index, ship, LandingImpact.Level(physics.Vertical.LandingSpeed, _player.LandingThresholds));
-		if (!_bursts.Step(index, ship, dt, _sparks, out BurstTouch touch))
+		bool touched = _bursts.Step(index, ship, dt, _sparks, out BurstTouch touch);
+		WakeSound(index, near > 0f ? _emitter.IntensityOf(index) : 0f);
+		if (_bursts.TryTakeSound(index, out BurstKind kind, out float k))
+			BurstSound(index, kind, k, distance);
+		if (!touched)
 			return;
 		if (index == 0)
 			_player.TouchGround(touch);
 		else
 			_rivals.Ships[index - 1].TouchGround(touch);
+	}
+
+	private void WakeSound(int index, float intensity)
+	{
+		WakeSurface surface = _emitter.Surface;
+		if (index == 0)
+			_player.WakeSound(intensity, surface.Water, surface.Wet);
+		else
+			_rivals.Ships[index - 1].WakeSound(intensity, surface.Water, surface.Wet);
+	}
+
+	// Con las dos, las chispas enteras y el polvo con la mitad de fuerza (8.2)
+	private void BurstSound(int index, BurstKind kind, float k, float distance)
+	{
+		bool sparks = kind is BurstKind.Sparks or BurstKind.DustAndSparks;
+		BurstSoundKind main = sparks ? BurstSoundKind.Sparks : kind == BurstKind.Water ? BurstSoundKind.Water : BurstSoundKind.Dust;
+		bool dust = kind == BurstKind.DustAndSparks;
+		if (index == 0)
+		{
+			_player.BurstSound(main, k);
+			if (dust)
+				_player.BurstSound(BurstSoundKind.Dust, 0.5f * k);
+			return;
+		}
+		if (!_heard.TryStart(index, distance, BurstVoice.LongestSeconds(dust ? BurstSoundKind.Dust : main), out int cut))
+			return;
+		if (cut > 0)
+			_rivals.Ships[cut - 1].CutBurstSound();
+		RivalShip ship = _rivals.Ships[index - 1];
+		ship.BurstSound(main, k);
+		if (dust)
+			ship.BurstSound(BurstSoundKind.Dust, 0.5f * k);
 	}
 
 	// Depuración (F1): una explosión en tu nave. En seco, polvo, chispas y las dos, por turno

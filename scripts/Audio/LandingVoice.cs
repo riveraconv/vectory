@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Vectory.Ship;
 
 namespace Vectory.Audio;
@@ -112,6 +113,33 @@ public sealed class LandingVoice
 				_old = null;
 		}
 		return y;
+	}
+
+	// Suma n muestras a output, × un volumen en rampa (from + step por muestra). Lo mismo que Sample una a una: en Debug, llamar
+	// muestra a muestra cuesta varias veces más
+	[MethodImpl(MethodImplOptions.AggressiveOptimization)]
+	public void AddTo(float[] output, int offset, int n, double from, double step)
+	{
+		int i = 0;
+		if (_buffer != null && _old == null && _cutFade == 0)
+		{
+			float[] buffer = _buffer;
+			int length = _length;
+			double position = _position, gain = _gain, rate = _rate;
+			for (; i < n && position < length; i++)
+			{
+				int k = (int)position;
+				double a = buffer[k], b = k + 1 < length ? buffer[k + 1] : 0;
+				output[offset + i] += (float)((a + (b - a) * (position - k)) * gain * (from + step * (i + 1)));
+				position += rate;
+			}
+			_position = position;
+			if (position >= length)
+				_buffer = null;
+			return;
+		}
+		for (; i < n; i++)
+			output[offset + i] += (float)(Sample() * (from + step * (i + 1)));
 	}
 
 	// Entre dos muestras, en línea recta

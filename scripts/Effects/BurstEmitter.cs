@@ -44,6 +44,9 @@ public sealed class BurstEmitter
 		public float Distance;        // m, en el paso anterior
 		public float Wait;            // s hasta que pueda saltar otra
 		public int Bursts;
+		public bool Unheard;          // ha saltado una y aún no se ha pedido su sonido
+		public BurstKind HeardKind;
+		public float HeardK;
 
 		// La nube, el agua y los granos que quedan por salir
 		public bool Throwing, Water;
@@ -80,6 +83,17 @@ public sealed class BurstEmitter
 	// Explosiones de una nave en esta carrera
 	public int CountOf(int ship) => _ships[ship].Bursts;
 
+	// La explosión de esta nave que aún no ha sonado, con su fuerza. Los aterrizajes no cuentan: ya tienen su sonido
+	public bool TryTakeSound(int ship, out BurstKind kind, out float k)
+	{
+		State s = _ships[ship];
+		kind = s.HeardKind;
+		k = s.HeardK;
+		bool any = s.Unheard;
+		s.Unheard = false;
+		return any;
+	}
+
 	// Al empezar un paso, antes de las naves
 	public void Begin(float dt)
 	{
@@ -93,7 +107,7 @@ public sealed class BurstEmitter
 	public void Forget(int ship)
 	{
 		State s = _ships[ship];
-		s.HasDistance = s.Throwing = s.Scraping = s.HasScratch = false;
+		s.HasDistance = s.Throwing = s.Scraping = s.HasScratch = s.Unheard = false;
 		s.Wait = 0f;
 	}
 
@@ -141,6 +155,9 @@ public sealed class BurstEmitter
 		State s = _ships[index];
 		float k = Settings.Strength(ship.Velocity.Length() * 3.6f);
 		s.Bursts++;
+		s.Unheard = true;
+		s.HeardKind = kind;
+		s.HeardK = k;
 		s.Wait = kind == BurstKind.Water ? Settings.WaterWait : Settings.DryWait;
 		if (kind != BurstKind.Sparks)
 			StartThrow(s, k, kind == BurstKind.DustAndSparks ? 0.6f : 1f);

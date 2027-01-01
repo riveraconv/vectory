@@ -114,6 +114,9 @@ public sealed class EngineRecipe
 	// Pianos (spec docs/circuito-suelo-pianos-barrera.md, 15.2; subgrupo «Pianos» del Inspector)
 	public readonly KerbRumbleSettings Kerb = new();
 
+	// Rastro y explosiones (spec docs/naves-10-rastro.md, 8.3; grupo «Rastro» del Inspector)
+	public readonly WakeSoundSettings Wake = new();
+
 	// Idle (spec docs/naves-7-idle.md, 6; subgrupo «Idle» del Inspector): volúmenes de sus voces y del núcleo de tu nave
 	// parada sin gas, como en la maqueta
 	public readonly IdleSoundSettings Idle = new();

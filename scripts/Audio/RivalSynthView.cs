@@ -129,6 +129,20 @@ public partial class RivalSynthView : AudioStreamPlayer3D
 			_synth.FireAmount = amount;
 	}
 
+	// Rastro de este paso (WakeVoice): la I de la nave, si levanta agua y lo mojada que está la pista
+	public void SetWake(float intensity, bool water, float wet)
+	{
+		if (_synth == null)
+			return;
+		_synth.WakeIntensity = intensity;
+		_synth.WakeWater = water;
+		_synth.WakeWet = wet;
+	}
+
+	// Una explosión de su rastro, con su fuerza, y cortarla (BurstSoundLimit)
+	public void TriggerBurst(BurstSoundKind kind, float k) => _synth?.PlayBurst(kind, k);
+	public void CutBurst() => _synth?.Burst.Cut();
+
 	// Destruida (naves-13-destruccion, 17.6): al montar la carrera, su voz; la rotura, con el motor que se muere; los golpes de la
 	// caída; y cada paso, lo que se arrastra y lo que lleva parada
 	public void PrepareDestroyed() => _synth?.PrepareDestroyed(_seed ^ 0x3D97, DestroyedSoundBank.For(_rate));

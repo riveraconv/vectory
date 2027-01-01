@@ -63,6 +63,12 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 	private FireVoice _fire;
 	private readonly float[] _fireMono = new float[Chunk];
 	private float _fireAmount;
+	// Rastro y explosiones (naves-10-rastro, 8): mono, sumados al soplido, con lo de fuera; lo de este paso
+	private WakeVoice _wake;
+	private BurstVoice _burst;
+	private readonly float[] _wakeMono = new float[Chunk];
+	private float _wakeIntensity, _wakeWet;
+	private bool _wakeWater;
 	// Tu nave destruida (naves-13-destruccion, 9): mono, sumado al soplido, con lo de fuera; solo en RACE
 	private DestroyedVoice _destroyed;
 	private readonly float[] _destroyedMono = new float[Chunk];
@@ -132,6 +138,8 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_wall?.Reset();
 		_spinAir?.Reset();
 		_fire?.Reset();
+		_wake?.Reset();
+		_burst?.Stop();
 		_kerbSeed = kerbSeed;
 		if (_kerb != null)
 			_kerb = new KerbRumbleVoice(_rate, kerbSeed);   // en reposo, con su semilla
@@ -171,6 +179,20 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 
 	// Fuego de este paso: 1, el del daño 3; 0, nada
 	public void SetFire(float amount) => _fireAmount = amount;
+
+	// Rastro de este paso: la I de la nave, si levanta agua y lo mojada que está la pista
+	public void SetWake(float intensity, bool water, float wet)
+	{
+		_wakeIntensity = intensity;
+		_wakeWater = water;
+		_wakeWet = wet;
+	}
+
+	// Una explosión del rastro, con su fuerza
+	public void TriggerBurst(BurstSoundKind kind, float k) => _burst?.Play(kind, k);
+
+	public WakeVoice Wake => _wake;
+	public BurstVoice Burst => _burst;
 
 	// La voz del soplido, para las pruebas (null hasta _Ready)
 	public WallAirVoice Wall => _wall;
@@ -367,6 +389,8 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_idle?.Reset();
 		_spinAir?.Reset();
 		_fire?.Reset();
+		_wake?.Reset();
+		_burst?.Stop();
 		for (int c = 0; c < 2; c++)
 			_synths[c]?.ResetDrive();
 	}
@@ -394,6 +418,8 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 		_wall = new WallAirVoice(rate, _seed ^ 0x2E51);
 		_spinAir = new SpinAirVoice(rate, _seed ^ 0x4F1D);
 		_fire = new FireVoice(rate, _seed ^ 0x6A97);
+		_wake = new WakeVoice(rate, _seed ^ 0x58B3);
+		_burst = new BurstVoice(rate, _seed ^ 0x2C6D, BurstSoundBank.For(rate));
 		_kerb = new KerbRumbleVoice(rate, _kerbSeed);
 		_idle = new IdleVoices(rate, _seed ^ 0x1D1E, _idleProfile);
 		_kerbShelfL = new LowShelf(rate);
@@ -486,6 +512,27 @@ public partial class EngineSynthView : AudioStreamPlayer, ITunnelClock
 				{
 					_wallL[i] += _fireMono[i];
 					_wallR[i] += _fireMono[i];
+				}
+				wall = true;
+			}
+			// Rastro y explosiones: centrados
+			WakeSoundSettings ws = s0.Recipe.Wake;
+			_wake.Update(_wakeIntensity, _wakeWater, _wakeWet, ws.Wake(s0.Cabin.Amount));
+			if (_wake.Mix(_wakeMono, 0, Chunk))
+			{
+				for (int i = 0; i < Chunk; i++)
+				{
+					_wallL[i] += _wakeMono[i];
+					_wallR[i] += _wakeMono[i];
+				}
+				wall = true;
+			}
+			if (_burst.Mix(_wakeMono, 0, Chunk, ws.Burst(s0.Cabin.Amount)))
+			{
+				for (int i = 0; i < Chunk; i++)
+				{
+					_wallL[i] += _wakeMono[i];
+					_wallR[i] += _wakeMono[i];
 				}
 				wall = true;
 			}

@@ -60,6 +60,9 @@ public sealed class RivalEngineSynth
 	private readonly float[] _spinAirBlock = new float[EngineSynth.BlockSize];
 	private readonly FireVoice _fire;                      // fuego del daño 3 (naves-13-destruccion, 9), mono
 	private readonly float[] _fireBlock = new float[EngineSynth.BlockSize];
+	private readonly WakeVoice _wake;                      // rastro y explosiones (naves-10-rastro, 8), mono
+	private readonly BurstVoice _burst;
+	private readonly float[] _wakeBlock = new float[EngineSynth.BlockSize], _burstBlock = new float[EngineSynth.BlockSize];
 	private DestroyedVoice _destroyed;                     // nave destruida (naves-13-destruccion, 17.6), mono; null hasta PrepareDestroyed
 	private readonly float[] _destroyedBlock = new float[EngineSynth.BlockSize];
 	private double _dragSpeed, _stoppedTime, _engineLevel = 1;
@@ -129,6 +132,9 @@ public sealed class RivalEngineSynth
 	public float SpinAirSpeed, SpinAirSide, SpinAirAmount;
 	// Fuego del daño 3 (naves-13-destruccion, 9): 1, el de tu nave; 0 si no arde o no es de los más cercanos
 	public float FireAmount;
+	// Rastro (naves-10-rastro, 8.1): la I de esta nave, si levanta agua y lo mojada que está la pista
+	public float WakeIntensity, WakeWet;
+	public bool WakeWater;
 	// Destruida: el motor y todo lo suyo se apagan con un fundido de EngineSynth.EngineOffTime y no vuelven; el fuego pasa a ser el
 	// de la chatarra (FireAmount, × DestroyedVoice.FireVolume)
 	public bool EngineOff { get; private set; }
@@ -152,6 +158,8 @@ public sealed class RivalEngineSynth
 	public KerbRumbleVoice Kerb => _kerb;
 	public SpinAirVoice SpinAir => _spinAir;
 	public FireVoice Fire => _fire;
+	public WakeVoice Wake => _wake;
+	public BurstVoice Burst => _burst;
 	public DestroyedVoice Destroyed => _destroyed;
 	public IdleVoices Hover => _hover;
 	public double TunnelU => _tunnelU;
@@ -183,7 +191,8 @@ public sealed class RivalEngineSynth
 	public bool Silent { get; private set; }
 
 	// kerbSeed: la de su piano (15.2.5); por defecto, la de un VECTOR rival
-	public RivalEngineSynth(double sampleRate, int seed, double detune, ShipCore core = null, int kerbSeed = -1)
+	// bursts: las explosiones ya calculadas; por defecto, las comunes de esta frecuencia
+	public RivalEngineSynth(double sampleRate, int seed, double detune, ShipCore core = null, int kerbSeed = -1, BurstSoundBank bursts = null)
 	{
 		_sr = sampleRate;
 		_rng = new SynthRandom(seed);
@@ -204,6 +213,8 @@ public sealed class RivalEngineSynth
 		_wall = new WallAirVoice(sampleRate, seed ^ 0x2E51);
 		_spinAir = new SpinAirVoice(sampleRate, seed ^ 0x4F1D);
 		_fire = new FireVoice(sampleRate, seed ^ 0x6A97);
+		_wake = new WakeVoice(sampleRate, seed ^ 0x58B3);
+		_burst = new BurstVoice(sampleRate, seed ^ 0x2C6D, bursts ?? BurstSoundBank.For(sampleRate));
 		_kerb = new KerbRumbleVoice(sampleRate, kerbSeed >= 0 ? kerbSeed : KerbRumbleVoice.SeedFor(KerbRumbleVoice.VectorId, 2));
 		Rate =CoreMath.PitchRate(0, TopKmh, 0, 0, Recipe);
 		RateTarget = Rate;
@@ -220,6 +231,13 @@ public sealed class RivalEngineSynth
 	{
 		if (Distance <= SilenceDistance)
 			_hover?.Set(frame, vapor);
+	}
+
+	// Una explosión de su rastro (naves-10-rastro, 8.2), con su fuerza. Lejos (a más de 400 m) no empieza
+	public void PlayBurst(BurstSoundKind kind, double k)
+	{
+		if (Distance <= SilenceDistance)
+			_burst.Play(kind, k);
 	}
 
 	// ---------- Destruida (naves-13-destruccion, 17.6) ----------
@@ -346,6 +364,8 @@ public sealed class RivalEngineSynth
 		_mouth.Stop();
 		_spinAir.Reset();
 		_fire.Reset();
+		_wake.Reset();
+		_burst.Stop();
 		_hover?.Reset();
 		_tailPending = false;
 		Gas = 0;
@@ -485,6 +505,9 @@ public sealed class RivalEngineSynth
 				_spinAir.Reset();   // ni aire del trompo
 			if (_fire.Active)
 				_fire.Reset();   // ni fuego
+			if (_wake.Active)
+				_wake.Reset();   // ni rastro
+			_burst.Stop();   // ni explosiones
 			if (EngineOff)
 			{
 				_engineLevel = 0;
@@ -546,6 +569,10 @@ public sealed class RivalEngineSynth
 		double steady = EngineOff ? SteadyGain(Distance, Reach, LandingFar) : 1;
 		_fire.Update(FireAmount * steady, fac);
 		bool burning = _fire.Mix(_fireBlock, 0, n);
+		// Rastro y explosiones (naves-10-rastro, 8): por el mismo camino, con el volumen de tu cámara
+		_wake.Update(WakeIntensity, WakeWater, WakeWet, WakeSoundSettings.RivalWake * r.Wake.Wake(Cabin));
+		bool waking = _wake.Mix(_wakeBlock, 0, n);
+		bool bursting = _burst.Mix(_burstBlock, 0, n, WakeSoundSettings.RivalBurst * r.Wake.Burst(Cabin));
 		bool scrap = false;
 		if (EngineOff && _destroyed != null)
 		{
@@ -672,6 +699,10 @@ public sealed class RivalEngineSynth
 				x += _spinAirBlock[i];
 			if (burning && !scrap)
 				x += _fireBlock[i];
+			if (waking)
+				x += _wakeBlock[i];
+			if (bursting)
+				x += _burstBlock[i];
 			if (kerbing)
 				x += _kerbBlock[i];
 			if (hovering)

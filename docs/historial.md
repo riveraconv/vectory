@@ -2294,6 +2294,20 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Trampa**: las pruebas `It_makes_no_garbage` fallaban a ratos al correr con otras, sin basura de verdad: miden la tanda más limpia de varias.
 - **Sin ver por el agente**: una caída media en el juego; el piloto cae siempre fuerte (11–12 m/s).
 
+## Rastro en pista: etapa 4, sonido, y cierre (0.55.3)
+
+(misma spec y rama): hecha y validada por el usuario jugando. El rastro y las explosiones suenan, en tu nave y en los rivales. Con esto la spec queda cerrada.
+
+- **Valores finales**, los de la spec, sin cambios del usuario: `WakeVolume` 1, `BurstVolume` 1, `WakeCabin` 1,7 y `BurstCabin` 1,9, grupo «Rastro» del `Player`. Se leen en marcha y valen también para los rivales.
+- **Se concreta**:
+  - El ruido blanco va a ±0,5 y el paso alto lleva Q de 1 dB, como en la maqueta. La `I` que mueve el tono se queda en 1,2, también como ella: con boost y derrape pasa de 2.
+  - En los rivales va por el camino de siempre (túnel, distancia, cabina y `tanh`), sin la ley de lejos de los golpes.
+  - Con 3 explosiones de rivales sonando, una más cercana corta la más lejana; si no lo es, no suena.
+- **Comprobado contra la maqueta**: con la misma semilla, las explosiones coinciden en las muestras comparadas; el rastro, a ±0,2 dB por octava.
+- **Medido**: 1,3 ms (agua) y 1,5 ms (polvo) por segundo de sonido y nave, unos 0,2 ms por frame con 8 naves a 60 fps, en Debug. En carrera, puesto y quitado: entre −0,1 y +0,4 ms, dentro del ruido de la medida.
+- **Queda sutil**: a su volumen, el rastro va muy por debajo del motor.
+- **Trampa**: con `--audio-driver Dummy` el generador se queda sin muestras todo el rato y lo grabado sale con huecos y más bajo. Vale para saber si algo suena, no para medir niveles.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

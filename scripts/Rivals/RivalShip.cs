@@ -94,6 +94,10 @@ public partial class RivalShip : Node3D
 		_sound?.SetSpinAir(physics.Dynamics.RealSpeed, System.Numerics.Vector2.Dot(physics.Dynamics.Velocity, physics.Dynamics.Right),
 			near ? (float)SpinAirVoice.Amount(physics.Spin.Spinning, physics.Spin.Grip) : 0f);
 	}
+	// Rastro y sus explosiones (spec docs/naves-10-rastro.md, 8): los da WakeView
+	public void WakeSound(float intensity, bool water, float wet) => _sound?.SetWake(intensity, water, wet);
+	public void BurstSound(BurstSoundKind kind, float k) => _sound?.TriggerBurst(kind, k);
+	public void CutBurstSound() => _sound?.CutBurst();
 	// Su fuego en nivel 3 o destruida (spec docs/naves-13-destruccion.md, 9): 1, el de la spec; 0, nada (lo dice Main). heard: es
 	// de las más cercanas, las que además hacen sonar el arrastre y el metal de su chatarra (17.6)
 	public void FireSound(float amount, bool heard)

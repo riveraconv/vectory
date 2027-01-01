@@ -421,6 +421,25 @@ public class BurstTests
         Assert.Equal(0, rig.Bursts.CountOf(0));
     }
 
+    // El sonido (8.2): se pide una vez por explosión, con su tipo y su fuerza, y los aterrizajes no cuentan
+    [Fact]
+    public void Each_burst_asks_for_its_sound_once_and_landings_do_not()
+    {
+        var rig = new Rig(Dry);
+        WakeShip ship = rig.Ship(160f, 0f, 300f);
+        Assert.False(rig.Bursts.TryTakeSound(0, out _, out _));
+        rig.Bursts.Land(0, ship, LandingLevel.Strong);
+        Assert.False(rig.Bursts.TryTakeSound(0, out _, out _));
+        rig.Bursts.Burst(0, ship, BurstKind.DustAndSparks, out _);
+        Assert.True(rig.Bursts.TryTakeSound(0, out BurstKind kind, out float k));
+        Assert.Equal(BurstKind.DustAndSparks, kind);
+        Assert.Equal(rig.Bursts.Settings.Strength(300f), k, 1e-4f);
+        Assert.False(rig.Bursts.TryTakeSound(0, out _, out _));
+        rig.Bursts.Burst(0, ship, BurstKind.Sparks, out _);
+        rig.Bursts.Forget(0);
+        Assert.False(rig.Bursts.TryTakeSound(0, out _, out _));
+    }
+
     [Fact]
     public void No_zone_bursts_over_a_landing()
     {
