@@ -209,6 +209,7 @@ public partial class Main : Node3D
 	// Fantasma (solo TIME TRIAL; null en RACE)
 	private GhostShip _ghostShip;
 	private GhostRecorder _recorder;
+	private GlobalTuningMark _globalMark;   // vueltas y carrera con el bloque GLOBAL cambiado (null fuera de depuración)
 	private GhostStore _ghosts;
 	private SettingsStore _settings;
 	private GhostRecording _ghost;   // fantasma válido del circuito (null si no hay)
@@ -257,6 +258,13 @@ public partial class Main : Node3D
 		{
 			_player = new Player { Name = "Player" };
 			AddChild(_player);
+		}
+		// Bloque GLOBAL del panel de ajuste, que sigue puesto de la carrera anterior: antes de colocar la nave y de la
+		// salida lanzada (spec docs/circuito-amber-1-trazado.md, 4)
+		if (OS.IsDebugBuild())
+		{
+			_player.Global = TuningLabPanel.Global;
+			_globalMark = new GlobalTuningMark(TuningLabPanel.Global);
 		}
 		// Sol y luces de los cascos con la ambientación (tu nave y, al crearlos, los rivales)
 		_ambience.SetShips(_player, null);
@@ -1438,6 +1446,7 @@ public partial class Main : Node3D
 		if (_mode != GameMode.TimeTrial)
 			return;
 
+		bool globalTuned = _globalMark != null && _globalMark.CloseLap(_player.HasGlobalAdvantage);
 		GhostRecording lapGhost = _recorder.Finish(lapTime, ToNumerics(_player.GlobalPosition), ToNumerics(_player.ShipRotation));
 
 		if (!RecordBook.IsValidCircuitId(_track.CircuitId))
@@ -1452,6 +1461,14 @@ public partial class Main : Node3D
 		{
 			_hud.TimeTrial.ShowLapBand(new LapBandContent(lap, lapTime, "LAP COMPLETE", LapBandTitleStyle.Record,
 				"RECORDS OFF  ·  AUTOPILOT"));
+			return;
+		}
+
+		// Con el bloque GLOBAL fuera de TODAY en algún momento de la vuelta, tampoco
+		if (globalTuned)
+		{
+			_hud.TimeTrial.ShowLapBand(new LapBandContent(lap, lapTime, "LAP COMPLETE", LapBandTitleStyle.Record,
+				"RECORDS OFF  ·  GLOBAL TUNING"));
 			return;
 		}
 
@@ -1496,6 +1513,13 @@ public partial class Main : Node3D
 		// Con el piloto automático, esta carrera no guarda récords
 		if (_player.AutopilotUsed)
 			return;
+
+		// Con el bloque GLOBAL fuera de TODAY en algún momento de la carrera, tampoco
+		if (_globalMark != null && _globalMark.RaceMarked)
+		{
+			GD.Print("[Race] Records off: global tuning");
+			return;
+		}
 
 		_raceRecords =_records.Book.SubmitRace(_track.CircuitId, result.TotalTime, result.BestLapTime, DateTime.Now, TuningLabPanel.DrivenShipId(GameSession.ShipDesignId));
 		if (_raceRecords.NewTotalTime || _raceRecords.NewBestLap)

@@ -16,6 +16,10 @@ namespace Vectory.UI;
 // F9 panel · F10 cambiar de nave · F11 volcar a la consola · F12 valores de arranque.
 // En RACE, bloque RIVALS (spec docs/rivales-1-parrilla.md, 4.5): una fila por rival y el ritmo de todos (85–100 %), que
 // se aplica al momento y dura hasta cerrar el juego, sin guardarse en disco.
+// Bloque GLOBAL (spec docs/circuito-amber-1-trazado.md, 4): las tres naves a la vez, solo la tuya en pista. El Player lo
+// lee de aquí (Global), sin pasar por ApplyToPlayer, y F12 lo devuelve a TODAY.
+// Dos columnas, para que quepa de alto: los deslizadores de las naves a la izquierda y lo demás a la derecha; debajo, a
+// todo el ancho, las filas de los rivales.
 // Sigue funcionando con la pausa (por encima de ella), para poder ajustar con la carrera parada.
 public partial class TuningLabPanel : CanvasLayer
 {
@@ -35,9 +39,16 @@ public partial class TuningLabPanel : CanvasLayer
 	private const float PercentWidth = 56f;
 	private const float ValueWidth = 136f;
 	private const float LabelWidth = 112f;
+	private const float ColumnGap = 24f;
 
 	private static TuningLab _lab;
 	private static string _lastChosenId;
+
+	private static TuningLab Lab => _lab ??= new TuningLab(ShipDefinitions.All, GameSession.ShipDesignId);
+
+	// El bloque GLOBAL, también antes de abrir el panel: Main lo necesita para colocar la nave
+	public static GlobalTuning Global => Lab.Global;
+
 	// Pintura del casco 3D (F5 / Mayúsculas + F5): dura hasta cerrar el juego, también con RESTART; no se guarda
 	// Pintura elegida con F5 en cada estilo de casco 3D (combinación de su catálogo); dura hasta cerrar el juego
 	private static readonly Dictionary<HullStyle, int> _paintIndices = new();
@@ -77,6 +88,7 @@ public partial class TuningLabPanel : CanvasLayer
 
 	private sealed record Row(Label Name, HSlider Slider, Label Percent, Label Value);
 
+	private readonly List<Row> _globalRows = new();   // mismo orden que GlobalTuning.Parameters
 	private readonly List<Row> _rows = new();   // mismo orden que ShipMultipliers.Parameters
 	private Row _curveRow;
 	private Row _minThrustRow;
@@ -93,10 +105,9 @@ public partial class TuningLabPanel : CanvasLayer
 		ProcessMode = ProcessModeEnum.Always;
 		Layer = PanelLayer;
 
-		_lab ??= new TuningLab(ShipDefinitions.All, GameSession.ShipDesignId);
 		if (GameSession.ShipDesignId != _lastChosenId)
 		{
-			_lab.MoveTo(GameSession.ShipDesignId);
+			Lab.MoveTo(GameSession.ShipDesignId);
 			_lastChosenId = GameSession.ShipDesignId;
 		}
 
@@ -348,6 +359,26 @@ public partial class TuningLabPanel : CanvasLayer
 		Refresh();
 	}
 
+	private void OnGlobalChanged(GlobalParameter parameter, double value)
+	{
+		_lab.Global.SetPercent(parameter, Mathf.RoundToInt(value));
+		Refresh();
+	}
+
+	private void OnGlobalToday()
+	{
+		_lab.Global.SetToday();
+		Refresh();
+		GD.Print("[TuningLab] Global: TODAY");
+	}
+
+	private void OnGlobalFast()
+	{
+		_lab.Global.SetFast();
+		Refresh();
+		GD.Print("[TuningLab] Global: FAST");
+	}
+
 	private void OnCurveChanged(double value)
 	{
 		if (_lab.SetAccelCurve(_lab.Current.Id, (float)value))
@@ -384,6 +415,15 @@ public partial class TuningLabPanel : CanvasLayer
 			? $"PAINT {HullPaints.DisplayName(style, PaintIndex(style))} · {PaintIndex(style) + 1}/{HullPaints.Count(style)} · F5"
 			: "PAINT — · F5";
 		_linearCheck.SetPressedNoSignal(_lab.LinearAcceleration);
+
+		for (int i = 0; i < _globalRows.Count; i++)
+		{
+			GlobalParameter parameter = GlobalTuning.Parameters[i];
+			int percent = _lab.Global.Percent(parameter);
+			_globalRows[i].Slider.SetValueNoSignal(percent);
+			_globalRows[i].Percent.Text = GlobalTuning.PercentText(percent);
+			_globalRows[i].Value.Text = _lab.Global.VectorText(parameter);
+		}
 
 		// Mismo orden que ShipMultipliers.Parameters. La referencia es Vector tal como está en el panel.
 		ShipTuning tuning = _lab.Tuning(id);
@@ -449,11 +489,22 @@ public partial class TuningLabPanel : CanvasLayer
 		_root.AddThemeStyleboxOverride("panel", style);
 		AddChild(_root);
 
-		var column = new VBoxContainer();
-		column.AddThemeConstantOverride("separation", Mathf.RoundToInt(6f * scale));
-		_root.AddChild(column);
+		VBoxContainer Column(Container parent)
+		{
+			var box = new VBoxContainer();
+			box.AddThemeConstantOverride("separation", Mathf.RoundToInt(6f * scale));
+			parent.AddChild(box);
+			return box;
+		}
+		VBoxContainer stack = Column(_root);
+		var columns = new HBoxContainer();
+		columns.AddThemeConstantOverride("separation", Mathf.RoundToInt(ColumnGap * scale));
+		stack.AddChild(columns);
+		VBoxContainer column = Column(columns);
+		VBoxContainer side = Column(columns);
 
 		column.AddChild(new Label { Text = "TUNING LAB", LabelSettings = header });
+		BuildGlobal(column, font, fontSize, header, label, value, scale);
 		_shipLabel = new Label { LabelSettings = value };
 		column.AddChild(_shipLabel);
 
@@ -482,7 +533,7 @@ public partial class TuningLabPanel : CanvasLayer
 		_linearCheck.AddThemeColorOverride("font_pressed_color", Palette.SelectValue);
 		_linearCheck.AddThemeColorOverride("font_hover_pressed_color", Palette.SelectValue);
 		_linearCheck.Toggled += OnLinearToggled;
-		column.AddChild(_linearCheck);
+		side.AddChild(_linearCheck);
 
 		// Choque con el contorno del casco y su dibujo, también en TIME TRIAL
 		CheckBox HullCheck(string text, bool pressed)
@@ -494,7 +545,7 @@ public partial class TuningLabPanel : CanvasLayer
 			check.AddThemeColorOverride("font_hover_color", Palette.SelectValue);
 			check.AddThemeColorOverride("font_pressed_color", Palette.SelectValue);
 			check.AddThemeColorOverride("font_hover_pressed_color", Palette.SelectValue);
-			column.AddChild(check);
+			side.AddChild(check);
 			return check;
 		}
 		HullCheck("HULL", _hullEnabled).Toggled += OnHullToggled;
@@ -502,19 +553,19 @@ public partial class TuningLabPanel : CanvasLayer
 		HullCheck("HULL SHAPES", HullShapeView.Shown).Toggled += shown => HullShapeView.Shown = shown;
 		HullCheck("WAKE ZONES", Vectory.Effects.BurstZoneView.Shown).Toggled += shown => Vectory.Effects.BurstZoneView.Shown = shown;
 		_burstsLabel = new Label { LabelSettings = value };
-		column.AddChild(_burstsLabel);
+		side.AddChild(_burstsLabel);
 
 		_testShipsLabel = new Label { LabelSettings = value };
-		column.AddChild(_testShipsLabel);
+		side.AddChild(_testShipsLabel);
 		_paintLabel = new Label { LabelSettings = value };
-		column.AddChild(_paintLabel);
+		side.AddChild(_paintLabel);
 
 		if (Rivals != null)
 		{
-			column.AddChild(new Label { Text = "RIVALS", LabelSettings = header });
+			side.AddChild(new Label { Text = "RIVALS", LabelSettings = header });
 			var rivalGrid = new GridContainer { Columns = 4 };
 			rivalGrid.AddThemeConstantOverride("h_separation", Mathf.RoundToInt(8f * scale));
-			column.AddChild(rivalGrid);
+			side.AddChild(rivalGrid);
 			_rivalPaceRow = BuildRow(rivalGrid, MinRivalPace, MaxRivalPace, 1, OnRivalPaceChanged, label, value, scale);
 			_rivalPaceRow.Name.Text = "PACE";
 			_contactCheck = new CheckBox
@@ -530,7 +581,7 @@ public partial class TuningLabPanel : CanvasLayer
 			_contactCheck.AddThemeColorOverride("font_pressed_color", Palette.SelectValue);
 			_contactCheck.AddThemeColorOverride("font_hover_pressed_color", Palette.SelectValue);
 			_contactCheck.Toggled += OnContactToggled;
-			column.AddChild(_contactCheck);
+			side.AddChild(_contactCheck);
 			var errorsCheck = new CheckBox
 			{
 				Text = "ERRORS",
@@ -544,7 +595,7 @@ public partial class TuningLabPanel : CanvasLayer
 			errorsCheck.AddThemeColorOverride("font_pressed_color", Palette.SelectValue);
 			errorsCheck.AddThemeColorOverride("font_hover_pressed_color", Palette.SelectValue);
 			errorsCheck.Toggled += OnErrorsToggled;
-			column.AddChild(errorsCheck);
+			side.AddChild(errorsCheck);
 			// DIFFICULTY (spec docs/rivales-4-personalidades.md, 6.2): vale para la carrera siguiente (RESTART)
 			_difficultyButton = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, Alignment = HorizontalAlignment.Left };
 			_difficultyButton.AddThemeFontOverride("font", font);
@@ -553,7 +604,7 @@ public partial class TuningLabPanel : CanvasLayer
 			_difficultyButton.AddThemeColorOverride("font_hover_color", Palette.SelectValue);
 			_difficultyButton.AddThemeColorOverride("font_pressed_color", Palette.SelectValue);
 			_difficultyButton.Pressed += OnDifficultyPressed;
-			column.AddChild(_difficultyButton);
+			side.AddChild(_difficultyButton);
 			RefreshDifficulty();
 			_statesCheck = new CheckBox
 			{
@@ -568,12 +619,55 @@ public partial class TuningLabPanel : CanvasLayer
 			_statesCheck.AddThemeColorOverride("font_pressed_color", Palette.SelectValue);
 			_statesCheck.AddThemeColorOverride("font_hover_pressed_color", Palette.SelectValue);
 			_statesCheck.Toggled += enabled => RivalShip.ShowLineStates = enabled;
-			column.AddChild(_statesCheck);
+			side.AddChild(_statesCheck);
 			_rivalsLabel = new Label { LabelSettings = value };
-			column.AddChild(_rivalsLabel);
+			stack.AddChild(_rivalsLabel);
 		}
 
-		column.AddChild(new Label { Text = "F9 PANEL · F10 SHIP · F11 DUMP · F12 RESET", LabelSettings = label });
+		stack.AddChild(new Label { Text = "F9 PANEL · F10 SHIP · F11 DUMP · F12 RESET", LabelSettings = label });
+	}
+
+	// Bloque GLOBAL: título con los dos botones y una fila por parámetro, con lo que queda en VECTOR
+	private void BuildGlobal(VBoxContainer column, Font font, int fontSize, LabelSettings header, LabelSettings label, LabelSettings value, float scale)
+	{
+		var title = new HBoxContainer();
+		title.AddThemeConstantOverride("separation", Mathf.RoundToInt(8f * scale));
+		title.AddChild(new Label { Text = "GLOBAL", LabelSettings = header, CustomMinimumSize = new Vector2(LabelWidth * scale, 0f) });
+		column.AddChild(title);
+
+		var box = new StyleBoxFlat { BgColor = Colors.Transparent, BorderColor = Palette.SelectPanelLine };
+		box.SetBorderWidthAll(Mathf.RoundToInt(scale));
+		box.ContentMarginLeft = box.ContentMarginRight = 8f * scale;
+		box.ContentMarginTop = box.ContentMarginBottom = 2f * scale;
+
+		void AddButton(string text, System.Action pressed)
+		{
+			var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
+			button.AddThemeFontOverride("font", font);
+			button.AddThemeFontSizeOverride("font_size", fontSize);
+			button.AddThemeColorOverride("font_color", Palette.SelectLabel);
+			button.AddThemeColorOverride("font_hover_color", Palette.SelectValue);
+			button.AddThemeColorOverride("font_pressed_color", Palette.SelectValue);
+			button.AddThemeStyleboxOverride("normal", box);
+			button.AddThemeStyleboxOverride("hover", box);
+			button.AddThemeStyleboxOverride("pressed", box);
+			button.Pressed += pressed;
+			title.AddChild(button);
+		}
+		AddButton("TODAY", OnGlobalToday);
+		AddButton("FAST", OnGlobalFast);
+
+		var grid = new GridContainer { Columns = 4 };
+		grid.AddThemeConstantOverride("h_separation", Mathf.RoundToInt(8f * scale));
+		grid.AddThemeConstantOverride("v_separation", Mathf.RoundToInt(4f * scale));
+		column.AddChild(grid);
+		foreach (GlobalParameter parameter in GlobalTuning.Parameters)
+		{
+			GlobalRow limits = GlobalTuning.Row(parameter);
+			Row row = BuildRow(grid, limits.Min, limits.Max, 1, changed => OnGlobalChanged(parameter, changed), label, value, scale);
+			row.Name.Text = limits.Label;
+			_globalRows.Add(row);
+		}
 	}
 
 	private static Row BuildRow(GridContainer grid, double min, double max, double step, System.Action<double> changed, LabelSettings label, LabelSettings value, float scale)

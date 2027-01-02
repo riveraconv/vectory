@@ -60,11 +60,22 @@ public partial class Player : CharacterBody3D, IContactShip
 	private ShipTuning? _labTuning;
 	private ShipVisualProfile _labVisual;
 
-	private ShipTuning Technical => _labTuning ?? Definition.Technical;
+	// Bloque GLOBAL del panel de ajuste (spec docs/circuito-amber-1-trazado.md, 4): lo pone Main en depuración; null = sin
+	// él. Se lee cada vez, así que un cambio vale al momento. Solo para tu nave: ni los rivales ni el piloto lo llevan
+	public GlobalTuning Global { get; set; }
+
+	// La conducción de hoy, sin GLOBAL: la del piloto automático
+	private ShipTuning TodayTechnical => _labTuning ?? Definition.Technical;
+
+	private ShipTuning Technical => Global == null ? TodayTechnical : Global.Apply(TodayTechnical);
 
 	// De este perfil salen el encuadre exterior y el ancho de colisión. La caja física y la colocación siguen saliendo
 	// de Definition.
 	private ShipVisualProfile ExteriorVisual => _labVisual ?? Definition.Visual;
+
+	// Puede llevar ventaja de un GLOBAL recién quitado: va más rápido que la punta de hoy (con 1 % de margen) o con un
+	// boost en marcha, que conserva la ganancia con la que empezó
+	public bool HasGlobalAdvantage => Boost.IsImpulseActive || Speed > TodayTechnical.MaxSpeed * 1.01f;
 
 	// Velocidad punta de la nave, sin daños (m/s)
 	public float MaxSpeed => Technical.MaxSpeed;
@@ -1331,7 +1342,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	public BarrierTouch LastBarrierTouch => _physics.LastBarrierTouch;
 
 	// Velocidad máxima con un boost desde la punta (m/s): tope de la barra de velocidad del HUD
-	public float BoostedTopSpeed => MaxSpeed + BoostSpeedGain / KmhPerMs;
+	public float BoostedTopSpeed => MaxSpeed + OwnBoostGain;
 
 	// Cargas de boost disponibles y si el cooldown está activo (las lee el HUD junto con BoostMaxCharges)
 	public int BoostCharges => Boost.Charges;
@@ -1502,7 +1513,7 @@ public partial class Player : CharacterBody3D, IContactShip
 		_gasBrakeRng = new SynthRandom(System.Random.Shared.Next());
 		AddChild(_engineSound);
 
-		_physics.Place(ToNumerics(GlobalPosition), 0f, 0f, BuildBoostTuning());
+		_physics.Place(ToNumerics(GlobalPosition), 0f, 0f, BuildOwnBoostTuning());
 		_shake = new CameraShake(BuildShakeSettings());
 		_chaseCam.Snap(GlobalPosition, Dynamics.Yaw, SpeedFactor(), CameraSettings(), Vector3.Up);
 		ApplyView();
@@ -1545,9 +1556,10 @@ public partial class Player : CharacterBody3D, IContactShip
 		AutopilotUsed |= _autopilot != null;
 	}
 
+	// Con los valores de hoy: el bloque GLOBAL no le llega
 	private AutopilotDriver BuildAutopilot()
 	{
-		return AutopilotDriver.Create(_trackFrame, _trackWidth, ExteriorVisual.CollisionHalfWidth, Technical,
+		return AutopilotDriver.Create(_trackFrame, _trackWidth, ExteriorVisual.CollisionHalfWidth, TodayTechnical,
 			BuildPhysicsSettings(), AutopilotSettings.Default);
 	}
 
@@ -1637,7 +1649,7 @@ public partial class Player : CharacterBody3D, IContactShip
 	public void PlaceAt(Vector3 position, float yaw, float initialSpeed = 0f)
 	{
 		GlobalPosition = position;
-		_physics.Place(ToNumerics(GlobalPosition), yaw, initialSpeed, BuildBoostTuning());
+		_physics.Place(ToNumerics(GlobalPosition), yaw, initialSpeed, BuildOwnBoostTuning());
 		Slipstream.Reset();
 		PreviousPosition = ToNumerics(GlobalPosition);
 		_bank.Reset();
@@ -2012,6 +2024,7 @@ public partial class Player : CharacterBody3D, IContactShip
 
 		ShipTuning baseTuning = BuildTuning();
 		ShipPhysicsSettings physics = BuildPhysicsSettings();
+		physics.Boost = BuildOwnBoostTuning();
 		bool boostPressed = !AutopilotActive && !_inputBlocked && Input.IsActionJustPressed(SnBoost);
 		_physics.BeginStep(input, boostPressed, canDrive, baseTuning, physics, dt);
 		ApplyBodyRotation();
@@ -2384,6 +2397,17 @@ public partial class Player : CharacterBody3D, IContactShip
 			RecoveryDuration = RecoveryDuration,
 			RecoveryControl = RecoveryControl
 		};
+	}
+
+	// Lo que suma cada carga en tu nave, en m/s, con el bloque GLOBAL
+	private float OwnBoostGain => Global == null ? BoostSpeedGain / KmhPerMs : Global.ApplyBoost(BoostSpeedGain / KmhPerMs);
+
+	// El boost de tu nave: el de todas, con el bloque GLOBAL
+	private BoostTuning BuildOwnBoostTuning()
+	{
+		BoostTuning tuning = BuildBoostTuning();
+		tuning.SpeedGain = OwnBoostGain;
+		return tuning;
 	}
 
 	// Parámetros del boost del Inspector, con las velocidades pasadas de km/h a m/s

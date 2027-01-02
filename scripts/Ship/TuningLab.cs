@@ -48,6 +48,9 @@ public sealed class TuningLab
 
 	public ShipDefinition Current => _ships[_current];
 
+	// Bloque GLOBAL, para las tres naves a la vez. Moverlo no marca Touched: no es cambiar de nave
+	public GlobalTuning Global { get; } = new();
+
 	public bool Touched { get; private set; }
 
 	// La nave que se conduce: con el panel usado, la suya (también tras F10); si no, la elegida en el selector
@@ -148,20 +151,22 @@ public sealed class TuningLab
 		}
 	}
 
-	// Devuelve una nave a los multiplicadores y la curva de su definición, y el empuje mínimo a su valor. No baja Touched.
+	// Devuelve una nave a los multiplicadores y la curva de su definición, el empuje mínimo a su valor y GLOBAL a TODAY. No baja Touched.
 	public void Reset(string shipId)
 	{
 		ShipDefinition ship = _ships.First(s => s.Id == shipId);
 		_live[shipId] = ship.Multipliers;
 		_curves[shipId] = ship.Technical.AccelCurve;
 		_minThrustPercent = DefaultMinThrustPercent;
+		Global.SetToday();
 	}
 
 	// "+8 %", "-6 %", "0 %"
 	public static string PercentText(int percent) =>
 		(percent > 0 ? "+" : "") + percent.ToString(CultureInfo.InvariantCulture) + " %";
 
-	// El texto de F11: una línea por nave, lista para copiar a su definición, con un aviso en las que pasan del tope
+	// El texto de F11: una línea por nave, lista para copiar a su definición, con un aviso en las que pasan del tope; al
+	// final, el bloque GLOBAL
 	public string DumpText()
 	{
 		var text = new StringBuilder("[TuningLab] Multipliers");
@@ -186,6 +191,7 @@ public sealed class TuningLab
 				text.Append("  // OUT OF RANGE");
 		}
 		text.Append("\nMinThrust = ").Append((_minThrustPercent / 100f).ToString("0.00", CultureInfo.InvariantCulture)).Append('f');
+		text.Append('\n').Append(Global.DumpText());
 		return text.ToString();
 	}
 

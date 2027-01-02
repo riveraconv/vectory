@@ -2325,6 +2325,28 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
   - En un script `SceneTree`, los nodos añadidos en `_initialize` no han hecho `_ready` todavía: leerlos en el primer paso.
   - Con la variable `APPDATA` cambiada, Godot usa otra carpeta de datos: las pruebas no tocan los archivos del usuario y se pueden lanzar varias a la vez. La caché de shaders empieza vacía: para medir, tomas de calentamiento en esa misma carpeta.
 
+## Amber City 1, prueba del trazado: etapa 2, ajuste de las naves (0.56.1)
+
+(misma spec y rama): hecha y validada por el usuario, que ha elegido valores. Bloque `GLOBAL` en F9, solo en depuración y solo para tu nave.
+
+- **Valores elegidos** («en principio»: si nota algo, se cambian). El juego no los lleva: pasan en su propia spec, antes del circuito definitivo.
+
+| Fila | `GLOBAL` | VECTOR queda en |
+|---|---|---|
+| TOP SPEED | 152 % | 602 km/h |
+| ACCELERATION | 230 % (tope del deslizador) | 57,5 m/s² |
+| BRAKE | 100 % | 45 m/s² |
+| TURN | 90 % | 67 °/s |
+| GRIP | 150 % | 7,5 |
+| COAST DRAG | 70 % | 3,5 m/s² |
+| BOOST | 150 % | +150 km/h |
+
+- **Con ellos**, por el centro y sin peralte (calculado): las curvas 5 a 8 se pasan a unos 425, 413, 388 y 446 km/h; la 4, justo a fondo. Por mirar: el salto, más largo, puede caer ya en la curva 9.
+- **Se aparta de la spec**: si en una vuelta se ha tocado `GLOBAL` y se cruza la meta por encima de la punta de hoy, o con un boost en marcha, la siguiente tampoco vale para récord. Si no, saldría con ventaja.
+- El panel pasa a dos columnas, porque no cabía de alto. En RACE, los textos de los rivales se siguen saliendo por la derecha.
+- **Siguen absolutos**, y habrá que revisarlos al pasar los valores al juego: umbrales de derrape (120 y 60 km/h), de golpe (30, 90 y 220) y de aterrizaje, lo que se pierde por encima de la punta (20 km/h por segundo), rastro y explosiones (hasta 396 km/h) y el sonido de las bocas de sustentación.
+- **En el juego**: con `TODAY`, tres vueltas del piloto con VECTOR idénticas a las de 0.56.0. Con `FAST`, ni una vuelta ni una carrera entera guardan nada, y una vuelta limpia después sí. El bloque sigue puesto al volver a montar la carrera.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).
