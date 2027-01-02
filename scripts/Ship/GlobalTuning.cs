@@ -34,13 +34,13 @@ public sealed class GlobalTuning
 	// Mismo orden que GlobalParameter
 	private static readonly GlobalRow[] Rows =
 	{
-		new("TOP SPEED", 80, 160, 125),
-		new("ACCELERATION", 80, 230, 156),
-		new("BRAKE", 30, 230, 62),
-		new("TURN", 40, 160, 60),
-		new("GRIP", 50, 160, 125),
+		new("TOP SPEED", 80, 200, 152),
+		new("ACCELERATION", 80, 400, 230),
+		new("BRAKE", 30, 230, 100),
+		new("TURN", 40, 160, 90),
+		new("GRIP", 50, 200, 150),
 		new("COAST DRAG", 40, 160, 70),
-		new("BOOST", 50, 200, 125)
+		new("BOOST", 50, 200, 150)
 	};
 
 	private readonly int[] _percents = new int[Rows.Length];
@@ -83,7 +83,7 @@ public sealed class GlobalTuning
 			SetPercent((GlobalParameter)i, TodayPercent);
 	}
 
-	// La columna entera: la propuesta FAST
+	// La columna entera: FAST, los valores que eligió el usuario
 	public void SetFast()
 	{
 		for (int i = 0; i < Rows.Length; i++)
@@ -108,7 +108,7 @@ public sealed class GlobalTuning
 	// Lo que suma cada carga de boost, en la unidad en que llegue
 	public float ApplyBoost(float speedGain) => Scaled(speedGain, GlobalParameter.Boost);
 
-	// Lo que queda en VECTOR, en su unidad: "495 KM/H", "39.0 M/S²"
+	// Lo que queda en VECTOR, en su unidad: "602 KM/H", "57.5 M/S²"
 	public string VectorText(GlobalParameter parameter)
 	{
 		ShipTuning vector = Apply(ShipDefinitions.Default.Technical);

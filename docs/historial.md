@@ -2347,6 +2347,17 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Siguen absolutos**, y habrá que revisarlos al pasar los valores al juego: umbrales de derrape (120 y 60 km/h), de golpe (30, 90 y 220) y de aterrizaje, lo que se pierde por encima de la punta (20 km/h por segundo), rastro y explosiones (hasta 396 km/h) y el sonido de las bocas de sustentación.
 - **En el juego**: con `TODAY`, tres vueltas del piloto con VECTOR idénticas a las de 0.56.0. Con `FAST`, ni una vuelta ni una carrera entera guardan nada, y una vuelta limpia después sí. El bloque sigue puesto al volver a montar la carrera.
 
+## Amber City 1, prueba del trazado: etapas 3 y 4, trazado versión 2 y cierre (0.56.2)
+
+(spec 1.2, misma rama): **trazado validado por el usuario el 2027-01-02**, con la versión 2 del `.tres` (sección 5.2), que entra tal cual salió del editor: 7.827 m, 13 curvas, cruce en s 1.816 por abajo y 4.151 por arriba. Los mástiles ya vienen en el archivo.
+
+- **`FAST` son los valores elegidos en la etapa 2** (decisión del usuario): BRAKE 100 % y TURN 90 %, no el 90 % y el 67 % que traía la spec 1.2. Corregido en la spec del repo. Topes nuevos: punta 200 %, aceleración 400 %, agarre 200 %. La fila `SLOPE` no se hace.
+- **En el juego** (piloto, con los valores de hoy): tres vueltas con cada nave, carrera con 7 rivales, nave destruida sobre el cruce y fantasma por los dos niveles, bien. A 602 km/h solo lo ha conducido el usuario.
+- **Rendimiento** (8 naves, 2560×1440, dos tomas): media de 7,5 y 7,1 ms, frente a 6,9 y 8,7 del trazado viejo; no se ve que empeore. `circuit_01` da 6,6 y 6,5. Frames de más de 16,7 ms: 11 y 21, frente a 4 y 2 de `circuit_01`. Peor frame, 21 y 45 ms frente a 42 y 17. La pista carga en 16,2 s (14,2 la versión 1).
+- **Sin explicar**: Godot se ha cerrado dos veces con 0xC0000005, en el mismo punto del ejecutable, al salir de una carrera de prueba sin ventana y con los datos ya guardados. No se ha visto jugando.
+- **Trampa**: las sondas y guiones guardados llevan las distancias del trazado; al cambiarlo hay que revisarlos todos. El criterio del fantasma dio un fallo falso por eso.
+- **Lo siguiente**: la spec que pasa los valores al juego (naves, piloto, rivales, equilibrio, umbrales y sonido) y, después, la del circuito definitivo.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

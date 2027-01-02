@@ -56,13 +56,13 @@ public class GlobalTuningTests
         ShipTuning vector = global.Apply(ShipDefinitions.Default.Technical);
 
         Assert.False(global.IsToday);
-        Assert.Equal(495f, vector.MaxSpeed * 3.6f, 2);
-        Assert.Equal(39f, vector.Acceleration, 3);
-        Assert.Equal(27.9f, vector.BrakeDeceleration, 3);
-        Assert.Equal(44.7f, vector.TurnRate * 180f / MathF.PI, 1);
-        Assert.Equal(6.25f, vector.LateralGrip, 3);
+        Assert.Equal(601.92f, vector.MaxSpeed * 3.6f, 2);
+        Assert.Equal(57.5f, vector.Acceleration, 3);
+        Assert.Equal(45f, vector.BrakeDeceleration, 3);
+        Assert.Equal(67f, vector.TurnRate * 180f / MathF.PI, 1);
+        Assert.Equal(7.5f, vector.LateralGrip, 3);
         Assert.Equal(3.5f, vector.Drag, 3);
-        Assert.Equal(125f, global.ApplyBoost(100f), 3);
+        Assert.Equal(150f, global.ApplyBoost(100f), 3);
 
         // Lo que no es de GLOBAL no cambia
         ShipTuning today = ShipDefinitions.Default.Technical;
@@ -92,11 +92,11 @@ public class GlobalTuningTests
     }
 
     [Theory]
-    [InlineData(GlobalParameter.TopSpeed, 80, 160)]
-    [InlineData(GlobalParameter.Acceleration, 80, 230)]
+    [InlineData(GlobalParameter.TopSpeed, 80, 200)]
+    [InlineData(GlobalParameter.Acceleration, 80, 400)]
     [InlineData(GlobalParameter.Brake, 30, 230)]
     [InlineData(GlobalParameter.Turn, 40, 160)]
-    [InlineData(GlobalParameter.Grip, 50, 160)]
+    [InlineData(GlobalParameter.Grip, 50, 200)]
     [InlineData(GlobalParameter.CoastDrag, 40, 160)]
     [InlineData(GlobalParameter.Boost, 50, 200)]
     public void EachRow_IsClampedToItsRange(GlobalParameter parameter, int min, int max)
@@ -175,7 +175,7 @@ public class GlobalTuningTests
         ShipTuning panel = lab.Tuning(ShipCatalog.Ship02);
         ShipTuning driven = lab.Global.Apply(panel);
 
-        Assert.Equal(panel.MaxSpeed * 1.25f, driven.MaxSpeed, 3);
+        Assert.Equal(panel.MaxSpeed * 1.52f, driven.MaxSpeed, 3);
         Assert.Equal(AccelerationCurve.Linear, driven.AccelCurve);
         Assert.Equal(panel.MinThrust, driven.MinThrust);
     }
@@ -188,13 +188,13 @@ public class GlobalTuningTests
 
         lab.Global.SetFast();
         Assert.EndsWith("[TuningLab] Global (VECTOR values)\n"
-            + "TOP SPEED = 125 %  // 495 KM/H\n"
-            + "ACCELERATION = 156 %  // 39.0 M/S²\n"
-            + "BRAKE = 62 %  // 27.9 M/S²\n"
-            + "TURN = 60 %  // 44.7 °/S\n"
-            + "GRIP = 125 %  // 6.25\n"
+            + "TOP SPEED = 152 %  // 602 KM/H\n"
+            + "ACCELERATION = 230 %  // 57.5 M/S²\n"
+            + "BRAKE = 100 %  // 45.0 M/S²\n"
+            + "TURN = 90 %  // 67.0 °/S\n"
+            + "GRIP = 150 %  // 7.50\n"
             + "COAST DRAG = 70 %  // 3.5 M/S²\n"
-            + "BOOST = 125 %  // +125 KM/H", lab.DumpText());
+            + "BOOST = 150 %  // +150 KM/H", lab.DumpText());
     }
 }
 

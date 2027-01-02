@@ -13,8 +13,8 @@ public class AmberCityLayoutTests
 {
     private const string Name = "amber_city_layout";
     private const float Dt = 1f / 60f;
-    private const float LowerCrossing = 1407f;   // s del cruce por abajo y por arriba
-    private const float UpperCrossing = 3744f;
+    private const float LowerCrossing = 1816f;   // s del cruce por abajo y por arriba
+    private const float UpperCrossing = 4151f;
     private const float SlabEdge = 21.6f;
 
     private static readonly Lazy<TrackFrame> Amber = new(() => TrackFile.Load(Name).Frame());
@@ -59,13 +59,13 @@ public class AmberCityLayoutTests
 
         Assert.Equal(Name, file.Id);
         Assert.True(file.IsTest);
-        Assert.InRange(frame.LapLength, 6904f, 6908f);
+        Assert.InRange(frame.LapLength, 7825f, 7829f);
         Assert.Equal(5, CenterlineBuilder.CheckpointIndices(file.Centerline(), file.CheckpointCount).Count);
-        Assert.Equal(10, TrackAnalysis.Analyze(frame.Points, file.TrackWidth, Array.Empty<float>(), 8, maxBanking: frame.MaxAbsBank).Turns);
+        Assert.Equal(13, TrackAnalysis.Analyze(frame.Points, file.TrackWidth, Array.Empty<float>(), 8, maxBanking: frame.MaxAbsBank).Turns);
 
         // Los mismos avisos que mira Track al cargarlo
         frame.CheckLimits(35f, 15f, warnings);
-        Assert.Equal(10, TrackElementValidation.ValidateSpans(file.CurveWarnings, frame.LapLength, "CurveWarnings", 0f, warnings).Count);
+        Assert.Equal(13, TrackElementValidation.ValidateSpans(file.CurveWarnings, frame.LapLength, "CurveWarnings", 0f, warnings).Count);
         Assert.Single(TrackElementValidation.ValidateCrests(file.CrestWarnings, frame.LapLength, warnings));
         Assert.Empty(warnings);
     }
@@ -73,8 +73,8 @@ public class AmberCityLayoutTests
     // ---- 2. El cruce ----
 
     [Theory]
-    [InlineData(1350f, 1470f)]
-    [InlineData(3690f, 3800f)]
+    [InlineData(1755f, 1875f)]
+    [InlineData(4095f, 4210f)]
     public void Crossing_AlwaysFindsItsOwnTrack(float from, float to)
     {
         TrackFrame frame = Amber.Value;
@@ -338,9 +338,9 @@ public class AmberCityLayoutTests
         Vector3[] all = AnchorField.Tops(frame.At, frame.LapLength, SlabEdge);
         Vector3[] kept = AnchorField.WithoutCrossings(all, frame, SlabEdge);
 
-        // Los dos de s 3.735 y el izquierdo de s 3.780 (en cada estación, primero el derecho), que pasa a 1,7 m del canto
+        // Los dos de s 4.140 y el izquierdo de s 4.185 (en cada estación, primero el derecho)
         int[] removed = Enumerable.Range(0, all.Length).Where(i => !kept.Contains(all[i])).ToArray();
-        Assert.Equal(new[] { 2 * 83, 2 * 83 + 1, 2 * 84 + 1 }, removed);
+        Assert.Equal(new[] { 2 * 92, 2 * 92 + 1, 2 * 93 + 1 }, removed);
 
         // Y con otra cuenta: la losa a cada metro, sin otro tramo debajo de los que quedan
         FramePoint[] slab = Enumerable.Range(0, (int)frame.LapLength).Select(s => frame.At(s)).ToArray();
