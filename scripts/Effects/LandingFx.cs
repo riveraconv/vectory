@@ -87,7 +87,7 @@ public sealed class LandingEmitter
 			return default;
 		LandingBurst count = CountFor(level, quality);
 
-		Vector3 normal = frame != null ? frame.SurfaceUnder(pose.Origin.X, pose.Origin.Z).Frame.Normal : Vector3.UnitY;
+		Vector3 normal = frame != null ? frame.SurfaceUnder(pose.Origin.X, pose.Origin.Z, pose.Origin.Y).Frame.Normal : Vector3.UnitY;
 		Vector3 side = OnSurface(pose.Right, normal, Vector3.UnitX);
 		Vector3 shipVelocity = SurfaceVelocity(velocity, normal);
 		Vector3 forward = shipVelocity.LengthSquared() > 1e-4f ? Vector3.Normalize(shipVelocity) : OnSurface(-pose.Back, normal, -Vector3.UnitZ);
@@ -107,7 +107,7 @@ public sealed class LandingEmitter
 				+ shipVelocity * _s.SparkInherit
 				+ forward * Range(_s.SparkAlongMin, _s.SparkAlongMax);
 			float life = ember ? Range(_s.EmberLifeMin, _s.EmberLifeMax) : Range(_s.SparkLifeMin, _s.SparkLifeMax);
-			float hint = frame != null ? frame.SurfaceUnder(position.X, position.Z).Frame.Distance : -position.Z;
+			float hint = frame != null ? frame.SurfaceUnder(position.X, position.Z, position.Y).Frame.Distance : -position.Z;
 			if (!sparks.Add(new Spark { Position = position, Velocity = v, Age = 0f, Life = life, Ember = ember, Hint = hint }))
 				break;
 			if (ember)

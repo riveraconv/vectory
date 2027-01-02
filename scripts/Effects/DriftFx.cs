@@ -106,7 +106,7 @@ public static class DriftContact
 		Vector2 plan = new Vector2(position.X, position.Z) + right * x - forward * z;
 		if (frame == null)
 			return new GroundSpot(new Vector3(plan.X, 0f, plan.Y), Vector3.UnitY, -plan.Y);
-		SurfacePoint p = frame.SurfaceUnder(plan.X, plan.Y);
+		SurfacePoint p = frame.SurfaceUnder(plan.X, plan.Y, position.Y);
 		Vector3 up = Vector3.Normalize(p.Frame.Normal);
 		float extra = visual?.Extra(p.Distance, p.Lateral) ?? 0f;
 		return new GroundSpot(new Vector3(plan.X, p.SurfaceY, plan.Y) + up * extra, up, p.Distance);
@@ -206,7 +206,7 @@ public sealed class DriftSparkEmitter
 
 	private static bool Add(SparkField field, TrackFrame frame, Vector3 position, Vector3 velocity, float life, bool ember)
 	{
-		float hint = frame != null ? frame.SurfaceUnder(position.X, position.Z).Distance : -position.Z;
+		float hint = frame != null ? frame.SurfaceUnder(position.X, position.Z, position.Y).Distance : -position.Z;
 		return field.Add(new Spark { Position = position, Velocity = velocity, Age = 0f, Life = life, Ember = ember, Hint = hint });
 	}
 

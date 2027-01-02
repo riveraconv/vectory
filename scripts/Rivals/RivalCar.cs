@@ -134,7 +134,7 @@ public sealed class RivalCar : IContactShip
 		_previousPosition = _position;
 
 		_detector = new LineCrossingDetector(context.Frame.Count);
-		_detector.Update(context.Frame.NearestIndex(_position.X, _position.Z));
+		_detector.Update(context.Frame.NearestIndex(_position.X, _position.Z, _position.Y));
 	}
 
 	// Al montar la carrera: la nave se puede destruir. points: los extremos de su casco roto
@@ -206,7 +206,7 @@ public sealed class RivalCar : IContactShip
 		_physics.Move(ref _position, command.Input, command.Boost, canDrive, tuning, _halfWidth, _context.Physics, dt, Ship.Visual.CollisionShape);
 		LastInput = canDrive ? command.Input : default;
 
-		_detector.Update(_context.Frame.NearestIndex(_position.X, _position.Z));
+		_detector.Update(_context.Frame.NearestIndex(_position.X, _position.Z, _position.Y));
 		if (CheckpointCrossed != null)
 			for (int i = 0; i < _context.CheckpointIndices.Count; i++)
 				if (_detector.Crossed(_context.CheckpointIndices[i]))

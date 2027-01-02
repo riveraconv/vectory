@@ -19,7 +19,8 @@ public static class CircuitCatalog
 		"res://circuits/circuit_01.tres",
 		"res://circuits/test_oval.tres",
 		"res://circuits/test_hills.tres",
-		"res://circuits/circuit_tunnel_test.tres"
+		"res://circuits/circuit_tunnel_test.tres",
+		"res://circuits/amber_city_layout.tres"
 	};
 
 	private static IReadOnlyList<string> _paths;

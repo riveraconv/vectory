@@ -57,6 +57,7 @@ public partial class RivalField : Node3D
 		_contactDamage = contactDamage;
 		_lapLength = context.LapLength;
 		Contacts.Settings = player.BuildShipContactSettings();
+		Contacts.LapLength = _lapLength;
 		PaceOffset = paceOffset;
 		Hull3DSettings hullSettings = player.BuildHull3DSettings();
 		var look = new RivalLook(hullSettings, player.BuildBankSettings(), player.BuildAttitudeSettings(),

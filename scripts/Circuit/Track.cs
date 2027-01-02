@@ -1357,11 +1357,12 @@ void fragment() {
 		return TangentAt(i).Cross(Vector3.Up).Normalized();
 	}
 
-	// Índice de la muestra de la línea central más cercana a una posición (en el plano XZ).
+	// Índice de la muestra de la línea central más cercana a una posición (en el plano XZ; si el circuito se pisa,
+	// también con su altura).
 	// Supone que el nodo Track está en el origen sin rotar ni escalar.
 	public int NearestIndex(Vector3 position)
 	{
-		return Frame.NearestIndex(position.X, position.Z);
+		return Frame.NearestIndex(position.X, position.Z, position.Y);
 	}
 
 	// ---------------------------------------------------------------

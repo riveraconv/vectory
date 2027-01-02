@@ -72,7 +72,7 @@ public class LightPostLightsTests
     public static TheoryData<string, PostStyle, float> Laps()
     {
         var data = new TheoryData<string, PostStyle, float>();
-        foreach (string name in new[] { "circuit_01", "test_oval", "test_hills", "circuit_tunnel_test" })
+        foreach (string name in new[] { "circuit_01", "test_oval", "test_hills", "circuit_tunnel_test", "amber_city_layout" })
             foreach (PostStyle style in new[] { PostStyle.Mast, PostStyle.Gantry, PostStyle.Halo, PostStyle.LedArm })
                 foreach (float step in new[] { 1f, 3f, -1f })
                     data.Add(name, style, step);

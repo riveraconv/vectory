@@ -61,7 +61,7 @@ public class CrestBandLayoutTests
         {
             FramePoint f = frame.At(s);
             Vector3 p = f.PointAt(lateral, 5f);
-            detector.Update(frame.NearestIndex(p.X, p.Z));
+            detector.Update(frame.NearestIndex(p.X, p.Z, p.Y));
             if (detector.Crossed(lipIndex))
                 crossings++;
         }

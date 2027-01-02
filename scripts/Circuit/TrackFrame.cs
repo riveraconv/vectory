@@ -72,6 +72,19 @@ public sealed class TrackFrame
 	private readonly Vector3[] _plan;
 	private readonly Vector3[] _planTangents;
 	private readonly float[] _cumulative;
+	private readonly float[] _heights;   // altura de mundo del eje en cada muestra
+
+	// Un circuito se pisa a sí mismo si dos puntos del eje separados más de CrossingLapGap m sobre la vuelta (por el
+	// camino corto) están en planta a menos de CrossingPlanDistance m y en altura a más de CrossingClearance m. El marco no
+	// sabe el ancho de la pista: CrossingPlanDistance son dos medias losas de las de 40 m (21,6 m cada una) y algo de
+	// margen. En los circuitos sin cruce, dos tramos así no bajan de 83 m (circuit_01, llano) o de 100 m (test_hills).
+	public const float CrossingLapGap = 100f;
+	public const float CrossingPlanDistance = 45f;
+	public const float CrossingClearance = 5f;
+
+	// La pista pasa por encima de sí misma (spec docs/circuito-amber-1-trazado.md, 2.1). Se mira una vez, al construirlo:
+	// solo entonces la búsqueda del punto más cercano cuenta también la altura.
+	public bool CrossesItself { get; }
 
 	public TrackProfile Elevation { get; }
 	public TrackProfile Bank { get; }   // grados
@@ -128,6 +141,60 @@ public sealed class TrackFrame
 		}
 		Points = points;
 		SampleBanks = banks;
+
+		_heights = new float[n];
+		for (int i = 0; i < n; i++)
+			_heights[i] = points[i].Y;
+		CrossesItself = !Elevation.IsZero && FindCrossing();
+	}
+
+	private bool FindCrossing()
+	{
+		const float planSq = CrossingPlanDistance * CrossingPlanDistance;
+		for (int i = 0; i < _plan.Length; i++)
+		{
+			for (int j = i + 1; j < _plan.Length; j++)
+			{
+				float dx = _plan[i].X - _plan[j].X;
+				float dz = _plan[i].Z - _plan[j].Z;
+				if (dx * dx + dz * dz < planSq && MathF.Abs(_heights[i] - _heights[j]) > CrossingClearance
+					&& LapGap(_cumulative[i], _cumulative[j]) > CrossingLapGap)
+					return true;
+			}
+		}
+		return false;
+	}
+
+	// Metros entre dos distancias de la vuelta (0..vuelta) por el camino corto, pasando por meta si hace falta
+	private float LapGap(float a, float b)
+	{
+		float gap = MathF.Abs(a - b);
+		return MathF.Min(gap, LapLength - gap);
+	}
+
+	// Si bajo un punto de la pista (en la distancia dada) pasa otro tramo más bajo, a menos de halfWidth m de su eje en planta
+	// y de depth m en vertical: algo que cuelgue de ahí lo atravesaría. Siempre false si el circuito no se pisa.
+	// Recorre el eje entero: para montar la escena, no para cada frame.
+	public bool IsOverLowerStretch(Vector3 point, float distance, float halfWidth, float depth)
+	{
+		if (!CrossesItself)
+			return false;
+		float s = PosMod(distance, LapLength);
+		for (int i = 0; i < _plan.Length; i++)
+		{
+			float below = point.Y - _heights[i];
+			if (below <= 0f || below > depth || LapGap(_cumulative[i], s) <= CrossingLapGap)
+				continue;
+			float reach = halfWidth + _cumulative[i + 1] - _cumulative[i];
+			float dx = point.X - _plan[i].X;
+			float dz = point.Z - _plan[i].Z;
+			if (dx * dx + dz * dz > reach * reach)
+				continue;
+			ProjectOnSegment(point.X, point.Z, i, out _, out float distSq, out _);
+			if (distSq <= halfWidth * halfWidth)
+				return true;
+		}
+		return false;
 	}
 
 	// Avisos de la validación (spec 2.2): peralte o pendiente por encima del máximo
@@ -162,10 +229,11 @@ public sealed class TrackFrame
 	public Vector3 PointAt(float distance, float lateral, float height) => At(distance).PointAt(lateral, height);
 
 	// Punto de la superficie justo debajo (en vertical) de la posición (x, z): el que usa la nave.
-	// Height es la altura vertical de "y" sobre ese punto (pásale la Y de la posición, o 0 si no importa).
-	public SurfacePoint SurfaceUnder(float x, float z, float y = 0f)
+	// y es la altura de mundo de la posición: Height es la altura vertical de "y" sobre ese punto y, si el circuito se
+	// pisa, decide en cuál de las dos pistas está.
+	public SurfacePoint SurfaceUnder(float x, float z, float y)
 	{
-		ProjectPlan(x, z, out int i, out float t, out float lateral);
+		ProjectPlan(x, z, y, out int i, out float t, out float lateral);
 		float s = _cumulative[i] + t * (_cumulative[i + 1] - _cumulative[i]);
 
 		if (IsFlat)
@@ -217,11 +285,28 @@ public sealed class TrackFrame
 		return new SurfacePoint(f, lateral, height, f.Position.Y + f.Right.Y * lateral);
 	}
 
-	// Índice de la muestra del eje más cercana a (x, z), en planta
-	public int NearestIndex(float x, float z)
+	// Índice de la muestra del eje más cercana a (x, z), en planta. y: altura de mundo de la posición; solo cuenta si el
+	// circuito se pisa a sí mismo
+	public int NearestIndex(float x, float z, float y)
 	{
 		int best = 0;
 		float bestDist = float.MaxValue;
+		if (CrossesItself)
+		{
+			for (int i = 0; i < _plan.Length; i++)
+			{
+				float dx = x - _plan[i].X;
+				float dz = z - _plan[i].Z;
+				float dy = y - _heights[i];
+				float d = dx * dx + dz * dz + dy * dy;
+				if (d < bestDist)
+				{
+					bestDist = d;
+					best = i;
+				}
+			}
+			return best;
+		}
 		for (int i = 0; i < _plan.Length; i++)
 		{
 			float dx = x - _plan[i].X;
@@ -261,10 +346,10 @@ public sealed class TrackFrame
 	}
 
 	// Proyección en planta sobre los dos tramos que tocan la muestra más cercana (la de siempre)
-	private void ProjectPlan(float x, float z, out int segment, out float t, out float lateral)
+	private void ProjectPlan(float x, float z, float y, out int segment, out float t, out float lateral)
 	{
 		int n = _plan.Length;
-		int nearest = NearestIndex(x, z);
+		int nearest = NearestIndex(x, z, y);
 
 		ProjectOnSegment(x, z, (nearest - 1 + n) % n, out float tA, out float distA, out float latA);
 		ProjectOnSegment(x, z, nearest, out float tB, out float distB, out float latB);

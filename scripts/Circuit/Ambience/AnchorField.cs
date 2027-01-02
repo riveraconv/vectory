@@ -15,6 +15,7 @@ public static class AnchorField
 	public const int DefaultSegments = 8;
 	public const float DefaultTop = -1.2f;      // m a lo largo de N: el canto de la losa, a media altura
 	public const float DefaultFadePower = 1.8f;
+	public const float CrossingMargin = 3f;     // m: tampoco cuelgan pegadas al canto del tramo de abajo
 
 	// Distancias de las estaciones: 0, spacing, 2·spacing… mientras sean menores que la vuelta
 	public static int StationCount(float lap, float spacing = DefaultSpacing)
@@ -40,6 +41,23 @@ public static class AnchorField
 			tops[2 * k + 1] = f.PointAt(-edge, top);
 		}
 		return tops;
+	}
+
+	// Sin las líneas que caen sobre otro tramo más bajo de la pista, o a menos de CrossingMargin m de su canto
+	// (spec docs/circuito-amber-1-trazado.md, 2.3). tops: los de Tops, con el mismo canto y la misma separación. Si el
+	// circuito no se pisa a sí mismo, los mismos.
+	public static Vector3[] WithoutCrossings(Vector3[] tops, TrackFrame frame, float edge, float length = DefaultLength,
+		float spacing = DefaultSpacing)
+	{
+		if (!frame.CrossesItself)
+			return tops;
+		var kept = new System.Collections.Generic.List<Vector3>(tops.Length);
+		for (int i = 0; i < tops.Length; i++)
+		{
+			if (!frame.IsOverLowerStretch(tops[i], i / 2 * spacing, edge + CrossingMargin, length))
+				kept.Add(tops[i]);
+		}
+		return kept.ToArray();
 	}
 
 	public static float Weight(float a, float power = DefaultFadePower) =>

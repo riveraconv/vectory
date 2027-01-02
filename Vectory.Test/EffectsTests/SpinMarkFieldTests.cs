@@ -119,7 +119,7 @@ public class SpinMarkFieldTests
         At(103f, barrier - 0.5f);
         Assert.Equal(4, field.Added);
         for (int i = 2; i < field.Added; i++)
-            Assert.True(track.SurfaceUnder(field[i].To.X, field[i].To.Z).Lateral < barrier - 2f);
+            Assert.True(track.SurfaceUnder(field[i].To.X, field[i].To.Z, field[i].To.Y).Lateral < barrier - 2f);
         // Vuelve dentro: la derecha empieza de nuevo, sin trozo desde donde se cortó
         At(104f, barrier - 3f);
         Assert.Equal(5, field.Added);
@@ -148,7 +148,7 @@ public class SpinMarkFieldTests
         Assert.True(field.Added > 1000);
         for (int i = 0; i < Math.Min(field.Added, field.Capacity); i++)
         {
-            SurfacePoint p = track.SurfaceUnder(field[i].To.X, field[i].To.Z);
+            SurfacePoint p = track.SurfaceUnder(field[i].To.X, field[i].To.Z, field[i].To.Y);
             float height = (field[i].To.Y - p.SurfaceY) * p.Frame.Normal.Y;
             float extra = kerbs.Extra(p.Distance, p.Lateral);
             raised += extra > 0.05f ? 1 : 0;

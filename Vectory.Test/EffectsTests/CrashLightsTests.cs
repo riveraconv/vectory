@@ -91,14 +91,14 @@ public class CrashLightsTests
     {
         var frame = new TrackFrame(new[] { new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, -500f), new Vector3(100f, 0f, -500f), new Vector3(100f, 0f, 0f) });
         var lights = new CrashLights(4);
-        CrashEvent? e = CrashEvent.Ships(frame, 0, 3, ImpactLevel.Strong, true, GrazeKind.None, GrazeKind.Side, new Vector2(2f, -200f),
+        CrashEvent? e = CrashEvent.Ships(frame, 0, 3, ImpactLevel.Strong, true, GrazeKind.None, GrazeKind.Side, new Vector3(2f, 0f, -200f),
             new Vector2(0f, -60f), CollisionFxSettings.Default);
         lights.Hit(e!.Value, 1f);
         Assert.Equal(1, On(lights));
         Assert.Equal(0.7f + 1.7f, lights.PositionOf(0).Y, 2);
         for (int i = 0; i < 5; i++)
         {
-            e = CrashEvent.Ships(frame, 0, 3, ImpactLevel.Graze, false, GrazeKind.Side, GrazeKind.Side, new Vector2(2f, -200f), Vector2.Zero,
+            e = CrashEvent.Ships(frame, 0, 3, ImpactLevel.Graze, false, GrazeKind.Side, GrazeKind.Side, new Vector3(2f, 0f, -200f), Vector2.Zero,
                 CollisionFxSettings.Default);
             lights.Hit(e!.Value, 1f);
         }

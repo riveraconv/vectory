@@ -95,6 +95,7 @@ public class LightPostLayoutTests
     [InlineData("test_oval", PostStyle.Halo)]
     [InlineData("test_hills", PostStyle.LedArm)]
     [InlineData("circuit_tunnel_test", PostStyle.Gantry)]
+    [InlineData("amber_city_layout", PostStyle.Mast)]
     public void EachCircuitHasItsStyle(string name, PostStyle style)
     {
         // Mast es el valor por defecto: Godot puede quitar su línea del .tres al guardarlo
@@ -271,6 +272,7 @@ public class LightPostLayoutTests
     [InlineData("test_oval")]
     [InlineData("test_hills")]
     [InlineData("circuit_tunnel_test")]
+    [InlineData("amber_city_layout")]
     public void Forbidden_NoneOfThePlacedOnesIsInAZone(string name)
     {
         LightPostTrack track = Track(name);
@@ -287,6 +289,7 @@ public class LightPostLayoutTests
     [InlineData("test_oval")]
     [InlineData("test_hills")]
     [InlineData("circuit_tunnel_test")]
+    [InlineData("amber_city_layout")]
     public void Gantry_OnlyOnFlatTrackWithAWideEnoughRadius(string name)
     {
         LightPostTrack track = Track(name);

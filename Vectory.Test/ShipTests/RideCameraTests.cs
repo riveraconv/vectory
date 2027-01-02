@@ -107,7 +107,7 @@ public class RideCameraTests
             Vector3 without = frame.PointAt(MathF.Sign(steer) * ship, 4f);
             Vector3 camera = without + frame.Right * life.Side;
             Vector3 trimmed = camera + life.Trim(track, barrier, camera, frame.Right, Vector3.UnitY, -frame.Tangent);
-            float lateral = MathF.Abs(track.SurfaceUnder(trimmed.X, trimmed.Z).Lateral);
+            float lateral = MathF.Abs(track.SurfaceUnder(trimmed.X, trimmed.Z, trimmed.Y).Lateral);
             Assert.InRange(lateral, 0f, MathF.Max(limit, ship) + 0.02f);
             Assert.True(lateral >= ship - 0.02f);
             if (ship <= 5f)

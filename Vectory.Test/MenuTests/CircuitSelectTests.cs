@@ -12,6 +12,7 @@ public class CircuitSelectLogicTests
     private const string TestOval = "res://circuits/test_oval.tres";
     private const string TestHills = "res://circuits/test_hills.tres";
     private const string TunnelTest = "res://circuits/circuit_tunnel_test.tres";
+    private const string AmberCity = "res://circuits/amber_city_layout.tres";
     private static readonly string[] TwoCircuits = { Circuit01, TestOval };
 
     // ---- 9. Lógica de la pantalla ----
@@ -130,15 +131,15 @@ public class CircuitSelectLogicTests
     // ---- 11. Catálogo ----
 
     [Fact]
-    public void Catalog_OrderCircuit01ThenTestOvalThenTestHillsThenTunnelTest()
+    public void Catalog_OrderCircuit01ThenTestOvalThenTestHillsThenTunnelTestThenAmberCity()
     {
-        Assert.Equal(new[] { Circuit01, TestOval, TestHills, TunnelTest }, CircuitCatalog.AllPaths);
+        Assert.Equal(new[] { Circuit01, TestOval, TestHills, TunnelTest, AmberCity }, CircuitCatalog.AllPaths);
     }
 
     [Fact]
     public void Catalog_WithoutTestCircuits_HidesTestCircuits()
     {
-        var paths = CircuitCatalog.Filter(CircuitCatalog.AllPaths, false, p => p == TestOval || p == TestHills || p == TunnelTest);
+        var paths = CircuitCatalog.Filter(CircuitCatalog.AllPaths, false, IsTest);
 
         Assert.Equal(new[] { Circuit01 }, paths);
     }
@@ -146,10 +147,12 @@ public class CircuitSelectLogicTests
     [Fact]
     public void Catalog_WithTestCircuits_TestCircuitsAfterCircuit01()
     {
-        var paths = CircuitCatalog.Filter(CircuitCatalog.AllPaths, true, p => p == TestOval || p == TestHills || p == TunnelTest);
+        var paths = CircuitCatalog.Filter(CircuitCatalog.AllPaths, true, IsTest);
 
-        Assert.Equal(new[] { Circuit01, TestOval, TestHills, TunnelTest }, paths);
+        Assert.Equal(new[] { Circuit01, TestOval, TestHills, TunnelTest, AmberCity }, paths);
     }
+
+    private static bool IsTest(string path) => path is TestOval or TestHills or TunnelTest or AmberCity;
 }
 
 public class CircuitSelectFormatTests

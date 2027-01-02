@@ -20,6 +20,7 @@ public sealed class TrackFile
     public Vector2[] ElevationKeys = Array.Empty<Vector2>();
     public Vector2[] BankKeys = Array.Empty<Vector2>();
     public Vector2[] Tunnels = Array.Empty<Vector2>();
+    public Vector2[] CurveWarnings = Array.Empty<Vector2>();
     public float[] CrestWarnings = Array.Empty<float>();
     public Vector2[] PostExclusions = Array.Empty<Vector2>();
     public PostStyle PostStyle = PostStyle.Mast;
@@ -36,6 +37,7 @@ public sealed class TrackFile
         file.ElevationKeys = Vector2Array(text, "ElevationKeys");
         file.BankKeys = Vector2Array(text, "BankKeys");
         file.Tunnels = Vector2Array(text, "Tunnels");
+        file.CurveWarnings = Vector2Array(text, "CurveWarnings");
         file.CrestWarnings = FloatArray(text, "CrestWarnings", "PackedFloat32Array");
         file.PostExclusions = Vector2Array(text, "PostExclusions");
         // Un campo antes de "script =" del recurso TrackDefinition se ignora: solo cuenta lo de después

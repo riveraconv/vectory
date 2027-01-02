@@ -87,7 +87,7 @@ public class ShipCrashFxTests
     {
         var frame = new TrackFrame(new[] { new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, -500f), new Vector3(100f, 0f, -500f), new Vector3(100f, 0f, 0f) });
         CrashEvent? e = CrashEvent.Ships(frame, 0, 3, ImpactLevel.Graze, false, GrazeKind.Rear, GrazeKind.Rear,
-            new Vector2(0f, -100f), new Vector2(0f, -80f), CollisionFxSettings.Default);
+            new Vector3(0f, 0f, -100f), new Vector2(0f, -80f), CollisionFxSettings.Default);
         Assert.False(e!.Value.IsStart);
         var fx = Create();
         fx.Crash(e.Value, Dt);
@@ -96,7 +96,7 @@ public class ShipCrashFxTests
         Assert.Empty(fx.Flashes.All);
 
         CrashEvent? side = CrashEvent.Ships(frame, 0, 3, ImpactLevel.Graze, false, GrazeKind.Side, GrazeKind.Side,
-            new Vector2(0f, -100f), new Vector2(0f, -80f), CollisionFxSettings.Default);
+            new Vector3(0f, 0f, -100f), new Vector2(0f, -80f), CollisionFxSettings.Default);
         var graze = Create();
         graze.Crash(side!.Value, Dt);
         Assert.InRange(graze.Sparks.Count, 0, 2);
@@ -115,7 +115,7 @@ public class ShipCrashFxTests
         points.Add(new Vector3(100f, 0f, 0f));
         var frame = new TrackFrame(points);
         CrashEvent? e = CrashEvent.Ships(frame, 0, 3, ImpactLevel.Strong, true, GrazeKind.None, GrazeKind.Side,
-            new Vector2(2f, -100f), new Vector2(0f, -80f), CollisionFxSettings.Default);
+            new Vector3(2f, 0f, -100f), new Vector2(0f, -80f), CollisionFxSettings.Default);
         Assert.True(e!.Value.IsStart);
         Assert.Equal(GrazeKind.Side, e.Value.Graze);
         Assert.Equal(2f, e.Value.Point.X, 3);

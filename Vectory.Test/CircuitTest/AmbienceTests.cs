@@ -307,10 +307,10 @@ public class AmbienceTests
         Assert.Equal(density, Float(text, "HeightFogDensity"), 1e-6f);
     }
 
-    // Prueba 10.4: la altura del manto en el mundo es la cota más baja del trazado + HeightFogHeight, en circuit_01 y
+    // Prueba 10.4: la altura del manto en el mundo es la cota más baja del trazado + HeightFogHeight, en circuit_01, Amber City y
     // TEST HILLS (con pendientes), y la pista queda siempre fuera del manto, también en su punto más bajo
     public static IEnumerable<object[]> HeightFogCases() =>
-        new[] { "circuit_01", "test_hills" }.SelectMany(c => AmbienceCatalog.Ids.Select(id => new object[] { c, id }));
+        new[] { "circuit_01", "test_hills", "amber_city_layout" }.SelectMany(c => AmbienceCatalog.Ids.Select(id => new object[] { c, id }));
 
     [Theory]
     [MemberData(nameof(HeightFogCases))]

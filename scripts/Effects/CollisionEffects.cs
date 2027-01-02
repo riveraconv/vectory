@@ -301,7 +301,8 @@ public partial class CollisionEffects : Node3D
 	{
 		if (_fx == null)
 			return;
-		CrashEvent? crash = CrashEvent.Ships(_frame, e.A, e.B, e.Level, e.IsNewImpact, e.Graze, e.Facing, e.Point, velocity, _settings,
+		CrashEvent? crash = CrashEvent.Ships(_frame, e.A, e.B, e.Level, e.IsNewImpact, e.Graze, e.Facing,
+			new NVector3(e.Point.X, e.Height, e.Point.Y), velocity, _settings,
 			e.WreckA || e.WreckB);
 		if (crash.HasValue)
 			Crash(crash.Value, dt);
@@ -360,7 +361,7 @@ public partial class CollisionEffects : Node3D
 		for (int i = 0; i < ship.LightSparkCount; i++)
 		{
 			Vector3 p = ship.LightSparkAt(i);
-			float distance = _frame.SurfaceUnder(p.X, p.Z).Frame.Distance;
+			float distance = _frame.SurfaceUnder(p.X, p.Z, p.Y).Frame.Distance;
 			_fx.LightSpark(N(p), velocity, distance);
 		}
 		ship.ClearLightSparks();
@@ -385,7 +386,7 @@ public partial class CollisionEffects : Node3D
 			_severe.PutOut(shipId);
 			return;
 		}
-		SurfacePoint surface = physics.HasSurface ? physics.Surface : _frame.SurfaceUnder(hull.Origin.X, hull.Origin.Z);
+		SurfacePoint surface = physics.HasSurface ? physics.Surface : _frame.SurfaceUnder(hull.Origin.X, hull.Origin.Z, hull.Origin.Y);
 		var ship = new SevereShip(shipId, own, showFire, pose, visual.SmokeFoci, velocity, surface.Frame.Normal,
 			_hasEye ? _eye.DistanceTo(hull.Origin) : 0f, surface.Frame.Distance);
 		_severe.Step(ship, _fx.Quality, _damageSmoke.Count, _fx.Sparks, dt);

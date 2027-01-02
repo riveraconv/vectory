@@ -94,7 +94,7 @@ public sealed class ShipSimulator
 
 		Tracker = new RaceTracker(circuit.CheckpointIndices.Count, laps);
 		_detector = new LineCrossingDetector(circuit.Frame.Count);
-		_detector.Update(circuit.Frame.NearestIndex(_position.X, _position.Z));
+		_detector.Update(circuit.Frame.NearestIndex(_position.X, _position.Z, _position.Y));
 		Tracker.Start();
 	}
 
@@ -110,7 +110,7 @@ public sealed class ShipSimulator
 		_physics.Move(ref _position, input, boostPressed, canDrive, tuning, _halfWidth, _settings, StepTime, _shape);
 		Time += StepTime;
 
-		_detector.Update(_circuit.Frame.NearestIndex(_position.X, _position.Z));
+		_detector.Update(_circuit.Frame.NearestIndex(_position.X, _position.Z, _position.Y));
 		if (Tracker.State == RaceState.Running)
 			Tracker.Advance(_detector, _circuit.CheckpointIndices, Track.FinishIndex, StepTime);
 

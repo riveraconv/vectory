@@ -25,10 +25,11 @@ public interface IContactShip
 // Un contacto entre dos naves en un paso (A tiene el id menor). Graze: en un roce, de lado o por detrás; GrazeLossA / B: m/s que le ha quitado el roce a cada una.
 // Para los efectos (spec docs/efectos-1-choques.md, 3): Point, el centro del solape en planta (x, z) al detectarlo; Normal,
 // de A hacia B; Facing, de lado o por detrás con la misma regla del roce, también en los golpes. WreckA / B: el golpe ha empezado
-// un siniestro en esa nave.
+// un siniestro en esa nave. Height: la altura de mundo del contacto (la media de las dos naves), para saber en qué pista es.
 public readonly record struct ShipContactEvent(int A, int B, ImpactLevel Level, bool IsNewImpact, ContactRole RoleA, ContactRole RoleB,
 	float ClosingSpeed, GrazeKind Graze = GrazeKind.None, float GrazeLossA = 0f, float GrazeLossB = 0f,
-	Vector2 Point = default, Vector2 Normal = default, GrazeKind Facing = GrazeKind.None, bool WreckA = false, bool WreckB = false)
+	Vector2 Point = default, Vector2 Normal = default, GrazeKind Facing = GrazeKind.None, bool WreckA = false, bool WreckB = false,
+	float Height = 0f)
 {
 	// Sin el siniestro de la nave id
 	public ShipContactEvent Without(int id) => this with { WreckA = WreckA && A != id, WreckB = WreckB && B != id };
@@ -57,6 +58,8 @@ public sealed class ShipContactSolver
 	private const int FreeSeparations = 3;         // las primeras, cada una por su eje; las demás, todas por el mismo
 	private const float SeparationMargin = 0.0005f;   // m de más al separarlos
 
+	private const float MaxLapGap = 100f;             // m sobre la vuelta: con más, van por tramos distintos del circuito
+
 	private readonly Dictionary<long, PairState> _pairs = new();
 	private readonly List<ShipContactEvent> _events = new();
 	private readonly HashSet<int> _touching = new();
@@ -65,6 +68,10 @@ public sealed class ShipContactSolver
 	private double _time;
 
 	public ShipContactSettings Settings { get; set; } = ShipContactSettings.Default;
+
+	// Largo de la vuelta (m). Donde la pista pasa por encima de sí misma, una nave en cada tramo tienen la misma altura sobre
+	// su pista y no deben chocar (spec docs/circuito-amber-1-trazado.md, 2.2). Con 0 no se mira.
+	public float LapLength { get; set; }
 
 	// Con false (panel de pruebas) las naves se vuelven a atravesar
 	public bool Enabled { get; set; } = true;
@@ -244,7 +251,7 @@ public sealed class ShipContactSolver
 		_touching.Add(a.Id);
 		_touching.Add(b.Id);
 		_events.Add(new ShipContactEvent(a.Id, b.Id, r.Level, r.IsNewImpact, r.A.Role, r.B.Role, r.ClosingSpeed, r.Graze, lossA, lossB,
-			point, hit.Normal, facing, wreckA, wreckB));
+			point, hit.Normal, facing, wreckA, wreckB, (a.Position.Y + b.Position.Y) * 0.5f));
 	}
 
 	private static Vector2 Plan(IContactShip ship) => new(ship.Position.X, ship.Position.Z);
@@ -263,7 +270,16 @@ public sealed class ShipContactSolver
 	private bool Far(IContactShip a, IContactShip b)
 	{
 		float cull = Settings.CullDistance;
-		return Vector2.DistanceSquared(Plan(a), Plan(b)) > cull * cull;
+		return Vector2.DistanceSquared(Plan(a), Plan(b)) > cull * cull || OnOtherStretch(a, b);
+	}
+
+	// Por tramos distintos del circuito: más de MaxLapGap m entre las dos sobre la vuelta, por el camino corto
+	private bool OnOtherStretch(IContactShip a, IContactShip b)
+	{
+		if (LapLength <= 0f || !a.Physics.HasSurface || !b.Physics.HasSurface)
+			return false;
+		float gap = MathF.Abs(a.Physics.Surface.Distance - b.Physics.Surface.Distance);
+		return MathF.Min(gap, LapLength - gap) > MaxLapGap;
 	}
 
 	private static ContactBody Body(IContactShip ship) =>

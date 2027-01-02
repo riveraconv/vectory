@@ -7,7 +7,7 @@ namespace Vectory.Test.CircuitTest;
 // Escenografía de las ambientaciones (spec docs/circuito-luz-ambiente.md, 5.1 a 5.3): ciudad, anclajes y polvo
 public class SceneryTests
 {
-    private static readonly string[] Circuits = { "circuit_01", "test_oval", "test_hills", "circuit_tunnel_test" };
+    private static readonly string[] Circuits = { "circuit_01", "test_oval", "test_hills", "circuit_tunnel_test", "amber_city_layout" };
 
     private readonly ITestOutputHelper _output;
 
@@ -101,6 +101,7 @@ public class SceneryTests
     [InlineData("test_oval")]
     [InlineData("test_hills")]
     [InlineData("circuit_tunnel_test")]
+    [InlineData("amber_city_layout")]
     public void City_NothingInsideTheBoxGoesAboveTheCeiling(string name)
     {
         CityPlan plan = CityOf(name, out _);
@@ -149,6 +150,7 @@ public class SceneryTests
     [InlineData("test_oval")]
     [InlineData("test_hills")]
     [InlineData("circuit_tunnel_test")]
+    [InlineData("amber_city_layout")]
     public void City_CountsAreTheExpected(string name)
     {
         CityPlan plan = CityOf(name, out _);
@@ -213,6 +215,7 @@ public class SceneryTests
     [InlineData("test_oval")]
     [InlineData("test_hills")]
     [InlineData("circuit_tunnel_test")]
+    [InlineData("amber_city_layout")]
     public void CatalogCircuits_TheirBoxFitsInTheDisc(string name)
     {
         TrackFile file = TrackFile.Load(name);

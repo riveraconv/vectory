@@ -42,16 +42,16 @@ public readonly record struct CrashEvent(CrashKind Kind, ImpactLevel Level, Graz
 			new Vector3(velocity.X, 0f, velocity.Y), f.Distance, spinning, wreck);
 	}
 
-	// Contacto entre dos naves en este paso (spec 3): en el centro del solape (planta), ShipContactHeight sobre la
+	// Contacto entre dos naves en este paso (spec 3): en el centro del solape (point, con la altura de mundo de las naves), ShipContactHeight sobre la
 	// superficie. Graze: el del roce (Side / Rear; None si ya se separan) o, en un golpe que cuenta, si es de lado o por
 	// detrás (facing). Normal: la derecha de la pista (las chispas salen a cualquiera de los dos lados).
 	// velocity: la del que embiste, o la media si es mutuo o un roce (planta).
 	public static CrashEvent? Ships(TrackFrame frame, int a, int b, ImpactLevel level, bool isNewImpact, GrazeKind graze,
-		GrazeKind facing, Vector2 point, Vector2 velocity, CollisionFxSettings s, bool wreck = false)
+		GrazeKind facing, Vector3 point, Vector2 velocity, CollisionFxSettings s, bool wreck = false)
 	{
 		if (frame == null)
 			return null;
-		SurfacePoint surface = frame.SurfaceUnder(point.X, point.Y);
+		SurfacePoint surface = frame.SurfaceUnder(point.X, point.Z, point.Y);
 		FramePoint f = surface.Frame;
 		Vector3 position = f.PointAt(surface.Lateral, s.ShipContactHeight);
 		bool start = isNewImpact && level != ImpactLevel.Graze;

@@ -2308,6 +2308,23 @@ Al cerrar una etapa, se añade su apartado al final, corto: qué se hizo, en qu�
 - **Queda sutil**: a su volumen, el rastro va muy por debajo del motor.
 - **Trampa**: con `--audio-driver Dummy` el generador se queda sin muestras todo el rato y lo grabado sale con huecos y más bajo. Vale para saber si algo suena, no para medir niveles.
 
+## Amber City 1, prueba del trazado: etapas 0 y 1, inventario y circuito (0.56.0)
+
+(spec `docs/circuito-amber-1-trazado.md`, rama `feature/amber-city-layout`): hechas, con el visto bueno del usuario a la etapa 1. Amber City se puede conducir (`amber_city_layout`, TEST). **El trazado todavía no está validado**: los retoques van en la etapa 3.
+
+- **Se aparta de la spec o la corrige**:
+  - Farolas de mástil (`PostStyle = 1`), decisión del usuario: el `.tres` traía pórticos y solo salían 35. Ahora, 139. Hay que llevar el cambio al editor de circuitos.
+  - La pista equivocada (2.1) salía también en las chispas entre naves, las marcas de derrape y el aterrizaje, que buscaban sin altura. Ahora la altura es obligatoria en `NearestIndex` y `SurfaceUnder`.
+  - Haces: atraviesan la pista de abajo dos, no tres. El izquierdo de s 3.780 pasa a 1,7 m del canto y se quita también, con 3 m de margen (`AnchorField.CrossingMargin`).
+  - La parrilla y la meta están en llano, no en pendiente (3.4).
+- **Un circuito se pisa a sí mismo** si dos tramos a más de 100 m de vuelta pasan a menos de 45 m en planta y a más de 5 m de altura (`TrackFrame.CrossesItself`). En los otros cuatro, los tramos no bajan de 83 m: siguen por el camino de siempre.
+- **En el juego**, con el piloto: 3 vueltas con cada nave, RACE de 3 vueltas con 7 rivales, destrucción encima del cruce y un fantasma sintético por los dos niveles, sin fallos.
+- **Medido** (1920 × 1080, 8 naves, sin vsync, dos tomas): media de 6,0 y 6,4 ms (`circuit_01`, 6,0 y 6,5), peor frame de 23,0 y 22,3 ms (39,7 y 30,9). La pista tarda 14,0 s en cargar, frente a 8,1: crece con la longitud. Los pilotos, 0,6 s.
+- **Sin tocar**: el sonido elige qué golpes y roces suenan por distancia en planta, así que en el cruce un rival de la otra pista cuenta como pegado.
+- **Trampas**:
+  - En un script `SceneTree`, los nodos añadidos en `_initialize` no han hecho `_ready` todavía: leerlos en el primer paso.
+  - Con la variable `APPDATA` cambiada, Godot usa otra carpeta de datos: las pruebas no tocan los archivos del usuario y se pueden lanzar varias a la vez. La caché de shaders empieza vacía: para medir, tomas de calentamiento en esa misma carpeta.
+
 ## Pendiente
 
 - `docs/naves-disenos.md` no recoge todavía las cabinas elegidas. El resto de opciones del menú (CHAMPIONSHIP, HANGAR), Reajustar la dificultad de los rivales con circuitos nuevos (decisión del usuario).

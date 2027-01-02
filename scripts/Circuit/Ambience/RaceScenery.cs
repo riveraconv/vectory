@@ -280,6 +280,7 @@ public partial class RaceScenery : Node3D
 	private void BuildAnchors()
 	{
 		System.Numerics.Vector3[] tops = AnchorField.Tops(Frame.At, Frame.LapLength, SlabEdge, AnchorTop, AnchorSpacing);
+		tops = AnchorField.WithoutCrossings(tops, Frame, SlabEdge, AnchorLength, AnchorSpacing);
 		AnchorLines = tops.Length;
 		if (tops.Length == 0 || AnchorSegments <= 0)
 			return;
